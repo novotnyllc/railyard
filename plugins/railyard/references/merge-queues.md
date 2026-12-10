@@ -23,10 +23,14 @@ Once landing is authorized, a hold this workflow applied is a temporary step,
 not a stopping point:
 
 1. While the workflow-owned hold is active, Deliver or Orchestrate verifies
-   the exact current head SHA: 0 unresolved review threads, cross-family
-   review sign-off (or the fallback reviewer the
-   [pre-push review policy](whole-candidate-review.md) allows), no outstanding changes-requested review, any required
-   approval, and green entry checks. Entry checks are the required checks
+   the exact current head SHA: 0 unresolved review threads, the review the
+   configured `railyard.review` level requires, no outstanding
+   changes-requested review, any repository-required approval, and green
+   entry checks. For `full` and `light`, that review is cross-family review
+   sign-off or the fallback reviewer the
+   [pre-push review policy](whole-candidate-review.md) allows. For `checks`,
+   passing repository checks suffice; do not wait for a sign-off that level
+   never produces. Entry checks are the required checks
    that run on the PR head before queue entry. Then release the hold. Do not
    wait for CE to settle a draft PR, or for a merge protection or queue
    condition that the hold itself blocks, such as Mergify's draft or
@@ -35,6 +39,13 @@ not a stopping point:
    as GitHub `merge_group` checks or Mergify queue conditions, run only after
    entry; do not wait for them before release. A landing-check failure
    returns the PR for a repair push under the hold above.
+   `ce-babysit-pr` skips draft PRs, so never hand it a PR under a
+   workflow-owned draft hold. While that hold is active, the owning
+   workflow, Deliver or Orchestrate, repairs failing entry checks and
+   resolves review threads itself, calling `ce-resolve-pr-feedback` directly
+   for feedback if useful. It publishes each repair under the selected
+   review policy and re-verifies the new head before release. Hand off to
+   `ce-babysit-pr`, if used, only after releasing the hold.
 2. Mark ready only a draft this workflow created, and remove only a hold
    label this workflow added.
 3. Leave a maintainer-applied, user-requested, external, or uncertain-owner

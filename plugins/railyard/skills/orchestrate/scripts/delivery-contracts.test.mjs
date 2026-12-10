@@ -384,7 +384,9 @@ test("orchestrate is a thin router with on-demand adapters", () => {
   assert.match(queues, /green entry checks.*Landing checks.*do not wait for them before release/);
   assert.match(queues, /Do not assume that alone means in-place validation/);
   assert.match(queues, /While the workflow-owned hold is active.*exact current head SHA.*Do not wait for CE to settle a draft PR.*that the hold itself blocks/);
-  assert.match(flat(read("skills/deliver/references/ce-call-adapter.md")), /must not wait on CE settlement or on a merge protection the hold itself blocks/);
+  assert.match(queues, /configured `railyard\.review` level requires.*For `checks`, passing repository checks suffice/);
+  assert.match(queues, /`ce-babysit-pr` skips draft PRs.*owning workflow.*`ce-resolve-pr-feedback` directly.*only after releasing the hold/);
+  assert.match(flat(read("skills/deliver/references/ce-call-adapter.md")), /must not wait on CE settlement or on a merge protection the hold itself blocks.*`ce-babysit-pr` skips draft PRs.*only after releasing that hold/);
   assert.match(deliver, /workflow-owned queue hold is released under \[merge queues\].*without waiting on CE/);
   assert.match(deliver, /before the first publication\. Verify its hold before every push to an auto-landing PR/);
   assert.match(flat(swarm), /Before any `kill`, apply the .*worktree-ownership.*untracked or ignored files.*user-owned needs separate authorization/);
@@ -403,21 +405,21 @@ test("the OpenCode subscription lane blocks private work before dispatch", () =>
   assert.match(lanes, /Do not set `ANTHROPIC_API_KEY` for `claude -p`/);
 });
 
-// Publisher metadata legitimately names the publisher; every other manifest
-// field, such as description or interface.defaultPrompt, is still scanned.
-const publisherFields = ["author", "repository", "homepage", "bugs", "publisher", "developerName",
-  "websiteURL", "privacyPolicyURL", "termsOfServiceURL"];
+// Publisher metadata legitimately names the publisher. Only these exact
+// fields of the two plugin manifests are exempt; every other field, including
+// nested values such as mcpServers.*.command, is still scanned.
+const manifestPaths = new Set([".claude-plugin/plugin.json", ".codex-plugin/plugin.json"]);
+const topPublisherFields = ["author", "repository", "homepage", "bugs"];
+const interfacePublisherFields = ["developerName", "websiteURL", "privacyPolicyURL", "termsOfServiceURL"];
 
 function scannableText(relative, text) {
-  if (!relative.endsWith("plugin.json")) return text;
-  const strip = (value) => {
-    if (Array.isArray(value)) return value.map(strip);
-    if (!value || typeof value !== "object") return value;
-    return Object.fromEntries(Object.entries(value)
-      .filter(([key]) => !publisherFields.includes(key))
-      .map(([key, field]) => [key, strip(field)]));
-  };
-  return JSON.stringify(strip(JSON.parse(text)));
+  if (!manifestPaths.has(relative.split(path.sep).join("/"))) return text;
+  const manifest = JSON.parse(text);
+  for (const key of topPublisherFields) delete manifest[key];
+  if (manifest.interface && typeof manifest.interface === "object") {
+    for (const key of interfacePublisherFields) delete manifest.interface[key];
+  }
+  return JSON.stringify(manifest);
 }
 
 function privateHits(relative, text, terms) {
@@ -440,6 +442,9 @@ test("the private-term guard exempts only manifest publisher fields", () => {
   const publisherOnly = JSON.stringify({ author: { name: "example-private-org" }, description: "Delivery" });
   assert.deepEqual(privateHits(".claude-plugin/plugin.json", publisherOnly, [term]), []);
   assert.deepEqual(privateHits("references/x.md", "See example-private-org", [term]), [`references/x.md: ${term}`]);
+  const nested = JSON.stringify({ mcpServers: { publisher: { command: "example-private-org-server" } } });
+  assert.deepEqual(privateHits(".codex-plugin/plugin.json", nested, [term]), [`.codex-plugin/plugin.json: ${term}`]);
+  assert.deepEqual(privateHits("skills/x/plugin.json", publisherOnly, [term]), [`skills/x/plugin.json: ${term}`]);
 });
 
 test("the plugin ships no personal accounts or organizations", () => {

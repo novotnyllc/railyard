@@ -101,17 +101,23 @@ Push-only does not create a PR.
 With landing authorized, a workflow-owned draft or `do-not-merge` hold must
 not wait on CE settlement or on a merge protection the hold itself blocks.
 While the hold is active, Deliver or Orchestrate verifies 0 unresolved review
-threads, cross-family review sign-off or the review policy's fallback, and
-green entry CI for the exact head SHA, then releases the hold under
+threads, the review the configured `railyard.review` level requires, any
+repository-required approval, and green entry CI for the exact head SHA,
+then releases the hold under
 [merge queues](../../../references/merge-queues.md#holds) so merge
 protections clear and the PR enters the queue. CE, if used, settles after
-release.
+release. Because `ce-babysit-pr` skips draft PRs, never hand it a PR under a
+workflow-owned draft hold. Until release, the owning workflow repairs
+failing entry CI and resolves review threads itself, using
+`ce-resolve-pr-feedback` directly for feedback if useful, publishes each
+repair under the selected review policy, and re-verifies the new head. Start
+`ce-babysit-pr`, if used, only after releasing that hold.
 
 ## Watch ownership
 
 For a single PR delivered directly through CE, use
-`ce-commit-push-pr mode:pipeline`. Once the publisher returns the PR URL,
-run `ce-babysit-pr mode:pipeline <pr-url> posture:target` if no CE watcher
+`ce-commit-push-pr mode:pipeline`. Once the publisher returns the PR URL
+and any workflow-owned draft hold is released, run `ce-babysit-pr mode:pipeline <pr-url> posture:target` if no CE watcher
 already owns it. This uses CE’s bounded feedback and CI loop without adding
 an interactive quiet period after readiness. Inspect the returned disposition.
 At each returned disposition, including a timeout or failed check, apply the
