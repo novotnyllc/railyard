@@ -55,7 +55,7 @@ can do, how it works, and what a delivery actually looks like.
 | --- | --- |
 | Setup & health | `setup` — inspect and configure relevant prerequisites; `doctor` — diagnose and fix drift; `config` — per-repository settings |
 | Delivery | `deliver` — select native execution or one useful CE workflow and complete the authorized scope |
-| Orchestration & placement | `orchestrate` — authorized fleet placement, bounded remote commands, and delegated remote workers |
+| Orchestration & placement | `orchestrate` — multi-PR waves (including Antigravity `/swarm /orchestrate`), CLI worker lanes, authorized fleet placement, and delegated remote workers |
 | Specialist review | `thermos`, `thermo-nuclear-review`, `thermo-nuclear-code-quality-review` — when their perspective is useful |
 
 ## Selected Compound Engineering workflows
@@ -111,8 +111,8 @@ Oracle and macOS Codex recovery moved to [Agent Utilities](https://github.com/no
 Use `agent-utilities:oracle` and `agent-utilities:cleanup-codex`.
 
 Ponytail and Superpowers are not Railyard prerequisites. Native subagents are
-the default for bounded parallel work; user-visible tasks are created only
-when the user explicitly asks for them.
+the default for bounded parallel work; user-visible tasks go only to
+destinations the owner permits.
 
 ## The family
 

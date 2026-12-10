@@ -7,11 +7,20 @@ nav_order: 2
 
 # Orchestrate
 
-Deliver invokes Orchestrate when authorized fleet placement could help a stage. It coordinates bounded lanes under one acceptance contract. Routine and local-only work stay local.
+Orchestrate runs multi-PR waves and multi-unit plans, and Deliver invokes it when authorized fleet placement could help a stage. It coordinates bounded lanes under one acceptance contract. Routine and local-only work stay local.
 
 ## What it adds
 
-Within that requested scope, Orchestrate freezes an objective and acceptance contract, consults fleet readiness, places bounded lanes, and tracks each lane to a terminal result.
+Within that requested scope, Orchestrate freezes an objective and acceptance contract, splits the work into dependency-ordered waves with disjoint owned paths, places bounded lanes, and tracks each lane to a terminal result.
+
+| Intent | Start |
+| --- | --- |
+| Plan a multi-part initiative | A regular thread with `ce-brainstorm` or `ce-plan` |
+| Single-PR implementation, fix, or open PR | A regular thread with a plain request or `/deliver` |
+| Multi-PR wave or plan execution in Antigravity | A fresh thread with `/swarm /orchestrate Execute <plan-path>`; Deliver's endpoint applies to every PR lane |
+| Another host or account, outside Swarm | A regular thread with a plain request or `/orchestrate` |
+
+The skill stays a thin router and loads its adapters only when a run needs them: the Antigravity Swarm board, CLI workers launched through `claude -p`, `codex exec`, `opencode run`, or `ocx`, remote execution on another host, and merge-queue handling when the target repository configures Mergify or a GitHub merge queue.
 
 ## How it works
 
@@ -29,7 +38,7 @@ fanout=2  canonical_writer=integration
 
 ## Scope
 
-Orchestrate owns authorized fleet placement, coordination, and synthesis. Use an approved SSH command for bounded remote execution. Use a separate worker for independent reasoning or an authorized account. Use native children for local parallel units and [CE for code implementation across engines](/what-it-does/work-across-harnesses/). Create a visible user-owned task only when the user explicitly requests one. CE owns review settlement and CI for each applicable software lane.
+Orchestrate owns authorized fleet placement, coordination, and synthesis. Use an approved SSH command for bounded remote execution. Use a separate worker for independent reasoning or an authorized account. Use native children for local parallel units and [CE for code implementation across engines](/what-it-does/work-across-harnesses/). Create a user-visible task when it serves the work and an owner-controlled policy permits its destination provider, tenant, audience, and data class. CE owns review settlement and CI for each applicable software lane.
 
 ## Source
 

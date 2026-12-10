@@ -7,7 +7,7 @@ nav_order: 4
 
 # Thermos
 
-Thermos supplies the paired correctness/security and maintainability review for Railyard's [optional full review](/delivery/gates/) alongside `codex review` using its configured settings. It gathers the complete cumulative change and lifecycle context, runs both reviewers, and synthesizes one actionable findings packet for the existing owner.
+Thermos supplies the paired correctness/security and maintainability review for Railyard's [optional full review](/delivery/gates/) alongside a read-only Codex review (`codex exec -s read-only`). It gathers the complete cumulative change and lifecycle context, runs both reviewers, and synthesizes one actionable findings packet for the existing owner.
 
 ## What it adds
 
@@ -27,7 +27,7 @@ output=deduplicated, weighted findings with evidence
 owner=existing-workflow
 ```
 
-The [review bakeoff](/delivery/review-bakeoff/) explains the choice to pair Thermos with `codex review`.
+The [review bakeoff](/delivery/review-bakeoff/) explains the choice to pair Thermos with a Codex review.
 
 ## Scope
 

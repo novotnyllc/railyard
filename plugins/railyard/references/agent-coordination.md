@@ -11,8 +11,13 @@ parent does not ask for repeated status.
 When writers work concurrently in one repository, assign each writer a
 separate Git worktree and branch before edits, even for disjoint files. Count
 the coordinator as a writer when it edits. A shared checkout is fine for
-read-only work. Keep one integration owner and integrate each verified result
-before publishing the combined change.
+read-only work. Name each writer's owned paths and the paths it must not
+touch. Keep one integration owner and integrate each verified result before
+publishing the combined change.
+
+Place worktrees and durable evidence on a persistent path outside `/tmp`,
+which a reboot can clear, such as a sibling `<repo>-worktrees/<branch>`
+directory.
 
 Reuse a suitable harness-managed worktree when a writer already has one. For
 setup, follow `compound-engineering:ce-worktree` when available. It prefers the
@@ -47,8 +52,9 @@ ownership. Verify returned artifacts before accepting completion.
 | Surface | Coordination |
 | --- | --- |
 | Codex native subagents | Consume pushed messages and final results. When blocked, use `wait_agent` if exposed; it wakes on mailbox activity. Do not loop over `list_agents`, log files, or status requests. |
-| Explicitly requested Codex tasks | Use `wait_threads` with the returned task ID, host ID, and latest cursor as `afterCursor`. Batch independent targets within the tool's limit. Use a nonzero timeout; `timeoutMs: 0` is a one-off snapshot. |
+| Codex user-visible tasks | Use `wait_threads` with the returned task ID, host ID, and latest cursor as `afterCursor`. Batch independent targets within the tool's limit. Use a nonzero timeout; `timeoutMs: 0` is a one-off snapshot. |
 | Claude Code subagents | A top-level session can background children and use native completion notifications. A subagent that coordinates its own children launches them as foreground (blocking) `Agent` calls issued together: a nested background child's completion notice goes to the top-level session, not to it. Use `Monitor` or another wait capability only when it is exposed and documents the needed wake-up behavior. |
+| Antigravity Swarm board | Use `swarm_wait(since=<last_seen_seq>)` rather than polling the board. For waits that will not post to the board, such as CI, pair it with `schedule(..., TimerCondition="never")` at a relaxed interval. See the [Swarm adapter](../skills/orchestrate/references/antigravity-swarm.md). |
 | Remote or provider workers | Prefer the carrier's completion stream, callback, or native wait; fall back to bounded result/log inspection with backoff. |
 
 A `wait_threads` cursor suppresses already-delivered results; keep it across
@@ -63,5 +69,37 @@ these examples.
 
 Keep one completion owner: the orchestrator handles child dependencies, and
 CE's existing watcher owns PR review and CI. Do not create another watcher,
-timer, automation, or visible task to stand in for a missing completion
+timer, automation, or user-visible task to stand in for a missing completion
 mechanism without user authorization.
+
+## User-visible tasks
+
+A coordinator may create a user-visible task or thread, such as a Codex
+`create_thread` or `fork_thread` task, an Antigravity conversation, or a
+Claude Code session, when it serves the authorized work or an initiative
+the user raised. Examples are spinning off an unrelated initiative the user
+raises mid-wave, which is its own authorization, or a carrier that needs its
+own task. Side issues a worker discovers go in its report, not a new task. A
+visible task is never a way to get a different model. No separate request is
+needed, within these limits:
+
+- **Destination boundary.** Everything the task carries counts: title, brief,
+  attachments, and inherited history. Unless the owner's instructions say
+  otherwise, the default policy permits a destination with the current
+  session's provider, tenant, account, and audience (shared no more widely),
+  receiving only data already present in this session. Any other destination needs an owner-controlled policy, such as user or
+  repository instructions, that permits its provider, tenant, audience, and
+  data class. Block an unknown or unpermitted destination.
+- **Verified capability.** Discover the creation, messaging, and wait
+  capabilities from the live tool schema. Bind later messages and waits to
+  the returned task ID and provider metadata. Do not create a task as a probe
+  or trial-spawn one.
+- **Secret-free handoff.** Send only the context the task needs, never
+  credentials, tokens, or recovery material.
+- **One owner per watch.** A new task does not add a second PR or CI watcher
+  or replace a missing wait mechanism.
+- **Cleanup.** Archiving or deleting user tasks or their worktrees needs
+  separate authorization.
+
+Report each created task with its title and native link or ID. Where the
+harness cannot create one, hand back a short starter prompt instead.

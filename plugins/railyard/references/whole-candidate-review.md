@@ -70,7 +70,8 @@ bound in the receipt. Changed commit metadata requires renewed identity checks;
 changed tree, base, requirements, or dependencies requires renewed review.
 
 Use the existing Thermos correctness/security and maintainability passes alongside
-Codex review using its configured settings. Their completed
+a Codex review run as `codex exec -s read-only` with the resolved model and
+configured effort; do not use the `codex review` subcommand. Their completed
 reports can fulfill this gate; do not add a third review tree or watcher. Supply both reviewers
 with the complete candidate, user requirements, and affected lifecycle. Trace
 unchanged dependencies and real entrypoints through producer, packaging,

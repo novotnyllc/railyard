@@ -86,10 +86,12 @@ current task. Give each mutable scope one writer and a clear validation
 boundary; serialize shared-file integration and dependent changes. A task can
 use several subagents without creating an orchestration framework.
 
-Visible Codex tasks are user-owned. Create one only when the user explicitly
-asks for a new task. Fleet or remote work must use a supported, authorized
-placement surface; do not infer permission to create a visible task from the
-presence of a saved project or fleet catalog. If the necessary placement
+Visible tasks are user-owned. A coordinator may create one when it serves the
+authorized work and an owner-controlled policy permits the destination's
+provider, tenant, audience, and data class, under the
+[user-visible task rules](../plugins/railyard/references/agent-coordination.md#user-visible-tasks).
+Fleet or remote work must use a supported, authorized placement surface; a
+saved project or fleet catalog alone does not permit a destination. If the necessary placement
 surface is unavailable, report that limitation without silently changing
 provider, model, account, or host. SSH command execution alone is not a remote
 agent.

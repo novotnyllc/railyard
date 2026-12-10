@@ -60,7 +60,8 @@ test("startup keeps CE ownership and routes useful authorized placement through 
   assert.match(out, /For authorized repository work, a plain implementation or open-PR request includes review, CI, and confirmed merge via the repository’s normal process/);
   assert.match(out, /Complete required release or deployment and verify the consumer/);
   assert.match(out, /Honor approvals, holds, and explicit stops such as plan-only, local-only, PR-only, or no merge/);
-  assert.match(out, /Within Deliver, invoke railyard:orchestrate when authorized fleet placement could help.*routine or local-only work local.*Visible tasks require an explicit request/);
+  assert.match(out, /Within Deliver, invoke railyard:orchestrate when authorized fleet placement or a multi-PR wave could help.*routine or local-only work local.*Create visible tasks only for destinations the owner permits/);
+  assert.doesNotMatch(out, /Visible tasks require an explicit request|explicit user direction/);
   assert.doesNotMatch(out, /Opus|Fable|Sol|Luna|Astra|ce-plan|ce-debug|Pick Compound Engineering stages/);
 });
 

@@ -1,6 +1,6 @@
 {
   "name": "railyard",
-  "version": "0.15.4",
+  "version": "0.16.0",
   "description": "Publishing review gates, delivery through consumer verification, specialist reviews, and optional fleet coordination.",
   "author": {
     "name": "Claire Novotny LLC",
@@ -14,7 +14,7 @@
   "interface": {
     "displayName": "Railyard",
     "shortDescription": "Delivery, publishing checks, and optional fleet coordination",
-    "longDescription": "Railyard guides local publishing review and carries authorized delivery through the repository’s merge process, required release or deployment, and consumer verification. Compound Engineering coordinates PR review and CI. Fleet coordination and specialist reviews are available on demand.",
+    "longDescription": "Railyard guides local publishing review and carries authorized delivery through the repository’s merge process, required release or deployment, and consumer verification. Compound Engineering coordinates PR review and CI. Multi-PR wave orchestration, fleet placement, and specialist reviews are available on demand.",
     "developerName": "Claire Novotny LLC",
     "category": "Productivity",
     "capabilities": [
@@ -27,7 +27,7 @@
     "termsOfServiceURL": "https://github.com/novotnyllc/railyard",
     "defaultPrompt": [
       "Use Railyard to deliver this change through the required release or deployment and verify it at the consumer.",
-      "Use Railyard to coordinate this explicitly requested fleet or account workflow.",
+      "Use Railyard to orchestrate this multi-PR plan as dependency-ordered waves.",
       "Run the Railyard doctor for this installation problem."
     ],
     "brandColor": "#B45309",

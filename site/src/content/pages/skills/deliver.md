@@ -21,7 +21,7 @@ The default `light` review runs repository checks and one independent local revi
 
 Let CE batch feedback and own the watch loop. Fix blockers, explain declines, and link issues for actionable work that can ship separately. After one shared automated repair batch, newly raised minor findings default to follow-up. Use the configured queue where applicable and verify the PR has merged.
 
-Use native children for ordinary subtasks and CE for explicit cross-engine implementation. Create a visible task when the user explicitly requests one.
+Use native children for ordinary subtasks and CE for explicit cross-engine implementation. Create a user-visible task when it serves the work and the owner permits its destination.
 
 Illustrative delivery outline:
 

@@ -24,7 +24,7 @@ after every change. Resolve `SKILL_DIR` to the directory containing this file.
   Use one independent whole-change review for initial publication, and focus
   routine feedback repairs on the changes and affected behavior. Repeat the
   whole-change review when design or risk changes materially or the previous
-  local review baseline is uncertain. `full` adds Thermos, Codex review, and
+  local review baseline is uncertain. `full` adds Thermos, a read-only `codex exec` review, and
   evidence accounting for each candidate. `checks` runs repository checks only.
   See the [review policy](../../references/whole-candidate-review.md).
 

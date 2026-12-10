@@ -26,7 +26,7 @@ Routine work runs natively. Invoke a focused CE workflow when it helps.
 
 Run repository checks and one independent [local review](/delivery/gates/) of the whole change before the first push. Use `compound-engineering:ce-commit-push-pr` to publish it. CE owns feedback and CI, and batches repair pushes. Review each repair and its affected behavior before publishing again.
 
-Use native child agents for useful local parallel work. Deliver may use existing fleet permissions when another host helps. Create visible Codex tasks only when the user explicitly requests them.
+Use native child agents for useful local parallel work. Deliver may use existing fleet permissions when another host helps. Create user-visible tasks only for destinations the owner permits.
 
 For an explicit assignment to another implementation engine, use [CE cross-engine work](/what-it-does/work-across-harnesses/).
 
