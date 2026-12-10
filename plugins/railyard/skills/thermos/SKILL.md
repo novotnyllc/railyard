@@ -8,8 +8,8 @@ description: "Run paired whole-candidate correctness/security and maintainabilit
 Run the two thermo review passes as concurrent subagents, collect both results directly, then synthesize them.
 
 Use it before every push in `railyard:deliver` when the selected review level is
-`full`. In that mode it runs beside
-`codex review` and its findings go to the CE owner; also use it when the user
+`full`. In that mode it runs beside a
+read-only `codex exec` review and its findings go to the CE owner; also use it when the user
 asks for it or when a change's risk needs both correctness/security and
 maintainability depth. For a single concern, use the relevant sibling skill
 directly. Thermos itself launches no other provider's review;

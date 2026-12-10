@@ -26,8 +26,8 @@ that pass, missing evidence stays `unknown`.
 | --- | --- | --- |
 | Source and target share a verified transport trust domain | Eligible | Use the normal bounded native-child path. |
 | Cross-provider plaintext transport is explicitly verified | Eligible | Use the normal bounded native-child path. |
-| Provider-bound encrypted transport the target cannot decrypt | Ineligible | Block this route. Use a verified visible provider task only if the user explicitly asked to create one; never trial-spawn. |
-| Transport, trust-domain, or provider evidence unresolved | Ineligible | Report the unresolved route. A visible provider-task bridge requires explicit user direction. |
+| Provider-bound encrypted transport the target cannot decrypt | Ineligible | Block this route. Use a verified visible provider task when its destination passes the boundary check below; never trial-spawn. |
+| Transport, trust-domain, or provider evidence unresolved | Ineligible | Report the unresolved route. A visible provider-task bridge still requires a permitted destination. |
 | Required provider-task bridge unavailable | Ineligible | Block; never substitute a provider or model silently. |
 
 Provider-bound encrypted Codex Multi-Agent v2 content is incompatible across
@@ -36,10 +36,13 @@ does not override an unknown or different trust domain.
 
 ## Verified visible provider-task bridge
 
-Visible Codex tasks are user-owned. Only an explicit user request to create a
-task authorizes this bridge; delegation, fleet configuration, or a transport
-failure does not. Without that authorization, keep the route blocked and
-continue independent work.
+Visible tasks are user-owned. Create one for this bridge only under the
+[user-visible task rules](agent-coordination.md#user-visible-tasks): an
+owner-controlled policy must permit the destination provider, tenant,
+audience, and data class for the title, brief, attachments, and inherited
+history. Fleet configuration or a transport failure alone does not make a
+destination permitted. Block an unknown destination, keep the route blocked,
+and continue independent work.
 
 The bridge needs three capabilities, discovered before creating the task:
 create a visible task owned by the requested provider, address the returned

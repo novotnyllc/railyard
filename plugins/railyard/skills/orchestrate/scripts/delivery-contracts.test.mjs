@@ -43,6 +43,9 @@ function frontmatter(text) {
 const deliver = flat(read("skills/deliver/SKILL.md"));
 const orchestrate = flat(read("skills/orchestrate/SKILL.md"));
 const providerRouting = flat(read("references/provider-task-routing.md"));
+// Built from fragments so the retired name never appears literally, even here.
+const retiredRouting = ["model", "routing"].join("-");
+const textFiles = walk(pluginRoot, (file) => !/\.(png|jpe?g|gif|ico)$/.test(file));
 
 test("every skill has frontmatter with a matching name and a description", () => {
   assert.ok(skillNames.length > 0);
@@ -72,7 +75,7 @@ test("every relative markdown link in the plugin resolves", () => {
 
 test("shipped instructions do not reference retired routing contracts", () => {
   const retired = [
-    /model-routing|railyard:jev|TYPESAFE_API_KEY/,
+    new RegExp([retiredRouting, "railyard:jev", "TYPESAFE_API_KEY"].join("|")),
     /oracle-route/,
     /route-carrier/,
     /carrier-protocol/,
@@ -88,6 +91,8 @@ test("shipped instructions do not reference retired routing contracts", () => {
     }
   }
   assert.deepEqual(hits, []);
+  const literal = textFiles.filter((file) => readFileSync(file, "utf8").includes(retiredRouting));
+  assert.deepEqual(literal.map((file) => path.relative(pluginRoot, file)), []);
 });
 
 test("ordinary implementation and PR requests reach merge and required release unless narrowed", () => {
@@ -114,7 +119,8 @@ test("ordinary implementation and PR requests reach merge and required release u
   assert.match(steps[landing - 1], /required checks and approvals, and review resolution/);
   assert.match(steps[landing - 1], /head has changed, return to local review and CE settlement/);
   assert.match(steps[landing], /automatic queue.*observe it land/);
-  assert.match(steps[landing], /GitHub's merge queue.*--match-head-commit <reviewed-sha>/);
+  assert.match(steps[landing], /GitHub's merge queue.*merge-queues\.md#landing/);
+  assert.match(flat(read("references/merge-queues.md")), /## Landing With GitHub's merge queue.*--match-head-commit <reviewed-sha>/);
   assert.match(steps[landing], /direct merge.*repository's configured merge strategy/);
 });
 
@@ -144,9 +150,24 @@ test("full review retains Thermos plus configured Codex review", () => {
   assert.match(review, /`full`-level/);
   assert.match(review, /in parallel/);
   assert.match(review, /`railyard:thermos`/);
-  assert.match(review, /`codex review --base <base>` using the configured Codex review settings/);
+  assert.match(review, /`codex exec -s read-only` with the resolved Codex review model and configured effort.*complete diff against `<base>`/);
   assert.match(review, /CE still settles review and CI/);
-  assert.doesNotMatch(deliver, /codex review --commit HEAD|codex review --uncommitted/);
+});
+
+test("local Codex reviews run through codex exec, never the codex review subcommand", () => {
+  // Allowed mentions only steer away from the subcommand or name the hosted PR reviewer.
+  const allowed = /(?:not|do not use) the `codex review` subcommand|`@codex review`/g;
+  const hits = [];
+  for (const file of shippedInstructionFiles) {
+    if (/\bcodex review\b/.test(flat(readFileSync(file, "utf8")).replace(allowed, ""))) {
+      hits.push(path.relative(pluginRoot, file));
+    }
+  }
+  assert.deepEqual(hits, []);
+  for (const relative of ["skills/thermos/SKILL.md", "skills/config/SKILL.md", "references/whole-candidate-review.md"]) {
+    assert.match(flat(read(relative)), /`codex exec/, relative);
+  }
+  assert.match(flat(read("skills/orchestrate/references/cli-workers-and-lanes.md")), /`codex exec -s read-only -m <slug>/);
 });
 
 test("default light review covers first publication and focuses subsequent repairs", () => {
@@ -285,10 +306,155 @@ test("remote placement verifies each stage and can reconnect without duplicating
   assert.match(remote, /Remove only task-created temporary resources after the matching job is terminal.*Preserve active, ambiguous, and user-owned resources/);
 });
 
-test("visible user-owned tasks need explicit user direction", () => {
-  for (const [name, text] of [["deliver", deliver], ["orchestrate", orchestrate], ["provider routing", providerRouting]]) {
-    assert.match(text, /[Vv]isible[^.]*(?:explicit user direction|explicit user request)/, name);
+test("user-visible tasks need a permitted destination, not a separate request", () => {
+  const coordination = flat(read("references/agent-coordination.md"));
+  const rules = flat(read("references/agent-coordination.md").split("## User-visible tasks")[1] ?? "");
+  assert.match(rules, /when it serves the authorized work.*never a way to get a different model.*No separate request is needed/);
+  assert.match(rules, /provider, tenant, account, and audience \(shared no more widely\)/);
+  assert.match(rules, /title, brief, attachments, and inherited history/);
+  assert.match(rules, /Every fork, even on the same account.*data-class check/);
+  assert.match(rules, /Codex Desktop remote-control carrier archives the tasks it completes, do not select it/);
+  assert.match(rules, /owner-controlled policy.*provider, tenant, audience, and data class.*Block an unknown or unpermitted destination/);
+  assert.match(rules, /returned task ID.*Do not create a task as a probe or trial-spawn one/);
+  assert.match(rules, /never credentials, tokens, or recovery material/);
+  assert.match(rules, /does not add a second PR or CI watcher/);
+  assert.match(rules, /Archiving or deleting user tasks or their worktrees needs separate authorization/);
+  assert.match(coordination, /Task archival and process cleanup require separate authorization/);
+  assert.match(providerRouting, /owner-controlled policy must permit the destination provider, tenant, audience, and data class.*Block an unknown destination/);
+  assert.match(providerRouting, /never trial-spawn/);
+  for (const [name, text] of [
+    ["deliver", deliver],
+    ["orchestrate", orchestrate],
+    ["remote execution", flat(read("skills/orchestrate/references/remote-execution.md"))],
+  ]) {
+    assert.match(text, /agent-coordination\.md#user-visible-tasks/, name);
   }
+  for (const file of [...shippedInstructionFiles, path.join(pluginRoot, "hooks/routing-charter.js")]) {
+    assert.doesNotMatch(flat(readFileSync(file, "utf8")), /[Vv]isible[^.]*(?:explicit user (?:direction|request)|require an explicit request|explicitly (?:asks?|requests?|requested))/,
+      path.relative(pluginRoot, file));
+  }
+});
+
+test("task titles use the unified status prefixes", () => {
+  const titles = read("references/task-titles.md");
+  for (const prefix of ["⏳", "🐝", "⚙️", "❓", "🚀", "⚠️", "✅"]) {
+    assert.ok(titles.includes(prefix), `task titles define ${prefix}`);
+  }
+  for (const file of [...shippedInstructionFiles, path.join(pluginRoot, "hooks/routing-charter.js")]) {
+    assert.doesNotMatch(readFileSync(file, "utf8"), /🧭|🛠|🧪|⏸/u, path.relative(pluginRoot, file));
+  }
+  const flatTitles = flat(titles);
+  assert.match(flatTitles, /starts or resumes work from `🚀`, `❓`, `⚠️`, or `✅`.*at the start of that turn/);
+  assert.match(flatTitles, /Keep an explicit user-provided title and update only its status prefix/);
+});
+
+test("orchestrate is a thin router with on-demand adapters", () => {
+  assert.ok(words(read("skills/orchestrate/SKILL.md")) <= 900, "orchestrate router stays within 900 words");
+  for (const relative of [
+    "skills/orchestrate/references/antigravity-swarm.md",
+    "skills/orchestrate/references/cli-workers-and-lanes.md",
+    "skills/orchestrate/references/remote-execution.md",
+    "references/merge-queues.md",
+  ]) {
+    assert.ok(existsSync(path.join(pluginRoot, relative)), `${relative} exists`);
+    const cap = relative === "references/merge-queues.md" ? 1200 : 1800;
+    assert.ok(words(read(relative)) <= cap, `${relative} stays within ${cap} words`);
+    assert.ok(orchestrate.includes(`${path.basename(relative)})`), `orchestrate links ${relative}`);
+  }
+  assert.match(orchestrate, /`\/swarm \/orchestrate Execute <plan-path>`.*`\/deliver` is not needed on the slash line/);
+  assert.match(orchestrate, /`ce-brainstorm` or `ce-plan`/);
+  assert.match(orchestrate, /owned and forbidden paths/);
+  assert.match(deliver, /merge-queues\.md\) when the repository configures Mergify or a GitHub merge queue/);
+  assert.match(deliver, /orchestrate\/SKILL\.md#where-to-start/);
+  assert.ok(!skillNames.includes("hybrid-swarm-orchestration"), "no second orchestration skill");
+
+  const swarm = read("skills/orchestrate/references/antigravity-swarm.md");
+  assert.doesNotMatch(swarm.replace(/\[merge queues\]\([^)]*\)/g, ""), /[Mm]ergify|do-not-merge|batch_size/);
+  assert.match(flat(swarm), /swarm_wait\(since=<last_seen_seq>\)/);
+  assert.match(flat(swarm), /ce-work mode:return-to-caller/);
+
+  const queues = flat(read("references/merge-queues.md"));
+  assert.match(queues, /only when the target repository configures Mergify/);
+  assert.match(queues, /Leave a maintainer-applied, user-requested, external, or uncertain-owner hold in place/);
+  assert.match(queues, /ce-call-adapter\.md#merge-authorization-at-publication/);
+  assert.match(queues, /remove that trigger label before removing `do-not-merge`/);
+  assert.match(queues, /`batch_size > 1`/);
+  assert.match(queues, /before the first publication/);
+  assert.match(queues, /On every endpoint, including authorized landing, before each push to an auto-landing PR.*A failed or uncertain hold blocks the push/);
+  assert.match(queues, /green entry checks.*Landing checks.*do not wait for them before release/);
+  assert.match(queues, /Do not assume that alone means in-place validation/);
+  assert.match(queues, /While the workflow-owned hold is active.*exact current head SHA.*Do not wait for CE to settle a draft PR.*that the hold itself blocks/);
+  assert.match(queues, /configured `railyard\.review` level requires.*For `checks`, passing repository checks suffice/);
+  assert.match(queues, /`ce-babysit-pr` skips draft PRs.*owning workflow.*`ce-resolve-pr-feedback` directly.*only after releasing the hold/);
+  assert.match(flat(read("skills/deliver/references/ce-call-adapter.md")), /must not wait on CE settlement or on a merge protection the hold itself blocks.*`ce-babysit-pr` skips draft PRs.*only after releasing that hold/);
+  assert.match(deliver, /workflow-owned queue hold is released under \[merge queues\].*without waiting on CE/);
+  assert.match(deliver, /before the first publication\. Verify its hold before every push to an auto-landing PR/);
+  assert.match(flat(swarm), /Before any `kill`, apply the .*worktree-ownership.*untracked or ignored files.*user-owned needs separate authorization/);
+});
+
+test("the OpenCode subscription lane blocks private work before dispatch", () => {
+  const lanes = flat(read("skills/orchestrate/references/cli-workers-and-lanes.md"));
+  assert.match(lanes, /This is a reference table, not a chooser/);
+  assert.match(lanes, /Before dispatch, block confidential, regulated, client, and unclassified private work/);
+  assert.match(lanes, /send only inputs the owner has approved as non-confidential/);
+  assert.match(lanes, /revalidated against the provider's current terms/);
+  assert.match(lanes, /Do not use the deprecated `gpt-daybreak-blue-latest` alias/);
+  assert.match(lanes, /and \.available_access_programs\.daybreak_availability == "available"/);
+  assert.match(lanes, /\.\[0\]\.slug \/\/ error\("no available Daybreak Blue model"\)/);
+  assert.doesNotMatch(lanes, /model_reasoning_effort='"high"'/);
+  assert.match(lanes, /Do not set `ANTHROPIC_API_KEY` for `claude -p`/);
+});
+
+// Publisher metadata legitimately names the publisher. Only these exact
+// fields of the two plugin manifests are exempt; every other field, including
+// nested values such as mcpServers.*.command, is still scanned.
+const manifestPaths = new Set([".claude-plugin/plugin.json", ".codex-plugin/plugin.json"]);
+const topPublisherFields = ["author", "repository", "homepage", "bugs"];
+const interfacePublisherFields = ["developerName", "websiteURL", "privacyPolicyURL", "termsOfServiceURL"];
+
+function scannableText(relative, text) {
+  if (!manifestPaths.has(relative.split(path.sep).join("/"))) return text;
+  const manifest = JSON.parse(text);
+  for (const key of topPublisherFields) delete manifest[key];
+  if (manifest.interface && typeof manifest.interface === "object") {
+    for (const key of interfacePublisherFields) delete manifest.interface[key];
+  }
+  return JSON.stringify(manifest);
+}
+
+function privateHits(relative, text, terms) {
+  const hits = [];
+  if (/[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+\.[A-Za-z.]{2,}/.test(text)) hits.push(`${relative}: email address`);
+  const scanned = scannableText(relative, text);
+  for (const term of terms) if (term.test(scanned)) hits.push(`${relative}: ${term}`);
+  return hits;
+}
+
+test("the private-term guard exempts only manifest publisher fields", () => {
+  const term = /example-private-org/i;
+  const manifest = JSON.stringify({
+    author: { name: "Example-Private-Org" },
+    homepage: "https://example.invalid/example-private-org",
+    interface: { websiteURL: "https://example.invalid/example-private-org", defaultPrompt: ["Ask example-private-org"] },
+  });
+  assert.deepEqual(privateHits(".codex-plugin/plugin.json", manifest, [term]),
+    [`.codex-plugin/plugin.json: ${term}`]);
+  const publisherOnly = JSON.stringify({ author: { name: "example-private-org" }, description: "Delivery" });
+  assert.deepEqual(privateHits(".claude-plugin/plugin.json", publisherOnly, [term]), []);
+  assert.deepEqual(privateHits("references/x.md", "See example-private-org", [term]), [`references/x.md: ${term}`]);
+  const nested = JSON.stringify({ mcpServers: { publisher: { command: "example-private-org-server" } } });
+  assert.deepEqual(privateHits(".codex-plugin/plugin.json", nested, [term]), [`.codex-plugin/plugin.json: ${term}`]);
+  assert.deepEqual(privateHits("skills/x/plugin.json", publisherOnly, [term]), [`skills/x/plugin.json: ${term}`]);
+});
+
+test("the plugin ships no personal accounts or organizations", () => {
+  // Private names stay out of this repository too: maintainers supply them as
+  // comma-separated patterns in RAILYARD_PRIVATE_TERMS.
+  const terms = (process.env.RAILYARD_PRIVATE_TERMS ?? "").split(",").map((term) => term.trim()).filter(Boolean)
+    .map((term) => new RegExp(term, "i"));
+  const hits = textFiles.flatMap((file) =>
+    privateHits(path.relative(pluginRoot, file), readFileSync(file, "utf8"), terms));
+  assert.deepEqual(hits, []);
 });
 
 test("provider task routing stays fail-closed and secret-free", () => {
@@ -306,7 +472,7 @@ test("startup text and shipped instructions stay within word budgets", () => {
   });
   assert.equal(run.status, 0);
   assert.ok(words(run.stdout) <= 270, `SessionStart charter is ${words(run.stdout)} words`);
-  assert.doesNotMatch(run.stdout, /Allocation:|model-routing|railyard:jev/);
+  assert.doesNotMatch(run.stdout, new RegExp(["Allocation:", retiredRouting, "railyard:jev"].join("|")));
   for (const file of shippedInstructionFiles) {
     const count = words(readFileSync(file, "utf8"));
     // Thermos rubrics track Cursor's upstream text verbatim, so they get room

@@ -7,7 +7,7 @@ nav_order: 5
 
 # Review bakeoff
 
-Railyard's [optional full review](/delivery/gates/) pairs [Thermos](/skills/thermos/) with `codex review`. A small bakeoff on past Railyard and Roundhouse bugs chose that pairing: Thermos caught the most known bugs, and one `codex review` run caught the only bug no other tool found.
+Railyard's [optional full review](/delivery/gates/) pairs [Thermos](/skills/thermos/) with a Codex review, now run as `codex exec -s read-only`. This page is a historical record: the bakeoff ran Codex through the `codex review` subcommand of the time. A small bakeoff on past Railyard and Roundhouse bugs chose that pairing: Thermos caught the most known bugs, and one `codex review` run caught the only bug no other tool found.
 
 The model identities and measurements describe the original runs. The bakeoff predates Sol 6.1 and does not compare current CE or Codex versions.
 

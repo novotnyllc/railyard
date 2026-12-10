@@ -68,6 +68,10 @@ coverage cannot be established. Keep receipts, the delivery ledger, and the
 paired specialist passes for explicitly selected `full` review. Honor an
 explicit `checks` selection.
 
+Load [merge queues](../../references/merge-queues.md) when the repository
+configures Mergify or a GitHub merge queue, before the first publication.
+Verify its hold before every push to an auto-landing PR, on every endpoint.
+
 ## One review and CI owner
 
 CE alone owns review settlement and CI/PR monitoring. Use the
@@ -95,25 +99,29 @@ pushing and before settlement. Reuse a pre-push review at settlement only
 when its complete candidate and relevant inputs still match:
 
 - `railyard:thermos`
-- `codex review --base <base>` using the configured Codex review settings
+- `codex exec -s read-only` with the resolved Codex review model and
+  configured effort, prompted to review the complete diff against `<base>`
 
 These reviews produce findings only; CE still settles review and CI.
 
 ## Delivery tail
 
-After CE settles or the adapter verifies that only an optional reviewer remains, complete the remaining work only through the user's
-selected authorized endpoint:
+After CE settles, the adapter verifies that only an optional reviewer
+remains, or a workflow-owned queue hold is released under
+[merge queues](../../references/merge-queues.md#holds) without waiting on
+CE, finish only through the user's selected authorized endpoint:
 
 1. Refresh the PR before landing. Confirm its repository, base, and reviewed
    head, plus authorization, draft and hold status, required checks and
    approvals, and review resolution. If the head has changed, return to local
-   review and CE settlement for that head. Resolve unknown readiness before
+   review and CE settlement or hold-release checks for that head. Resolve unknown readiness before
    landing.
 2. Follow the repository's merge policy. With an automatic queue such as
-   Mergify, satisfy the queue's rules and observe it land. With GitHub's
-   merge queue, enqueue the ready PR with `gh pr merge <number> --repo
-   <owner/repo> --match-head-commit <reviewed-sha>`. For a direct merge, use
-   the same command with the repository's configured merge strategy. Follow
+   Mergify or GitHub's merge queue, follow
+   [merge queues](../../references/merge-queues.md#landing) and observe it
+   land. For a direct merge, use `gh pr merge <number> --repo <owner/repo>
+   --match-head-commit <reviewed-sha>` with the repository's configured merge
+   strategy. Follow
    `gh-stack` in dependency order for managed stacks. A race or refusal
    calls for a fresh PR read and resolution through the configured path.
 3. Verify GitHub reports the PR merged to the intended base. Fetch the base
@@ -158,8 +166,11 @@ For concurrent writers and task-created cleanup, follow
 [worktree ownership](../../references/agent-coordination.md#worktree-ownership).
 Use the same reference for [completion and waiting](../../references/agent-coordination.md#when-the-coordinator-has-nothing-else-to-do).
 Invoke `railyard:orchestrate` when authorized fleet placement could help a
-stage. Keep routine and explicit local-only work local. Create visible
-user-owned tasks only on explicit user direction.
+stage or the work is a multi-PR wave; its
+[entry guide](../orchestrate/SKILL.md#where-to-start) separates single-PR
+delivery from `/swarm /orchestrate` waves. Keep routine and explicit
+local-only work local. Create user-visible tasks only under the
+[user-visible task rules](../../references/agent-coordination.md#user-visible-tasks).
 
 ## Verification and reporting
 

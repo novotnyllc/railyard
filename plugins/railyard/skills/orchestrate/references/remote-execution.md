@@ -37,8 +37,9 @@ ownership of the command and its result. Launch a destination-native worker
 only when independent reasoning or another authorized account warrants it.
 
 - **Codex destination:** use the remote-control carrier described in
-  Roundhouse's `references/codex-remote-control.md`. If it creates a visible
-  user-owned task, that needs explicit user direction; lacking it does not
+  Roundhouse's `references/codex-remote-control.md`. That carrier keeps its
+  own task-creation and archive rules; use it autonomously only where those
+  rules allow, and otherwise on user request. A blocked carrier does not
   authorize switching transport. A destination-native agent CLI is an
   alternative only when the configured transport permits it. Claude Code
   cannot call Codex app tools directly; use a documented cross-harness carrier.
@@ -57,8 +58,8 @@ only when independent reasoning or another authorized account warrants it.
 For a worker, record the destination harness, identity, allocation, scope,
 and result. Use an authorized route and send only the bounded brief. Keep
 credentials and unrelated transcripts out of it. Push a checkpoint only when
-publication is authorized. Keep visible user-owned task creation subject to
-an explicit user request.
+publication is authorized. Create a user-visible task only under the
+[user-visible task rules](../../../references/agent-coordination.md#user-visible-tasks).
 
 ## Reconnectable jobs
 

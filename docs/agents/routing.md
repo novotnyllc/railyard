@@ -10,8 +10,9 @@ requests.
   Default `light` runs one independent cumulative review before first
   publication and focused review for later repairs, with broad review again
   when design or risk changes materially or prior coverage is uncertain.
-- For opt-in full review, run `railyard:thermos` and
-  `codex review --base <base>` with the configured Codex review settings. Give
+- For opt-in full review, run `railyard:thermos` and a read-only Codex
+  review with `codex exec -s read-only`, the resolved model, and the
+  configured effort, never the `codex review` subcommand. Give
   both reports to the CE owner. The [historical review bakeoff](../../site/src/content/pages/delivery/review-bakeoff.md)
   records the original comparison.
 - Use `compound-engineering:ce-commit-push-pr` whenever creating a PR or
@@ -29,9 +30,16 @@ requests.
   external implementation, let CE resolve the engine and model. The owning
   chat can run separate `ce-work` invocations for distinct scopes and engines.
   [Work across harnesses](../../site/src/content/pages/what-it-does/work-across-harnesses.md)
-- Native subagents are the default for delegation. Visible user-owned tasks
-  require explicit user direction; fleet inventory or account configuration is
-  not that direction.
+- Native subagents are the default for delegation. A coordinator may create
+  a user-visible task when it serves the work and an owner-controlled policy
+  permits the destination; see
+  [user-visible tasks](../../plugins/railyard/references/agent-coordination.md#user-visible-tasks).
+  Fleet inventory or account configuration alone does not permit a
+  destination.
+- Start planning in a regular thread (`ce-brainstorm` or `ce-plan`),
+  single-PR work with a plain request or `/deliver`, and Antigravity multi-PR
+  waves with `/swarm /orchestrate Execute <plan-path>`; see the
+  [entry guide](../../plugins/railyard/skills/orchestrate/SKILL.md#where-to-start).
 - Deliver invokes `railyard:orchestrate` when a stage could benefit from
   authorized fleet placement. Routine and local-only work stay local. A
   bounded one-host admin operation uses its named CLI or

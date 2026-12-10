@@ -23,7 +23,7 @@ Roundhouse verifies relevant readiness. Railyard checks current load when capaci
 
 ## What happens
 
-Pick a separate worker for independent reasoning or a needed account. A new visible user-owned task requires an explicit request. Keep optional work local when there is no gain. Surface a required stage without a verified compatible host.
+Pick a separate worker for independent reasoning or a needed account. A new user-visible task needs a destination the owner permits. Keep optional work local when there is no gain. Surface a required stage without a verified compatible host.
 
 ## Proof point
 

@@ -34,9 +34,9 @@ Railyard uses [Compound Engineering (EveryInc)](https://github.com/EveryInc/comp
 
 ## Does every request need a delivery workflow?
 
-Routine work runs natively, and you can invoke CE workflows when useful. Use `compound-engineering:ce-commit-push-pr` whenever creating a PR or pushing user-requested commits to an existing PR. CE owns one review settlement and CI loop. Deliver can use authorized fleet placement when it helps a stage. Native child agents are the default for local parallel work, and visible Codex tasks require an explicit user request.
+Routine work runs natively, and you can invoke CE workflows when useful. Use `compound-engineering:ce-commit-push-pr` whenever creating a PR or pushing user-requested commits to an existing PR. CE owns one review settlement and CI loop. Deliver can use authorized fleet placement when it helps a stage. Native child agents are the default for local parallel work, and user-visible tasks need a destination the owner permits.
 
 ## What are the formal review receipt and Thermos?
 
 - The [formal review receipt](/delivery/gates/) records candidate identity, coverage, checks, and findings when full review is selected.
-- [Thermos](/skills/thermos/) supplies both lenses for the [optional full review](/delivery/gates/) alongside `codex review` using its configured settings. Its findings feed the existing CE owner.
+- [Thermos](/skills/thermos/) supplies both lenses for the [optional full review](/delivery/gates/) alongside a read-only Codex review (`codex exec -s read-only`). Its findings feed the existing CE owner.

@@ -15,9 +15,9 @@ An orchestrator change touches many mechanical call sites and one gnarly concurr
 > Review this change deeply, settle findings, and merge it.
 ```
 
-Compound Engineering (CE) owns review settlement and CI monitoring. Before settlement, run the Thermos pair and `codex review` in parallel; their findings go to the CE owner.
+Compound Engineering (CE) owns review settlement and CI monitoring. Before settlement, run the Thermos pair and a read-only Codex review (`codex exec -s read-only`) in parallel; their findings go to the CE owner.
 
-The [review bakeoff](/delivery/review-bakeoff/) compares Thermos, `codex review`, and other reviewers on past Railyard and Roundhouse bugs.
+The [review bakeoff](/delivery/review-bakeoff/) compares Thermos, Codex review, and other reviewers on past Railyard and Roundhouse bugs.
 
 ## Illustrative workflow
 
