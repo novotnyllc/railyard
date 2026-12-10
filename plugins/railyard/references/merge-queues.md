@@ -1,29 +1,45 @@
 # Merge queues
 
 Load this reference only when the target repository configures Mergify
-(`.mergify.yml`) or a GitHub merge queue. Repositories that merge directly
+(`.mergify.yml`) or a GitHub merge queue, and then before the first
+publication, not only at landing. Repositories that merge directly
 follow the [Deliver](../skills/deliver/SKILL.md) delivery tail alone. The
 repository's own rules, required approvals, and branch protections take
 precedence over this page.
 
 ## Holds
 
-An automatic queue can land a PR as soon as it looks ready. When and how to
-create a PR as a draft or apply a hold such as `do-not-merge` at publication
-is owned by
-[publication holds](../skills/deliver/references/ce-call-adapter.md#merge-authorization-at-publication),
-including the check before each push.
+An automatic queue can land a PR as soon as it looks ready, including a head
+pushed after review. On every endpoint, including authorized landing, before
+each push to an auto-landing PR, including the push that creates it, verify
+an effective draft or hold so the queue cannot land that head before CE
+settles it. If none is in place, create the PR as a draft or apply the
+repository's hold, such as `do-not-merge`, as a workflow-owned hold. A failed
+or uncertain hold blocks the push. Push-only and PR-only endpoints add the
+[publication hold rules](../skills/deliver/references/ce-call-adapter.md#merge-authorization-at-publication),
+which keep the hold until the user grants landing authority.
 
 Once landing is authorized, a hold this workflow applied is a temporary step,
 not a stopping point:
 
-1. Release it once the current head has green required checks, settled
-   review threads, no outstanding changes-requested review, and any required
-   approval.
+1. Release it once the current head has green entry checks, settled review
+   threads, no outstanding changes-requested review, and any required
+   approval. Entry checks are the required checks that run on the PR head
+   before queue entry. Landing checks, such as GitHub `merge_group` checks
+   or Mergify queue conditions, run only after entry; do not wait for them
+   before release. A landing-check failure returns the PR for a repair push
+   under the hold above.
 2. Mark ready only a draft this workflow created, and remove only a hold
    label this workflow added.
 3. Leave a maintainer-applied, user-requested, external, or uncertain-owner
    hold in place, including during batch releases.
+
+## Landing
+
+With GitHub's merge queue, enqueue the ready PR with
+`gh pr merge <number> --repo <owner/repo> --match-head-commit <reviewed-sha>`
+so only the reviewed head enters the queue. With Mergify, satisfy its queue
+rules and observe it land. A race or refusal calls for a fresh PR read.
 
 ## Label order
 
@@ -48,8 +64,12 @@ can skip `always()` cleanup jobs.
 - With `batch_size > 1`, release workflow-owned holds together on
   file-disjoint approved PRs inside the queue's batch wait window, so they
   enter one batch. Keep self-hosted runner concurrency within host memory.
-- With `batch_size: 1`, the queue checks one PR at a time in place; let it
-  serialize. Do not bypass queue checks or merge around the queue.
+- With `batch_size: 1`, the queue checks one PR at a time; let it serialize.
+  Do not assume that alone means in-place validation on the PR head: that
+  also depends on settings such as parallel checks, whether in-place checks
+  are allowed, and whether the PR is current with its base. Read the queue
+  configuration before predicting where landing checks run. Do not bypass
+  queue checks or merge around the queue.
 - Land managed stacks with `gh-stack` in dependency order.
 
 After the queue lands each PR, continue with Deliver's merge confirmation,

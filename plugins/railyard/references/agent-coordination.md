@@ -85,11 +85,20 @@ needed, within these limits:
 
 - **Destination boundary.** Everything the task carries counts: title, brief,
   attachments, and inherited history. Unless the owner's instructions say
-  otherwise, the default policy permits a destination with the current
-  session's provider, tenant, account, and audience (shared no more widely),
-  receiving only data already present in this session. Any other destination needs an owner-controlled policy, such as user or
-  repository instructions, that permits its provider, tenant, audience, and
+  otherwise, the default policy permits a new, non-forked task at a
+  destination with the current session's provider, tenant, account, and
+  audience (shared no more widely), receiving only data already present in
+  this session. Every fork, even on the same account, copies attachments and
+  inherited history into a separately retained task, so it needs the same
+  destination and data-class check as any other destination. Any other
+  destination, and every fork, needs an owner-controlled policy, such as user
+  or repository instructions, that permits its provider, tenant, audience, and
   data class. Block an unknown or unpermitted destination.
+- **Carrier rules.** A carrier's own task-creation and archive rules also
+  apply. While Roundhouse's Codex Desktop remote-control carrier archives the
+  tasks it completes, do not select it to create a task here, including
+  through a provider-task bridge; use it only when the user asks for that
+  carrier's operation.
 - **Verified capability.** Discover the creation, messaging, and wait
   capabilities from the live tool schema. Bind later messages and waits to
   the returned task ID and provider metadata. Do not create a task as a probe

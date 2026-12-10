@@ -36,18 +36,21 @@ DAYBREAK_MODEL=$(jq -r '
   | map(select(
       .visibility == "list"
       and ((.available_access_programs.cyber // []) | index("daybreak_blue"))
-      and ((.available_access_programs.daybreak_availability // "available") == "available")
+      and .available_access_programs.daybreak_availability == "available"
       and ((.slug | test("daybreak")) | not)
     ))
   | sort_by(.opencodex_native_source_priority // .priority // 9999)
-  | .[0].slug
+  | .[0].slug // error("no available Daybreak Blue model")
 ' ~/.codex/models_cache.json)
 ```
 
-Use `~/.codex/opencodex-catalog.json` when `models_cache.json` is absent. Run
-it as `codex exec --cyber-access-program daybreak_blue -m "$DAYBREAK_MODEL"
--c model_reasoning_effort='"high"' -s read-only ...` on the OpenAI provider
-only, and omit the access-program flag on ordinary turns.
+A model without `daybreak_availability: "available"` does not qualify. Use
+`~/.codex/opencodex-catalog.json` when `models_cache.json` is absent. When jq
+exits nonzero with `no available Daybreak Blue model`, stop the pass and report it; never fall back to
+the alias. Run it as `codex exec --cyber-access-program daybreak_blue -m
+"$DAYBREAK_MODEL" -c model_reasoning_effort='"<effort>"' -s read-only ...`
+with the configured effort on the OpenAI provider only, and omit the
+access-program flag on ordinary turns.
 
 ## Family strengths
 
@@ -89,8 +92,9 @@ to Codex again.
 
 - **Codex.** Use `codex exec` for every local Codex worker and review, not the
   `codex review` subcommand. A read-only review is
-  `codex exec -s read-only -m <slug> -c model_reasoning_effort='"high"' -C
-  <worktree> "<review prompt naming the base and scope>"`. The hosted
+  `codex exec -s read-only -m <slug> -c model_reasoning_effort='"<effort>"'
+  -C <worktree> "<review prompt naming the base and scope>"`, with the
+  configured review effort. The hosted
   `@codex review` PR comment is a separate GitHub reviewer.
 - **Claude.** Do not set `ANTHROPIC_API_KEY` for `claude -p`; prefix
   `env -u ANTHROPIC_API_KEY` when the shell exports one, so print mode uses

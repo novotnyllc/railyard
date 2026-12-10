@@ -114,7 +114,8 @@ test("ordinary implementation and PR requests reach merge and required release u
   assert.match(steps[landing - 1], /required checks and approvals, and review resolution/);
   assert.match(steps[landing - 1], /head has changed, return to local review and CE settlement/);
   assert.match(steps[landing], /automatic queue.*observe it land/);
-  assert.match(steps[landing], /GitHub's merge queue.*--match-head-commit <reviewed-sha>/);
+  assert.match(steps[landing], /GitHub's merge queue.*merge-queues\.md#landing/);
+  assert.match(flat(read("references/merge-queues.md")), /## Landing With GitHub's merge queue.*--match-head-commit <reviewed-sha>/);
   assert.match(steps[landing], /direct merge.*repository's configured merge strategy/);
 });
 
@@ -306,6 +307,8 @@ test("user-visible tasks need a permitted destination, not a separate request", 
   assert.match(rules, /when it serves the authorized work.*never a way to get a different model.*No separate request is needed/);
   assert.match(rules, /provider, tenant, account, and audience \(shared no more widely\)/);
   assert.match(rules, /title, brief, attachments, and inherited history/);
+  assert.match(rules, /Every fork, even on the same account.*data-class check/);
+  assert.match(rules, /Codex Desktop remote-control carrier archives the tasks it completes, do not select it/);
   assert.match(rules, /owner-controlled policy.*provider, tenant, audience, and data class.*Block an unknown or unpermitted destination/);
   assert.match(rules, /returned task ID.*Do not create a task as a probe or trial-spawn one/);
   assert.match(rules, /never credentials, tokens, or recovery material/);
@@ -371,6 +374,12 @@ test("orchestrate is a thin router with on-demand adapters", () => {
   assert.match(queues, /ce-call-adapter\.md#merge-authorization-at-publication/);
   assert.match(queues, /remove that trigger label before removing `do-not-merge`/);
   assert.match(queues, /`batch_size > 1`/);
+  assert.match(queues, /before the first publication/);
+  assert.match(queues, /On every endpoint, including authorized landing, before each push to an auto-landing PR.*A failed or uncertain hold blocks the push/);
+  assert.match(queues, /green entry checks.*Landing checks.*do not wait for them before release/);
+  assert.match(queues, /Do not assume that alone means in-place validation/);
+  assert.match(deliver, /before the first publication\. Verify its hold before every push to an auto-landing PR/);
+  assert.match(flat(swarm), /Before any `kill`, apply the .*worktree-ownership.*untracked or ignored files.*user-owned needs separate authorization/);
 });
 
 test("the OpenCode subscription lane blocks private work before dispatch", () => {
@@ -380,6 +389,9 @@ test("the OpenCode subscription lane blocks private work before dispatch", () =>
   assert.match(lanes, /send only inputs the owner has approved as non-confidential/);
   assert.match(lanes, /revalidated against the provider's current terms/);
   assert.match(lanes, /Do not use the deprecated `gpt-daybreak-blue-latest` alias/);
+  assert.match(lanes, /and \.available_access_programs\.daybreak_availability == "available"/);
+  assert.match(lanes, /\.\[0\]\.slug \/\/ error\("no available Daybreak Blue model"\)/);
+  assert.doesNotMatch(lanes, /model_reasoning_effort='"high"'/);
   assert.match(lanes, /Do not set `ANTHROPIC_API_KEY` for `claude -p`/);
 });
 

@@ -63,12 +63,19 @@ executing, then `❓🐝`, `⚠️🐝`, `🚀🐝`, or `✅🐝` as the overall
 - Move an affected waiting worker, or yourself, with
   `swarm(action="model", name=..., model=...)` rather than `kill` plus `add`,
   which loses its history.
-- `swarm(action="kill", ...)` deletes `share` and `branch` workspaces.
-  Integrate or otherwise preserve the worker's verified branch first. Retire idle workers
-  with no open PR so board broadcasts do not wake them into retry loops.
+- `swarm(action="kill", ...)` deletes `share` and `branch` workspaces,
+  including dirty, untracked, and ignored files that a preserved branch
+  cannot recover. Before any `kill`, apply the
+  [worktree ownership](../../../references/agent-coordination.md#worktree-ownership)
+  checks to the worker's workspace: its verified output is integrated and it
+  has no uncommitted changes or untracked or ignored files. Killing a worker
+  whose workspace is user-owned needs separate authorization. If a check
+  fails, leave the worker in place and report its workspace and reason.
+- Once those checks pass, retire idle workers with no open PR so board
+  broadcasts do not wake them into retry loops.
 
 ## Cleanup
 
-Retire finished workers after their output is integrated, then remove
-task-created worktrees under
+Retire finished workers only after the pre-`kill` checks above pass, then
+remove task-created worktrees under
 [worktree ownership](../../../references/agent-coordination.md#worktree-ownership).

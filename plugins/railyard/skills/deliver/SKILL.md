@@ -68,6 +68,10 @@ coverage cannot be established. Keep receipts, the delivery ledger, and the
 paired specialist passes for explicitly selected `full` review. Honor an
 explicit `checks` selection.
 
+Load [merge queues](../../references/merge-queues.md) when the repository
+configures Mergify or a GitHub merge queue, before the first publication.
+Verify its hold before every push to an auto-landing PR, on every endpoint.
+
 ## One review and CI owner
 
 CE alone owns review settlement and CI/PR monitoring. Use the
@@ -111,12 +115,11 @@ selected authorized endpoint:
    review and CE settlement for that head. Resolve unknown readiness before
    landing.
 2. Follow the repository's merge policy. With an automatic queue such as
-   Mergify, satisfy the queue's rules and observe it land; load
-   [merge queues](../../references/merge-queues.md) when the repository
-   configures Mergify or a GitHub merge queue. With GitHub's
-   merge queue, enqueue the ready PR with `gh pr merge <number> --repo
-   <owner/repo> --match-head-commit <reviewed-sha>`. For a direct merge, use
-   the same command with the repository's configured merge strategy. Follow
+   Mergify or GitHub's merge queue, follow
+   [merge queues](../../references/merge-queues.md#landing) and observe it
+   land. For a direct merge, use `gh pr merge <number> --repo <owner/repo>
+   --match-head-commit <reviewed-sha>` with the repository's configured merge
+   strategy. Follow
    `gh-stack` in dependency order for managed stacks. A race or refusal
    calls for a fresh PR read and resolution through the configured path.
 3. Verify GitHub reports the PR merged to the intended base. Fetch the base
