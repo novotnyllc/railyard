@@ -71,6 +71,8 @@ still govern readiness.
 
 Once CE settles the current head and GitHub or the repository's merge queue
 can proceed, continue promptly to the authorized merge or enqueue. A new
-optional review round is never a prerequisite for that handoff. Honor open
+optional review round is never a prerequisite for that handoff. A
+workflow-owned merge-queue hold is released without waiting on CE under
+[merge queues](merge-queues.md#holds). Honor open
 blocking feedback and required review or CI at the head being landed. In
 `full` review mode, record the linked follow-up's disposition in the receipt.

@@ -98,6 +98,15 @@ queue cannot land the current head. A failed or uncertain hold blocks
 publication. Preserve the hold until the user grants landing authority.
 Push-only does not create a PR.
 
+With landing authorized, a workflow-owned draft or `do-not-merge` hold must
+not wait on CE settlement or on a merge protection the hold itself blocks.
+While the hold is active, Deliver or Orchestrate verifies 0 unresolved review
+threads, cross-family review sign-off or the review policy's fallback, and
+green entry CI for the exact head SHA, then releases the hold under
+[merge queues](../../../references/merge-queues.md#holds) so merge
+protections clear and the PR enters the queue. CE, if used, settles after
+release.
+
 ## Watch ownership
 
 For a single PR delivered directly through CE, use

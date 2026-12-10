@@ -88,8 +88,14 @@ needed, within these limits:
   otherwise, the default policy permits a new, non-forked task at a
   destination with the current session's provider, tenant, account, and
   audience (shared no more widely), receiving only data already present in
-  this session. Every fork, even on the same account, copies attachments and
-  inherited history into a separately retained task, so it needs the same
+  this session, when owner policy also permits that data class for the new
+  task. Matching provider, tenant, account, and audience alone is not enough.
+  Bind follow-up to the returned task ID and provider metadata; stop
+  follow-up when that task or identity metadata is missing or disagrees with
+  the approved destination, as in
+  [provider task routing](provider-task-routing.md). Every fork, even on the
+  same account, copies attachments and inherited history into a separately
+  retained task, so it needs the same
   destination and data-class check as any other destination. Any other
   destination, and every fork, needs an owner-controlled policy, such as user
   or repository instructions, that permits its provider, tenant, audience, and

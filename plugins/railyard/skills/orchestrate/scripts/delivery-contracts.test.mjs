@@ -43,6 +43,9 @@ function frontmatter(text) {
 const deliver = flat(read("skills/deliver/SKILL.md"));
 const orchestrate = flat(read("skills/orchestrate/SKILL.md"));
 const providerRouting = flat(read("references/provider-task-routing.md"));
+// Built from fragments so the retired name never appears literally, even here.
+const retiredRouting = ["model", "routing"].join("-");
+const textFiles = walk(pluginRoot, (file) => !/\.(png|jpe?g|gif|ico)$/.test(file));
 
 test("every skill has frontmatter with a matching name and a description", () => {
   assert.ok(skillNames.length > 0);
@@ -72,7 +75,7 @@ test("every relative markdown link in the plugin resolves", () => {
 
 test("shipped instructions do not reference retired routing contracts", () => {
   const retired = [
-    /model-routing|railyard:jev|TYPESAFE_API_KEY/,
+    new RegExp([retiredRouting, "railyard:jev", "TYPESAFE_API_KEY"].join("|")),
     /oracle-route/,
     /route-carrier/,
     /carrier-protocol/,
@@ -88,6 +91,8 @@ test("shipped instructions do not reference retired routing contracts", () => {
     }
   }
   assert.deepEqual(hits, []);
+  const literal = textFiles.filter((file) => readFileSync(file, "utf8").includes(retiredRouting));
+  assert.deepEqual(literal.map((file) => path.relative(pluginRoot, file)), []);
 });
 
 test("ordinary implementation and PR requests reach merge and required release unless narrowed", () => {
@@ -378,6 +383,9 @@ test("orchestrate is a thin router with on-demand adapters", () => {
   assert.match(queues, /On every endpoint, including authorized landing, before each push to an auto-landing PR.*A failed or uncertain hold blocks the push/);
   assert.match(queues, /green entry checks.*Landing checks.*do not wait for them before release/);
   assert.match(queues, /Do not assume that alone means in-place validation/);
+  assert.match(queues, /While the workflow-owned hold is active.*exact current head SHA.*Do not wait for CE to settle a draft PR.*that the hold itself blocks/);
+  assert.match(flat(read("skills/deliver/references/ce-call-adapter.md")), /must not wait on CE settlement or on a merge protection the hold itself blocks/);
+  assert.match(deliver, /workflow-owned queue hold is released under \[merge queues\].*without waiting on CE/);
   assert.match(deliver, /before the first publication\. Verify its hold before every push to an auto-landing PR/);
   assert.match(flat(swarm), /Before any `kill`, apply the .*worktree-ownership.*untracked or ignored files.*user-owned needs separate authorization/);
 });
@@ -395,20 +403,52 @@ test("the OpenCode subscription lane blocks private work before dispatch", () =>
   assert.match(lanes, /Do not set `ANTHROPIC_API_KEY` for `claude -p`/);
 });
 
+// Publisher metadata legitimately names the publisher; every other manifest
+// field, such as description or interface.defaultPrompt, is still scanned.
+const publisherFields = ["author", "repository", "homepage", "bugs", "publisher", "developerName",
+  "websiteURL", "privacyPolicyURL", "termsOfServiceURL"];
+
+function scannableText(relative, text) {
+  if (!relative.endsWith("plugin.json")) return text;
+  const strip = (value) => {
+    if (Array.isArray(value)) return value.map(strip);
+    if (!value || typeof value !== "object") return value;
+    return Object.fromEntries(Object.entries(value)
+      .filter(([key]) => !publisherFields.includes(key))
+      .map(([key, field]) => [key, strip(field)]));
+  };
+  return JSON.stringify(strip(JSON.parse(text)));
+}
+
+function privateHits(relative, text, terms) {
+  const hits = [];
+  if (/[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+\.[A-Za-z.]{2,}/.test(text)) hits.push(`${relative}: email address`);
+  const scanned = scannableText(relative, text);
+  for (const term of terms) if (term.test(scanned)) hits.push(`${relative}: ${term}`);
+  return hits;
+}
+
+test("the private-term guard exempts only manifest publisher fields", () => {
+  const term = /example-private-org/i;
+  const manifest = JSON.stringify({
+    author: { name: "Example-Private-Org" },
+    homepage: "https://example.invalid/example-private-org",
+    interface: { websiteURL: "https://example.invalid/example-private-org", defaultPrompt: ["Ask example-private-org"] },
+  });
+  assert.deepEqual(privateHits(".codex-plugin/plugin.json", manifest, [term]),
+    [`.codex-plugin/plugin.json: ${term}`]);
+  const publisherOnly = JSON.stringify({ author: { name: "example-private-org" }, description: "Delivery" });
+  assert.deepEqual(privateHits(".claude-plugin/plugin.json", publisherOnly, [term]), []);
+  assert.deepEqual(privateHits("references/x.md", "See example-private-org", [term]), [`references/x.md: ${term}`]);
+});
+
 test("the plugin ships no personal accounts or organizations", () => {
   // Private names stay out of this repository too: maintainers supply them as
-  // comma-separated patterns in RAILYARD_PRIVATE_TERMS. Manifests name the publisher.
+  // comma-separated patterns in RAILYARD_PRIVATE_TERMS.
   const terms = (process.env.RAILYARD_PRIVATE_TERMS ?? "").split(",").map((term) => term.trim()).filter(Boolean)
     .map((term) => new RegExp(term, "i"));
-  const files = walk(pluginRoot, (file) => !/\.(png|jpe?g|gif|ico)$/.test(file));
-  const hits = [];
-  for (const file of files) {
-    const text = readFileSync(file, "utf8");
-    const relative = path.relative(pluginRoot, file);
-    if (/[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+\.[A-Za-z.]{2,}/.test(text)) hits.push(`${relative}: email address`);
-    if (relative.endsWith("plugin.json")) continue;
-    for (const term of terms) if (term.test(text)) hits.push(`${relative}: ${term}`);
-  }
+  const hits = textFiles.flatMap((file) =>
+    privateHits(path.relative(pluginRoot, file), readFileSync(file, "utf8"), terms));
   assert.deepEqual(hits, []);
 });
 
@@ -427,7 +467,7 @@ test("startup text and shipped instructions stay within word budgets", () => {
   });
   assert.equal(run.status, 0);
   assert.ok(words(run.stdout) <= 270, `SessionStart charter is ${words(run.stdout)} words`);
-  assert.doesNotMatch(run.stdout, /Allocation:|model-routing|railyard:jev/);
+  assert.doesNotMatch(run.stdout, new RegExp(["Allocation:", retiredRouting, "railyard:jev"].join("|")));
   for (const file of shippedInstructionFiles) {
     const count = words(readFileSync(file, "utf8"));
     // Thermos rubrics track Cursor's upstream text verbatim, so they get room

@@ -106,13 +106,15 @@ These reviews produce findings only; CE still settles review and CI.
 
 ## Delivery tail
 
-After CE settles or the adapter verifies that only an optional reviewer remains, complete the remaining work only through the user's
-selected authorized endpoint:
+After CE settles, the adapter verifies that only an optional reviewer
+remains, or a workflow-owned queue hold is released under
+[merge queues](../../references/merge-queues.md#holds) without waiting on
+CE, finish only through the user's selected authorized endpoint:
 
 1. Refresh the PR before landing. Confirm its repository, base, and reviewed
    head, plus authorization, draft and hold status, required checks and
    approvals, and review resolution. If the head has changed, return to local
-   review and CE settlement for that head. Resolve unknown readiness before
+   review and CE settlement or hold-release checks for that head. Resolve unknown readiness before
    landing.
 2. Follow the repository's merge policy. With an automatic queue such as
    Mergify or GitHub's merge queue, follow
