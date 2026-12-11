@@ -26,7 +26,10 @@ requests.
   repository work, follow the normal PR process through confirmed merge and
   any required release or deployment and consumer verification. Honor explicit
   narrower requests, including PR-only or no merge, and repository protections.
-- Native work uses the harness defaults and any explicit user settings. For
+- The reported threefold increase in Astra 6.3 usage allowance over 6.2
+  supports a broader [Astra preference](../../plugins/railyard/references/agent-coordination.md#model-and-effort)
+  for substantive assignments. Measure actual headroom before scaling a wave.
+  Native work respects harness defaults and explicit user settings. For
   external implementation, let CE resolve the engine and model. The owning
   chat can run separate `ce-work` invocations for distinct scopes and engines.
   [Work across harnesses](../../site/src/content/pages/what-it-does/work-across-harnesses.md)

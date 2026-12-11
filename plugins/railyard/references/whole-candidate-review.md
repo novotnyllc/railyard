@@ -14,11 +14,12 @@ this gate applies. An explicit user request overrides the setting for that
 push. `checks` runs the repository's checks only. `light` is the default.
 `full` uses the Full review policy below.
 
-When choosing who runs the independent CE review, prefer Codex Astra through
-native delegation or the machine’s Codex CLI when project settings permit it.
-Apply CE’s provider disclosure before sending code to an external reviewer.
-Use another available independent reviewer promptly when that preference
-cannot be met. Follow the [machine routing rules](../skills/deliver/references/ce-call-adapter.md#machine-local-stage-routing).
+For independent CE review, prefer the [current Astra](agent-coordination.md#model-and-effort)
+through native delegation or the machine’s Codex CLI when settings permit.
+For an Astra build, prefer a different authorized family for a second
+perspective. Apply CE’s provider disclosure before external review. If the
+preferred family is unavailable, use another independent reviewer promptly,
+even within the same family. Keep the configured review effort. Follow the [machine routing rules](../skills/deliver/references/ce-call-adapter.md#machine-local-stage-routing).
 
 ## Light review
 

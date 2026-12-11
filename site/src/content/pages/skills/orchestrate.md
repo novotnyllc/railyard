@@ -36,6 +36,21 @@ lane-b=flush-seam ready=host+task+transport
 fanout=2  canonical_writer=integration
 ```
 
+## When to use persistent effort
+
+Where model choice is open, Orchestrate prefers the latest enabled Astra
+(6.3 or newer) for planning, implementation, UI, debugging and integration.
+Mechanical work can use direct tools or a lighter worker. Explicit choices,
+harness restrictions and CE engine selection still apply.
+
+For a long migration, give one worker the migration, its acceptance tests
+and a stopping point. Use `persistent` when the chosen model and launch tool
+both support it. Native workers and CE adapters can offer fewer efforts
+than the CLI. When persistence is optional and unavailable, use ordinary
+effort with verifiable checkpoints. Report a missing required mode before
+starting the worker. Use normal waits for CI.
+Check remaining quota before expanding a wave.
+
 ## Scope
 
 Orchestrate owns authorized fleet placement, coordination, and synthesis. Use an approved SSH command for bounded remote execution. Use a separate worker for independent reasoning or an authorized account. Use native children for local parallel units and [CE for code implementation across engines](/what-it-does/work-across-harnesses/). Create a user-visible task when it serves the work and an owner-controlled policy permits its destination provider, tenant, audience, and data class. CE owns review settlement and CI for each applicable software lane.

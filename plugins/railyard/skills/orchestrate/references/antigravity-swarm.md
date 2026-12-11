@@ -39,7 +39,9 @@ executing, then `❓🐝`, `⚠️🐝`, `🚀🐝`, or `✅🐝` as the overall
   lane.
 - A thin wrapper worker that only launches a CLI follows
   [CLI workers and lanes](cli-workers-and-lanes.md) and spends two or three
-  turns per unit.
+  turns per unit. Choose [model and effort](../../../references/agent-coordination.md#model-and-effort)
+  on the surface doing the work. A lightweight Swarm wrapper can launch
+  a supported Astra `persistent` CLI worker and wait on its result.
 - Workers report `@coordinator [done] <summary>` with branch, head SHA, files
   changed, and verification results, or a clearly flagged blocker.
 

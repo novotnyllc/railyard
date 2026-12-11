@@ -30,7 +30,7 @@ directly with the fleet's config sync or `roundhouse:remote-mac` and SSH.
 | Another host or account | [remote execution](references/remote-execution.md) |
 | Target repository configures Mergify or a GitHub merge queue | [merge queues](../../references/merge-queues.md) |
 | Work crosses a provider or transport boundary | [provider task routing](../../references/provider-task-routing.md) |
-| Waiting, worktrees, or user-visible tasks | [agent coordination](../../references/agent-coordination.md) |
+| Worker selection, waiting, worktrees or tasks | [Astra, `persistent` and coordination](../../references/agent-coordination.md#model-and-effort) |
 
 Every carrier uses the same wave contract. Check the actual tool schema
 before declaring a capability unavailable.

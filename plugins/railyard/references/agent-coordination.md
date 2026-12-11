@@ -6,6 +6,32 @@ dependency that needs attention, and carry the same rule into any
 descendant's brief. Children do not poll the parent for more work, and the
 parent does not ask for repeated status.
 
+## Model and effort
+
+When the assignment leaves model choice to you, prefer the latest enabled
+Astra (6.3 or newer) for substantive work, including planning, implementation,
+UI, debugging, synthesis and integration. Keep the current coordinator.
+Honor explicit choices, project settings, native inheritance rules and CE's
+engine selection. Use direct tools or a lighter worker for mechanical steps.
+A specialist or another authorized family can cover a specific need or
+limited capacity. Follow the [review policy](whole-candidate-review.md) for
+independent review.
+
+Check the exact model and effort on the destination surface. Use the
+configured effort for ordinary work. When effort is open, prefer
+`persistent` for a long-running assignment with a concrete finish line,
+such as iterating on a migration through verification. Give one owner the
+acceptance checks and stop conditions. Use normal waits for idle time,
+including CI and quota resets. Persistence grants no extra authority,
+background execution or guaranteed resumption.
+
+Only pass `persistent` when both the model and the launch tool offer it.
+Check the native picker or CE adapter itself, even if the underlying CLI
+supports it. If a required model or effort is unavailable, stop and report the blocker.
+Do not substitute. For a preference, keep the selected engine and use supported
+ordinary effort with explicit checkpoints and handoffs. Do not bypass CE
+with a direct CLI launch. Preserve the delivery endpoint on every handoff.
+
 ## Worktree ownership
 
 When writers work concurrently in one repository, assign each writer a
