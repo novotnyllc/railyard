@@ -6,24 +6,34 @@ proxy. Native subagents and CE-selected engines do not need it: CE resolves
 the engine and model for its own stages, and native work uses the harness
 defaults and explicit user settings.
 
-This is a reference table, not a chooser. The brief, the user, or CE names
-the model family; this page covers how to invoke it correctly.
+This is a reference table, not a chooser. Follow the brief, user or CE
+selection. Where the coordinator chooses, apply [model and effort](../../../references/agent-coordination.md#model-and-effort).
 
 ## Resolve current slugs
 
-Resolve live slugs at the start of a run and pass them explicitly, so a local
-config default never decides the model. Use the latest generation in each
-family; do not fall back to a superseded one.
+Resolve live slugs at dispatch and pass them explicitly. Prefer the newest
+enabled generation of the selected family. A stale list or cache must not
+override live discovery. Do not silently downgrade to an older generation.
 
 | Surface | Discovery |
 | --- | --- |
 | Antigravity Swarm | `swarm(action="models", all=True)` |
-| `ocx` / Codex CLI | `ocx models live`, `ocx models list`, or `~/.codex/models_cache.json` (fallback `~/.codex/opencodex-catalog.json`) |
+| Codex CLI | `codex debug models` where supported, otherwise `~/.codex/models_cache.json` |
+| `ocx` | `ocx models live` first, then `ocx models list` or `~/.codex/opencodex-catalog.json` |
 | OpenCode | `opencode auth list` and `opencode models` for live `provider/model` slugs |
 | Claude Code | `claude auth status` for login and account; the slug comes from the harness's model list |
 
 Pass `-m <slug>` to `codex exec`, `--model <slug>` to `claude -p`, and
 `-m <provider/model>[#<variant>]` to `opencode run`.
+
+### Long-running Codex work
+
+Check the selected slug's `supported_reasoning_levels[].effort` in the
+destination catalog and the installed CLI's support. For an eligible
+long-running worker, pass `-m <resolved-astra-slug> -c model_reasoning_effort='"persistent"'`
+to `codex exec` with the assignment's usual permissions. Keep the
+[completion and waiting](../../../references/agent-coordination.md#when-the-coordinator-has-nothing-else-to-do)
+contract. A wrapper waiting on the worker needs no elevated effort.
 
 ### Daybreak Blue
 
@@ -54,34 +64,36 @@ access-program flag on ordinary turns.
 
 ## Family strengths
 
-| Work | Families that fit | Notes |
+| Work | First choice | Alternatives and checks |
 | --- | --- | --- |
-| Core product, full-stack, architecture, hard debugging | Gemini `Neon` (high); `Carbon` for the hardest long-horizon reasoning | `Carbon` is the deepest and slowest tier, `Neon` the coding and coordination workhorse, `Hydrogen` the fast execution tier |
-| Frontend UI, design systems, accessibility, visual polish | `Opus` (high); `Sonnet` for small tweaks | Verify Desktop and Mobile rendering |
-| Compilers, build transforms, strict systems, adversarial review | `Astra` (high, or `xhigh` for deep hunts) | Pair with a UX partner for open-ended product or visual direction |
-| Defensive security, auth and secret-boundary audits | `Mythos` (high) with Daybreak Blue | Use Daybreak security plugin workflows for full scans where installed |
-| Technical writing and documentation | `Fable` | Pair a code-strong family for any interactive code path |
-| Mechanical plumbing: rebases, lockfiles, CI scripts, file moves | `Sol` (high) or `Hydrogen` (medium) | Not for feature design, UI craft, or reverse engineering |
-| Reverse engineering and protocol recovery | `Astra` with `Mythos`; `Neon` or `Carbon` for multi-artifact synthesis | Clean-room rebuilds keep the investigator's behavior-only spec separate from the fresh builder |
-| Parametric CAD | `Neon` or `Astra` for constraints and scripting, `Opus` for form and ergonomics | Provisional; calibrate on real projects |
+| Planning, core product, full-stack, architecture, debugging, tests and integration | `Astra` | `Neon` for engineering or `Carbon` for deep synthesis |
+| Frontend UI, design systems, accessibility and polish | `Astra` | `Opus` for visual direction or critique. Verify desktop and mobile rendering |
+| Compilers, build transforms, strict systems and correctness review | `Astra` | Use the configured review effort and an independent reviewer |
+| Defensive security, auth and secret-boundary audits | `Mythos` with Daybreak Blue | Resolve eligibility separately. Use Daybreak plugin workflows for full scans where installed |
+| Technical writing and documentation | `Astra` | `Fable` for editorial work |
+| Mechanical rebases, lockfiles and file moves | Direct tools, `Sol` or `Hydrogen` | Escalate semantic conflicts to the implementation owner |
+| Reverse engineering and protocol recovery | `Astra` with `Mythos` | Keep the investigator's behavior-only spec separate from the fresh builder |
+| Parametric CAD | `Astra` for constraints and scripting | `Neon` for a second calculation or `Opus` for form and ergonomics |
 
-Review across families: work built by one family gets its independent review
-from another, for example `Astra` reviewing a Claude build or `Opus` or
-`Neon` critiquing a Codex-built interface.
+Use the [independent review policy](../../../references/whole-candidate-review.md)
+for cross-family preferences and fallback.
 
 ## Quota
 
 Check headroom before a large wave: `ocx status`, `ocx provider quota
 --refresh`, `ocx account list`, `claude auth status` (identity only, not
 remaining quota), and `swarm(action="models", all=True)`. Treat any lane's
-headroom as unknown unless measured. Spread Claude work across the lanes that
-are live: Claude inside Antigravity, direct `claude -p`, and `ocx`-pooled
-`anthropic/<slug>` through `codex exec`.
+headroom as unknown unless measured. Use increased Astra capacity for more
+substantive assignments. Size each wave from current limits and consumption,
+without a fixed multiplier. Count shared quota once across surfaces.
+Recheck before extending long runs or adding parallel workers. Spread Claude
+work across authorized Antigravity, direct `claude -p` and `ocx` lanes with
+verified headroom.
 
 | Remaining | Policy |
 | --- | --- |
-| 100–30% | Full strength table, balanced across live lanes |
-| 30–10% | Keep strong families on core engineering, UI, security, and review; run thin wrappers that shell out to lanes with verified headroom; pause speculative work |
+| 30% or more | Prefer Astra for substantive assignments, including eligible persistent work |
+| 10% to below 30% | Reserve capacity for critical work and review. Defer speculative work and use other authorized lanes with verified headroom |
 | Under 10% | Start no new waves; finish in-flight reviews, settle threads, and drain the merge queue |
 
 A `401` from a local `ocx` endpoint usually means a pooled account needs

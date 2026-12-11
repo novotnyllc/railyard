@@ -392,6 +392,20 @@ test("orchestrate is a thin router with on-demand adapters", () => {
   assert.match(flat(swarm), /Before any `kill`, apply the .*worktree-ownership.*untracked or ignored files.*user-owned needs separate authorization/);
 });
 
+test("Astra preference respects the destination's effort options and actual capacity", () => {
+  const policy = flat(read("references/agent-coordination.md"));
+  const lanes = flat(read("skills/orchestrate/references/cli-workers-and-lanes.md"));
+  for (const skill of [deliver, orchestrate]) assert.match(skill, /agent-coordination\.md#model-and-effort/);
+  assert.match(policy, /latest enabled Astra .*substantive work.*native inheritance rules and CE's engine selection/);
+  assert.match(policy, /prefer `persistent` for a long-running assignment.*acceptance checks and stop conditions/);
+  assert.match(policy, /both the model and the launch tool.*native picker or CE adapter.*required model or effort.*report the blocker.*keep the selected engine.*ordinary effort with explicit checkpoints/);
+  assert.match(lanes, /supported_reasoning_levels\[\]\.effort.*model_reasoning_effort='"persistent"'/);
+  for (const work of ["Planning", "Frontend UI", "Technical writing"]) {
+    assert.match(lanes, new RegExp(work + "[^|]+\\| `Astra`"));
+  }
+  assert.match(lanes, /unknown unless measured.*without a fixed multiplier.*Count shared quota once/);
+});
+
 test("the OpenCode subscription lane blocks private work before dispatch", () => {
   const lanes = flat(read("skills/orchestrate/references/cli-workers-and-lanes.md"));
   assert.match(lanes, /This is a reference table, not a chooser/);

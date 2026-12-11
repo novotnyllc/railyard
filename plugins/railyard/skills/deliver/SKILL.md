@@ -161,10 +161,10 @@ shard, cut slow fixtures), never a limit to raise or a reason to skip it.
 
 ## Delegation
 
-Give each subagent an objective, scope, constraints, dependencies, and checks.
-For concurrent writers and task-created cleanup, follow
+Set [model and effort](../../references/agent-coordination.md#model-and-effort) where permitted. Specify objective, scope, constraints, dependencies and checks.
+For concurrent writes and cleanup, follow
 [worktree ownership](../../references/agent-coordination.md#worktree-ownership).
-Use the same reference for [completion and waiting](../../references/agent-coordination.md#when-the-coordinator-has-nothing-else-to-do).
+See [completion and waiting](../../references/agent-coordination.md#when-the-coordinator-has-nothing-else-to-do).
 Invoke `railyard:orchestrate` when authorized fleet placement could help a
 stage or the work is a multi-PR wave; its
 [entry guide](../orchestrate/SKILL.md#where-to-start) separates single-PR
