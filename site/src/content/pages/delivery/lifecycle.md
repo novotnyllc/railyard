@@ -11,7 +11,7 @@ For authorized repository work, implementation, fix, and open-PR requests run th
 
 ## Native work and delegation
 
-The delivery owner acts as maintainer within the authorized scope. Define the change, integrate the work, run the repository's checks, and finish at the requested endpoint. Delegate bounded subtasks when useful. Give concurrent writers in the same repository separate Git worktrees and branches. Read-only work can share a checkout.
+Start in [Orchestrate](/skills/orchestrate/). It assigns a worker even for one small change. The Deliver worker acts as maintainer within the authorized scope. Define the change, integrate the work, run the repository's checks, and finish at the requested endpoint. Delegate bounded subtasks when useful. Give concurrent writers in the same repository separate Git worktrees and branches. Read-only work can share a checkout.
 
 Use the harness settings for native work. Use CE to assign bounded implementation to a different engine. [Work across harnesses](/what-it-does/work-across-harnesses/)
 
@@ -43,8 +43,8 @@ This diagram shows a shipping workflow with selected review and CE settlement. P
 ### Sequence
 
 1. **Ask.** Establish the requested result and whether publishing and merging are authorized.
-2. **Route.** Choose native execution, a focused workflow, or authorized fleet placement for a stage it could help.
-3. **Build.** Execute natively or use a useful selected CE workflow.
+2. **Route.** Assign a worker, with a focused workflow or authorized fleet placement where useful.
+3. **Build.** The assigned worker executes with native tools or a selected CE workflow.
 4. **Review.** Complete one independent local review of the whole change before the first push. Review later repair batches and their affected behavior. Repeat broad review when design or risk changes materially or prior coverage is uncertain.
 5. **Quality.** Run required repository checks and focused checks for the changed surface.
 6. **Publish.** Use CE commit/push/PR for PR creation and user-requested PR pushes.

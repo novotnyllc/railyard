@@ -1,9 +1,10 @@
 # Calling a Compound Engineering skill
 
-Use the applicable Compound Engineering (CE) skill directly for its workflow.
-When Deliver calls a CE stage, resolve its `SKILL.md`, execute the procedure,
-and return to the requested delivery boundary. A CE stage can run in the
-current session or in a native subagent.
+A new user request under Railyard starts through Orchestrate. Once a worker
+is assigned a Compound Engineering (CE) stage, resolve the applicable
+`SKILL.md` and use that workflow within the brief. Deliver workers can run CE
+in their assigned session or in a delegated helper. Carry the assigned stage,
+scope, endpoint, and no-reentry rule into all CE handoffs.
 
 Pass [worktree ownership](../../../references/agent-coordination.md#worktree-ownership)
 to every CE stage that can write, including LFG and its workers. Use parallel
@@ -12,16 +13,20 @@ separate worktree and branch. Serialize writes otherwise.
 
 ## Machine-local stage routing
 
-Keep the current chat coordinating. Plan in the current CE stage and let
-CE select the implementation engine. For [Codex plan execution](../../../references/agent-coordination.md#codex-plan-execution),
-delegate independent units proactively. Also delegate when the user asks, when an
-independent perspective would resolve a consequential decision, or when a
-worker has a capability the task needs.
+Orchestrate's coordinator assigns each substantive stage, including
+planning, review, and single-unit implementation. Use CE's implementation
+engine selection when applicable. A CE worker can delegate bounded
+workflow helpers within its assignment. Return new stages, placement needs,
+and scope questions to the coordinator. Do not re-enter Orchestrate or
+redispatch the assigned stage.
 
 For a delegated stage, use native delegation or a supported CLI or ACP runtime
 on the machine, regardless of which harness started the chat. Check only the
 route needed for this assignment. Honor checkout restrictions, CE’s disclosure
-rules, and the stage’s scope. Planning and review delegates work read-only.
+rules, and the stage’s scope. Reviewers work read-only. A brainstorm or
+planning worker may write only the requested artifact at its assigned path.
+Otherwise it works read-only. Neither stage authorizes implementation or
+publication.
 Pass [model and effort](../../../references/agent-coordination.md#model-and-effort)
 into CE stages and explicitly prohibit automatic cross-model review peers.
 Use an available route only if it meets the requirements, otherwise report
@@ -32,9 +37,9 @@ the blocker.
 CE coordinates implementation and selects the engine through `ce-work`'s
 `references/execution-engines.md`. A `ce-work` run uses one implementation
 engine. If the user requests different engines for independent units, the
-same coordinator gives each bounded unit its own `ce-work` invocation and
-retains integration, verification, and publishing ownership. Use
-`mode:return-to-caller` for units whose shipping tail belongs to that coordinator.
+same coordinator assigns each bounded unit its own `ce-work` invocation and
+designates one delivery worker to handle integration, verification, and
+publishing. Use `mode:return-to-caller` for units handing off to that worker.
 
 Give each publisher, including LFG and CE feedback or CI repairs, the
 [local review policy](../../../references/whole-candidate-review.md) as a
@@ -79,7 +84,7 @@ branch-currency or stack update that publishes a new head.
 
 If the installed watcher cannot use a local handoff, pause it before its
 publishing step. Keep its recorded state and original scope, run the supported
-local repair and publication steps above in the current chat, then resume
+local repair and publication steps above in the assigned delivery worker, then resume
 that same watcher. Leave the batch pending with its concrete blocker if the
 handoff, review, or safe publication cannot complete.
 
@@ -103,7 +108,7 @@ Push-only does not create a PR.
 
 With landing authorized, a workflow-owned draft or `do-not-merge` hold must
 not wait on CE settlement or on a merge protection the hold itself blocks.
-While the hold is active, Deliver or Orchestrate verifies 0 unresolved review
+While the hold is active, the delivery worker verifies 0 unresolved review
 threads, the review the configured `railyard.review` level requires, any
 repository-required approval, and green entry CI for the exact head SHA,
 then releases the hold under

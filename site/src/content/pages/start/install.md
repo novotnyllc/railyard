@@ -100,4 +100,4 @@ Then try:
 > Fix the flaky retry test in the billing service and get it merged.
 ```
 
-Your request supplies the intent. Routine work runs natively, and you can invoke CE workflows when useful. Use `compound-engineering:ce-commit-push-pr` whenever creating a PR or pushing user-requested commits to an existing PR.
+Both requests start through [Orchestrate](/skills/orchestrate/). It assigns workers to run the relevant setup or delivery stages. The delivery worker uses `compound-engineering:ce-commit-push-pr` for PR creation and user-requested PR updates.

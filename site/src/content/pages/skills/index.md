@@ -11,8 +11,8 @@ Select a skill when its expertise helps the requested work. This reference group
 
 ## Deliver work
 
-- [Deliver](/skills/deliver/) — `railyard`
-- [Orchestrate](/skills/orchestrate/) — `railyard`
+- [Orchestrate](/skills/orchestrate/) — entry point for all Railyard requests
+- [Deliver](/skills/deliver/) — assigned Railyard shipping workflow
 - [Thermos](/skills/thermos/) — `railyard`
 
 ## Set up and diagnose

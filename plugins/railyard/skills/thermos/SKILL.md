@@ -1,6 +1,6 @@
 ---
 name: thermos
-description: "Run paired whole-candidate correctness/security and maintainability reviews for full publication review, alongside Codex review. Also use for standalone reviews. Supplies findings to the existing owner."
+description: "Assigned paired correctness/security and maintainability review for full publication or standalone findings. Start new requests through Orchestrate."
 ---
 
 # Thermos
@@ -9,11 +9,10 @@ Run the two thermo review passes as concurrent subagents, collect both results d
 
 Use it before every push in `railyard:deliver` when the selected review level is
 `full`. In that mode it runs beside a
-read-only `codex exec` review and its findings go to the CE owner; also use it when the user
-asks for it or when a change's risk needs both correctness/security and
-maintainability depth. For a single concern, use the relevant sibling skill
-directly. Thermos itself launches no other provider's review;
-the Codex review beside it is the caller's to run.
+read-only `codex exec` review and its findings go to the CE owner. Orchestrate
+can assign Thermos for a standalone review or select a sibling skill for a
+single concern. Each reviewer returns findings within the assigned scope.
+The caller owns the parallel Codex review in full publication mode.
 
 Apply [model and effort](../../references/agent-coordination.md#model-and-effort) to both reviewers and synthesis.
 

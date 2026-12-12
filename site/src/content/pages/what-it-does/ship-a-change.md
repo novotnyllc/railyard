@@ -15,7 +15,7 @@ A webhook worker drops retries under load, and the fix matters only when it reac
 > Fix the retry path in the webhook worker.
 ```
 
-Routine implementation runs natively. `railyard:deliver` can coordinate useful Compound Engineering (CE) stages and carry their result to the requested merge boundary.
+[Orchestrate](/skills/orchestrate/) assigns a Deliver worker. The worker handles routine implementation with native tools and uses Compound Engineering (CE) where useful.
 
 ## Illustrative workflow
 
@@ -23,7 +23,7 @@ The operator asks for webhook retries to survive load and land on the base branc
 
 ## What happens
 
-Use native children for independent work. Use CE to assign an implementation engine when the request names one.
+Orchestrate can assign independent work in parallel. Use CE to select an implementation engine when the request names one.
 
 Run repository checks and one independent [local review](/delivery/gates/) of the cumulative change before publishing through `compound-engineering:ce-commit-push-pr`. CE watches feedback and CI, batches repairs, and links follow-up issues for separable work. Review each repair and its affected behavior before pushing. Follow the repository’s queue where configured and verify merge ancestry and the smallest applicable post-merge check.
 

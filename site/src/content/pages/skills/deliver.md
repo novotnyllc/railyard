@@ -7,6 +7,8 @@ nav_order: 1
 
 # Deliver
 
+[Orchestrate](/skills/orchestrate/) assigns Deliver to a worker to fulfill an authorized shipping lane.
+
 For authorized repository work, plain implementation, fix, and open-PR requests run through review, CI, confirmed merge, and any required release or deployment and consumer verification. Required approvals and repository holds take precedence. Plan-only, diagnosis-only, review-only, local-only, PR-only, and no-merge requests stop at their stated endpoint. Routine edits and verification run natively. For configuration and settings, verify the value where it is consumed, such as the config file, a CLI readback, or a model list.
 
 ## What it adds
@@ -26,7 +28,7 @@ Use native children for ordinary subtasks and CE for explicit cross-engine imple
 Illustrative delivery outline:
 
 ```text
-> Use Deliver to fix the retry path in the webhook worker through consumer verification.
+> Fix the retry path in the webhook worker through consumer verification.
 scope=bounded-change  review_and_ci=CE
 tail=CE-disposition -> merge -> required-release/deployment -> consumer-check
 stop=report observed delivery state and verification
@@ -34,7 +36,7 @@ stop=report observed delivery state and verification
 
 ## Scope
 
-One software change or PR belongs here. Routine and local-only work stay local. Deliver invokes [Orchestrate](/skills/orchestrate/) when authorized fleet placement could help a stage.
+One working lane owns each change or PR. Routine and local-only work stay local. The Deliver worker reports new placement needs to Orchestrate and continues within the assigned scope.
 
 ## Source
 

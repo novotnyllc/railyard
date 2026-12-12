@@ -22,7 +22,7 @@ which keep the hold until the user grants landing authority.
 Once landing is authorized, a hold this workflow applied is a temporary step,
 not a stopping point:
 
-1. While the workflow-owned hold is active, Deliver or Orchestrate verifies
+1. While the workflow-owned hold is active, the delivery worker verifies
    the exact current head SHA: 0 unresolved review threads, the review the
    configured `railyard.review` level requires, no outstanding
    changes-requested review, any repository-required approval, and green
@@ -39,9 +39,9 @@ not a stopping point:
    entry; do not wait for them before release. A landing-check failure
    returns the PR for a repair push under the hold above.
    `ce-babysit-pr` skips draft PRs, so never hand it a PR under a
-   workflow-owned draft hold. While that hold is active, the owning
-   workflow, Deliver or Orchestrate, repairs failing entry checks and
-   resolves review threads itself, calling `ce-resolve-pr-feedback` directly
+   workflow-owned draft hold. While that hold is active, the assigned
+   delivery worker repairs failing entry checks and resolves review threads,
+   calling `ce-resolve-pr-feedback` directly
    for feedback if useful. It publishes each repair under the selected
    review policy and re-verifies the new head before release. Hand off to
    `ce-babysit-pr`, if used, only after releasing the hold.

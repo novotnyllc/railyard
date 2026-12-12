@@ -1,6 +1,6 @@
 ---
 name: doctor
-description: "Diagnose and repair the Railyard delivery setup: plugin and skill versions across harnesses and fleet hosts, marketplace freshness, hook trust, fleet config, host reachability and enrollment, and desired-state sync. Use when the user asks for doctor, a Railyard health check, or whether plugins, skills, or hosts are in sync. Not for bugs in the user's own code."
+description: "Assigned diagnosis or authorized repair of Railyard plugin, marketplace, hook, fleet, or desired-state failures. Start new requests through Orchestrate."
 ---
 
 # Railyard Doctor

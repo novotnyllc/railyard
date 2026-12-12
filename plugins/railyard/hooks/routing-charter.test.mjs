@@ -45,23 +45,27 @@ const flat = (text) => text.replace(/\s+/g, " ");
 
 test("startup guide stays short and plain", (t) => {
   const { out } = run(fixture(t));
-  assert.match(out, /^Railyard publishing:/);
+  assert.match(out, /^Railyard routing and publishing:/);
   assert.ok(words(out) <= 250, `SessionStart guide is ${words(out)} words`);
   assert.doesNotMatch(out, /\b[A-Z]{4,}\b/, "no all-caps emphasis");
   assert.doesNotMatch(out, /do not claim|Allocation:/i);
 });
 
-test("startup keeps CE ownership and routes useful authorized placement through Deliver", (t) => {
+test("startup routes all new work to a worker and guards existing assignments", (t) => {
+  const out = flat(run(fixture(t)).out);
+  assert.match(out, /Start every new request under Railyard with railyard:orchestrate.*questions.*brainstorming.*planning.*reviews.*fixes.*single or multiple PRs/);
+  assert.match(out, /A plain request or a named workflow uses the same intake/);
+  assert.match(out, /Orchestrate coordinates only.*Assign even one local task to a worker.*no authorized delegation route.*report the blocker.*Never execute substantive work inline/);
+  assert.match(out, /Already assigned as a worker.*Execute the bounded stage and return evidence.*Never re-enter Orchestrate or redispatch the assignment.*Preserve scope, approvals, and provider and destination limits/);
+  assert.doesNotMatch(out, /Within Deliver, invoke railyard:orchestrate|Load and invoke railyard:deliver/);
+});
+
+test("startup preserves CE ownership, delivery gates, and required model policy", (t) => {
   const out = flat(run(fixture(t)).out);
   assert.match(out, /When CE coordinates a PR, it owns review settlement and CI watching/);
   assert.match(out, /Give it references\/review-feedback-settlement\.md/);
-  assert.match(out, /Load and invoke railyard:deliver for implementation, fix, and PR creation intent, even when the user does not name the skill/);
-  assert.match(out, /Trivial edits can run natively within Deliver and follow the same delivery gates/);
-  assert.match(out, /For authorized repository work, a plain implementation or open-PR request includes review, CI, and confirmed merge via the repository’s normal process/);
-  assert.match(out, /Complete required release or deployment and verify the consumer/);
-  assert.match(out, /Honor approvals, holds, and explicit stops such as plan-only, local-only, PR-only, or no merge/);
-  assert.match(out, /Within Deliver, invoke railyard:orchestrate when authorized fleet placement or a multi-PR wave could help.*routine or local-only work local.*Create visible tasks only for destinations the owner permits/);
-  assert.doesNotMatch(out, /Visible tasks require an explicit request|explicit user direction/);
+  assert.match(out, /Deliver is the downstream shipping contract.*authorized repository work.*implementation, fix, or open-PR request.*review, CI, confirmed merge, required release or deployment, and consumer verification/);
+  assert.match(out, /Honor approvals, holds, and stops such as local-only, PR-only, or no merge/);
   assert.match(out, /Require Astra 6\.3 for model selection, brainstorming, planning and all reviews including adversarial passes.*high .*xhigh .*max .*every delegate.*Never downgrade/);
   assert.doesNotMatch(out, /Opus|Fable|Sol|Luna|ce-plan|ce-debug|Pick Compound Engineering stages/);
 });
@@ -69,7 +73,7 @@ test("startup keeps CE ownership and routes useful authorized placement through 
 test("Codex plan handoff offers a short launch without authorizing execution", (t) => {
   const out = flat(run(fixture(t)).out);
   assert.match(out, /Codex.*offer .*\$railyard:orchestrate <plan-path>.*chat.*wait for execution intent/i);
-  assert.match(out, /execute a multi-unit plan.*railyard:orchestrate.*one PR/i);
+  assert.match(out, /Planning and review do not authorize implementation or publication/);
 });
 
 test("startup supplies the shared publication gate to direct CE and LFG callers", (t) => {
@@ -121,7 +125,7 @@ test("startup accepts the native payload without creating session logs", (t) => 
     session_id: "native-session",
     cwd: home,
   });
-  assert.match(out, /^Railyard publishing:/);
+  assert.match(out, /^Railyard routing and publishing:/);
   assert.deepEqual(readdirSync(home), []);
 });
 

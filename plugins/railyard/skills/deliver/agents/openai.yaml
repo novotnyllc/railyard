@@ -1,4 +1,4 @@
 interface:
   display_name: "Deliver"
-  short_description: "Implement a change and verify delivery through release."
-  default_prompt: "$railyard:deliver Implement this change and verify the result."
+  short_description: "Assigned shipping work through the requested endpoint."
+  default_prompt: "$railyard:orchestrate Implement this change and verify the result."

@@ -8,16 +8,18 @@ target repository configures one.
 
 ## Modes
 
-- **Coordinator (`/swarm /orchestrate ...`).** The coordinator owns wave
-  partitioning, owned and forbidden paths, worktree assignment, dependency
-  order, publication, and integration. It does not run a standalone `ce-work`
-  over the whole plan. Workers execute their slice and report on the board.
-- **Single agent (no `/swarm`).** Use native subagents or direct execution.
-  Call board tools only when the user invoked `/swarm` or an active swarm
-  requires them.
+- **Board (`/swarm /orchestrate ...`).** The coordinator owns wave
+  partitioning, paths, worktree assignment, and dependency order. Assign
+  execution, integration, and authorized publication to workers. Workers
+  execute their slice and report on the board.
+- **Without a board.** Start through Orchestrate and assign a native subagent
+  or another authorized worker. Call board tools only for an invoked or
+  already active Swarm. Report a missing delegation route instead of
+  executing inline.
 
-Plan in a regular thread first. `/swarm /orchestrate` executes an agreed plan
-or spec; it is not an open-ended planning surface.
+Start planning through Orchestrate in the current chat and assign a planning
+worker. `/swarm /orchestrate Execute <plan-path>` can launch an agreed plan or
+spec after execution is authorized.
 
 ## Coordinator title
 
@@ -30,20 +32,24 @@ executing, then `❓🐝`, `⚠️🐝`, `🚀🐝`, or `✅🐝` as the overall
 ## Workers
 
 - Give each worker one unit, its owned and forbidden paths, and a persistent
-  worktree outside `/tmp`.
-- A worker that runs a multi-step unit itself invokes
+  worktree outside `/tmp` when writing. Mark it as an assigned stage.
+  Workers execute and report without re-entering Orchestrate or
+  redispatching the unit.
+- Only a worker running a multi-step implementation unit itself invokes
   `compound-engineering:ce-work mode:return-to-caller <unit statement with
   owned paths and acceptance checks>` in its worktree, never the whole plan
-  path. It commits locally and returns branch, head SHA, and verification;
-  the coordinator owns the PR unless the brief delegates publication for that
-  lane.
+  path. Commit locally only when authorized and hand off to the designated
+  delivery worker for that lane. Publish only when the brief grants that
+  authority.
 - A thin wrapper worker that only launches a CLI follows
   [CLI workers and lanes](cli-workers-and-lanes.md) and spends two or three
   turns per unit. Choose [model and effort](../../../references/agent-coordination.md#model-and-effort)
   on the surface doing the work. A lightweight Swarm wrapper can launch
   a supported Astra `persistent` CLI worker and wait on its result.
-- Workers report `@coordinator [done] <summary>` with branch, head SHA, files
-  changed, and verification results, or a clearly flagged blocker.
+- Report `@coordinator [done] <summary>` with the requested evidence or flag
+  a blocker. Reviewers return findings only. Planning workers return the
+  requested artifact. For code changes, include branch, head SHA, files
+  changed, and verification results.
 
 ## Waiting
 

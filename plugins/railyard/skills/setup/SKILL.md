@@ -1,6 +1,6 @@
 ---
 name: setup
-description: "Set up Railyard on the requested host: inventory installed state, install selected workflow dependencies, and validate hooks. Use for installation, configuration, or onboarding; use doctor for an existing failure. Fleet enrollment is optional and explicit."
+description: "Assigned setup for a requested host. Inventory installed state, install authorized workflow dependencies, validate hooks, and honor explicit fleet enrollment scope. Start new requests through Orchestrate."
 ---
 
 # Railyard Setup
@@ -48,7 +48,7 @@ not consent to install anything else. With the concrete operation prepared,
 ask only for missing scope or new authority.
 
 After a Codex update, verify the installed version and startup hook command and
-hash. Verify that the hook supplies the publishing guidance. Keep the hook
+hash. Verify that the hook supplies the routing and publishing guidance. Keep the hook
 disabled if the user has not authorized enabling it.
 
 ## 3. Configuration interview (defaults in brackets)
@@ -104,6 +104,5 @@ scheduler entry). Setup adds:
 End with one table for the selected scope: each prerequisite, host, and
 config item, its state (installed / enrolled / configured / skipped by choice
 / missing), and the exact next command for anything deferred. When all
-required items are green, report the host delivery-ready and name the entry
-points: native routine work, `railyard:deliver`, `railyard:orchestrate` for
-authorized fleet/account work, and `roundhouse:fleet-hosts`.
+required items are green, report the host delivery-ready. Name
+[Orchestrate](../orchestrate/SKILL.md) as the entry point for all Railyard work.

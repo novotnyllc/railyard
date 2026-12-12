@@ -25,7 +25,7 @@ The default `light` level runs repository checks and one independent review of t
 
 ## Specialist review
 
-Select `railyard:config review full` for whole-candidate review and a formal receipt on every push. Use `railyard:config review checks` for repository checks alone where project policy allows.
+Ask [Orchestrate](/skills/orchestrate/) to assign a Config worker to set the review level. Choose `full` for whole-candidate review and a formal receipt on every push or `checks` for repository checks alone where project policy allows.
 
 Thermos runs two lenses against that same complete candidate:
 

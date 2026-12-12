@@ -1,6 +1,6 @@
 ---
 name: config
-description: "Show or change a repository's Railyard settings: turn Railyard off or on for a repository and its worktrees, set the pre-push review level (full, light, checks). Use when the user asks to disable, quiet, lighten, or configure Railyard for a repository; not for installation (use setup)."
+description: "Assigned Railyard configuration for a repository and its worktrees. Show or change on/off state or pre-push review level. Start new requests through Orchestrate."
 ---
 
 # Railyard Config

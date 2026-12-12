@@ -1,5 +1,5 @@
 {
-  "description": "Startup publishing guide. Compound Engineering owns PR review and CI settlement.",
+  "description": "Startup routing and publishing guide. Compound Engineering owns PR review and CI settlement.",
   "hooks": {
     "SessionStart": [
       {

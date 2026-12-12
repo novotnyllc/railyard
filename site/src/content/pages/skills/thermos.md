@@ -35,7 +35,7 @@ Thermos reviews and synthesizes. CE retains review settlement and CI/PR monitori
 
 ## Use one lens deliberately
 
-Invoke `railyard:thermo-nuclear-review` alone when the bounded question is whether a change breaks behavior, weakens security, leaks scope, or harms developer experience. Invoke `railyard:thermo-nuclear-code-quality-review` alone when the bounded question is structure, duplication, complexity, or maintainability. Both return review findings only; Thermos remains the skill that runs and synthesizes the pair.
+Ask Orchestrate to assign `railyard:thermo-nuclear-review` when the bounded question is whether a change breaks behavior, weakens security, leaks scope, or harms developer experience. Ask for `railyard:thermo-nuclear-code-quality-review` when the bounded question is structure, duplication, complexity, or maintainability. Both return review findings only; Thermos remains the skill that runs and synthesizes the pair.
 
 ## Source
 

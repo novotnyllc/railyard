@@ -7,7 +7,7 @@ nav_order: 8
 
 # Run work on another machine
 
-A delivery needs a native Apple build, while some lint and tests are portable. Deliver can place only the Apple stage on an authorized Mac with the required Xcode and SDK. Other stages can run on any eligible platform with the right toolchain and access. Explicit local-only requests stay local.
+A delivery needs a native Apple build, while some lint and tests are portable. Orchestrate can place only the Apple stage on an authorized Mac with the required Xcode and SDK. Other stages can run on any eligible platform with the right toolchain and access. Explicit local-only requests stay local.
 
 ## Easy path
 
@@ -15,7 +15,7 @@ A delivery needs a native Apple build, while some lint and tests are portable. D
 > Build and test this change, including the iOS simulator check.
 ```
 
-Deliver uses `railyard:orchestrate` and `roundhouse:fleet-readiness` when its configured placement permissions cover the stage. It checks the eligible Mac before launch. A bounded build or test can run over approved SSH under the delivery owner's control.
+Orchestrate uses `roundhouse:fleet-readiness` when the placement is authorized. It checks the eligible Mac before assigning the stage. The worker can run a bounded build or test over approved SSH.
 
 ## The run
 

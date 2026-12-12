@@ -7,31 +7,23 @@ nav_order: 2
 
 # Orchestrate
 
-In Codex, say **“Execute this plan”** when the plan is clear in context.
-For a fresh chat, give Orchestrate the plan path:
+Orchestrate is the entry point for every Railyard request. Ask in plain language
+or invoke Orchestrate by name. Keep the current chat as coordinator, even for
+one local task. It assigns the work and synthesizes the evidence. If no
+authorized worker is available, it reports the blocker.
 
-```text
-$railyard:orchestrate docs/plans/my-plan.md
-```
-
-Keep working with that chat. It delegates independent work to native subagents,
-gives each concurrent writer a separate worktree and branch, and verifies
-the integrated result. The same approach works for one PR or several.
-Planning and review alone do not start execution.
-
-## What it adds
-
-Orchestrate uses the plan’s dependencies and acceptance checks to decide
-what can run together. Deliver follows each PR through review, CI, merge
-and any required release and consumer checks. Explicit stops still apply.
-
-| Intent | Start |
+| Intent | Assigned worker |
 | --- | --- |
-| Plan a multi-part initiative | A regular thread with `ce-brainstorm` or `ce-plan` |
-| Execute a plan in Codex | `$railyard:orchestrate <plan-path>` |
-| Single change, fix, or open PR | A regular thread with a plain request or `/deliver` |
-| Multi-PR wave or plan execution in Antigravity | A fresh thread with `/swarm /orchestrate Execute <plan-path>`; Deliver's endpoint applies to every PR lane |
-| Another host or account, outside Swarm | A regular thread with a plain request or `/orchestrate` |
+| Question or investigation | A worker with the relevant read-only tools |
+| Brainstorm or plan | A planning worker, using CE when useful |
+| Review | The requested reviewer, who returns findings |
+| Change, fix, or PR | A Deliver worker who owns the authorized shipping endpoint |
+| Execute an agreed plan in Codex | Give Orchestrate the plan path, as in `$railyard:orchestrate docs/plans/my-plan.md` |
+| Execute a wave in Antigravity | Use `/swarm /orchestrate Execute <plan-path>` to coordinate the agreed plan |
+
+Plans and reviews stop at the requested artifact. Later execution needs
+its own authorization. Workers carry out the assigned stage without
+re-entering Orchestrate.
 
 The skill stays a thin router and loads its adapters only when a run needs them: the Antigravity Swarm board, CLI workers launched through `agy -p`, `claude -p`, `codex exec`, `opencode run`, or `ocx`, remote execution on another host, and merge-queue handling when the target repository configures Mergify or a GitHub merge queue.
 
@@ -40,7 +32,7 @@ The skill stays a thin router and loads its adapters only when a run needs them:
 Routine work stays local. When a task calls for an Antigravity CLI worker,
 the coordinator can run `agy -p` in the assigned worktree without opening
 a Swarm board. It checks the available models with `agy models`, then
-verifies the worker’s result and changes before integration.
+checks returned evidence before handing off to the integration worker.
 
 Illustrative request and placement outline:
 
@@ -61,7 +53,7 @@ is unavailable, report the blocker.
 
 For other work, Orchestrate prefers the latest enabled Astra
 (6.3 or newer) for implementation, UI, debugging and integration.
-Mechanical work can use direct tools or a lighter worker. Explicit choices,
+A worker can use native tools for mechanical work. Explicit choices,
 harness restrictions and CE engine selection still apply.
 
 Use the configured effort for routine work. When effort is open, Ultra
@@ -83,7 +75,11 @@ tests and measurements.
 
 ## Scope
 
-Orchestrate owns authorized fleet placement, coordination, and synthesis. Use an approved SSH command for bounded remote execution. Use a separate worker for independent reasoning or an authorized account. Use native children for local parallel units and [CE for code implementation across engines](/what-it-does/work-across-harnesses/). Create a user-visible task when it serves the work and an owner-controlled policy permits its destination provider, tenant, audience, and data class. CE owns review settlement and CI for each applicable software lane.
+Orchestrate handles assignment, dependency order, authorized placement, and
+synthesis. A worker runs bounded commands over approved SSH when useful and
+honors local-only constraints. Create a user-visible task only for a permitted
+provider, tenant, audience, and data class. CE owns review settlement and CI
+for each applicable shipping lane.
 
 ## Source
 

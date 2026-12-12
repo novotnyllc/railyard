@@ -1,7 +1,7 @@
 # Remote execution
 
 Use this reference for an authorized stage that benefits from a configured
-host, including placement selected by Deliver.
+host. The coordinator selects placement for an assigned worker.
 
 ## Readiness and placement
 
@@ -32,9 +32,11 @@ required stage has no verified compatible host.
 
 ## Carriers
 
-For a bounded command, the coordinator uses approved SSH and retains
-ownership of the command and its result. Launch a destination-native worker
-only when independent reasoning or another authorized account warrants it.
+For a bounded command, assign a worker to run it over approved SSH and
+return the result. Use a destination-native worker when independent
+reasoning or another authorized account warrants it. In remote briefs,
+identify the assigned worker stage and tell it to execute and report without
+re-entering Orchestrate or redispatching the assignment.
 
 - **Codex destination:** use the remote-control carrier described in
   Roundhouse's `references/codex-remote-control.md`. That carrier keeps its
