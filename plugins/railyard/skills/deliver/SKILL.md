@@ -1,13 +1,13 @@
 ---
 name: deliver
-description: "Handle implementation, fix, and pull request creation requests, including plain-language requests. For authorized repository work, follow the PR through review, CI, confirmed merge, and any required release, deployment, and consumer verification. Honor explicit narrower endpoints and repository protections."
+description: "Implement a change, fix a bug, or open a PR. Own review, merge, release and consumer verification within the requested scope. Use Orchestrate for multi-unit execution."
 ---
 
 # Deliver
 
 Act as the codebase maintainer for the authorized change. Own scope,
-integration, verification, and completion. Use native tools or Compound
-Engineering (CE).
+integration, verification, and completion. Identify the observable result
+and how to check it. Use native tools or Compound Engineering (CE).
 
 ## Endpoint
 
@@ -25,6 +25,24 @@ requests carry no publication authority. A child inherits the caller's
 endpoint and cannot expand it.
 Respect draft status, holds, branch rules and required human approvals.
 
+## Choose the owner
+
+When asked to execute a multi-unit plan, invoke
+[`railyard:orchestrate`](../orchestrate/SKILL.md#where-to-start) even for one PR.
+Invoke `railyard:orchestrate` when authorized fleet placement could help
+or for multi-PR waves. Keep routine and explicit local-only work local.
+For integrated work, verify the combined result. When publication is in
+scope, resume at the [publication gate](#before-every-push). Skip completed stages.
+
+Keep small fixes inline. Delegate independent investigation, implementation
+or verification when it saves time or provides a second judgment. Follow
+[model and effort](../../references/agent-coordination.md#model-and-effort),
+[worker briefs](../../references/agent-coordination.md#worker-briefs-and-evidence),
+[worktree ownership](../../references/agent-coordination.md#worktree-ownership)
+and [event waits](../../references/agent-coordination.md#when-the-coordinator-has-nothing-else-to-do).
+Create visible tasks only under the
+[user-visible task rules](../../references/agent-coordination.md#user-visible-tasks).
+
 ## Stages
 
 | Work | Execution |
@@ -40,18 +58,12 @@ Respect draft status, holds, branch rules and required human approvals.
 | Watch or drive an existing PR, including review and CI repairs | `compound-engineering:ce-babysit-pr` |
 | Resolve one bounded batch of review feedback | `compound-engineering:ce-resolve-pr-feedback` |
 
-A stage result is a handoff, not the endpoint, when the delivery request
-includes later stages. Use `compound-engineering:ce-commit-push-pr` whenever
-creating a PR or pushing user-requested commits to an existing PR, including
-inside another workflow. Use `gh-stack` for related dependent PRs; keep
-unrelated PRs independent. LFG fits when its combined stages suit the change or
-the user asks for it; do not wrap an active LFG run in another plan/work
-sequence. Running a CE stage means reading and executing its `SKILL.md`; see
-[CE call semantics](references/ce-call-adapter.md).
-
-Discover each installed CE skill before use. If a stage is missing, report it,
-continue independent work, and use the supported manager within existing
-authorization. Keep installed skill sources and caches untouched.
+Select only the stages needed. Use the PR creation and push stage even
+inside another workflow. Follow each selected CE skill's `SKILL.md`
+under [CE call semantics](references/ce-call-adapter.md). Reuse an active
+LFG workflow. Use `gh-stack` for related dependent PRs. If a stage is missing,
+report it and use the supported manager within existing authority. Keep
+installed skill sources and caches untouched.
 
 ## Before every push
 
@@ -84,12 +96,8 @@ every reviewer's findings to that owner with the
 [review feedback settlement policy](../../references/review-feedback-settlement.md)
 as a project settlement requirement.
 
-Keep that owner watching until the requested endpoint. Batch available review
-fixes into one verified repair push. Act on CI failures for the current head;
-refresh the checks when a repair or another contributor changes it. For each comment,
-fix a blocker, explain a decline, or link an issue for work the PR can safely
-ship without. Honor the policy's single routine repair batch across automated
-reviewers and hand a ready PR to the repository's merge process promptly.
+Keep that owner through settlement. Group repairs and refresh checks when
+the head changes. Hand ready PRs to the repository's merge process promptly.
 
 ## End-of-PR review
 
@@ -139,42 +147,22 @@ CE, finish only through the user's selected authorized endpoint:
    consumed (the config file, or a CLI readback of the effective value). Live-process adoption,
    restarts, inference canaries, and testing third-party tools' internals are
    out of scope unless the user asks.
-6. Report the result, PR/merge and release links, relevant checks, and any
-   remaining concrete blocker.
-
-Verify at the requested acceptance surface. Keep ownership through handoffs
-and waits. Continue independent work around a blocker and stop when the
-endpoint is reached or a prerequisite requires user or external action.
+6. Include PR, merge and release links where applicable.
 
 ## Shape and pace
 
 Keep each PR focused on one concern, aiming for roughly 500 changed lines or
-fewer when practical. When review finds work the change can
-safely ship without, use a linked follow-up. A worker verifies its own edits;
-the delivery owner uses the selected local review level at publication. Reuse
-applicable review findings and checks across handoffs. Confirm the reviewed
-head and target before landing.
+fewer when practical. Reuse valid verification across handoffs.
 
 Tests never take more than 10 minutes: the full local suite and every CI
 test job. Shorter is better. A slower suite is a defect to fix (parallelize,
 shard, cut slow fixtures), never a limit to raise or a reason to skip it.
 
-## Delegation
-
-Apply [model and effort](../../references/agent-coordination.md#model-and-effort)
-and [worker briefs and evidence rules](../../references/agent-coordination.md#worker-briefs-and-evidence).
-For concurrent writes and cleanup, follow
-[worktree ownership](../../references/agent-coordination.md#worktree-ownership).
-See [completion and waiting](../../references/agent-coordination.md#when-the-coordinator-has-nothing-else-to-do).
-When asked to execute a multi-unit plan, invoke
-[`railyard:orchestrate`](../orchestrate/SKILL.md#where-to-start) even for one PR.
-Invoke `railyard:orchestrate` when authorized fleet placement could help
-or for multi-PR waves. Keep routine and explicit local-only work local. Create user-visible tasks only under the
-[user-visible task rules](../../references/agent-coordination.md#user-visible-tasks).
-
 ## Verification and reporting
 
-Verify the changed behavior with [appropriate evidence](../../references/agent-coordination.md#worker-briefs-and-evidence),
-then run required repository checks. Rerun only when a change, failure, or unresolved concern
-invalidates the evidence, and inspect the real result rather than a worker's
-claim. Report what changed, how it was verified, and the delivery state.
+Check the requested outcome with [appropriate evidence](../../references/agent-coordination.md#worker-briefs-and-evidence)
+and required repository checks. Inspect results directly. If a check fails,
+use its evidence to change approach within scope. Before retrying an external
+write, verify whether it already took effect. Continue independent work around
+a blocker. Ask before substituting a different outcome. Report what passed,
+what remains unverified and any blocker at the requested endpoint.

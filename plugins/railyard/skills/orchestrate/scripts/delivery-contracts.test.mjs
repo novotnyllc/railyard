@@ -348,10 +348,21 @@ test("task titles use the unified status prefixes", () => {
   assert.match(flatTitles, /Keep an explicit user-provided title and update only its status prefix/);
 });
 
+test("picker labels match the skills and launch an actionable prompt", () => {
+  for (const name of ["orchestrate", "deliver"]) {
+    const yaml = read(`skills/${name}/agents/openai.yaml`);
+    const fields = Object.fromEntries(
+      Array.from(yaml.matchAll(/^  (\w+): (".*")$/gm), ([, key, value]) => [key, JSON.parse(value)])
+    );
+    assert.equal(fields.display_name, name[0].toUpperCase() + name.slice(1));
+    assert.ok(fields.short_description.length >= 25 && fields.short_description.length <= 64);
+    assert.equal(fields.default_prompt.split(" ")[0], `$railyard:${name}`);
+    assert.ok(!fields.default_prompt.includes("<plan-path>"));
+  }
+});
+
 test("Codex plan execution keeps one coordinator across native workers and delivery", () => {
   const policy = flat(read("references/agent-coordination.md"));
-  const picker = read("skills/orchestrate/agents/openai.yaml");
-  assert.match(picker, /default_prompt: .*\$railyard:orchestrate <plan-path>/);
   assert.match(deliver, /execute a multi-unit plan.*orchestrate.*one PR/i);
   assert.match(orchestrate, /\$railyard:orchestrate <plan-path>.*agent-coordination\.md#codex-plan-execution/);
   assert.match(orchestrate, /planning, review, or refinement alone.*execution/i);
@@ -545,8 +556,6 @@ test("ships paired source manifest versions", () => {
 test("orchestrate prefers the direct route and keeps the user ahead of child reports", () => {
   assert.match(orchestrate, /Propagating settings or configuration from one host to others, or running the same mechanical step on several hosts, is not orchestration/);
   assert.match(orchestrate, /state the simplest path in one line; if it is a direct edit or propagation, do it instead of dispatching, unless the user asked for that carrier/);
-  assert.match(orchestrate, /Use: <the existing tool, command, or path that does this work>/);
-  assert.match(orchestrate, /Why: <why this needs a child/);
   assert.match(orchestrate, /Answer the user's latest message before processing child reports/);
   assert.match(orchestrate, /Send work to another machine only when that pays for the setup and coordination it costs/);
   assert.match(orchestrate, /Config, settings, and plugin propagation is never per-host agent work/);

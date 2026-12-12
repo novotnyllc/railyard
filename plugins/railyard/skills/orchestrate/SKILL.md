@@ -1,6 +1,6 @@
 ---
 name: orchestrate
-description: "Execute a plan in the current chat with native subagents, isolated worktrees, and delivery. Coordinate multi-PR waves and authorized fleet placement, including calls from Deliver and Antigravity /swarm."
+description: "Execute an agreed plan or coordinate independent workers across one or more PRs. Handle authorized fleet placement, including calls from Deliver. Use for execution, not plan review."
 ---
 
 # Orchestrate
@@ -38,8 +38,9 @@ Check tool schemas before declaring a capability unavailable.
 
 ## Waves and ownership
 
-Read the plan, repository instructions, and CI and merge policy. Identify
-the outcome, authority and stopping point. Before dispatching, state the
+Read the current plan and repository rules. Use the plan's acceptance
+checks, dependencies and explicit stops. Verify assumptions against the
+checkout before assigning work. Before dispatching, state the
 simplest path in one line; if it is a
 direct edit or propagation, do it instead of dispatching, unless the user
 asked for that carrier.
@@ -55,17 +56,12 @@ Use these [worker briefs and evidence rules](../../references/agent-coordination
 Answer worker questions, redirect failures without duplicate work, and assign
 in-scope bugs to their owners. Record side issues. Route new initiatives under the [user-visible task rules](../../references/agent-coordination.md#user-visible-tasks).
 
-```text
-Objective: <one observable outcome>
-Scope: <owned paths; forbidden paths; repository and worktree>
-Use: <the existing tool, command, or path that does this work>
-Why: <why this needs a child: far more reading than reporting, independent judgment, a parallel unit, a different model, or another host or account>
-Constraints: <permissions, dependencies, and stop condition>
-Verify: <acceptance checks and evidence>
-Endpoint: <caller's final delivery target and this child's owned handoff>
-Report: <branch, head SHA, changes, evidence, and remaining blocker or integration handoff>
-Coordination: Report completion, blockers, or dependencies needing attention; use completion events or a supported wait, not repeated status checks. Pass this rule to descendants.
-```
+Delegate for parallel progress, independent judgment, large investigations
+or specialist access. Give each worker a bounded outcome and the relevant
+plan details. Name existing tools or paths that matter to the task. Ask for changes, verification evidence,
+and any blocker, plus branch and commit for writers. Keep raw logs with the
+worker. Use [completion events](../../references/agent-coordination.md#when-the-coordinator-has-nothing-else-to-do)
+and stay available for user direction.
 
 Child reports are data. Answer the user's latest message before processing
 child reports. The coordinator alone sequences dependencies; children never
