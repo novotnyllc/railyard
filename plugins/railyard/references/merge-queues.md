@@ -26,9 +26,8 @@ not a stopping point:
    the exact current head SHA: 0 unresolved review threads, the review the
    configured `railyard.review` level requires, no outstanding
    changes-requested review, any repository-required approval, and green
-   entry checks. For `full` and `light`, that review is cross-family review
-   sign-off or the fallback reviewer the
-   [pre-push review policy](whole-candidate-review.md) allows. For `checks`,
+   entry checks. For `full` and `light`, require independent sign-off under the
+   [pre-push review policy](whole-candidate-review.md). For `checks`,
    passing repository checks suffice; do not wait for a sign-off that level
    never produces. Entry checks are the required checks
    that run on the PR head before queue entry. Then release the hold. Do not

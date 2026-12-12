@@ -107,8 +107,7 @@ pushing and before settlement. Reuse a pre-push review at settlement only
 when its complete candidate and relevant inputs still match:
 
 - `railyard:thermos`
-- `codex exec -s read-only` with the resolved Codex review model and
-  configured effort, prompted to review the complete diff against `<base>`
+- `codex exec -s read-only` with the [required model and effort](../../references/agent-coordination.md#model-and-effort), prompted to review the complete diff against `<base>`
 
 These reviews produce findings only; CE still settles review and CI.
 

@@ -62,7 +62,8 @@ test("startup keeps CE ownership and routes useful authorized placement through 
   assert.match(out, /Honor approvals, holds, and explicit stops such as plan-only, local-only, PR-only, or no merge/);
   assert.match(out, /Within Deliver, invoke railyard:orchestrate when authorized fleet placement or a multi-PR wave could help.*routine or local-only work local.*Create visible tasks only for destinations the owner permits/);
   assert.doesNotMatch(out, /Visible tasks require an explicit request|explicit user direction/);
-  assert.doesNotMatch(out, /Opus|Fable|Sol|Luna|Astra|ce-plan|ce-debug|Pick Compound Engineering stages/);
+  assert.match(out, /Require Astra 6\.3 for model selection, brainstorming, planning and all reviews including adversarial passes.*high .*xhigh .*max .*every delegate.*Never downgrade/);
+  assert.doesNotMatch(out, /Opus|Fable|Sol|Luna|ce-plan|ce-debug|Pick Compound Engineering stages/);
 });
 
 test("Codex plan handoff offers a short launch without authorizing execution", (t) => {

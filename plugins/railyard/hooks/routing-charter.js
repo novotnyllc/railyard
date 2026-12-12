@@ -12,6 +12,7 @@ const review = {
 const lines = [
   "Railyard publishing:",
   review,
+  "- Require Astra 6.3 for model selection, brainstorming, planning and all reviews including adversarial passes. Use high for routine decisions, xhigh for complex work and max for the hardest cases. Apply references/agent-coordination.md to every delegate. Never downgrade.",
   "- When CE coordinates a PR, it owns review settlement and CI watching. Give it references/review-feedback-settlement.md.",
   "- Load and invoke railyard:deliver for implementation, fix, and PR creation intent, even when the user does not name the skill. Trivial edits can run natively within Deliver and follow the same delivery gates.",
   "  For authorized repository work, a plain implementation or open-PR request includes review, CI, and confirmed merge via the repository’s normal process. Complete required release or deployment and verify the consumer. Honor approvals, holds, and explicit stops such as plan-only, local-only, PR-only, or no merge.",

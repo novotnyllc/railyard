@@ -150,7 +150,7 @@ test("full review retains Thermos plus configured Codex review", () => {
   assert.match(review, /`full`-level/);
   assert.match(review, /in parallel/);
   assert.match(review, /`railyard:thermos`/);
-  assert.match(review, /`codex exec -s read-only` with the resolved Codex review model and configured effort.*complete diff against `<base>`/);
+  assert.match(review, /`codex exec -s read-only` with the .*required model and effort.*complete diff against `<base>`/);
   assert.match(review, /CE still settles review and CI/);
 });
 
@@ -423,6 +423,8 @@ test("Astra preference respects the destination's effort options and actual capa
   const lanes = flat(read("skills/orchestrate/references/cli-workers-and-lanes.md"));
   for (const skill of [deliver, orchestrate]) assert.match(skill, /agent-coordination\.md#model-and-effort/);
   assert.match(policy, /latest enabled Astra .*substantive work.*native inheritance rules and CE's engine selection/);
+  assert.match(policy, /Require Astra 6\.3 .*every review, including adversarial passes.*high.*xhigh.*max.*nested CE workers.*Never fall back to Sol/);
+  assert.match(flat(read("references/whole-candidate-review.md")), /independent Astra 6\.3 reviewer even for Astra builds.*prohibit automatic cross-model peers.*xhigh or max/);
   assert.match(coordination, /^\| \*\*Ultra\*\* \| .*parallel.*coordinator/m);
   assert.match(coordination, /^\| \*\*Persistent\*\* \| .*repeatable feedback.*acceptance checks.*stop condition/m);
   assert.match(policy, /both the model and the launch tool/);
@@ -460,6 +462,7 @@ test("the OpenCode subscription lane blocks private work before dispatch", () =>
   assert.match(lanes, /send only inputs the owner has approved as non-confidential/);
   assert.match(lanes, /revalidated against the provider's current terms/);
   assert.match(lanes, /Do not use the deprecated `gpt-daybreak-blue-latest` alias/);
+  assert.match(lanes, /\.slug == "gpt-6\.3-astra" and \.visibility == "list"/);
   assert.match(lanes, /and \.available_access_programs\.daybreak_availability == "available"/);
   assert.match(lanes, /\.\[0\]\.slug \/\/ error\("no available Daybreak Blue model"\)/);
   assert.doesNotMatch(lanes, /model_reasoning_effort='"high"'/);
