@@ -1,6 +1,6 @@
 {
   "name": "railyard",
-  "version": "0.19.0",
+  "version": "0.19.1",
   "description": "Publishing review gates, delivery through consumer verification, specialist reviews, and optional fleet coordination.",
   "author": {
     "name": "Claire Novotny LLC",
@@ -27,7 +27,7 @@
     "termsOfServiceURL": "https://github.com/novotnyllc/railyard",
     "defaultPrompt": [
       "Use Railyard to deliver this change through the required release or deployment and verify it at the consumer.",
-      "$railyard:orchestrate <plan-path>",
+      "$railyard:orchestrate Execute this plan.",
       "Run the Railyard doctor for this installation problem."
     ],
     "brandColor": "#B45309",

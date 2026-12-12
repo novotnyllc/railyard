@@ -1,4 +1,4 @@
 interface:
-  display_name: "Task Orchestrator"
-  short_description: "Execute a plan with native workers, worktrees, and delivery."
-  default_prompt: "$railyard:orchestrate <plan-path>"
+  display_name: "Orchestrate"
+  short_description: "Execute a plan with native subagents and isolated worktrees."
+  default_prompt: "$railyard:orchestrate Execute this plan."

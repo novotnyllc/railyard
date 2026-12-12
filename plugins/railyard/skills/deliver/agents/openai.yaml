@@ -1,4 +1,4 @@
 interface:
   display_name: "Deliver"
-  short_description: "Implement a change and see its PR through review and merge."
-  default_prompt: "Implement the requested change and review it locally. Follow its PR through feedback, CI, and confirmed merge when landing is authorized. Respect any narrower endpoint. If shipping is requested, verify the required release or deployment at its consumer."
+  short_description: "Implement a change and verify delivery through release."
+  default_prompt: "$railyard:deliver Implement this change and verify the result."
