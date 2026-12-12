@@ -15,6 +15,8 @@ maintainability depth. For a single concern, use the relevant sibling skill
 directly. Thermos itself launches no other provider's review;
 the Codex review beside it is the caller's to run.
 
+Apply [model and effort](../../references/agent-coordination.md#model-and-effort) to both reviewers and synthesis.
+
 ## Workflow
 
 1. For delivery or publication, read the [whole-candidate review gate](../../references/whole-candidate-review.md). Scope both passes to the complete cumulative change-set and affected lifecycle, even for a focused fix. For a standalone review, honor an explicitly narrower user scope and label that limitation; it cannot satisfy the publication gate.

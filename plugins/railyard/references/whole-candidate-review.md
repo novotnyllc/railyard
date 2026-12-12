@@ -14,12 +14,13 @@ this gate applies. An explicit user request overrides the setting for that
 push. `checks` runs the repository's checks only. `light` is the default.
 `full` uses the Full review policy below.
 
-For independent CE review, prefer the [current Astra](agent-coordination.md#model-and-effort)
-through native delegation or the machine’s Codex CLI when settings permit.
-For an Astra build, prefer a different authorized family for a second
-perspective. Apply CE’s provider disclosure before external review. If the
-preferred family is unavailable, use another independent reviewer promptly,
-even within the same family. Keep the configured review effort. Follow the [machine routing rules](../skills/deliver/references/ce-call-adapter.md#machine-local-stage-routing).
+Use a fresh, independent Astra 6.3 reviewer even for Astra builds.
+Apply [model and effort](agent-coordination.md#model-and-effort) to every
+pass, including CE, Thermos and read-only CLI reviews. Override incompatible
+defaults. Explicitly prohibit automatic cross-model peers in the CE brief.
+Keep the adversarial lens with a fresh Astra 6.3 worker at xhigh or max.
+Preserve CE provider disclosure and the
+[machine routing rules](../skills/deliver/references/ce-call-adapter.md#machine-local-stage-routing).
 
 ## Light review
 
@@ -72,7 +73,7 @@ changed tree, base, requirements, or dependencies requires renewed review.
 
 Use the existing Thermos correctness/security and maintainability passes alongside
 a Codex review run as `codex exec -s read-only` with the resolved model and
-configured effort; do not use the `codex review` subcommand. Their completed
+required effort; do not use the `codex review` subcommand. Their completed
 reports can fulfill this gate; do not add a third review tree or watcher. Supply both reviewers
 with the complete candidate, user requirements, and affected lifecycle. Trace
 unchanged dependencies and real entrypoints through producer, packaging,

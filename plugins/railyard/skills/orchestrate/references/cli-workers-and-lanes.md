@@ -2,12 +2,9 @@
 
 Load this reference only when a coordinator launches a worker or reviewer by
 shelling out to `agy -p`, `claude -p`, `codex exec`, `opencode run`, or a local `ocx`
-proxy. Native subagents and CE-selected engines do not need it: CE resolves
-the engine and model for its own stages, and native work uses the harness
-defaults and explicit user settings.
-
-This is a reference table, not a chooser. Follow the brief, user or CE
-selection. Where the coordinator chooses, apply [model and effort](../../../references/agent-coordination.md#model-and-effort).
+proxy. This is a reference table, not a chooser. Apply
+[model and effort](../../../references/agent-coordination.md#model-and-effort)
+before dispatch. Preserve required models across CLI, native and CE routes.
 
 ## Resolve current slugs
 
@@ -69,7 +66,7 @@ Do not use the deprecated `gpt-daybreak-blue-latest` alias, including with
 DAYBREAK_MODEL=$(jq -r '
   .models
   | map(select(
-      .visibility == "list"
+      .slug == "gpt-6.3-astra" and .visibility == "list"
       and ((.available_access_programs.cyber // []) | index("daybreak_blue"))
       and .available_access_programs.daybreak_availability == "available"
       and ((.slug | test("daybreak")) | not)
@@ -84,24 +81,27 @@ A model without `daybreak_availability: "available"` does not qualify. Use
 exits nonzero with `no available Daybreak Blue model`, stop the pass and report it; never fall back to
 the alias. Run it as `codex exec --cyber-access-program daybreak_blue -m
 "$DAYBREAK_MODEL" -c model_reasoning_effort='"<effort>"' -s read-only ...`
-with the configured effort on the OpenAI provider only, and omit the
+with the required review effort on the OpenAI provider only, and omit the
 access-program flag on ordinary turns.
 
 ## Family strengths
 
+Alternatives apply only outside critical assignments.
+
 | Work | First choice | Alternatives and checks |
 | --- | --- | --- |
-| Planning, core product, full-stack, architecture, debugging, tests and integration | `Astra` | `Neon` for engineering or `Carbon` for deep synthesis |
-| Frontend UI, design systems, accessibility and polish | `Astra` | `Opus` for visual direction or critique. Verify desktop and mobile rendering |
-| Compilers, build transforms, strict systems and correctness review | `Astra` | Use the configured review effort and an independent reviewer |
-| Defensive security, auth and secret-boundary audits | `Mythos` with Daybreak Blue | Resolve eligibility separately. Use Daybreak plugin workflows for full scans where installed |
+| Planning, brainstorming, model selection and reviews | `Astra` 6.3 | Follow [model and effort](../../../references/agent-coordination.md#model-and-effort) even under quota pressure |
+| Core product, full-stack, architecture, debugging, tests and integration | `Astra` | `Neon` for engineering or `Carbon` for deep synthesis |
+| Frontend UI, design systems, accessibility and polish | `Astra` | `Opus` for visual implementation. Verify desktop and mobile rendering |
+| Compilers, build transforms, strict systems | `Astra` | Verify compiler and runtime behavior |
+| Defensive security, auth and secret-boundary audits | `Astra` 6.3 | Resolve eligibility separately. Use Daybreak plugin workflows for full scans where installed |
 | Technical writing and documentation | `Astra` | `Fable` for editorial work |
 | Mechanical rebases, lockfiles and file moves | Direct tools, `Sol` or `Hydrogen` | Escalate semantic conflicts to the implementation owner |
 | Reverse engineering and protocol recovery | `Astra` with `Mythos` | Keep the investigator's behavior-only spec separate from the fresh builder |
 | Parametric CAD | `Astra` for constraints and scripting | `Neon` for a second calculation or `Opus` for form and ergonomics |
 
 Use the [independent review policy](../../../references/whole-candidate-review.md)
-for cross-family preferences and fallback.
+for reviewer selection.
 
 ## Quota
 
@@ -131,7 +131,7 @@ to Codex again.
   `codex review` subcommand. A read-only review is
   `codex exec -s read-only -m <slug> -c model_reasoning_effort='"<effort>"'
   -C <worktree> "<review prompt naming the base and scope>"`, with the
-  configured review effort. The hosted
+  required review effort. The hosted
   `@codex review` PR comment is a separate GitHub reviewer.
 - **Claude.** Do not set `ANTHROPIC_API_KEY` for `claude -p`; prefix
   `env -u ANTHROPIC_API_KEY` when the shell exports one, so print mode uses

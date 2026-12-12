@@ -33,32 +33,32 @@ PRs by dependency. Respect local-only and other early stops before publication.
 
 ## Model and effort
 
-When the assignment leaves model choice to you, prefer the latest enabled
-Astra (6.3 or newer) for substantive work, including planning, implementation,
-UI, debugging, synthesis and integration. Keep the current coordinator.
-Honor explicit choices, project settings, native inheritance rules and CE's
-engine selection. Use direct tools or a lighter worker such as Sol for mechanical steps.
-A specialist or another authorized family can cover a specific need or
-limited capacity. Follow the [review policy](whole-candidate-review.md) for
-independent review.
+Require Astra 6.3 (`gpt-6.3-astra`) for model selection, brainstorming,
+planning, design decisions and every review, including adversarial passes.
+Use **high** for bounded decisions, **xhigh** for complex or adversarial work,
+**max** for the hardest cases. Set or verify both settings inline and for
+all delegates, including nested CE workers. Never fall back to Sol, another
+family or lower effort, even under quota pressure. Keep the coordinator and
+route to a qualified worker or stop and report the blocker. Apply the
+[review policy](whole-candidate-review.md) for independent review.
 
-Use the configured effort when one applies. When effort is open, choose
-from the launch route's supported options:
+Otherwise prefer the latest enabled Astra for substantive work. Respect
+native inheritance rules and CE's engine selection. Reserve Sol for
+mechanical steps. Honor explicit user overrides.
+
+For other work with effort open:
 
 | Effort | Good fit |
 | --- | --- |
 | **Medium** | Everyday implementation, documentation and routine debugging |
-| **High** | Architecture, complex features or UI, and substantial review |
+| **High** | Complex features or UI |
 | **xHigh or Max** | Especially difficult bounded problems |
 | **Ultra** | Complex work where automatic parallel delegation helps. Avoid duplicating a split the coordinator already owns |
 | **Persistent** | Difficult iteration with repeatable feedback, such as optimizing against a benchmark or verifying a migration. Give one owner acceptance checks and a stop condition |
 
-Check quota before starting or extending expensive runs. Use normal waits for CI,
-quota resets and other idle time. Persistent effort grants no extra
-authority, background execution or guaranteed resumption. For a Persistent
-assignment, compare each attempt with the acceptance check. Stop on success,
-an agreed limit or a blocker that prevents further progress. Return the best
-verified result and any remaining gap.
+Check quota before expensive runs or extensions. Persistent grants no extra
+authority or guaranteed resumption. Verify each attempt. Stop on success,
+an agreed limit or a blocker. Report the best verified result and gaps.
 
 Verify that both the model and the launch tool support the chosen effort.
 Check the actual native picker, CLI or CE adapter on the destination. Each

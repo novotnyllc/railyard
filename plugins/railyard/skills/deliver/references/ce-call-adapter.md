@@ -22,8 +22,10 @@ For a delegated stage, use native delegation or a supported CLI or ACP runtime
 on the machine, regardless of which harness started the chat. Check only the
 route needed for this assignment. Honor checkout restrictions, CE’s disclosure
 rules, and the stage’s scope. Planning and review delegates work read-only.
-If a preferred route is unavailable, continue with CE’s available route for
-that stage. If the user required a specific model, surface the blocker.
+Pass [model and effort](../../../references/agent-coordination.md#model-and-effort)
+into CE stages and explicitly prohibit automatic cross-model review peers.
+Use an available route only if it meets the requirements, otherwise report
+the blocker.
 
 ## Implementation engine
 

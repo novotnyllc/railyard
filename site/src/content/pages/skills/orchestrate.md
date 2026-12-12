@@ -54,8 +54,13 @@ fanout=2  canonical_writer=integration
 
 ## When to use persistent effort
 
-Where model choice is open, Orchestrate prefers the latest enabled Astra
-(6.3 or newer) for planning, implementation, UI, debugging and integration.
+Model selection, brainstorming, planning and reviews require Astra 6.3,
+including delegated work. Use high for bounded decisions, xhigh for complex
+or adversarial work and max for the hardest cases. If the required pair
+is unavailable, report the blocker.
+
+For other work, Orchestrate prefers the latest enabled Astra
+(6.3 or newer) for implementation, UI, debugging and integration.
 Mechanical work can use direct tools or a lighter worker. Explicit choices,
 harness restrictions and CE engine selection still apply.
 
