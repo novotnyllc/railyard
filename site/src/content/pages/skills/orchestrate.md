@@ -43,13 +43,21 @@ Where model choice is open, Orchestrate prefers the latest enabled Astra
 Mechanical work can use direct tools or a lighter worker. Explicit choices,
 harness restrictions and CE engine selection still apply.
 
-For a long migration, give one worker the migration, its acceptance tests
-and a stopping point. Use `persistent` when the chosen model and launch tool
-both support it. Native workers and CE adapters can offer fewer efforts
-than the CLI. When persistence is optional and unavailable, use ordinary
-effort with verifiable checkpoints. Report a missing required mode before
-starting the worker. Use normal waits for CI.
-Check remaining quota before expanding a wave.
+Use the configured effort for routine work. When effort is open, Ultra
+can help with automatic parallel delegation where the coordinator has yet
+to split the work. Persistent suits difficult iteration with feedback, such
+as a migration with repeatable acceptance tests and a stopping point.
+Check quota before extending a run and use normal waits for CI.
+
+Check the chosen model and the actual launch tool. The native picker, CLI
+and CE adapter can offer different efforts. If the mode is optional and
+unavailable, keep the engine and use supported ordinary effort with
+verifiable checkpoints. Report a missing required mode before dispatch.
+
+Give workers observable acceptance checks and let them change tactics
+within their assigned scope and permissions. For motion or sound, inspect
+an authorized recording on a supported route. Use frames or a transcript
+as available, report evidence gaps, and retain required tests and measurements.
 
 ## Scope
 

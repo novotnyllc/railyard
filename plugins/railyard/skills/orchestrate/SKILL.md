@@ -30,15 +30,16 @@ directly with the fleet's config sync or `roundhouse:remote-mac` and SSH.
 | Another host or account | [remote execution](references/remote-execution.md) |
 | Target repository configures Mergify or a GitHub merge queue | [merge queues](../../references/merge-queues.md) |
 | Work crosses a provider or transport boundary | [provider task routing](../../references/provider-task-routing.md) |
-| Worker selection, waiting, worktrees or tasks | [Astra, `persistent` and coordination](../../references/agent-coordination.md#model-and-effort) |
+| Worker selection and coordination | [Model and effort](../../references/agent-coordination.md#model-and-effort) |
 
 Every carrier uses the same wave contract. Check the actual tool schema
 before declaring a capability unavailable.
 
 ## Waves and ownership
 
-Read the plan, repository instructions, and CI and merge policy first,
-and identify the result, authorization, and stop condition. Before dispatching, state the simplest path in one line; if it is a
+Read the plan, repository instructions, and CI and merge policy. Identify
+the outcome, authority and stopping point. Before dispatching, state the
+simplest path in one line; if it is a
 direct edit or propagation, do it instead of dispatching, unless the user
 asked for that carrier.
 
@@ -48,18 +49,19 @@ parallel, each with owned and forbidden paths, and defer independent
 shared-spine refactors until the parallel units merge. Assign worktrees and
 branches before concurrent writes under
 [worktree ownership](../../references/agent-coordination.md#worktree-ownership).
+Use these [worker briefs and evidence rules](../../references/agent-coordination.md#worker-briefs-and-evidence).
 Answer child questions and redirect failed work without duplicating it. Route in-scope bugs found mid-wave to the owning
 worker or a scoped fix worker; record unrelated side issues in the wave
 report. Spin off an unrelated initiative the user
 raises under the [user-visible task rules](../../references/agent-coordination.md#user-visible-tasks).
 
 ```text
-Objective: <one owned result>
+Objective: <one observable outcome>
 Scope: <owned paths; forbidden paths; repository and worktree>
 Use: <the existing tool, command, or path that does this work>
 Why: <why this needs a child: far more reading than reporting, independent judgment, a parallel unit, a different model, or another host or account>
-Constraints: <behavior, authorization, exclusions, and relevant dependencies>
-Verify: <observable result and required checks>
+Constraints: <permissions, dependencies, and stop condition>
+Verify: <acceptance checks and evidence>
 Endpoint: <caller's final delivery target and this child's owned handoff>
 Report: <branch, head SHA, changes, evidence, and remaining blocker or integration handoff>
 Coordination: Report completion, blockers, or dependencies needing attention; use completion events or a supported wait, not repeated status checks. Pass this rule to descendants.
