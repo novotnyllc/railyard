@@ -65,6 +65,12 @@ test("startup keeps CE ownership and routes useful authorized placement through 
   assert.doesNotMatch(out, /Opus|Fable|Sol|Luna|Astra|ce-plan|ce-debug|Pick Compound Engineering stages/);
 });
 
+test("Codex plan handoff offers a short launch without authorizing execution", (t) => {
+  const out = flat(run(fixture(t)).out);
+  assert.match(out, /Codex.*offer .*\$railyard:orchestrate <plan-path>.*chat.*wait for execution intent/i);
+  assert.match(out, /execute a multi-unit plan.*railyard:orchestrate.*one PR/i);
+});
+
 test("startup supplies the shared publication gate to direct CE and LFG callers", (t) => {
   const out = flat(run(fixture(t)).out);
   assert.match(out, /Before every push, including direct CE\/LFG publishing calls, apply the light policy in references\/whole-candidate-review\.md/);

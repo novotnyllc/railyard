@@ -6,6 +6,32 @@ dependency that needs attention, and carry the same rule into any
 descendant's brief. Children do not poll the parent for more work, and the
 parent does not ask for repeated status.
 
+## Codex plan execution
+
+`$railyard:orchestrate <plan-path>` requests execution. Resolve “this plan”
+from the conversation. If the intended plan is unclear, ask which one.
+Read the current plan and respect explicit limits and prerequisites.
+
+Keep the current chat as the user's coordinator and sole integration owner.
+Use native subagents proactively for independent research, implementation,
+and verification. With effort open, prefer Astra High for coordination.
+Apply [model and effort](#model-and-effort) per assignment.
+
+Map dependencies, shared contracts, and runtime resources before dispatch.
+Group small related units. Run independent work together, starting with
+up to five workers when useful. Scale to readiness and capacity. Keep
+trivial or tightly coupled work inline. Give each concurrent writer a
+[worktree and branch](#worktree-ownership) and verify the base commit
+before edits. Pass relevant plan details directly if the file is untracked.
+
+Use [CE's implementation routing](../skills/deliver/references/ce-call-adapter.md#implementation-engine)
+for CE Work. Split each assignment once. For one PR, collect bounded
+handoffs and verify the combined change. Each PR has one publisher.
+Resume [Deliver](../skills/deliver/SKILL.md#before-every-push) at review
+and publication without routing implementation again. Sequence multiple
+PRs by dependency. Remain available for
+user direction and [wait for completion events](#when-the-coordinator-has-nothing-else-to-do).
+
 ## Model and effort
 
 When the assignment leaves model choice to you, prefer the latest enabled

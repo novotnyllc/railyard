@@ -39,9 +39,11 @@ requests.
   [user-visible tasks](../../plugins/railyard/references/agent-coordination.md#user-visible-tasks).
   Fleet inventory or account configuration alone does not permit a
   destination.
-- Start planning in a regular thread (`ce-brainstorm` or `ce-plan`),
-  single-PR work with a plain request or `/deliver`, and Antigravity multi-PR
-  waves with `/swarm /orchestrate Execute <plan-path>`; see the
+- Plan with `ce-brainstorm` or `ce-plan`. In Codex, offer
+  `$railyard:orchestrate <plan-path>` in chat. A request to execute a
+  multi-unit plan also routes through Orchestrate for a single PR.
+  Use a plain request or `/deliver` for a single change and
+  `/swarm /orchestrate Execute <plan-path>` for Antigravity waves. See the
   [entry guide](../../plugins/railyard/skills/orchestrate/SKILL.md#where-to-start).
 - Deliver invokes `railyard:orchestrate` when a stage could benefit from
   authorized fleet placement. Routine and local-only work stay local. A
