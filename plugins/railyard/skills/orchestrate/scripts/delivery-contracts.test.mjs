@@ -393,17 +393,30 @@ test("orchestrate is a thin router with on-demand adapters", () => {
 });
 
 test("Astra preference respects the destination's effort options and actual capacity", () => {
-  const policy = flat(read("references/agent-coordination.md"));
+  const coordination = read("references/agent-coordination.md");
+  const policy = flat(coordination);
   const lanes = flat(read("skills/orchestrate/references/cli-workers-and-lanes.md"));
   for (const skill of [deliver, orchestrate]) assert.match(skill, /agent-coordination\.md#model-and-effort/);
   assert.match(policy, /latest enabled Astra .*substantive work.*native inheritance rules and CE's engine selection/);
-  assert.match(policy, /prefer `persistent` for a long-running assignment.*acceptance checks and stop conditions/);
-  assert.match(policy, /both the model and the launch tool.*native picker or CE adapter.*required model or effort.*report the blocker.*keep the selected engine.*ordinary effort with explicit checkpoints/);
+  assert.match(coordination, /^\| \*\*Ultra\*\* \| .*parallel.*coordinator/m);
+  assert.match(coordination, /^\| \*\*Persistent\*\* \| .*repeatable feedback.*acceptance checks.*stop condition/m);
+  assert.match(policy, /both the model and the launch tool/);
+  assert.match(policy, /required model or effort.*stop.*before dispatch/);
+  assert.match(policy, /keep the selected engine.*ordinary effort with explicit checkpoints/);
   assert.match(lanes, /supported_reasoning_levels\[\]\.effort.*model_reasoning_effort='"persistent"'/);
   for (const work of ["Planning", "Frontend UI", "Technical writing"]) {
     assert.match(lanes, new RegExp(work + "[^|]+\\| `Astra`"));
   }
   assert.match(lanes, /unknown unless measured.*without a fixed multiplier.*Count shared quota once/);
+});
+
+test("worker briefs allow recovery within scope and keep recordings supplemental", () => {
+  const policy = flat(read("references/agent-coordination.md"));
+  for (const skill of [deliver, orchestrate]) assert.match(skill, /agent-coordination\.md#worker-briefs-and-evidence/);
+  assert.match(policy, /change tactics.*owned paths.*permissions/);
+  assert.match(policy, /authorized recording.*supports.*permits the data/);
+  assert.match(policy, /only permitted screenshots, frames or transcripts.*report the gap without sharing/);
+  assert.match(policy, /required tests and measurements/);
 });
 
 test("the OpenCode subscription lane blocks private work before dispatch", () => {

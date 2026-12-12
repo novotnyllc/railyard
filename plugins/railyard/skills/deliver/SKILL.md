@@ -161,7 +161,8 @@ shard, cut slow fixtures), never a limit to raise or a reason to skip it.
 
 ## Delegation
 
-Set [model and effort](../../references/agent-coordination.md#model-and-effort) where permitted. Specify objective, scope, constraints, dependencies and checks.
+Apply [model and effort](../../references/agent-coordination.md#model-and-effort)
+and [worker briefs and evidence rules](../../references/agent-coordination.md#worker-briefs-and-evidence).
 For concurrent writes and cleanup, follow
 [worktree ownership](../../references/agent-coordination.md#worktree-ownership).
 See [completion and waiting](../../references/agent-coordination.md#when-the-coordinator-has-nothing-else-to-do).
@@ -174,7 +175,7 @@ local-only work local. Create user-visible tasks only under the
 
 ## Verification and reporting
 
-Run focused checks that prove the changed behavior, then the repository's
-required final checks. Rerun only when a change, failure, or unresolved concern
+Verify the changed behavior with [appropriate evidence](../../references/agent-coordination.md#worker-briefs-and-evidence),
+then run required repository checks. Rerun only when a change, failure, or unresolved concern
 invalidates the evidence, and inspect the real result rather than a worker's
 claim. Report what changed, how it was verified, and the delivery state.

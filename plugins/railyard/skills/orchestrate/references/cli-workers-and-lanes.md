@@ -26,12 +26,14 @@ override live discovery. Do not silently downgrade to an older generation.
 Pass `-m <slug>` to `codex exec`, `--model <slug>` to `claude -p`, and
 `-m <provider/model>[#<variant>]` to `opencode run`.
 
-### Long-running Codex work
+### Persistent effort in Codex CLI
 
-Check the selected slug's `supported_reasoning_levels[].effort` in the
-destination catalog and the installed CLI's support. For an eligible
-long-running worker, pass `-m <resolved-astra-slug> -c model_reasoning_effort='"persistent"'`
-to `codex exec` with the assignment's usual permissions. Keep the
+Check that the destination CLI advertises `persistent` for the selected
+slug in `supported_reasoning_levels[].effort`. A different tool's picker or
+a cached catalog cannot qualify the CLI route. When the work and route
+qualify, pass `-m <resolved-astra-slug> -c model_reasoning_effort='"persistent"'`
+to `codex exec` with the assignment's usual permissions. Apply the shared
+effort policy for required or optional modes the route lacks. Keep the
 [completion and waiting](../../../references/agent-coordination.md#when-the-coordinator-has-nothing-else-to-do)
 contract. A wrapper waiting on the worker needs no elevated effort.
 

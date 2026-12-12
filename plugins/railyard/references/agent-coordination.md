@@ -12,25 +12,47 @@ When the assignment leaves model choice to you, prefer the latest enabled
 Astra (6.3 or newer) for substantive work, including planning, implementation,
 UI, debugging, synthesis and integration. Keep the current coordinator.
 Honor explicit choices, project settings, native inheritance rules and CE's
-engine selection. Use direct tools or a lighter worker for mechanical steps.
+engine selection. Use direct tools or a lighter worker such as Sol for mechanical steps.
 A specialist or another authorized family can cover a specific need or
 limited capacity. Follow the [review policy](whole-candidate-review.md) for
 independent review.
 
-Check the exact model and effort on the destination surface. Use the
-configured effort for ordinary work. When effort is open, prefer
-`persistent` for a long-running assignment with a concrete finish line,
-such as iterating on a migration through verification. Give one owner the
-acceptance checks and stop conditions. Use normal waits for idle time,
-including CI and quota resets. Persistence grants no extra authority,
-background execution or guaranteed resumption.
+Use the configured effort when one applies. When effort is open, choose
+from the launch route's supported options:
 
-Only pass `persistent` when both the model and the launch tool offer it.
-Check the native picker or CE adapter itself, even if the underlying CLI
-supports it. If a required model or effort is unavailable, stop and report the blocker.
-Do not substitute. For a preference, keep the selected engine and use supported
+| Effort | Good fit |
+| --- | --- |
+| **Medium** | Everyday implementation, documentation and routine debugging |
+| **High** | Architecture, complex features or UI, and substantial review |
+| **xHigh or Max** | Especially difficult bounded problems |
+| **Ultra** | Complex work where automatic parallel delegation helps. Avoid duplicating a split the coordinator already owns |
+| **Persistent** | Difficult iteration with repeatable feedback, such as optimizing against a benchmark or verifying a migration. Give one owner acceptance checks and a stop condition |
+
+Check quota before starting or extending expensive runs. Use normal waits for CI,
+quota resets and other idle time. Persistent effort grants no extra
+authority, background execution or guaranteed resumption.
+
+Verify that both the model and the launch tool support the chosen effort.
+Check the actual native picker, CLI or CE adapter on the destination. Each
+route can expose different options for the same model. If a required model
+or effort is unavailable, stop and report the blocker before dispatch. If
+the effort is a preference, keep the selected engine and use supported
 ordinary effort with explicit checkpoints and handoffs. Do not bypass CE
 with a direct CLI launch. Preserve the delivery endpoint on every handoff.
+
+## Worker briefs and evidence
+
+Give workers an outcome, observable acceptance checks, dependencies, owned
+paths, permissions, publication authority and a stop condition. Let workers
+change tactics after a failed approach within owned paths and permissions.
+Preserve project conventions and approval boundaries. Continue independent
+work around a blocker and report the dependency that needs attention.
+
+For motion, interaction or sound, inspect a short authorized recording when
+the active tool supports it and the route permits the data. Use only
+permitted screenshots, frames or transcripts as fallbacks. If none qualify,
+report the gap without sharing the data. State what remains unverified.
+Keep the required tests and measurements for pass/fail decisions.
 
 ## Worktree ownership
 
