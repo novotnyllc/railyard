@@ -181,11 +181,14 @@ route the work to Antigravity or another live lane.
 
 ## Single-shot briefs
 
-A CLI worker gets the orchestrate brief in one prompt and instructions to:
+Give the CLI worker one brief that names its assigned stage. Instruct it
+to execute that stage and return evidence without re-entering Orchestrate
+or redispatching the same assignment. Include these instructions:
 
 1. Read the repository instructions and the live base-branch integration
    points first.
-2. Edit only owned paths in its persistent worktree outside `/tmp`.
+2. For a writing assignment, edit only owned paths in its persistent
+   worktree outside `/tmp`. Keep read-only assignments read-only.
 3. Run the required checks, including UI verification where relevant. For
    live or signed-in pages, use Ardia (`ardia browse`) background tabs where
    installed, or the user's configured browser automation. If the browser

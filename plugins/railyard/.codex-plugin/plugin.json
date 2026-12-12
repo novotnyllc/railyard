@@ -1,7 +1,7 @@
 {
   "name": "railyard",
-  "version": "0.19.2",
-  "description": "Publishing review gates, delivery through consumer verification, specialist reviews, and optional fleet coordination.",
+  "version": "0.20.0",
+  "description": "Start all Railyard work through Orchestrate. Delegate questions, plans, reviews, changes, and authorized delivery.",
   "author": {
     "name": "Claire Novotny LLC",
     "url": "https://github.com/novotnyllc"
@@ -13,8 +13,8 @@
   "hooks": "./codex/hooks.json",
   "interface": {
     "displayName": "Railyard",
-    "shortDescription": "Delivery, publishing checks, and optional fleet coordination",
-    "longDescription": "Railyard guides local publishing review and carries authorized delivery through the repository’s merge process, required release or deployment, and consumer verification. Compound Engineering coordinates PR review and CI. Execute a plan in one chat with native subagents, isolated worktrees, and optional fleet placement.",
+    "shortDescription": "Orchestrate all work, from questions through delivery",
+    "longDescription": "Orchestrate delegates every request to a worker while the current chat coordinates. Deliver carries authorized shipping work through review, merge, required release or deployment, and consumer verification. Compound Engineering owns PR review settlement and CI.",
     "developerName": "Claire Novotny LLC",
     "category": "Productivity",
     "capabilities": [
@@ -26,9 +26,9 @@
     "privacyPolicyURL": "https://github.com/novotnyllc/railyard",
     "termsOfServiceURL": "https://github.com/novotnyllc/railyard",
     "defaultPrompt": [
-      "Use Railyard to deliver this change through the required release or deployment and verify it at the consumer.",
+      "$railyard:orchestrate Implement this change and verify delivery.",
       "$railyard:orchestrate Execute this plan.",
-      "Run the Railyard doctor for this installation problem."
+      "$railyard:orchestrate Diagnose this installation problem."
     ],
     "brandColor": "#B45309",
     "composerIcon": "./assets/icon.png",

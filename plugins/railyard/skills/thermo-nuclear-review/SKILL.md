@@ -1,6 +1,6 @@
 ---
 name: thermo-nuclear-review
-description: Deep security and correctness audit of a branch's changes. Use for thermo nuclear, thermonuclear, or deep security/correctness review requests, or when a selected review needs deeper investigation of bugs, breaking changes, security issues, devex regressions, or feature-gate leaks.
+description: "Assigned deep security and correctness review of a branch, including breaking changes, regressions, and feature-gate leaks. Start new requests through Orchestrate."
 ---
 
 # Thermo Nuclear Review

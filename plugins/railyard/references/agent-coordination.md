@@ -1,10 +1,9 @@
 # Agent completion and waiting
 
-Dispatch a bounded scope, then do independent work without duplicating the
-child's assignment. Ask the child to report completion, a blocker, or a
-dependency that needs attention, and carry the same rule into any
-descendant's brief. Children do not poll the parent for more work, and the
-parent does not ask for repeated status.
+After dispatch, continue independent coordination only. Do not duplicate
+worker assignments. Have workers and descendants report completion, blockers
+or dependencies. Children do not poll for work, and parents do not request
+repeated status.
 
 ## Codex plan execution
 
@@ -12,10 +11,10 @@ parent does not ask for repeated status.
 from the conversation. If the intended plan is unclear, ask which one.
 Read the current plan and respect explicit limits and prerequisites.
 
-Keep the current chat as the user's coordinator and sole integration owner.
-Use native subagents proactively for independent research, implementation,
-and verification. With effort open, prefer Astra High for coordination.
-Apply [model and effort](#model-and-effort) per assignment.
+Keep the current chat as the user's coordinator. Assign research,
+implementation, integration, and verification to workers, including when
+the plan has a single unit. Apply [model and effort](#model-and-effort) per
+assignment.
 
 Map dependencies, shared contracts, and runtime resources before dispatch.
 Group small related units. Run independent work together when the time
@@ -25,19 +24,19 @@ and available capacity. Keep tightly coupled work together. Give each concurrent
 before edits. Pass relevant plan details directly if the file is untracked.
 
 Use [CE's implementation routing](../skills/deliver/references/ce-call-adapter.md#implementation-engine)
-for CE Work. Split each assignment once. For one PR, collect bounded
-handoffs and verify the combined change. Each PR has one publisher.
-Resume [Deliver](../skills/deliver/SKILL.md#before-every-push) at review
-and publication without routing implementation again. Sequence multiple
-PRs by dependency. Respect local-only and other early stops before publication.
+for CE Work. Split each assignment once and collect bounded handoffs. For
+one PR, assign one delivery worker to verify the combined change and own
+publication. Have that worker resume [Deliver](../skills/deliver/SKILL.md#before-every-push)
+at review and publication without routing implementation again. Sequence
+multiple PRs by dependency. Respect local-only and other stops.
 
 ## Model and effort
 
 Require Astra 6.3 (`gpt-6.3-astra`) for model selection, brainstorming,
 planning, design decisions and every review, including adversarial passes.
 Use **high** for bounded decisions, **xhigh** for complex or adversarial work,
-**max** for the hardest cases. Set or verify both settings inline and for
-all delegates, including nested CE workers. Never fall back to Sol, another
+**max** for the hardest cases. Set or verify both settings for every
+assigned stage, including nested CE workers. Never fall back to Sol, another
 family or lower effort, even under quota pressure. Keep the coordinator and
 route to a qualified worker or stop and report the blocker. Apply the
 [review policy](whole-candidate-review.md) for independent review.
@@ -70,11 +69,19 @@ with a direct CLI launch. Preserve the delivery endpoint on every handoff.
 
 ## Worker briefs and evidence
 
-Give workers an outcome, observable acceptance checks, dependencies, owned
-paths, permissions, publication authority and a stop condition. Let workers
-change tactics after a failed approach within owned paths and permissions.
-Preserve project conventions and approval boundaries. Continue independent
-work around a blocker and report the dependency that needs attention.
+Mark each brief as an assigned worker stage. Specify the outcome, observable
+checks, dependencies, owned paths, permissions, publication authority and stop
+condition. Require workers and helpers to return evidence and never re-enter
+Orchestrate or redispatch the same assignment.
+
+For every handoff, including native and same-host workers, forward only the
+context needed, never credentials. Workers inherit the caller's authority and
+endpoint and cannot widen them. Only the coordinator sequences dependencies.
+Workers cannot issue holds or approvals to one another.
+
+Workers may change tactics within owned paths and permissions. Preserve
+project conventions and approvals. Continue independent assigned work around
+blockers and report dependencies.
 
 For motion, interaction or sound, inspect a short authorized recording when
 the active tool supports it and the route permits the data. Use only
@@ -85,11 +92,10 @@ Keep the required tests and measurements for pass/fail decisions.
 ## Worktree ownership
 
 When writers work concurrently in one repository, assign each writer a
-separate Git worktree and branch before edits, even for disjoint files. Count
-the coordinator as a writer when it edits. A shared checkout is fine for
-read-only work. Name each writer's owned paths and the paths it must not
-touch. Keep one integration owner and integrate each verified result before
-publishing the combined change.
+separate Git worktree and branch before edits, even for disjoint files.
+A shared checkout is fine for read-only work. Name each writer's owned
+paths and the paths it must not touch. Assign one integration worker to
+combine verified results before publishing the change.
 
 Place worktrees and durable evidence on a persistent path outside `/tmp`,
 which a reboot can clear, such as a sibling `<repo>-worktrees/<branch>`

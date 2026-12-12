@@ -33,4 +33,4 @@ The practice is a short loop: observe the held or failed receipt, trace it to in
 
 ## Where to look
 
-Use native task history to inspect dispatches, checks, review rounds, retries, and outcomes. The delivery handoff identifies the merge and post-merge proof. For diagnosis, start with [Doctor](/skills/doctor/) and [SSH Doctor](/skills/ssh-doctor/); for a fleet-wide readiness question, use [Fleet readiness](/skills/fleet-readiness/).
+Use native task history to inspect dispatches, checks, review rounds, retries, and outcomes. The delivery handoff identifies the merge and post-merge proof. For Railyard diagnosis, start with [Orchestrate](/skills/orchestrate/) and ask it to assign [Doctor](/skills/doctor/). Roundhouse provides [SSH Doctor](/skills/ssh-doctor/) for transport and [Fleet readiness](/skills/fleet-readiness/) for host readiness.

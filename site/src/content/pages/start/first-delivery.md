@@ -17,12 +17,12 @@ For authorized repository work, plain implementation, fix, and open-PR requests 
 > Fix the retry path in the webhook worker.
 ```
 
-This request names the outcome. Railyard loads Deliver from the implementation intent. Routine work can run natively within Deliver, which coordinates the useful Compound Engineering (CE) stages and owns the delivery boundary.
+This request names the outcome. [Orchestrate](/skills/orchestrate/) assigns a Deliver worker, who uses native tools or Compound Engineering (CE) stages and verifies the result.
 
 ## What happens
 
 1. Use native tools for routine work and select CE stages when they help. Resolve CE only when a selected stage needs it.
-2. Use native children for independent work. Use [CE cross-engine work](/what-it-does/work-across-harnesses/) for a requested external implementer. Create a user-visible task when it serves the work and the owner permits its destination.
+2. Use [CE cross-engine work](/what-it-does/work-across-harnesses/) for a requested external implementer. Orchestrate creates a visible task only when its destination is permitted.
 3. Run repository checks and one independent [local review](/delivery/gates/) of the complete cumulative change before the first push. Fix actionable findings before publishing.
 4. Use `compound-engineering:ce-commit-push-pr` to publish. CE owns feedback and CI. Batch repairs and review each batch and its affected behavior before pushing again. Repeat broad review when design or risk changes materially or prior coverage is uncertain.
 5. Follow the configured merge queue, if any, and verify the PR landed. Complete applicable release or deployment steps and verify the actual consumer. For plugins, this includes required marketplace publication, a supported manager update, and installed-runtime verification.
@@ -47,7 +47,7 @@ The [delivery lifecycle](/delivery/lifecycle/) requires merge ancestry and a rea
 
 ## Scope
 
-The first delivery is a complete one-machine path. Deliver can use [authorized fleet placement](/what-it-does/run-work-on-another-machine/) when another host helps a stage.
+The first delivery is a complete one-machine path. Orchestrate can arrange [authorized fleet placement](/what-it-does/run-work-on-another-machine/) when another host helps a stage.
 
 ## Troubleshooting
 

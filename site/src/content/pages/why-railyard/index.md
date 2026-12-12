@@ -37,10 +37,10 @@ This summary omits machine identities. Current readiness still requires actual e
 For an orchestrated delivery, the useful evidence can follow this sequence:
 
 ```text
-requested outcome → useful CE workflow → CE review settlement and CI → result evidence
+requested outcome → Orchestrate assigns worker → CE settlement and CI → result evidence
 ```
 
-Routine work runs natively. Selected CE workflows own one review settlement and CI loop, and the result includes completion evidence. The [delivery lifecycle](/delivery/lifecycle/) explains that evidence. [Sync](/sync/) and [Roundhouse](/roundhouse/) cover fleet management.
+Assigned workers use native tools for routine work. Selected CE workflows own one review settlement and CI loop, and the result includes completion evidence. The [delivery lifecycle](/delivery/lifecycle/) explains that evidence. [Sync](/sync/) and [Roundhouse](/roundhouse/) cover fleet management.
 
 ## Start with a real change
 

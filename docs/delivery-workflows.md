@@ -1,24 +1,22 @@
-# Native work, selected workflows, and fleet orchestration
+# Intake, worker assignment, and delivery
 
-Routine work uses the harness's native tools and bounded subagents. Compound
-Engineering (CE) provides focused workflows and external implementation
-engines. Use Railyard for the delivery endpoint and authorized fleet placement.
+Start every Railyard request through Orchestrate. The current chat coordinates
+and assigns each substantive request, including a question or a single local
+edit. If no authorized worker is available, report the delegation blocker.
 
-## Choose the smallest useful path
+## Choose the smallest useful assignment
 
-| Situation | Path | Completion boundary |
+| Situation | Assigned stage | Completion boundary |
 | --- | --- | --- |
-| Known edit, bounded implementation, or routine investigation | Native tools; delegate independent subtasks when useful | The requested result and proportional checks |
-| Planning, debugging, review, or UI work that benefits from a focused workflow | Invoke the matching CE or specialist skill | The requested artifact or verified behavior |
-| One chat coordinating code changes across different engines | Separate `ce-work` runs with a named engine and bounded scope for each | The owning chat integrates and verifies the combined result |
-| Create a PR or push user-requested commits to an existing PR | `compound-engineering:ce-commit-push-pr` | Deliver continues to the authorized endpoint |
+| Question or routine investigation | Native worker using the relevant tools | Answer and evidence |
+| Planning, debugging, or review | Worker using the matching CE or specialist skill when useful | Requested artifact or findings |
+| Implementation or fix | Deliver worker using native tools or CE | Authorized endpoint and verification |
+| Create a PR or push user-requested commits to an existing PR | `compound-engineering:ce-commit-push-pr` within Deliver | Deliver continues to the authorized endpoint |
 | Address PR feedback or watch CI | Applicable CE feedback or babysitting workflow | One owner for review settlement, CI, and the watch loop |
-| Implementation or fix | Native or selected CE implementation, local review, and CE settlement | Confirmed merge, with further release and consumer verification when required |
-| Authorized fleet placement that could help a stage | Deliver invokes `railyard:orchestrate` | Acceptance evidence from the selected host and carrier |
-| Fleet setup or reconciliation | `roundhouse:fleet-readiness` | Required host, project, tool, and authentication readiness |
+| Authorized fleet placement | Worker on a verified route | Acceptance evidence from the assigned host and carrier |
 
-Load `deliver` for implementation, fixes, and open-PR intent. Deliver may
-execute directly or select a focused CE workflow. For authorized repository
+Assign `deliver` for implementation, fixes, and open-PR intent. The worker
+can use native tools or select a focused CE workflow. For authorized repository
 work, ordinary requests run through confirmed merge and any required release
 or deployment and consumer verification. Plan-only, diagnosis-only,
 review-only, local-only, PR-only, and no-merge requests stop at their stated
@@ -30,12 +28,12 @@ that the PR landed.
 
 ```mermaid
 flowchart TD
-    request["Requested outcome"] --> placement{"Would authorized fleet placement help?"}
-    placement -- No --> local["Native execution and bounded subagents"]
-    placement -- Yes --> orchestration["Orchestrate: allocate, monitor, combine evidence"]
-    orchestration --> readiness["Verify required host and project readiness"]
-    readiness --> local
-    local --> workflow{"Useful selected workflow?"}
+    request["Requested outcome"] --> orchestration["Orchestrate assigns an authorized worker"]
+    orchestration --> placement{"Would authorized fleet placement help?"}
+    placement -- No --> worker["Assigned worker"]
+    placement -- Yes --> readiness["Verify required host and project readiness"]
+    readiness --> worker
+    worker --> workflow{"Useful selected workflow?"}
     workflow -- Yes --> ce["One CE or specialist workflow"]
     workflow -- No --> check["Proportional verification"]
     ce --> check
@@ -57,8 +55,8 @@ flowchart TD
 
 For a bounded code change, assign the implementation engine to `ce-work`.
 Each run binds one engine. A coordinating chat can assign disjoint changes to
-different engines using separate runs and keep the combined review and
-publication with `mode:return-to-caller`. Check prerequisites and report the
+different engines using separate runs. Use `mode:return-to-caller` to hand
+verified changes to the worker responsible for the combined delivery. Check prerequisites and report the
 actual route. [Work across harnesses](../site/src/content/pages/what-it-does/work-across-harnesses.md)
 
 ## Keep one workflow owner
@@ -81,10 +79,10 @@ supported manager.
 
 ## Native children and visible tasks
 
-Native subagents are the default for independent bounded work inside the
-current task. Give each mutable scope one writer and a clear validation
-boundary; serialize shared-file integration and dependent changes. A task can
-use several subagents without creating an orchestration framework.
+Native subagents are the default even for one bounded task. Each assigned
+worker returns evidence to Orchestrate without re-entering intake. Give each
+mutable scope one writer and a clear validation boundary. Serialize
+shared-file integration and dependent changes.
 
 Visible tasks are user-owned. A coordinator may create one when it serves the
 authorized work and an owner-controlled policy permits the destination's
@@ -105,11 +103,10 @@ For macOS Codex recovery, use
 
 ## Fleet and account work
 
-Deliver invokes `orchestrate` when a stage could benefit from authorized fleet
-placement. It uses Roundhouse for candidate readiness and checks current load
-when spare capacity matters. The coordinator runs bounded remote commands over
-approved SSH. A separate worker can provide independent reasoning or a needed
-account. Routine and local-only work use local tools.
+Orchestrate arranges authorized fleet placement when it helps a stage. It
+uses Roundhouse for candidate readiness and checks current load when capacity
+matters. An assigned worker runs bounded remote commands over approved SSH.
+Routine and local-only work use local workers.
 
 Roundhouse owns fleet inventory and reconciliation. Missing required readiness
 becomes a prerequisite; it does not authorize silent installation or unrelated

@@ -34,7 +34,7 @@ Railyard uses [Compound Engineering (EveryInc)](https://github.com/EveryInc/comp
 
 ## Does every request need a delivery workflow?
 
-Routine work runs natively, and you can invoke CE workflows when useful. Use `compound-engineering:ce-commit-push-pr` whenever creating a PR or pushing user-requested commits to an existing PR. CE owns one review settlement and CI loop. Deliver can use authorized fleet placement when it helps a stage. Native child agents are the default for local parallel work, and user-visible tasks need a destination the owner permits.
+Every request starts with [Orchestrate](/skills/orchestrate/), which assigns a worker even for a question or local fix. Only authorized shipping work uses Deliver. Its worker uses `compound-engineering:ce-commit-push-pr` for PR creation and user-requested PR updates. CE owns one review settlement and CI loop. Orchestrate honors provider and destination permissions.
 
 ## What are the formal review receipt and Thermos?
 

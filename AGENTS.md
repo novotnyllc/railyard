@@ -12,9 +12,10 @@ source lives under `plugins/railyard/`; everything else is documentation.
   affected behavior, or review the whole change again when its design or
   risk changes materially or prior coverage is uncertain.
 
-- Use the current chat as coordinator. CE Work handles implementer selection
-  and execution across supported harnesses. Use Railyard orchestration when
-  authorized fleet placement could help. See [delivery routing](docs/agents/routing.md).
+- Start every new request through Orchestrate. The current chat coordinates
+  and assigns a worker even for a single local task. Workers execute their
+  assigned stages without re-entering Orchestrate. Use Deliver for an assigned
+  shipping lane. See [delivery routing](docs/agents/routing.md).
 - Any change under `plugins/` bumps both plugin manifests and repins the
   marketplace; docs-only changes do neither —
   [release coupling](docs/agents/release-coupling.md).

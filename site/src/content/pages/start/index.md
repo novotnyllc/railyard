@@ -13,7 +13,7 @@ If a command or gate stops, use the [troubleshooting guide](/troubleshooting/) b
 
 ## First delivery example
 
-For an implementation or fix request, begin with native execution and use CE workflows where they help. CE owns review settlement and CI. Deliver follows the repository’s merge process and confirms the PR landed. Show the actual checks and post-merge evidence. Roundhouse supplies readiness when authorized fleet placement helps a stage.
+Start with [Orchestrate](/skills/orchestrate/). It assigns a Deliver worker for an implementation or fix, even a small local one. CE owns review settlement and CI. Deliver follows the repository’s merge process and confirms the PR landed. Show the actual checks and post-merge evidence. Roundhouse supplies readiness when authorized fleet placement helps a stage.
 
 - [Install](/start/install/) — add Railyard to Claude Code, Codex, or both; Roundhouse is optional for fleet work.
 - [First delivery](/start/first-delivery/) — go from one sentence to a verified merge on one machine.
@@ -22,13 +22,13 @@ For an implementation or fix request, begin with native execution and use CE wor
 
 ## What happens around your request
 
-Routine work runs natively. Invoke a focused CE workflow when it helps.
+The assigned worker can use native tools for routine work or use a focused CE workflow where it helps.
 
 Run repository checks and one independent [local review](/delivery/gates/) of the whole change before the first push. Use `compound-engineering:ce-commit-push-pr` to publish it. CE owns feedback and CI, and batches repair pushes. Review each repair and its affected behavior before publishing again.
 
-Use native child agents for useful local parallel work. Deliver may use existing fleet permissions when another host helps. Create user-visible tasks only for destinations the owner permits.
+Orchestrate prefers local subagents and uses existing fleet permissions when another host can help. Create user-visible tasks only for destinations the owner permits.
 
-For an explicit assignment to another implementation engine, use [CE cross-engine work](/what-it-does/work-across-harnesses/).
+A request can name a different implementation engine for [CE cross-engine work](/what-it-does/work-across-harnesses/).
 
 ## Choose the path
 

@@ -1,13 +1,15 @@
 ---
 name: deliver
-description: "Implement a change, fix a bug, or open a PR. Own review, merge, release and consumer verification within the requested scope. Use Orchestrate for multi-unit execution."
+description: "Fulfill an authorized shipping assignment from Orchestrate through the requested review, merge, release, and consumer verification endpoint."
 ---
 
 # Deliver
 
-Act as the codebase maintainer for the authorized change. Own scope,
-integration, verification, and completion. Identify the observable result
-and how to check it. Use native tools or Compound Engineering (CE).
+Start a new request through [Orchestrate](../orchestrate/SKILL.md#where-to-start),
+including one that names Deliver. Once assigned a shipping lane, act as its
+codebase maintainer. Own scope, integration, verification, and completion.
+Identify the observable result and use native tools or Compound Engineering
+(CE) to verify it.
 
 ## Endpoint
 
@@ -25,29 +27,23 @@ requests carry no publication authority. A child inherits the caller's
 endpoint and cannot expand it.
 Respect draft status, holds, branch rules and required human approvals.
 
-## Choose the owner
+## Assigned lane
 
-When asked to execute a multi-unit plan, invoke
-[`railyard:orchestrate`](../orchestrate/SKILL.md#where-to-start) even for one PR.
-Invoke `railyard:orchestrate` when authorized fleet placement could help
-or for multi-PR waves. Keep routine and explicit local-only work local.
-For integrated work, verify the combined result. When publication is in
-scope, resume at the [publication gate](#before-every-push). Skip completed stages.
-
-Keep small fixes inline. Delegate independent investigation, implementation
-or verification when it saves time or provides a second judgment. Follow
-[model and effort](../../references/agent-coordination.md#model-and-effort),
-[worker briefs](../../references/agent-coordination.md#worker-briefs-and-evidence),
-[worktree ownership](../../references/agent-coordination.md#worktree-ownership)
-and [event waits](../../references/agent-coordination.md#when-the-coordinator-has-nothing-else-to-do).
-Create visible tasks only under the
-[user-visible task rules](../../references/agent-coordination.md#user-visible-tasks).
+Keep the coordinator's scope and authority. Run a bounded fix locally in
+the worker when appropriate. Report new dependencies or useful fleet
+placement to the coordinator. Never invoke Orchestrate from the assigned
+lane or redispatch the same work. Resume at the
+[publication gate](#before-every-push) after verified implementation and skip
+completed stages. Apply [worktree ownership](../../references/agent-coordination.md#worktree-ownership)
+to concurrent writers and the
+[user-visible task rules](../../references/agent-coordination.md#user-visible-tasks)
+to any permitted workflow delegates.
 
 ## Stages
 
 | Work | Execution |
 | --- | --- |
-| Bounded, understood fix or mechanical edit | Native edit and focused verification within Deliver |
+| Bounded, understood fix or mechanical edit | Assigned worker edits and runs focused verification |
 | Consequential design choice | `compound-engineering:ce-brainstorm` |
 | Substantial planning with dependencies or unclear implementation | `compound-engineering:ce-plan` |
 | Difficult diagnosis | `compound-engineering:ce-debug` |

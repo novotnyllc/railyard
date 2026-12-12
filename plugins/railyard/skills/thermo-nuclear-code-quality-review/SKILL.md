@@ -1,6 +1,6 @@
 ---
 name: thermo-nuclear-code-quality-review
-description: Extremely strict maintainability review for abstraction quality, giant files, and spaghetti-condition growth. Use for an explicit thermo-nuclear code quality review, deep code quality audit, especially harsh maintainability review, or a selected maintainability review of concrete structural risks.
+description: "Assigned deep maintainability review of a branch, including abstraction quality, giant files, and spaghetti-condition growth. Start new requests through Orchestrate."
 ---
 
 # Thermo-Nuclear Code Quality Review

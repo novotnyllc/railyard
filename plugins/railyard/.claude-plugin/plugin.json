@@ -1,7 +1,7 @@
 {
   "name": "railyard",
-  "version": "0.19.2",
-  "description": "Publishing review gates, delivery through consumer verification, specialist reviews, and optional fleet coordination.",
+  "version": "0.20.0",
+  "description": "Start all Railyard work through Orchestrate. Delegate questions, plans, reviews, changes, and authorized delivery.",
   "author": {
     "name": "Claire Novotny LLC",
     "url": "https://github.com/novotnyllc"

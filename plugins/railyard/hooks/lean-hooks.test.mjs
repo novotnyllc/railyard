@@ -82,11 +82,11 @@ test("railyard.off disables startup guidance in the repository and its worktrees
     assert.match(charter(dir, home), /^Railyard is off in this repository/, dir);
   }
   for (const dir of [path.join(root, "cloned"), path.join(root, "copied")]) {
-    assert.match(charter(dir, home), /^Railyard publishing:/, dir);
+    assert.match(charter(dir, home), /^Railyard routing and publishing:/, dir);
   }
 
   assert.match(configure(main, home, "on").stdout, /railyard: on/);
-  assert.match(charter(main, home), /^Railyard publishing:/);
+  assert.match(charter(main, home), /^Railyard routing and publishing:/);
 });
 
 test("review level changes the publishing requirement", (t) => {
@@ -139,5 +139,5 @@ test("a repository switched off with the 0.13 marker file stays off until switch
   writeFileSync(path.join(common, "railyard-off"), common + "\n");
   assert.match(charter(main, home), /^Railyard is off in this repository/);
   assert.match(configure(main, home, "on").stdout, /railyard: on/);
-  assert.match(charter(main, home), /^Railyard publishing:/);
+  assert.match(charter(main, home), /^Railyard routing and publishing:/);
 });

@@ -99,7 +99,7 @@ test("ordinary implementation and PR requests reach merge and required release u
   assert.match(deliver, /For authorized repository work, a plain implementation, fix, or open-PR request includes review, CI, and confirmed merge through the repository's normal process/);
   assert.match(deliver, /without a separate merge or shipping request.*Complete required release or deployment and verify the actual consumer/);
   assert.match(deliver, /Installing or updating Railyard grants no privileges or approval/);
-  assert.match(orchestrate, /Apply the `railyard:deliver` endpoint to each lane.*open-PR requests for authorized repository work.*confirmed merge.*required release or deployment and consumer verification/);
+  assert.match(orchestrate, /Apply the `railyard:deliver` endpoint to each authorized shipping lane.*open-PR requests for authorized repository work.*confirmed merge.*required release or deployment and consumer verification/);
   for (const stop of ["plan-only", "diagnosis-only", "review-only", "local-only", "PR-only", "no-merge"]) {
     assert.ok(deliver.includes(stop), `Deliver honors the ${stop} stop`);
   }
@@ -132,12 +132,12 @@ test("CE alone owns review settlement and CI, and PRs use ce-commit-push-pr", ()
 });
 
 test("the maintainer owns delivery and isolates concurrent writers", () => {
-  assert.match(deliver, /codebase maintainer for the authorized change.*Own scope, integration, verification, and completion/);
+  assert.match(deliver, /Once assigned a shipping lane, act as its codebase maintainer.*Own scope, integration, verification, and completion/);
   for (const instructions of [deliver, orchestrate]) {
     assert.match(instructions, /agent-coordination\.md#worktree-ownership/);
   }
   const ownership = flat(read("references/agent-coordination.md").split("## Worktree ownership")[1].split("## ")[0]);
-  assert.match(ownership, /separate Git worktree and branch before edits.*coordinator as a writer.*shared checkout is fine for read-only work/);
+  assert.match(ownership, /separate Git worktree and branch before edits.*shared checkout is fine for read-only work.*Assign one integration worker/);
   assert.match(ownership, /If isolation is unavailable, serialize the writes/);
   assert.match(ownership, /After the writer stops.*created by this task only when its output is verified as integrated.*untracked files, including ignored files/);
   assert.match(ownership, /without force.*Preserve user-owned, active, unmerged, dirty, and untracked work.*Report the path and reason/);
@@ -193,7 +193,7 @@ test("default light review covers first publication and focuses subsequent repai
   assert.match(adapter, /including LFG and CE feedback or CI repairs.*whole-candidate-review\.md/);
   assert.match(adapter, /existing independent CE review can satisfy the same scope/);
   assert.match(adapter, /A `ce-work` run uses one implementation engine/);
-  assert.match(adapter, /same coordinator gives each bounded unit its own `ce-work` invocation/);
+  assert.match(adapter, /same coordinator assigns each bounded unit its own `ce-work` invocation.*one delivery worker to handle integration, verification, and publishing/);
   const release = flat(readFileSync(path.join(pluginRoot, "../../docs/agents/release-coupling.md"), "utf8"));
   assert.match(release, /Documentation-only changes.*need no version bump, marketplace repin.*pre-push review policy/);
   assert.match(readFileSync(path.join(pluginRoot, "../../AGENTS.md"), "utf8"), /whole-candidate-review\.md/);
@@ -286,13 +286,12 @@ test("automated feedback budget spans providers and preserves merge requirements
   assert.match(gate, /P2-or-lower follow-up under the \[review feedback settlement policy\]\(review-feedback-settlement\.md\) is accepted/);
 });
 
-test("Deliver selects useful authorized placement without scanning routine work", () => {
-  const { description } = frontmatter(read("skills/orchestrate/SKILL.md"));
-  assert.match(description, /authorized fleet.*including calls from Deliver/);
-  assert.match(deliver, /Invoke `railyard:orchestrate` when authorized fleet placement could help.*explicit local-only work local/);
-  assert.match(orchestrate, /Deliver identifies an authorized stage that could benefit.*Keep routine and explicit local-only work local/);
-  assert.match(orchestrate, /only for plausible hosts/);
-  assert.match(orchestrate, /coordinator-owned SSH command.*separate remote worker for independent reasoning or a needed account/);
+test("authorized fleet placement uses an assigned worker even for a command", () => {
+  const remote = flat(read("skills/orchestrate/references/remote-execution.md"));
+  assert.match(deliver, /Report new dependencies or useful fleet placement to the coordinator/);
+  assert.match(orchestrate, /Keep work local when required/);
+  assert.match(orchestrate, /Place work on another host only when authorized and useful.*only for plausible hosts.*Assign bounded SSH commands and fleet propagation to one worker/);
+  assert.match(remote, /bounded command, assign a worker to run it over approved SSH and return the result/);
 });
 
 test("remote placement verifies each stage and can reconnect without duplicating work", () => {
@@ -356,21 +355,20 @@ test("picker labels match the skills and launch an actionable prompt", () => {
     );
     assert.equal(fields.display_name, name[0].toUpperCase() + name.slice(1));
     assert.ok(fields.short_description.length >= 25 && fields.short_description.length <= 64);
-    assert.equal(fields.default_prompt.split(" ")[0], `$railyard:${name}`);
+    assert.equal(fields.default_prompt.split(" ")[0], "$railyard:orchestrate");
     assert.ok(!fields.default_prompt.includes("<plan-path>"));
   }
 });
 
 test("Codex plan execution keeps one coordinator across native workers and delivery", () => {
   const policy = flat(read("references/agent-coordination.md"));
-  assert.match(deliver, /execute a multi-unit plan.*orchestrate.*one PR/i);
-  assert.match(orchestrate, /\$railyard:orchestrate <plan-path>.*agent-coordination\.md#codex-plan-execution/);
-  assert.match(orchestrate, /planning, review, or refinement alone.*execution/i);
-  assert.match(policy, /current chat.*integration owner.*native subagents/i);
+  assert.match(orchestrate, /agent-coordination\.md#codex-plan-execution.*\$railyard:orchestrate <plan-path>/);
+  assert.match(orchestrate, /planning, review, or refinement alone never authorizes implementation or publication/i);
+  assert.match(policy, /current chat as the user's coordinator.*Assign research, implementation, integration, and verification to workers.*single unit/);
   assert.match(policy, /dependencies.*shared contracts.*runtime resources/);
   assert.match(policy, /worktree.*branch.*base commit.*before edits/);
-  assert.match(orchestrate, /one PR, commit prerequisites.*integration branch.*multiple PRs, land prerequisite PRs/i);
-  assert.match(policy, /one PR.*combined change.*one publisher.*without routing implementation again/i);
+  assert.match(orchestrate, /one PR, have its integration worker commit prerequisites.*integration branch.*multiple PRs, have prerequisite lanes land first/i);
+  assert.match(policy, /one PR, assign one delivery worker.*verify the combined change.*own publication.*without routing implementation again/i);
 });
 
 test("orchestrate is a thin router with on-demand adapters", () => {
@@ -386,8 +384,8 @@ test("orchestrate is a thin router with on-demand adapters", () => {
     assert.ok(words(read(relative)) <= cap, `${relative} stays within ${cap} words`);
     assert.ok(orchestrate.includes(`${path.basename(relative)})`), `orchestrate links ${relative}`);
   }
-  assert.match(orchestrate, /`\/swarm \/orchestrate Execute <plan-path>`.*`\/deliver` is not needed on the slash line/);
-  assert.match(orchestrate, /`ce-brainstorm` or `ce-plan`/);
+  assert.match(orchestrate, /`\/swarm \/orchestrate Execute <plan-path>`/);
+  assert.match(orchestrate, /`ce-brainstorm` or `ce-plan`.*wait for execution intent/);
   assert.match(orchestrate, /owned and forbidden paths/);
   assert.match(deliver, /merge-queues\.md\) when the repository configures Mergify or a GitHub merge queue/);
   assert.match(deliver, /orchestrate\/SKILL\.md#where-to-start/);
@@ -396,7 +394,8 @@ test("orchestrate is a thin router with on-demand adapters", () => {
   const swarm = read("skills/orchestrate/references/antigravity-swarm.md");
   assert.doesNotMatch(swarm.replace(/\[merge queues\]\([^)]*\)/g, ""), /[Mm]ergify|do-not-merge|batch_size/);
   assert.match(flat(swarm), /swarm_wait\(since=<last_seen_seq>\)/);
-  assert.match(flat(swarm), /ce-work mode:return-to-caller/);
+  assert.match(flat(swarm), /Only a worker running a multi-step implementation unit.*ce-work mode:return-to-caller.*Commit locally only when authorized/);
+  assert.match(flat(swarm), /Reviewers return findings only.*Planning workers return the requested artifact/);
 
   const queues = flat(read("references/merge-queues.md"));
   assert.match(queues, /only when the target repository configures Mergify/);
@@ -410,7 +409,7 @@ test("orchestrate is a thin router with on-demand adapters", () => {
   assert.match(queues, /Do not assume that alone means in-place validation/);
   assert.match(queues, /While the workflow-owned hold is active.*exact current head SHA.*Do not wait for CE to settle a draft PR.*that the hold itself blocks/);
   assert.match(queues, /configured `railyard\.review` level requires.*For `checks`, passing repository checks suffice/);
-  assert.match(queues, /`ce-babysit-pr` skips draft PRs.*owning workflow.*`ce-resolve-pr-feedback` directly.*only after releasing the hold/);
+  assert.match(queues, /`ce-babysit-pr` skips draft PRs.*assigned delivery worker.*`ce-resolve-pr-feedback` directly.*only after releasing the hold/);
   assert.match(flat(read("skills/deliver/references/ce-call-adapter.md")), /must not wait on CE settlement or on a merge protection the hold itself blocks.*`ce-babysit-pr` skips draft PRs.*only after releasing that hold/);
   assert.match(deliver, /workflow-owned queue hold is released under \[merge queues\].*without waiting on CE/);
   assert.match(deliver, /before the first publication\. Verify its hold before every push to an auto-landing PR/);
@@ -440,6 +439,10 @@ test("Astra preference respects the destination's effort options and actual capa
 test("worker briefs allow recovery within scope and keep recordings supplemental", () => {
   const policy = flat(read("references/agent-coordination.md"));
   for (const skill of [deliver, orchestrate]) assert.match(skill, /agent-coordination\.md#worker-briefs-and-evidence/);
+  assert.match(policy, /After dispatch, continue independent coordination only/);
+  const briefs = policy.split("## Worker briefs and evidence")[1].split("## ")[0];
+  assert.match(briefs, /every handoff.*native and same-host.*only the context needed, never credentials/);
+  assert.match(briefs, /authority and endpoint and cannot widen them.*Only the coordinator sequences dependencies.*cannot issue holds or approvals to one another/);
   assert.match(policy, /change tactics.*owned paths.*permissions/);
   assert.match(policy, /authorized recording.*supports.*permits the data/);
   assert.match(policy, /only permitted screenshots, frames or transcripts.*report the gap without sharing/);
@@ -556,12 +559,50 @@ test("ships paired source manifest versions", () => {
   assert.deepEqual(claude.skills.toSorted(), skillNames.map((name) => `./skills/${name}`).toSorted());
 });
 
-test("orchestrate prefers the direct route and keeps the user ahead of child reports", () => {
-  assert.match(orchestrate, /Propagating settings or configuration from one host to others, or running the same mechanical step on several hosts, is not orchestration/);
-  assert.match(orchestrate, /state the simplest path in one line; if it is a direct edit or propagation, do it instead of dispatching, unless the user asked for that carrier/);
+test("Orchestrate delegates every new request and guards worker handoffs against reentry", () => {
+  const { description } = frontmatter(read("skills/orchestrate/SKILL.md"));
+  assert.match(description, /Start here for all Railyard work.*even for a single local task/);
+  assert.match(orchestrate, /every user request under Railyard.*plain request or one naming another workflow/);
+  assert.match(orchestrate, /Delegate every substantive task, even a single question, edit, check, or command/);
+  assert.match(orchestrate, /no authorized route|none can perform the assignment, report the specific delegation blocker/);
+  assert.match(orchestrate, /Already assigned|already have a worker assignment.*Never re-enter Orchestrate or redispatch the same assignment/);
+  assert.match(orchestrate, /Review \|.*Return findings without applying fixes or publishing/);
   assert.match(orchestrate, /Answer the user's latest message before processing child reports/);
-  assert.match(orchestrate, /Send work to another machine only when that pays for the setup and coordination it costs/);
-  assert.match(orchestrate, /Config, settings, and plugin propagation is never per-host agent work/);
+  assert.match(deliver, /Start a new request through.*including one that names Deliver/);
+  assert.match(deliver, /Never invoke Orchestrate from the assigned lane or redispatch the same work/);
+
+  for (const relative of [
+    "references/agent-coordination.md",
+    "skills/deliver/references/ce-call-adapter.md",
+    "skills/orchestrate/references/antigravity-swarm.md",
+    "skills/orchestrate/references/cli-workers-and-lanes.md",
+    "skills/orchestrate/references/remote-execution.md",
+  ]) {
+    assert.match(flat(read(relative)), /re-?entry|re-entering Orchestrate|re-enter Orchestrate/, relative);
+    assert.match(flat(read(relative)), /assigned stage|assigned worker stage/, relative);
+  }
+
+  for (const name of skillNames.filter((name) => !["orchestrate", "deliver"].includes(name))) {
+    assert.match(frontmatter(read(`skills/${name}/SKILL.md`)).description, /Assigned.*Start new requests through Orchestrate/, name);
+  }
+
+  const { defaultPrompt } = JSON.parse(read(".codex-plugin/plugin.json")).interface;
+  assert.ok(defaultPrompt.every((prompt) => prompt.startsWith("$railyard:orchestrate ")));
+});
+
+test("standalone CE assignments preserve scope and model limits without a delivery handoff", () => {
+  const intake = orchestrate.split("## Delivery handoff")[0];
+  assert.match(intake, /every Compound Engineering .*standalone planning and review.*ce-call-adapter\.md#machine-local-stage-routing.*model and effort explicitly.*prohibit automatic cross-model peers/);
+  const adapter = flat(read("skills/deliver/references/ce-call-adapter.md"));
+  assert.match(adapter, /Reviewers work read-only.*brainstorm or planning worker may write only the requested artifact at its assigned path.*Neither stage authorizes implementation or publication/);
+});
+
+test("the homepage and review settings route new requests through Orchestrate", () => {
+  for (const file of ["components/Hero.astro", "pages/index.astro", "content/pages/delivery/gates.md"]) {
+    const page = read(`../../site/src/${file}`);
+    assert.match(page, /Orchestrate.*assign.*worker/i, file);
+    assert.doesNotMatch(page, /railyard:config review|Use native tools/i, file);
+  }
 });
 
 test("deliver verifies settings by reading the effective value back", () => {

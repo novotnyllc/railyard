@@ -1,4 +1,4 @@
 interface:
   display_name: "Orchestrate"
-  short_description: "Execute a plan with native subagents and isolated worktrees."
-  default_prompt: "$railyard:orchestrate Execute this plan."
+  short_description: "Start any Railyard request and assign the right worker."
+  default_prompt: "$railyard:orchestrate Coordinate this request."
