@@ -1,7 +1,7 @@
 # CLI workers and lanes
 
 Load this reference only when a coordinator launches a worker or reviewer by
-shelling out to `claude -p`, `codex exec`, `opencode run`, or a local `ocx`
+shelling out to `agy -p`, `claude -p`, `codex exec`, `opencode run`, or a local `ocx`
 proxy. Native subagents and CE-selected engines do not need it: CE resolves
 the engine and model for its own stages, and native work uses the harness
 defaults and explicit user settings.
@@ -17,6 +17,7 @@ override live discovery. Do not silently downgrade to an older generation.
 
 | Surface | Discovery |
 | --- | --- |
+| Antigravity CLI | `agy models` for the exact model ID, including any effort suffix. Check headroom with `agy usage --json`. |
 | Antigravity Swarm | `swarm(action="models", all=True)` |
 | Codex CLI | `codex debug models` where supported, otherwise `~/.codex/models_cache.json` |
 | `ocx` | `ocx models live` first, then `ocx models list` or `~/.codex/opencodex-catalog.json` |
@@ -25,6 +26,28 @@ override live discovery. Do not silently downgrade to an older generation.
 
 Pass `-m <slug>` to `codex exec`, `--model <slug>` to `claude -p`, and
 `-m <provider/model>[#<variant>]` to `opencode run`.
+
+### Antigravity CLI
+
+Use [headless mode](https://antigravity.google/docs/cli/headless/) for a
+single worker outside the Swarm board. Verify the destination, account, data
+scope, and effective permissions before dispatch. For read-only review, use
+a route that enforces read-only access. Keep existing approval boundaries
+and report denied actions. Check `agy --help` on the worker host for flags
+and supported efforts. Pass the selected model ID unchanged.
+
+Run from the assigned worktree with the bounded brief and resolved slug:
+
+```sh
+cd "$worktree" && agy -p "$brief" --model "$slug" --output-format json
+```
+
+Wait for the process. Require exit code zero and JSON `status` of `SUCCESS`,
+then inspect stderr for denied tools even on success. Verify the response,
+changes and checks against the brief. Retain
+`conversation_id` for follow-up with `--conversation <id>` in the same
+worktree. Avoid `--continue` with concurrent workers. After an interruption,
+check conversation state and local changes before retrying.
 
 ### Persistent effort in Codex CLI
 
@@ -172,7 +195,7 @@ A CLI worker gets the orchestrate brief in one prompt and instructions to:
    on the user's desktop. Use `cua-driver` for native GUI automation; if it
    is missing or lacks OS permissions, stop and ask rather than falling back
    to ad-hoc scripts, and install it only with the user's authorization.
-4. Commit locally and return branch, head SHA, and verification. Push or open
+4. For implementation, commit locally and return branch, head SHA, and verification. Push or open
    a PR only when the brief delegates publication; then create the PR as a
    draft and follow [merge queues](../../../references/merge-queues.md) when
    the repository configures one.

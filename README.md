@@ -9,6 +9,20 @@ publication. Required approvals and repository holds take precedence.
 Compound Engineering (CE) coordinates implementation, PR feedback, and CI.
 Railyard also provides specialist review and remote fleet placement.
 
+## Execute a plan in Codex
+
+Say **“Execute this plan”** in the planning chat or start a new chat with:
+
+```text
+$railyard:orchestrate docs/plans/my-plan.md
+```
+
+The chat coordinates native subagents, gives concurrent writers separate
+worktrees and branches, and integrates their changes. Independent units
+can run in parallel even when they ship in one PR. You can still specify
+a narrower endpoint such as “local only”. Planning and review alone leave
+the plan unexecuted.
+
 ## One coordinator, different implementers
 
 Describe the outcome in your Codex or Claude Code chat. For example, “Fix
@@ -55,7 +69,7 @@ can do, how it works, and what a delivery actually looks like.
 | --- | --- |
 | Setup & health | `setup` — inspect and configure relevant prerequisites; `doctor` — diagnose and fix drift; `config` — per-repository settings |
 | Delivery | `deliver` — select native execution or one useful CE workflow and complete the authorized scope |
-| Orchestration & placement | `orchestrate` — multi-PR waves (including Antigravity `/swarm /orchestrate`), CLI worker lanes, authorized fleet placement, and delegated remote workers |
+| Orchestration & placement | `orchestrate` — Codex plan execution, multi-PR waves (including Antigravity `/swarm /orchestrate`), CLI worker lanes, authorized fleet placement, and delegated remote workers |
 | Specialist review | `thermos`, `thermo-nuclear-review`, `thermo-nuclear-code-quality-review` — when their perspective is useful |
 
 ## Selected Compound Engineering workflows

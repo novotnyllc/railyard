@@ -348,6 +348,20 @@ test("task titles use the unified status prefixes", () => {
   assert.match(flatTitles, /Keep an explicit user-provided title and update only its status prefix/);
 });
 
+test("Codex plan execution keeps one coordinator across native workers and delivery", () => {
+  const policy = flat(read("references/agent-coordination.md"));
+  const picker = read("skills/orchestrate/agents/openai.yaml");
+  assert.match(picker, /default_prompt: .*\$railyard:orchestrate <plan-path>/);
+  assert.match(deliver, /execute a multi-unit plan.*orchestrate.*one PR/i);
+  assert.match(orchestrate, /\$railyard:orchestrate <plan-path>.*agent-coordination\.md#codex-plan-execution/);
+  assert.match(orchestrate, /planning, review, or refinement alone.*execution/i);
+  assert.match(policy, /current chat.*integration owner.*native subagents/i);
+  assert.match(policy, /dependencies.*shared contracts.*runtime resources/);
+  assert.match(policy, /worktree.*branch.*base commit.*before edits/);
+  assert.match(orchestrate, /one PR, commit prerequisites.*integration branch.*multiple PRs, land prerequisite PRs/i);
+  assert.match(policy, /one PR.*combined change.*one publisher.*without routing implementation again/i);
+});
+
 test("orchestrate is a thin router with on-demand adapters", () => {
   assert.ok(words(read("skills/orchestrate/SKILL.md")) <= 900, "orchestrate router stays within 900 words");
   for (const relative of [
@@ -417,6 +431,15 @@ test("worker briefs allow recovery within scope and keep recordings supplemental
   assert.match(policy, /authorized recording.*supports.*permits the data/);
   assert.match(policy, /only permitted screenshots, frames or transcripts.*report the gap without sharing/);
   assert.match(policy, /required tests and measurements/);
+});
+
+test("Antigravity CLI workers use live models and verified headless results outside Swarm", () => {
+  const cli = flat(read("skills/orchestrate/references/cli-workers-and-lanes.md"));
+  assert.match(orchestrate, /Workers launched through .*agy -p.*cli-workers-and-lanes\.md/);
+  assert.match(cli, /agy models.*agy usage --json/);
+  assert.match(cli, /cd "\$worktree" && agy -p "\$brief" --model "\$slug" --output-format json/);
+  assert.match(cli, /exit code zero.*status.*SUCCESS.*stderr.*conversation_id.*--conversation/);
+  assert.match(cli, /permissions.*read-only/);
 });
 
 test("the OpenCode subscription lane blocks private work before dispatch", () => {

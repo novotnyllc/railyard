@@ -166,11 +166,10 @@ and [worker briefs and evidence rules](../../references/agent-coordination.md#wo
 For concurrent writes and cleanup, follow
 [worktree ownership](../../references/agent-coordination.md#worktree-ownership).
 See [completion and waiting](../../references/agent-coordination.md#when-the-coordinator-has-nothing-else-to-do).
-Invoke `railyard:orchestrate` when authorized fleet placement could help a
-stage or the work is a multi-PR wave; its
-[entry guide](../orchestrate/SKILL.md#where-to-start) separates single-PR
-delivery from `/swarm /orchestrate` waves. Keep routine and explicit
-local-only work local. Create user-visible tasks only under the
+When asked to execute a multi-unit plan, invoke
+[`railyard:orchestrate`](../orchestrate/SKILL.md#where-to-start) even for one PR.
+Invoke `railyard:orchestrate` when authorized fleet placement could help
+or for multi-PR waves. Keep routine and explicit local-only work local. Create user-visible tasks only under the
 [user-visible task rules](../../references/agent-coordination.md#user-visible-tasks).
 
 ## Verification and reporting

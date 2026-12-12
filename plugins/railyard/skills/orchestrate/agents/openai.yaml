@@ -1,4 +1,4 @@
 interface:
   display_name: "Task Orchestrator"
-  short_description: "Run multi-PR waves and place work across ready hosts."
-  default_prompt: "Use $orchestrate to run a multi-PR wave or place a stage when authorized fleet capacity or platform access helps. Keep routine and local-only work local. Give each scope one owner with disjoint paths and verify the result. Create user-visible tasks only for a permitted destination. CE owns PR review and CI."
+  short_description: "Execute a plan with native workers, worktrees, and delivery."
+  default_prompt: "$railyard:orchestrate <plan-path>"

@@ -13,7 +13,8 @@ separate worktree and branch. Serialize writes otherwise.
 ## Machine-local stage routing
 
 Keep the current chat coordinating. Plan in the current CE stage and let
-CE select the implementation engine. Delegate when the user asks, when an
+CE select the implementation engine. For [Codex plan execution](../../../references/agent-coordination.md#codex-plan-execution),
+delegate independent units proactively. Also delegate when the user asks, when an
 independent perspective would resolve a consequential decision, or when a
 worker has a capability the task needs.
 
