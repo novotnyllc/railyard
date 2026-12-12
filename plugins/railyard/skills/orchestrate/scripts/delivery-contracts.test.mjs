@@ -414,7 +414,8 @@ test("worker briefs allow recovery within scope and keep recordings supplemental
   const policy = flat(read("references/agent-coordination.md"));
   for (const skill of [deliver, orchestrate]) assert.match(skill, /agent-coordination\.md#worker-briefs-and-evidence/);
   assert.match(policy, /change tactics.*owned paths.*permissions/);
-  assert.match(policy, /authorized recording.*supports.*permits.*frames.*transcript/);
+  assert.match(policy, /authorized recording.*supports.*permits the data/);
+  assert.match(policy, /only permitted screenshots, frames or transcripts.*report the gap without sharing/);
   assert.match(policy, /required tests and measurements/);
 });
 

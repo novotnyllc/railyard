@@ -56,8 +56,9 @@ verifiable checkpoints. Report a missing required mode before dispatch.
 
 Give workers observable acceptance checks and let them change tactics
 within their assigned scope and permissions. For motion or sound, inspect
-an authorized recording on a supported route. Use frames or a transcript
-as available, report evidence gaps, and retain required tests and measurements.
+an authorized recording on a supported route. Use only permitted frames or
+transcripts as alternatives. Report any evidence gaps and retain required
+tests and measurements.
 
 ## Scope
 

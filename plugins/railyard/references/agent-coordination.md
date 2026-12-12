@@ -49,9 +49,10 @@ Preserve project conventions and approval boundaries. Continue independent
 work around a blocker and report the dependency that needs attention.
 
 For motion, interaction or sound, inspect a short authorized recording when
-the active tool supports it and the route permits the data. Otherwise use
-screenshots, frames or a transcript and state which behavior they leave
-unverified. Keep the required tests and measurements for pass/fail decisions.
+the active tool supports it and the route permits the data. Use only
+permitted screenshots, frames or transcripts as fallbacks. If none qualify,
+report the gap without sharing the data. State what remains unverified.
+Keep the required tests and measurements for pass/fail decisions.
 
 ## Worktree ownership
 
