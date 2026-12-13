@@ -1,0 +1,34 @@
+---
+import { withBase } from '../config/site.mjs';
+---
+<section class="terminal" aria-label="Example delivery">
+  <div class="wrap">
+    <figure class="request">
+      <figcaption>Example request</figcaption>
+      <blockquote>“When our webhook gets a 503, we lose an order. Make it retry and verify the fix after deployment.”</blockquote>
+    </figure>
+
+    <div class="journey">
+      <svg class="track" aria-hidden="true" viewBox="0 0 900 56" preserveAspectRatio="none" fill="none" stroke="currentColor">
+        <path d="M0 28H900" stroke-width="3" />
+        <path d="M88 28c30 0 38-20 68-20h88c30 0 38 20 68 20M530 28c30 0 38 20 68 20h96c30 0 38-20 68-20" stroke-width="2" />
+      </svg>
+      <ol role="list">
+        <li>
+          <h2>Reproduce the loss</h2>
+          <p>Railyard writes a test that simulates a busy server. It fails when the worker drops the order and passes once the worker retries.</p>
+        </li>
+        <li>
+          <h2>Catch a second bug</h2>
+          <p>What if the order was saved before the error? Independent review flags that risk. Railyard adds a duplicate check, runs CI and follows your merge rules.</p>
+        </li>
+        <li>
+          <h2>Check the live worker</h2>
+          <p>After deployment, the worker gets <code>503</code> from a test receiver, retries and gets <code>200</code>. Railyard checks that exactly one order arrived.</p>
+        </li>
+      </ol>
+    </div>
+
+    <p class="report">Back in chat, <a href={withBase('/delivery/lifecycle/')}>your delivery report</a> links the PR and merge commit to the live result. If Railyard can’t reach the service, it tells you what remains unverified.</p>
+  </div>
+</section>

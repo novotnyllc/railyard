@@ -1,39 +1,44 @@
 ---
 import SiteLayout from '../layouts/SiteLayout.astro';
 import Hero from '../components/Hero.astro';
-import ReceiptShowcase from '../components/ReceiptShowcase.astro';
-import ScenarioCard from '../components/ScenarioCard.astro';
+import WebhookExample from '../components/WebhookExample.astro';
 import { withBase } from '../config/site.mjs';
-
-const scenarios = [
-  ['Ship a change', 'Verify the fix on the merged branch and in the deployed worker.', 'ship-a-change', 'ship'],
-  ['Harden review', 'Run two independent reviews on the same diff with Thermos.', 'harden-review', 'review'],
-  ['Work across harnesses', 'Choose an implementation engine and check which one ran.', 'work-across-harnesses', 'harness'],
-  ['Build iOS and Mac apps', 'Run native builds and UI tests on disposable Mac VMs.', 'ios-and-mac-apps', 'build'],
-  ['Run work on another machine', 'Find a Mac with the right checkout, simulator and Xcode version.', 'run-work-on-another-machine', 'machine'],
-  ['Administer remotely', 'Reconnect to a long-running job and recover its logs.', 'administer-remotely', 'remote'],
-  ['Keep machines current', 'Compare installed tools and review proposed updates.', 'keep-machines-current', 'fleet'],
-  ['Distribute a skill', 'Check that a new skill is available to the agents that need it.', 'distribute-a-skill', 'skill'],
-  ['Declare desired state', 'Set a group default and override it for one machine.', 'declare-desired-state', 'state'],
-];
 ---
-<SiteLayout title="Railyard and Roundhouse" description="Railyard’s Orchestrate assigns a worker to every request in Codex or Claude Code. Roundhouse checks machine readiness and manages shared tools.">
-  <main id="main">
+<SiteLayout
+  title="Follow a fix from pull request to production"
+  description="Railyard helps Codex and Claude Code deliver a fix. Orchestrate assigns a worker to handle review, CI and deployment checks. Try it locally before pushing."
+>
+  <main id="main" class="home">
     <Hero />
-    <ReceiptShowcase />
-    <section class="scenarios wrap" aria-labelledby="scenarios-title">
-      <div class="section-heading">
-        <h2 id="scenarios-title">Examples by task</h2>
-        <a class="text-link" href={withBase('/skills/')}>Browse all skills</a>
-      </div>
-      <div class="scenario-list">{scenarios.map(([title, text, slug, icon]) => <ScenarioCard title={title} text={text} slug={slug} icon={icon} />)}</div>
-    </section>
-    <section class="start-callout wrap" aria-labelledby="start-title">
-      <h2 id="start-title">Start on <em>one machine.</em></h2>
+
+    <WebhookExample />
+
+    <aside class="wrap" aria-labelledby="roundhouse-title">
+      <a class="scenario-card" href={withBase('/skills/fleet-readiness/')}>
+        <img src={withBase('/assets/scenarios/machine.svg')} alt="" width="46" height="46" />
+        <h2 id="roundhouse-title">What if the test only runs on Linux?</h2>
+        <p>The optional Roundhouse plugin checks which Linux machine has the right checkout, tools and access. With your permission, Railyard can run the test there.</p>
+      </a>
+    </aside>
+
+    <section id="try" tabindex="-1" class="start-callout wrap" aria-labelledby="start-title">
       <div>
-        <p>Try a local fix with Railyard or inspect installed tools with Roundhouse. You can connect more machines later.</p>
-        <a class="button button-primary" href={withBase('/start/install/')}>Install the plugins</a>
+        <h2 id="start-title">Try a fix <em>without pushing.</em></h2>
+        <p>Install Railyard, open a fresh chat in your repository and swap in a bug of your own.</p>
+        <a class="button button-primary" href={withBase('/start/install/')}>Install Railyard</a>
+      </div>
+      <div>
+        <blockquote id="local-prompt">Fix the webhook worker so it retries a 503 response. Add a regression test and show it failing before the fix and passing after. Local only.</blockquote>
+        <button class="button" type="button" id="copy-prompt" hidden>Copy prompt</button>
+        <span role="status" id="copy-status"></span>
+        <p>“Local only” keeps edits in your checkout. Without that limit, an authorized fix can go through merge and deployment.</p>
       </div>
     </section>
   </main>
 </SiteLayout>
+
+<script>
+  import { enablePromptCopy } from '../lib/copy-prompt.mjs';
+
+  enablePromptCopy(document, navigator.clipboard);
+</script>

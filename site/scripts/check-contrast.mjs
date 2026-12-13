@@ -368,7 +368,7 @@ const pairs = [
   ['hover: header call to action', (name, scheme) => color(scheme, declaration(rules, '.header-cta:hover', 'color', name)), (name, scheme) => color(scheme, backgroundDeclaration(rules, ['.header-cta:hover'], name)), (name, scheme) => scheme['--ground']],
   ['hover: primary button', (name, scheme) => color(scheme, primaryButtonForeground(rules, name)), (name, scheme) => color(scheme, backgroundDeclaration(rules, ['.button-primary:hover'], name)), (name, scheme) => scheme['--ground']],
   ['hover: text link', (name, scheme) => color(scheme, declaration(rules, '.text-link:hover', 'color', name)), (name, scheme) => color(scheme, backgroundDeclaration(rules, ['.text-link:hover', '.text-link'], name, 'var(--ground)')), (name, scheme) => scheme['--ground']],
-  ['hover: scenario heading', (name, scheme) => color(scheme, firstDeclaration(rules, ['.scenario-card h3', '.scenario-card:hover', '.scenario-card'], 'color', name, 'var(--ink)')), (name, scheme) => color(scheme, backgroundDeclaration(rules, ['.scenario-card:hover'], name)), (name, scheme) => scheme['--paper']],
+  ['hover: scenario heading', (name, scheme) => color(scheme, firstDeclaration(rules, ['.scenario-card h2', '.scenario-card:hover', '.scenario-card'], 'color', name, 'var(--ink)')), (name, scheme) => color(scheme, backgroundDeclaration(rules, ['.scenario-card:hover'], name)), (name, scheme) => scheme['--paper']],
   ['hover: scenario body', (name, scheme) => color(scheme, declaration(rules, '.scenario-card p', 'color', name)), (name, scheme) => color(scheme, backgroundDeclaration(rules, ['.scenario-card:hover'], name)), (name, scheme) => scheme['--paper']],
   ['hover: start callout button', (name, scheme) => color(scheme, declaration(rules, '.start-callout .button:hover', 'color', name)), (name, scheme) => color(scheme, backgroundDeclaration(rules, ['.start-callout .button:hover'], name)), (name, scheme) => color(scheme, backgroundDeclaration(rules, ['.start-callout'], name))],
   ['hover: previous/next heading', (name, scheme) => color(scheme, firstDeclaration(rules, ['.prev-next a:hover', '.prev-next a'], 'color', name)), (name, scheme) => color(scheme, backgroundDeclaration(rules, ['.prev-next a:hover'], name)), (name, scheme) => scheme['--ground']],
@@ -485,7 +485,7 @@ if (schemeVariables(variableMediaFixture, 'light')['--interactive-hover'] !== 'v
 }
 const variableDesktopScheme = schemeVariables(variableMediaFixture, 'light');
 if (contrast(
-  color(variableDesktopScheme, firstDeclaration(variableMediaFixture, ['.scenario-card h3', '.scenario-card:hover', '.scenario-card'], 'color', 'light', 'var(--ink)')),
+  color(variableDesktopScheme, firstDeclaration(variableMediaFixture, ['.scenario-card h2', '.scenario-card:hover', '.scenario-card'], 'color', 'light', 'var(--ink)')),
   color(variableDesktopScheme, backgroundDeclaration(variableMediaFixture, ['.scenario-card:hover'], 'light')),
   variableDesktopScheme['--paper'],
 ) >= 4.5) {
