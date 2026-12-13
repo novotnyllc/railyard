@@ -29,7 +29,7 @@ next=collect readiness evidence
 
 ## Scope
 
-Doctor diagnoses and reports. The approved owning workflow performs any mutation.
+Doctor starts with diagnosis. When the request authorizes a fix, it uses the responsible manager or skill and repeats the affected check.
 
 ## Source
 

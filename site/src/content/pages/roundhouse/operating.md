@@ -5,15 +5,43 @@ parent: Roundhouse
 nav_order: 3
 ---
 
-# Run it
+# Operate a Roundhouse fleet
 
-Make convergence routine enough to run unattended and legible enough to inspect under pressure. Give each host one scheduler authority, then expose focused operator verbs for explain, review, apply, membership, rollback, and doctor. Roundhouse runs that cadence with bounded change and receipts an operator can act on.
+Start with a [configured machine](/roundhouse/configuration/) and [private store](/start/fleet-bootstrap/). These commands assume the `roundhouse` launcher is on your `PATH`. An agent can also use the installed plugin’s `scripts/roundhouse`.
+
+## Investigate a held change
+
+Run these read-only commands on the enrolled host. Replace the example item with the one you’re investigating.
+
+```sh
+roundhouse fleet-doctor
+roundhouse fleet-pending
+roundhouse fleet-explain plugins.railyard
+```
+
+Doctor checks the local store. Pending lists open alerts across the fleet. Explain shows the layers that determined the local value. Check the winning layer and desired value. For a plugin, check the marketplace version and source commit separately. A digest of the setting alone cannot identify the installed release.
+
+## Review and apply one item
+
+Use the matching command only after reviewing the proposed change. Replace `ITEM` with the full item name and quote a specific reason.
+
+| Decision | Command |
+| --- | --- |
+| Defer locally | `roundhouse fleet-review ITEM hold "REASON"` |
+| Alert the fleet | `roundhouse fleet-hold ITEM "REASON"` |
+| Approve the current setting digest | `roundhouse fleet-review ITEM pass "REASON"` |
+
+A changed digest needs another review. Let the next normal run enforce the [canary policy](/roundhouse/security/canary-evidence/). Inspect the result in the [host journal](/roundhouse/store/#receipt-paths).
+
+Use `roundhouse fleet-apply ITEM` only for an explicitly authorized local application after a matching pass. This manual path can bypass the normal canary wait. It does not support operated Windows hosts. The next run publishes local changes.
 
 ## Cadence and schedulers
 
-Use two rhythms: one for quick convergence and one for deeper maintenance. The fast pass runs about every 20 minutes with ±5 minutes of name-seeded jitter. The full pass runs about every 12 hours with ±90 minutes of jitter. A prior autoupdate entry is absorbed into the owned scheduler entry so one host has one authority for each cadence.
+Enrollment leaves scheduling to the operator. To opt in on an approved host, run `roundhouse fleet-schedule install`. Check both jobs with `roundhouse fleet-schedule status`. To stop and remove them, use `roundhouse fleet-schedule uninstall`.
 
-The native shapes are:
+By default, the fast pass runs about every 20 minutes with up to five minutes of jitter. The full pass runs about every 12 hours with up to 90 minutes of jitter.
+
+Hosts normally use their platform scheduler. A local machine configured with `"scheduler": "external"` relies on an outside scheduler to start fast and full passes.
 
 ```text
 macOS   launchd user agent
@@ -22,81 +50,25 @@ WSL     systemd user timer in the WSL environment
 Windows Task Scheduler user task
 ```
 
-The fast run polls, fetches, reconciles, reviews, applies, journals, publishes, and nudges peers. The full run adds marketplace refresh, package maintenance, evidence retention, and doctor rows.
+A fast pass refreshes marketplaces whose upstream moved and reconciles changes. A full pass refreshes every configured plugin marketplace and adds package maintenance, evidence retention, and health checks.
 
-Treat the names as two responsibilities. The **fleet scheduler** is the one native cadence authority—launchd, systemd, or Task Scheduler—that starts fast and full passes. **Marketplace refresh** is one full-pass maintenance operation inside that cadence: it refreshes the configured catalog, updates the plugins already owned by it through each harness's native manager, and verifies the resolved executor bytes afterward.
+## Membership and rollback
 
-## CLI reference
+Choose the command that matches your task. These operations change signed history.
 
-Start an investigation by resolving `CLI` to the installed script through the owning skill:
+| Task | Command |
+| --- | --- |
+| [Enroll a new machine](/start/fleet-bootstrap/#add-the-next-machine) | `roundhouse fleet-add HOST` |
+| Retire a machine | `roundhouse fleet-remove HOST` |
+| Rebuild a lost host | `roundhouse fleet-reconstitute HOST` |
+| Revert a desired item | `roundhouse fleet-rollback ITEM` |
 
-```sh
-CLI="$SKILL_DIR/../../scripts/roundhouse"
-```
+[Retire a host](/skills/fleet-hosts/) only after authorized cleanup and access revocation. `fleet-remove` changes the local roster and host files. The next run publishes the retirement and peers enforce it on their next fetch. It leaves the machine, grants and credentials in place.
 
-An operator facing a held change can inspect fleet health, identify the pending item, explain its provenance, record a review, and apply the approved item with these focused commands:
+Rollback creates a signed revert of the settings and preserves the evidence. It normally follows review and canary gates. The exceptional `--now` option bypasses the canary only after additional history checks and records an alert. A project rollback stops management of the project without restoring a previous checkout.
 
-```sh
-"$CLI" fleet-doctor
-"$CLI" fleet-pending
-"$CLI" fleet-explain host-a skills.my-review
-"$CLI" fleet-review skills.my-review pass "receipt matches"
-"$CLI" fleet-apply skills.my-review
-```
-
-```text
-fleet-doctor
-row=store                 state=ready       next=none
-row=trust                 state=ready       reviewed_ref=main@sha256:2f4a...
-row=convergence           state=ready       last_run=2026-08-13T09:21:04Z
-row=transport             state=ready       evidence=host-task-transport
-result=ready
-```
-
-```text
-fleet-pending
-item=hooks.review-gate   reason=hook-approval       host=host-a
-item=packages.legacy-tool reason=review-required    host=host-a
-count=2
-```
-
-When a machine joins, retires, rolls back an item, or returns from loss, keep the lifecycle in the same evidence surface:
-
-```sh
-"$CLI" fleet-add host-a --job fleet-agent
-"$CLI" fleet-remove host-a
-"$CLI" fleet-rollback skills.my-review --now
-"$CLI" fleet-reconstitute host-a
-```
-
-The [bootstrap walkthrough](/start/fleet-bootstrap/) owns `fleet-init`, `fleet-enroll`, `fleet-set-remote`, `fleet-verify-remote`, and `fleet-seed`. [Store recovery](/roundhouse/store-recovery/) owns `fleet-renew`, `fleet-reparent`, `fleet-checkpoint`, and `fleet-reroot`, preserving the distinction between routine continuity and a new history root.
-
-```text
-fleet-add host-a --job fleet-agent
-identity=created class=durable
-possession_proof=verified
-roster_commit=signed
-published=main@origin
-result=ready-for-soak
-```
-
-```text
-fleet-remove host-a
-roster=retired
-future_authority=held
-evidence_cleanup=scheduled
-published=main@origin
-result=removed
-```
-
-```text
-fleet-rollback skills.my-review --now
-revert=reviewed
-canary=required
-apply=held
-result=journaled
-```
+For renewal, reparenting and checkpoints, see [store recovery](/roundhouse/store-recovery/).
 
 ## Operator bounds
 
-Bound the consequence of every unattended pass. A run removes at most 5 items or 25% of the current item set, whichever is smaller. A retirement is one signed edit; the fleet sees it within one fast interval. Reparenting and reconstitution preserve the reviewed history and create new evidence for the changed relationship.
+By default, a run removes at most five items or 25% of the current set, whichever is smaller. See [shared policy](/roundhouse/configuration/#configure-shared-policy) and [canary evidence](/roundhouse/security/canary-evidence/) for rollout limits.

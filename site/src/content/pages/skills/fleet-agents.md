@@ -7,43 +7,18 @@ nav_order: 13
 
 # Fleet agents
 
-Manage the agent surface as declared, inspectable state on every machine. Give each artifact one source owner, compare its resolved bytes, and record the action outcome so the fleet stays aligned with its provenance intact.
+Compare the tools and settings available to agents on each machine. Check installed versions, enabled plugins, standalone skills, and the source that owns each item.
 
-## What it adds
-
-Fleet agents keeps harnesses, plugins, skills, hooks, agents, MCP servers, and selected settings aligned. It inventories the installed surface, refreshes managed plugin sources, compares desired and observed digests, and prepares the desired-state path when you opt into fleet convergence.
+```text
+Compare Codex and Claude Code on the development machines.
+Which skills are missing or have duplicate providers?
+Show me the differences before making any changes.
+```
 
 ## How it works
 
-Each artifact moves through its owning installer or source. Plugin payloads flow through their source, local skills retain source ownership, and configuration keys use an allowlist. The result records version, resolved bytes, and action outcome.
+Use [inventory](/skills/fleet-inventory/) to identify versions and provenance. Ask for hashes when matching contents matters. Check the [sync reference](/sync/state-alignment/) before applying changes. A declared item or a successful marketplace refresh alone cannot confirm that a skill is visible in the intended harness.
 
 Promotion proposals remain inert until an operator chooses `roundhouse fleet-accept SLUG`; acceptance moves the unchanged value to its reviewed layer and preserves the proposal trail. Roundhouse self-update has an additional byte boundary: `roundhouse fleet-adopt-pin PLUGIN PIN.json` adopts an authenticated release pin before the plugin that enforces convergence can update itself.
 
-```text
-> Compare the desired agent surface with host-a and prepare the smallest sync plan.
-item=plugins.review-tools desired_sha=sha256:12af... observed_sha=sha256:12af...
-item=skills.my-review desired_version=2.4.0 observed_version=2.3.0
-manager=codex action=update hook_approval=rerun
-plan_items=1  held_items=0
-proposal=review-system-2-4 fleet-accept=awaiting-operator
-self_update=roundhouse pin=authenticated adoption=required
-```
-
-## Scope
-
-Fleet agents owns agent-surface parity and its desired-state half. Package, project, auth, host, and transport details stay with their owning skills.
-
-## Source
-
-Ships in the `roundhouse` plugin.
-
-## Proof point
-
-```text
-item=skills.my-review desired_sha=sha256:7c1a... observed_sha=sha256:7c1a...
-version=2.4.0 manager=codex
-hook_approval=passed result=applied
-journal=host-a/2026-08-13.yaml
-```
-
-Go deeper: [sync and state alignment](/sync/).
+[Check readiness](/skills/fleet-readiness/) again after an update. For packages and schedules, see [Fleet update](/skills/fleet-update/).

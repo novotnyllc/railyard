@@ -3,13 +3,14 @@ import { withBase } from '../config/site.mjs';
 ---
 <section class="hero wrap" aria-labelledby="hero-title">
   <div class="hero-copy">
-    <p class="eyebrow"><span class="signal-dot"></span> A better operating model for agent work</p>
-    <h1 id="hero-title">Finish agent work<br /><em>with proof it worked.</em></h1>
-    <p class="hero-lead">Start every request with Orchestrate. It assigns a worker even for a single question, plan, or fix. For authorized delivery, a Deliver worker follows the change through review, merge, and verification.</p>
-    <div class="hero-actions"><a class="button button-primary" href={withBase('/start/first-delivery/')}>Run a first delivery <span aria-hidden="true">→</span></a><a class="text-link" href={withBase('/start/first-machine/')}>Bring up a first machine <span aria-hidden="true">→</span></a></div>
+    <h1 id="hero-title">Ship a change.<br /><em>Verify it works.</em></h1>
+    <p class="hero-lead">Ask Railyard for a fix in Codex or Claude Code. Orchestrate assigns a worker and brings the results back to your chat. Use Roundhouse to check which machines can run the job and keep their tools in sync.</p>
+    <div class="hero-actions">
+      <a class="button button-primary" href={withBase('/start/first-delivery/')}>Try Railyard</a>
+      <a class="text-link" href={withBase('/start/first-machine/')}>Try Roundhouse</a>
+    </div>
   </div>
   <div class="hero-art" aria-label="A rail diagram showing intent moving through review to proof" role="img">
     <img src={withBase('/assets/hero-rail.svg')} alt="" width="720" height="520" />
-    <div class="art-caption"><span>intent</span><span>review</span><span>proof</span></div>
   </div>
 </section>

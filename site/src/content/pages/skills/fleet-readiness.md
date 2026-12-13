@@ -7,38 +7,36 @@ nav_order: 11
 
 # Fleet readiness
 
-Place work only after the host, task, and transport each present current evidence. Keeping those dimensions explicit gives dispatchers a dependable go/no-go result and makes the owning prerequisite clear whenever placement pauses.
-
-## What it adds
-
-Fleet readiness synthesizes that placement decision. It checks configuration, projects, agent surface, inventory, authentication, and transport prerequisites for the selected machine and work unit.
-
-## How it works
-
-Readiness stays separate for execution host and target platform. The result is `ready`, `blocked`, or `unknown` with evidence for each required row; the dispatcher consumes the complete result before placement.
+Use the Roundhouse skill to answer a specific question about a configured machine. For example, ask in chat with your actual host and project names.
 
 ```text
-> Prove whether host-a can run this delivery and show host, task, and transport separately.
-host=ready evidence=inventory+projects+agents
-task=ready evidence=scope+capabilities
-transport=ready evidence=ssh+identity
-execution_host=host-a target_platform=linux
-result=ready
+Can host-a run the iOS simulator tests for web-app?
+Check the checkout, Xcode, simulator, and access.
+Report blockers without starting a build or changing the host.
 ```
 
-## Scope
+## Check prerequisites first
 
-Fleet readiness synthesizes prerequisite evidence. Inventory, agent parity, project checks, auth, and remote administration own their detailed mechanics.
+The CLI preflight checks tools, launcher availability, SSH naming, private remote verification, and the privilege lane. Replace `host-a` with a name from [your configuration](/roundhouse/configuration/).
 
-## Source
+```sh
+roundhouse fleet-readiness host-a
+```
 
-Ships in the `roundhouse` plugin.
-
-## Proof point
+A local machine with the tools installed but no verified store remote can report these rows.
 
 ```text
-host=host-a state=ready
-task=delivery-opaque-01 state=ready
-transport=ssh state=ready
-placement=allowed
+ok       host-a   tools            jj and yq present
+FINDING  host-a   remote-posture   remote is not verified-private for the configured URL
+roundhouse: fleet-readiness found 1 finding(s)
 ```
+
+A finding makes the command exit nonzero. Check the URL and [verify the private remote](/start/fleet-bootstrap/) before relying on fleet sync. A `PENDING` privilege lane can leave ordinary work available while privileged maintenance waits. The CLI performs no repairs.
+
+For an SSH target, check the actual remote and run `roundhouse fleet-verify-remote` there before syncing. The remote doctor can report `ok` even when no origin is configured. Codex remote-control hosts need separate [controller evidence](/integrations/codex-remote-control/).
+
+## Decide whether the task can run
+
+Even a clean preflight cannot establish that an iOS simulator is available. The skill combines [inventory](/skills/fleet-inventory/), [project](/skills/fleet-projects/), [agent](/skills/fleet-agents/), [authentication](/skills/fleet-auth/), and transport evidence for the requested job. Expect **ready**, **not ready**, or **unknown**, with the reason and next action for each host.
+
+Railyard’s [Orchestrate](/skills/orchestrate/) uses that assessment to [place authorized work](/what-it-does/run-work-on-another-machine/). A reachable SSH session alone proves neither agent access nor permission to dispatch.

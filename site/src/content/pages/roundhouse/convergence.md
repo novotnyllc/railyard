@@ -22,7 +22,7 @@ Roundhouse runs that loop through one repeatable host-owned cycle.
 5. **Fold.** Fleet, platform, group, and host layers resolve at the reconcile point.
 6. **Review.** Unknown categories and class refusals remain visible in the hold set.
 7. **Verdict.** Passing evidence can advance; a blocked result keeps the last value and names the reason.
-8. **Apply.** The owning manager applies the exact reviewed item after canary evidence.
+8. **Apply.** The owning manager applies the exact reviewed item after any required canary checks.
 9. **Journal.** The host records `applied` or `satisfied` with item identity and digest.
 10. **Publish.** The host publishes its evidence and nudges peers; an empty floor exits early.
 
@@ -45,26 +45,15 @@ The operator's intent enters once; every later stage either strengthens the evid
 
 ## Canary evidence
 
-Fleet-wide reach is earned one digest at a time. A non-canary host applies item X at digest D only when a canary journaled `applied` or `satisfied` for D at least the configured `canary_wait_hours` ago, with a 24-hour default and fallback, nothing later reverted or held D, and the canary has published any record since the wait began. A silent canary closes the evidence window as a hold and never reads as a pass.
+Normal runs on hosts outside the canary group check for evidence only when the signed host files include a member of that group. With an empty group, the wait is skipped.
 
-The wait and the per-run removal caps bound how far a bad item can travel. `satisfied` counts as liveness because the desired identity is still present and observed. `held` carries a reason and keeps the prior value, so it cannot satisfy the canary gate.
+For items subject to the [canary gate](/roundhouse/security/canary-evidence/), the wait begins with the first `applied` or `satisfied` record for that digest after the most recent hold or revert. The canary must publish again at or after the end of the wait, which defaults to 24 hours. [Plugins and their definitions](/sync/state-alignment/#plugin-updates-and-trust) skip that wait.
+
+The wait and the per-run removal caps bound how far a bad item can travel. A `satisfied` record can count toward the gate even for a category with no automatic installer. `held` carries a reason and keeps the prior value, so it cannot satisfy the canary gate.
 
 ## Journal outcomes
 
-When an operator investigates a mixed rollout, these records keep successful adoption, observed satisfaction, and a policy hold distinct:
-
-```yaml
-- item: skills.my-review
-  result: applied
-  digest: sha256:7c1a...
-- item: plugins.review-tools
-  result: satisfied
-  digest: sha256:12af...
-- item: hooks.review-gate
-  result: held
-  reason: hook-approval
-  alert: hook-approval-required
-```
+For a mixed rollout, compare the item, digest and `outcome` in each host’s journal. An `applied` record means the host completed the action. A `satisfied` record means no action was needed in this pass. A `held` record means you need to investigate the reason before relying on the change. [Check what each category actually manages](/sync/state-alignment/).
 
 Conflict reconciliation follows a strict evidence ladder: signed history first, replicated journal second, self-asserted trailers last. A trailer can escalate a finding, but it cannot win the decision. A `resolved` record carries both parents and the rationale that produced the new reviewed commit.
 

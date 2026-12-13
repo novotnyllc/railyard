@@ -6,11 +6,9 @@ nav_order: 5
 
 # FAQ
 
-Choose the smallest operating boundary that can produce a real receipt, then add capability only when the work earns it. The answers below begin with that practice and use Railyard or Roundhouse mechanisms as evidence.
-
 ## Railyard vs Roundhouse: do I need both?
 
-Railyard carries a change through review, merge, and post-merge proof. Roundhouse adds inventory, readiness, convergence, and remote administration when machines become part of that outcome. [Start decision matrix](/start/)
+No. [Railyard](/start/first-delivery/) coordinates work in a repository. [Roundhouse](/start/first-machine/) checks machines and keeps tools in sync. Use both when you want Railyard to [place a job on a suitable host](/what-it-does/run-work-on-another-machine/).
 
 ## Claude Code vs Codex: which harnesses are supported?
 

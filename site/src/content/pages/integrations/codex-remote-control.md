@@ -7,13 +7,11 @@ nav_order: 6
 
 # Codex remote control
 
-Use Codex Desktop's visible task surface when the user explicitly asks for a new destination task and the Windows work needs that supported saved-project capability. Ordinary remote operations use the existing native CLI or SSH surface when it can perform the work. Remote work alone does not authorize creating or archiving a task.
+Use this Roundhouse integration when you explicitly want a new visible Codex Desktop task in a saved Windows project. For a command that an existing CLI or SSH connection can run, use that connection. A request to work remotely does not by itself authorize a new task.
 
-## An explicitly selected task flow
+## Configure the destination
 
-The operator asks for a new visible task for a bounded native Windows operation. Roundhouse checks host, task, and transport readiness, discovers the task-control surface, and matches the saved project by configured host and exact native path. The controller creates the requested local-environment task with the selected model and effort. Completion requires the native canary and requested postcondition to pass; archival is a separate action under the user's instructions.
-
-## Configure the lane
+This fragment belongs in a [version 1 machine map](/roundhouse/configuration/#example-machine-map) with a corresponding `projects.web-app` entry. Replace the example host, project and identity fields.
 
 ```json
 {
@@ -30,26 +28,22 @@ The operator asks for a new visible task for a bounded native Windows operation.
 }
 ```
 
-The [Roundhouse configuration](/roundhouse/configuration/) supplies the host and project names. A target with `wsl_interop_via` uses its WSL sibling for CLI-shaped work; Codex remote control owns native Desktop-app work and Windows-native evidence.
+When Windows and WSL share a computer, match their `physical_host` and use `wsl_interop_via` for CLI work through the WSL sibling. PowerShell running natively on Windows supplies Windows evidence even if WSL launched it.
 
-## Explicit task creation preserves attribution
-
-When the user requests a new visible task, `list_projects` supplies the opaque project ID together with its current host and path evidence; `create_thread` consumes that same response's ID with `environment: { type: "local" }`. One fresh rematch handles a project ID that changed between listing and creation. Follow-ups, waits, payload chunks, and any authorized cleanup remain bound to the returned task. Internal bounded subtasks use native children by default.
-
-The task carries the selected model and effort. Missing task capability is reported without silently creating another task or changing the selected host, account, or provider.
-
-## Native proof
-
-The Windows native canary distinguishes Desktop evidence from WSL evidence. Executor readiness binds plugin version, manifest digest, script hashes, host identity, native platform, and requested-version postconditions. Routine marketplace refresh records each applicable Codex and Claude plugin before and after, then re-resolves the installed Roundhouse executor bytes.
-
-Illustrative result for an explicitly requested task:
+## Request a visible task
 
 ```text
-host=host-w platform=windows transport=codex-remote-control
-project=web-app match=exact-native-path
-task=task-opaque-01 model=gpt-6.1-sol effort=medium
-native_canary=passed executor_sha=sha256:12af...
-postcondition=passed archive=separate-user-directed-action
+Create a new Codex Desktop task on host-w in web-app.
+Check which Windows SDK is installed and report the version.
+Leave the task available for follow-up.
 ```
 
-Use [Windows fleet mechanisms](/fleet/#windows-fleet-mechanisms) for the profile and privileged lanes that sit beside remote control, and [fleet readiness](/skills/fleet-readiness/) for placement evidence.
+1. Check [readiness](/skills/fleet-readiness/) and confirm the destination policy permits the provider, tenant, audience and data class. Keep credentials out of the task.
+2. Match the saved project by host and exact native path. Use the current ID from `list_projects` with `create_thread`, the local environment, and the selected model and effort. If the ID changed, rematch once. Report a missing capability or mismatch without changing destinations.
+3. Bind waits and follow-ups to the returned task ID. Verify the requested result, such as the Windows SDK version and native host identity. A successful connection alone cannot answer the question.
+
+## After completion
+
+The task stays visible and resumable. **Archiving the task, cleaning up its worktree and deleting the task each require separate explicit authorization.** Creating or running the task grants none of those permissions. A new operation uses a fresh task.
+
+See [Windows fleet mechanisms](/fleet/#windows-fleet-mechanisms) for managed profiles and privileged actions.

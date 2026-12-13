@@ -15,7 +15,7 @@ A development group needs one tool version while a particular machine needs a lo
 fleet.yaml
 os/macos.yaml
 groups/development.yaml
-machines/<machine>.yaml
+hosts/<machine>.yaml
 ```
 
 ```text

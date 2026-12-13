@@ -1,29 +1,26 @@
 ---
 layout: default
-title: Practices
+title: Examples
 nav_order: 3
 has_children: true
 ---
 
-# Practices
+# Examples by task
 
-Start with the delivery outcome that carries real stakes: merge a change, harden a concurrency seam, align four reference hosts, or place work on the host prepared to run it. Each story leads with the operating practice and outcome, then shows an easy path, the mechanism as evidence, one proof point, and a continuation link.
+## Work in a repository
 
-1. [Ship a change](/what-it-does/ship-a-change/)
-2. [Harden review](/what-it-does/harden-review/)
-3. [Keep machines current](/what-it-does/keep-machines-current/)
-4. [Distribute a skill](/what-it-does/distribute-a-skill/)
-5. [Declare desired state](/what-it-does/declare-desired-state/)
-6. [Work across harnesses](/what-it-does/work-across-harnesses/)
-7. [Build iOS and Mac apps](/what-it-does/ios-and-mac-apps/)
-8. [Run work on another machine](/what-it-does/run-work-on-another-machine/)
-9. [Administer remotely](/what-it-does/administer-remotely/)
+- [Ship a change](/what-it-does/ship-a-change/) and check the merged code.
+- [Harden review](/what-it-does/harden-review/) with two Thermos reviewers.
+- [Work across harnesses](/what-it-does/work-across-harnesses/) with another implementation engine.
 
-## Pick a first outcome
+## Run a build elsewhere
 
-| Need | Page |
-| --- | --- |
-| A merged change | [Ship a change](/what-it-does/ship-a-change/) |
-| A trustworthy review pass | [Harden review](/what-it-does/harden-review/) |
-| A consistent fleet | [Keep machines current](/what-it-does/keep-machines-current/) |
-| A new skill across machines | [Distribute a skill](/what-it-does/distribute-a-skill/) |
+- [Build iOS and Mac apps](/what-it-does/ios-and-mac-apps/) in disposable virtual machines.
+- [Choose a machine for a job](/what-it-does/run-work-on-another-machine/) with Railyard and Roundhouse.
+- [Administer remotely](/what-it-does/administer-remotely/) and reconnect to long-running work.
+
+## Manage a fleet
+
+- [Keep machines current](/what-it-does/keep-machines-current/) by checking what changed before updating.
+- [Distribute a skill](/what-it-does/distribute-a-skill/) and verify that agents can use it.
+- [Declare desired state](/what-it-does/declare-desired-state/) with a shared default and a host-specific override.
