@@ -2,19 +2,40 @@
 import { withBase } from '../config/site.mjs';
 ---
 <section class="receipt-section wrap" aria-labelledby="receipt-title">
-  <div class="section-heading receipt-heading"><p class="eyebrow">A shipping example</p><h2 id="receipt-title">One request<br /><span>through the yard.</span></h2><p>The operator asks to fix a retry path. Orchestrate assigns a worker to implement and verify it. An independent review checks the change before publication. CE publishes the PR and owns feedback and CI. Delivery confirms the merge and verifies the result. <a class="text-link" href={withBase('/delivery/lifecycle/')}>See the delivery lifecycle.</a></p></div>
-  <div class="terminal" aria-label="Illustrative chat transcript for an agent delivery">
-    <div class="terminal-bar"><span></span><span></span><span></span><b>railyard / delivery result</b></div>
+  <div class="section-heading receipt-heading">
+    <h2 id="receipt-title">What happens<br /><span>after you ask?</span></h2>
+    <p>A webhook drops events when a server is busy. Ask Railyard to fix it. The worker tests the change, gets an independent review, and follows the PR through CI and merge.</p>
+    <p>Want to inspect the patch first? Say <strong>“local only”</strong> to stop before a push or <strong>“PR only”</strong> to stop before merge.</p>
+    <a class="text-link" href={withBase('/delivery/lifecycle/')}>Follow the delivery lifecycle</a>
+  </div>
+  <div class="terminal">
+    <div class="terminal-bar"><span></span><span></span><span></span><b>Example delivery</b></div>
     <div class="terminal-body">
-      <p class="speaker">you</p>
-      <p><mark>“Fix the retry path.”</mark></p>
-      <p><b class="check">✓</b> implementation and focused checks</p>
-      <p><b class="check">✓</b> independent local review</p>
-      <p><b class="check">✓</b> PR opened</p>
-      <p><b class="check">✓</b> <a href={withBase('/delivery/gates/#one-review-and-ci-owner')}>CE review and CI settled</a></p>
-      <p><b class="check">✓</b> merge reachable from <code>main</code></p>
-      <p class="receipt-result"><span>post-merge proof</span><strong>verified</strong></p>
-      <p class="terminal-note">Illustrative transcript. Actual usage is a chat request to your agent, not a shell command.</p>
+      <p class="speaker">You</p>
+      <p><mark>Fix the webhook worker so it retries a 503 response. Add a regression test and verify the deployed worker.</mark></p>
+      <p class="speaker">Railyard</p>
+      <p>The test reproduced a dropped event before the fix. It now passes on the merged branch.</p>
+      <p><a href={withBase('/delivery/gates/#one-review-and-ci-owner')}>Review and CI</a> passed. The fix is on <code>main</code>.</p>
+      <p class="receipt-result">After deployment, a test webhook received a 503, retried once and succeeded.</p>
+      <p class="terminal-note">Illustrative response. Look for the PR link, merge commit and actual check results in your run.</p>
+    </div>
+  </div>
+</section>
+<section class="receipt-section wrap" aria-labelledby="placement-title">
+  <div class="section-heading receipt-heading">
+    <h2 id="placement-title">Which Mac <span>can run the tests?</span></h2>
+    <p>Roundhouse checks more than a network connection. A reachable machine can still have the wrong checkout, an outdated simulator, or no access to the project.</p>
+    <a class="text-link" href={withBase('/skills/fleet-readiness/')}>Check a machine’s readiness</a>
+  </div>
+  <div class="terminal">
+    <div class="terminal-bar"><span></span><span></span><span></span><b>Example readiness check</b></div>
+    <div class="terminal-body">
+      <p class="speaker">You</p>
+      <p><mark>Which Mac can run the iOS tests for this branch? Check the checkout, Xcode and simulator. Don’t start a build.</mark></p>
+      <p class="speaker">Roundhouse</p>
+      <p><code>mac-a</code> is ready. The checkout matches and the requested simulator is available.</p>
+      <p><code>mac-b</code> is reachable but lacks the required simulator runtime.</p>
+      <p class="receipt-result">No build started. You can ask Railyard to <a href={withBase('/what-it-does/run-work-on-another-machine/')}>run the tests on mac-a</a>.</p>
     </div>
   </div>
 </section>

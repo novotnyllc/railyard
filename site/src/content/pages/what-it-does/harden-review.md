@@ -12,7 +12,7 @@ An orchestrator change touches many mechanical call sites and one gnarly concurr
 ## Easy path
 
 ```text
-> Review this change deeply, settle findings, and merge it.
+Use full review for this change, address the findings, and merge it.
 ```
 
 [Orchestrate](/skills/orchestrate/) assigns the authorized review and delivery stages. Compound Engineering (CE) owns review settlement and CI monitoring. Before settlement, the delivery worker obtains the Thermos pair and a read-only Codex review (`codex exec -s read-only`) in parallel; their findings go to the CE owner.

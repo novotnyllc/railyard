@@ -9,6 +9,8 @@ nav_order: 12
 
 An agent item with no state-alignment verb reached the canary gate, where the only accepted proof was `applied`. No host could produce that receipt for the item. The canary journaled `held`, and the downstream host waited on evidence that could never exist. The operating lesson was sharper than the implementation bug: trust needs a truthful positive receipt for “nothing to do,” while a genuine refusal must remain held.
 
+[Today’s plugin updates](/sync/state-alignment/#plugin-updates-and-trust) skip the canary wait. This earlier incident illustrates why the journal distinguishes `satisfied` from `held` for categories that still use the gate.
+
 ## The run
 
 The operator asks for agent state to converge beyond its canary without turning refusal into success. Roundhouse verifies the exact digest and signed store history, then looks for a canary outcome that proves the item is correct at that digest. The turn came from the real hold cause: this category had no state-alignment verb, so `applied` was impossible even when the desired state was already correct. The recovery introduced `satisfied` as a distinct positive outcome, kept exit 75 as `held`, and reran the two-host real-`jj` fixture. The run closed when the canary and downstream journaled `satisfied` for the same digest while a review hook refused by the trust gate still remained held.

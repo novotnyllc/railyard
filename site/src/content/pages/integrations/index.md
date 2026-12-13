@@ -7,17 +7,15 @@ has_children: true
 
 # Integrations
 
-Add capability where an operational boundary is already clear. A focused integration should contribute one strong specialty, preserve the ownership of the systems on either side, and leave the route visible in the evidence. That discipline expands what a fleet can do while keeping delivery and convergence understandable.
+Choose an integration for the part of your workflow that needs it. You can try [a local Railyard task](/start/) or [a Roundhouse inventory](/start/first-machine/) without these extras.
 
-These integrations share a clear operational boundary, and each one is optional; the core delivery and fleet systems remain fully operational on their own.
+| Goal | Integration |
+| --- | --- |
+| Keep dotfiles consistent across machines | [Chezmoi](/integrations/chezmoi/) |
+| Run Xcode tests in a disposable macOS VM | [Tart Xcode Runner](/integrations/tart-xcode-runner/) |
+| Manage credentials for a fleet | [1Password](/integrations/1password/) |
+| Reach a host over your private network | [Tailscale SSH](/integrations/tailscale-ssh/) |
+| Start a requested task in a saved Windows project | [Codex remote control](/integrations/codex-remote-control/) |
+| Reconnect to an app’s local HTTP MCP endpoint | [Roundhouse MCP shim](https://github.com/novotnyllc/roundhouse/blob/main/plugins/roundhouse/skills/mcp-shim/SKILL.md) |
 
-## The run
-
-The operator asks for a focused capability at an existing delivery or fleet boundary. The integration owns one seam—configuration rendering, a disposable VM, secret custody, or transport—while Railyard and Roundhouse keep route, trust, readiness, and proof. The turn is ownership staying explicit across the handoff. The run closes when the integration's evidence returns to the lifecycle that requested it without becoming a second operating system.
-
-- [Chezmoi](/integrations/chezmoi/) — deliberate dotfile reconciliation.
-- [Tart Xcode Runner](/integrations/tart-xcode-runner/) — disposable macOS test VMs.
-- [1Password](/integrations/1password/) — auth-artifact custody and verification.
-- [Tailscale SSH](/integrations/tailscale-ssh/) — optional transport acceleration.
-
-The [skills index](/skills/) cross-links the operational references that have their own reusable workflow; Chezmoi remains fully documented on its integration page.
+[Browse all skills](/skills/) or [check a host for a specific task](/skills/fleet-readiness/).

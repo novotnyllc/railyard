@@ -1,14 +1,20 @@
-# Railyard product site
+# Railyard and Roundhouse documentation
 
-Astro static marketing and docs site for the Railyard product. The source Markdown under `src/content/pages/` is adapted from the former public site; the landing page and shared shell provide the product presentation.
+[railyard.express](https://railyard.express/) is an Astro static site. Edit the guides under `src/content/pages/`, the homepage under `src/pages/`, and shared navigation in `src/lib/nav.mjs`. Keep diagram sources, public SVGs and numbered text descriptions in sync.
 
 ## Local checks
+
+Run these from `site/` with Node 24, matching the Pages workflow.
 
 ```sh
 npm ci
 npm run build
+npm run check:diagrams
 npm run check:assets
 npm run check:links
+npm run check:contrast
 ```
 
-`dist/` is build output and is not committed. The committed visual system is SVG-first: a hero rail diagram, ten scenario icons, a favicon family derived from the existing `plugins/railyard/assets/icon.png` rail-switch mark, and a 1200×630 OG composition plus its PNG export. Later bespoke raster art would help most on the hero illustration and OG card, followed by any scenario that needs a richer editorial image.
+Run `npm run preview` to inspect the build. Check the homepage and guides at desktop and phone widths, with keyboard navigation and both color schemes. Leave generated `dist/` files uncommitted.
+
+The footer reads versions from the marketplace at build time. Set `RAILYARD_MARKETPLACE_JSON_PATH` to test a local catalog. When it is unavailable, the footer links to releases without guessing version numbers.

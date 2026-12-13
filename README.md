@@ -2,17 +2,59 @@
 
 # Railyard
 
-Start all Railyard work through **Orchestrate**. Ask in plain language or name
-`railyard:orchestrate`. The current chat coordinates and delegates every task,
-including questions, plans, reviews, and small local fixes. If it cannot reach
-an authorized worker, it reports the blocker.
+Railyard coordinates work in Codex and Claude Code. Ask a question, review a
+diff, or ship a fix. **Orchestrate** assigns each request to a worker, even
+for one local task. The current chat tracks the work and reports what the
+worker verified. If no authorized worker is available, it tells you why.
+
+[Get started](https://railyard.express/start/) · [Examples](https://railyard.express/what-it-does/) · [Skills](https://railyard.express/skills/)
+
+## Install and try it
+
+With Node available, use your harness’s plugin manager.
+
+**Codex**
+
+```sh
+codex plugin marketplace add novotnyllc/marketplace
+codex plugin add railyard@novotnyllc
+codex plugin list --json
+```
+
+**Claude Code**
+
+```sh
+claude plugin marketplace add novotnyllc/marketplace
+claude plugin install railyard@novotnyllc
+claude plugin list
+```
+
+Confirm Railyard is enabled. In a fresh chat in your repository, try a
+read-only request in plain language or name `railyard:orchestrate` explicitly.
+
+```text
+Show me which checks run on a pull request and how to run them locally.
+Cite the files you used. Don’t change anything.
+```
+
+Expect commands and file references, or an explanation of what’s missing.
+[Setup](https://railyard.express/skills/setup/) checks prerequisites for
+your chosen workflow. Add [Roundhouse](https://railyard.express/roundhouse/)
+when you want to inventory machines or check which host can run a task.
+
+## Choose where to stop
+
+| Ask in chat | Expected result |
+| --- | --- |
+| Plan a fix for dropped webhook retries. | A plan you can review before any edits. |
+| Fix the retry bug and add a regression test. Local only. | Local edits and test results, with no push. |
+| Fix the bug and open a PR. PR only, no merge. | A reviewable PR held against automatic merge. |
+| Fix dropped retries and verify the worker after deployment. | The merged change, checks and evidence from the deployed worker, or the specific blocker. |
 
 For authorized repository work, a plain implementation, fix, or open-PR
-request runs through review, CI, confirmed merge, and any required release or
-deployment and consumer verification. Say “PR only” or “no merge” to stop at
-publication. Required approvals and repository holds take precedence.
-Compound Engineering (CE) coordinates implementation, PR feedback, and CI.
-Railyard also provides specialist review and remote fleet placement.
+request includes review, CI, confirmed merge, any required release or
+deployment, and verification where the change is used. Required approvals
+and repository holds still apply. [Walk through a first delivery](https://railyard.express/start/first-delivery/)
 
 ## Execute a plan in Codex
 
@@ -33,7 +75,7 @@ the plan unexecuted.
 Describe the outcome in your Codex or Claude Code chat. For example, “Fix
 retries and show a useful CLI error when they run out.” Orchestrate assigns
 a worker who uses Deliver for the requested shipping endpoint. The worker
-can use native tools for a small fix or CE Work for a structured
+can use native tools for a small fix or Compound Engineering (CE) for a structured
 implementation. CE Work defaults to the current harness.
 
 CE Work uses one external engine per run. The coordinator can give separate
@@ -55,28 +97,16 @@ Orchestrate selects authorized fleet placement when it helps a stage.
 Roundhouse verifies the candidate's readiness. Routine work and explicit
 local-only requests stay local.
 
-```sh
-claude plugin marketplace add novotnyllc/marketplace
-claude plugin install railyard@novotnyllc
-# then just say: "set up railyard"
-```
-
-(Codex: `codex plugin marketplace add novotnyllc/marketplace` and
-`codex plugin add railyard --marketplace novotnyllc`.)
-
-**Read the [public documentation](https://novotnyllc.github.io/railyard/)** — what it
-can do, how it works, and what a delivery actually looks like.
-
 ## What's inside
 
 | Track | Skills |
 | --- | --- |
-| Setup & health | `setup` — inspect and configure relevant prerequisites; `doctor` — diagnose and fix drift; `config` — per-repository settings |
+| Setup & health | `setup` — inspect and configure relevant prerequisites; `doctor` — diagnose drift and verify authorized fixes; `config` — per-repository settings |
 | Entry point | `orchestrate` — delegate every request, coordinate workers and PR lanes, and arrange authorized fleet placement |
 | Delivery | `deliver` — complete the assigned shipping lane to the authorized endpoint |
 | Specialist review | `thermos`, `thermo-nuclear-review`, `thermo-nuclear-code-quality-review` — when their perspective is useful |
 
-## Selected Compound Engineering workflows
+## Compound Engineering workflows
 
 Railyard uses the external
 [Compound Engineering](https://github.com/EveryInc/compound-engineering-plugin)
@@ -102,9 +132,9 @@ claude plugin install compound-engineering@compound-engineering-plugin
 ## Per-repository settings
 
 Each repository can tune Railyard in its own git config, so the settings cover
-every worktree, are never committed, and don't follow a clone. Ask an agent
-("turn Railyard off here", "use light reviews in this repo"); the
-`railyard:config` skill applies it. By hand, from inside the repository:
+every worktree, are never committed, and don't follow a clone. Ask Orchestrate to show the effective settings or set the review level for
+this repository. The assigned `railyard:config` worker reports the result.
+You can also set the values directly inside the repository.
 
 ```sh
 git config railyard.off "$(git rev-parse --path-format=absolute --git-common-dir)"   # off; --unset railyard.off for on
@@ -134,11 +164,10 @@ destinations the owner permits.
 
 ## The family
 
-Machine and infrastructure administration lives in
-[public fleet docs](https://novotnyllc.github.io/railyard/fleet/). The public product
-story, scenarios, and guides live at
-[novotnyllc.github.io/railyard](https://novotnyllc.github.io/railyard/). Charter and boundaries:
-[AGENTS.md](AGENTS.md).
+[Roundhouse](https://github.com/novotnyllc/roundhouse) handles inventory,
+machine readiness, and optional fleet sync. See [how Railyard places a build](https://railyard.express/what-it-does/run-work-on-another-machine/)
+or [inspect your first machine](https://railyard.express/start/first-machine/).
+For repository boundaries and checks, see [AGENTS.md](AGENTS.md).
 
 ## License
 

@@ -5,13 +5,25 @@ parent: Roundhouse
 nav_order: 9
 ---
 
-# Privileged actions use a sealed semantic surface
+# Privilege isolation
 
-Privilege in an unattended fleet should enter only after signed evidence and canary gates resolve it to a named, bounded action; the root boundary then executes sealed meaning. Unattended maintenance runs against an inspectable catalog, explicit grants, and protected trust state.
+## Check APT maintenance on Linux and WSL
 
-Roundhouse enforces this boundary with two root-owned components. `roundhouse-trustd` materializes roster, reviewed reference, generation, and KRL state by re-deriving the roster from signed history. The privilege broker executes only a fixed catalog of sealed semantic actions.
+The default privilege lane supports APT actions locally or over SSH. To inspect a [configured host](/roundhouse/configuration/), replace `host-a` with its name.
 
-The shipped default catalog is 12 lines: one `policy|1|catalog=1` header plus 11 sorted action records. It names four APT actions, two macOS actions, two Windows profile actions, and three WinGet actions:
+```sh
+roundhouse privilege-lane-status host-a -
+```
+
+If the host needs the lane, set `expected_hostname` and `expected_user`. With consent, the owner runs `roundhouse privilege-enroll host-a` in a terminal and completes the one-time sudo prompt there. Keep passwords out of chat. This installs a root-owned helper, a request queue and a specific sudoers grant.
+
+Check the status again for `ready`. If the lane has drifted, review what changed before repeating enrollment. To opt out, set `"privilege_lane": "disabled"` on the machine. The default lane is unsupported on macOS and native Windows.
+
+## Optional privilege broker
+
+The separate certificate or SFTP route requires an explicit `privilege_broker.automation_transport` and its own enrollment. In this mode, `roundhouse-trustd` derives trust state from signed history and the broker limits operations to a fixed catalog.
+
+Only `apt.update-metadata.v1` and `winget.inventory-machine.v1` are enabled by default in the shipped catalog. The full list of recognized actions follows.
 
 ```text
 apt.autoremove.v1
@@ -27,22 +39,7 @@ winget.inventory-machine.v1
 winget.upgrade-machine-package.v1
 ```
 
-Each record pins action ID, execution context, enabled state, constraint kind, and constraint digest. Policy can enable a known action and bind its exact constraints; it cannot turn the broker into an arbitrary command surface.
-
-## Decision path
-
-**Action arrives:** a resolved item requests one cataloged privileged operation. **Authority check:** `roundhouse-trustd` derives roster, reviewed reference, generation, and KRL state from signed history rather than caller data. **Propagation gate:** catalog flag, per-binding grant, provenance anchors, version floor, canary evidence, and payload attestation must agree. **Outcome:** the broker executes the sealed action and records `result=allowed`, or refuses the binding without opening an arbitrary root shell. **Residual:** a host without a genuinely root-owned lane retains a same-user trust boundary, which the operator must treat as a different security class.
-
-Invoking the trust daemon cannot inject a caller-supplied hostile roster: the daemon computes the materialized state from the signed store. The broker receives an action name and bounded data, not an arbitrary root shell.
-
-## Shared hardening pattern
-
-Keep every path to privilege narrow and independently inspectable:
-
-- sudoers grants the exact binary, not a directory or interpreter.
-- The invocation uses a hermetic `env -i … sudo -n` environment.
-- Every sourced library verifies its ownership before execution.
-- The root lane carries the reviewed reference, generation, roster, and revocation list as separately protected state.
+Each record specifies the action, execution context, enabled state and constraints. A catalog entry alone cannot grant a machine permission to run an action.
 
 ## Enroll the platform boundary
 
@@ -52,26 +49,6 @@ These enrollments are local owner boundaries. Agent workflows prepare public ide
 
 ## Unattended update gates
 
-Earn unattended privilege through two explicit flags: the catalog flag and the per-binding grant. The binding also needs three provenance anchors:
+Check both the catalog flag and the grant for the specific binding. An unattended update also needs trusted provenance, a version floor and canary evidence. A package pinned only by its bytes requires attended review. The catalog has no privileged Homebrew action.
 
-1. channel-bound, root-anchored provenance;
-2. publisher-bound signed payloads with stapled notarization, or a fail-closed result;
-3. byte-pinned payloads reserved for attended-only use.
-
-Every unattended binding carries a mandatory version floor and canary gate. For Homebrew, root executes only from a root-owned attested tap snapshot, never a user-owned path.
-
-## Receipt
-
-When a package binding reaches root, the operator needs evidence that trust material came from signed history and the install request satisfied catalog, grant, provenance, version, canary, and payload gates:
-
-```text
-roundhouse-trustd action=materialize-roster
-source=signed-history reviewed_ref=main@change-2f4a generation=18
-caller_roster=ignored
-result=ready
-
-privilege-broker action=install-binding binding=package.tool
-catalog_flag=true grant_flag=true provenance=channel-rooted
-version_floor=4.2 canary=passed payload=attested
-result=allowed
-```
+[Check canary evidence](/roundhouse/security/canary-evidence/) or [inspect a held change](/roundhouse/operating/#investigate-a-held-change).

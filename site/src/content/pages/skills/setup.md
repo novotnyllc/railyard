@@ -7,40 +7,19 @@ nav_order: 7
 
 # Setup
 
-Establish a delivery baseline by observing the machine first, proposing the exact delta, and applying one consented configuration path. Repeatable setup preserves operator choices and makes readiness a verified result.
-
-## What it adds
-
-Setup inspects installed plugins, marketplaces, relevant tools, and user configuration, then applies the authorized missing pieces through their supported owners. CE capability is resolved when a selected workflow needs it. Ponytail and Superpowers are not prerequisites, and session startup performs no dependency bootstrap.
-
-## How it works
-
-Setup keeps local installation, optional fleet enrollment, auth artifact custody, and privileged lanes distinct. A repeat run reads the current state and proposes only the delta.
+Ask [Orchestrate](/skills/orchestrate/) to assign a setup worker. It checks the plugins, marketplaces, tools, and access needed for your request before proposing changes.
 
 ```text
-> Inspect this machine, install the delivery surface, and show the proposed delta before any optional enrollment.
-plugins=railyard:missing roundhouse:present
-model_policy=default  signing=ready  auth_presence=checked
-fleet_enrollment=not-requested
-plan=install-railyard
+Check this repository for local delivery. Tell me whether
+the PR skills are enabled and what’s missing. Don’t install
+anything or enroll this machine in a fleet.
 ```
 
-## Scope
+## What to expect
 
-Setup handles initial presence and configuration. Doctor handles an installed surface whose observed state needs diagnosis.
+Look for a short inventory and a next step for each missing tool. Setup checks that the selected skills are enabled. It leaves disabled entries alone and installs only dependencies you authorize through their supported managers. A machine can be ready for local work without any fleet configuration.
 
-## Source
-
-Ships in the `railyard` plugin.
-
-## Proof point
-
-```text
-step=inventory result=complete
-step=install action=railyard result=ready
-step=readiness host=ready task=ready transport=ready
-result=setup-complete
-```
+For an installed tool that stopped working, ask [Doctor](/skills/doctor/) to diagnose the failure. For shared settings and scheduled updates, follow [fleet bootstrap](/start/fleet-bootstrap/).
 
 ## Troubleshooting
 

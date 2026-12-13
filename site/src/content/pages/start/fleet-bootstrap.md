@@ -7,25 +7,21 @@ nav_order: 4
 
 # Bootstrap a fleet
 
-Start with a private store whose first signed fact is the fleet roster. Build the repository before asking it to sign, let the first machine mint its own identity, prove the remote is private, and then publish desired state. That order makes bootstrap the first trust receipt in the operating model.
+Use this path when you want machines to share signed settings and updates. For a read-only inventory, [inspect a single machine](/start/first-machine/) instead.
 
-## The run
+## Prepare the first machine
 
-The operator asks one trusted machine to create the fleet. Roundhouse prepares an empty colocated `jj` store, mints the node key, makes the self-signed roster commit the genesis, binds a private remote, discovers the host, and runs the first fast convergence. The turn is `fleet-verify-remote`: the first push earns permission only after an unauthenticated probe receives an authentication refusal. The run closes when doctor is clean and the first `fleet-run --fast` publishes host-owned evidence.
+Start with an empty private Git remote. On the trusted first machine, install Bash, Git, OpenSSH, `jq`, `jj` 0.43 or later, Mike Farah’s `yq` v4, and the Roundhouse CLI. Make sure `roundhouse` is on your `PATH`.
 
-## Prepare the configuration
-
-Put the machine, remote, groups, projects, and sync policy in the [Roundhouse configuration](/roundhouse/configuration/), then validate the artifact every fleet command will read:
+Give this machine a permanent name in [your machine map](/roundhouse/configuration/#example-machine-map), such as `sponsor`. Mark its transport as `local` on this host. A map containing only remote machines can pass validation and then fail at seeding. Check the local entry before creating signing keys.
 
 ```sh
 roundhouse validate-config
 ```
 
-Create the remote repository as private. The hub transports signed history; the history itself carries fleet authority.
-
 ## Create host 1
 
-Run these verbs in order:
+Replace the example URL with your private remote. Run each command separately and stop on any failure. Enrollment creates a node key on this host and commits the first signed roster.
 
 ```sh
 ROUNDHOUSE_STORE_URL=git@code.example:fleet/store.git
@@ -35,29 +31,31 @@ roundhouse fleet-enroll
 roundhouse fleet-set-remote "$ROUNDHOUSE_STORE_URL"
 roundhouse fleet-verify-remote
 roundhouse fleet-seed
-$EDITOR fleet.yaml
-roundhouse fleet-doctor
-roundhouse fleet-run --fast
 ```
 
-`fleet-init` creates the colocated store, repository-local pins, and scaffold while leaving signing and history unset. `fleet-enroll` mints `~/.ssh/roundhouse_node_ed25519`, writes the signing identity, and commits `trust/signers.yaml`; that roster commit is the genesis and produces the `store_id`. `fleet-set-remote` adds or moves `origin`. `fleet-seed` turns discovery into `hosts/<name>.yaml` and `applied/<name>.yaml`, so platform and group facts come from inspected state.
+`fleet-init` creates the colocated store, repository-local pins, and scaffold while leaving signing and history unset. `fleet-enroll` mints `~/.ssh/roundhouse_node_ed25519`, writes the signing identity, and commits `trust/signers.yaml`. That roster commit is the genesis and produces the `store_id`. `fleet-set-remote` adds or moves `origin`. `fleet-seed` turns discovery into `hosts/<name>.yaml` and `applied/<name>.yaml`, recording packages, platform, and groups. Declare plugins and skills separately. If you intend to stage updates, confirm the designated canary’s group in its signed host file, such as `hosts/sponsor.yaml`. An empty canary group skips the wait.
 
-The privacy probe has three meaningful observations: authentication refusal proves the remote is gated, unauthenticated content proves it is public, and an unreachable endpoint remains inconclusive. The first push uses the positive private observation.
+The privacy probe requires an authentication refusal before the first push. A remote that serves unauthenticated content is public. An unreachable remote leaves privacy unverified.
 
-## Lift the common intent
+## Share settings across machines
 
-After seeding, edit `fleet.yaml` to lift only the values that should apply beyond this host. Keep machine-specific facts in the host layer, then let doctor inspect store, trust, configuration pins, remote posture, roster coherence, and scheduler readiness before the first convergence.
+Edit `fleet.yaml` **in the store**. Promote only the settings that other machines should share. Leave host-specific facts under `hosts/`.
 
-```text
-store_id=genesis-opaque
-remote=verified-private
-seed=host-a platform=macos groups=development
-doctor=ready
-fleet-run mode=fast result=published
+```sh
+store="${ROUNDHOUSE_FLEET_STORE:-${XDG_CONFIG_HOME:-$HOME/.config}/roundhouse/store}"
+"${EDITOR:-vi}" "$store/fleet.yaml"
 ```
+
+Use `roundhouse fleet-doctor` to check local health. Resolve findings before the first supervised `roundhouse fleet-run --fast`, which can apply changes and publish evidence. Inspect `roundhouse fleet-pending` for alerts. [Enable scheduled runs](/roundhouse/operating/#cadence-and-schedulers) separately on each host that should update automatically.
 
 ## Add the next machine
 
-From an enrolled sponsor, `roundhouse fleet-add host-b` binds roster identity to the configured transport, has the newcomer mint its key, verifies possession, and publishes the roster edit. On a fresh newcomer, preserve the node key outside the bootstrap store, clone the private fleet store into place, then run `fleet-init`, `fleet-enroll`, and `fleet-verify-remote` before convergence.
+On the enrolled sponsor, verify the target’s SSH alias, `expected_hostname`, and `expected_user` in the machine map. Confirm the target has the required tools and private store access. With enrollment authorized, run the following command using the target’s configured name.
 
-Continue with [first-machine readiness](/start/first-machine/), [enrollment and TOFU](/roundhouse/security/enrollment-and-tofu/), or [store recovery](/roundhouse/store-recovery/).
+```sh
+roundhouse fleet-add host-a
+```
+
+The sponsor checks identity, has the target generate its key and prove possession, and publishes the roster change. On a fresh host, `fleet-add` handles the clone and initial seed. If the roster was published but seeding failed, follow the reported recovery steps to verify the remote, fetch that enrollment commit, and rerun `fleet-seed`. Avoid creating a second clone.
+
+Check [fleet readiness](/skills/fleet-readiness/) for the new host. See [enrollment and TOFU](/roundhouse/security/enrollment-and-tofu/) for the trust window or [store recovery](/roundhouse/store-recovery/) for an existing store.

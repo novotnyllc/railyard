@@ -5,11 +5,11 @@ parent: Roundhouse
 nav_order: 7
 ---
 
-# Let evidence earn the next host
+# Check a staged rollout
 
-Let one host in an unattended fleet prove the exact signed digest under real operation, require that evidence to age, and confirm the canary is still speaking before widening the rollout. This turns fleet velocity into a paced, observable decision with a bounded blast radius.
+Choose a host to try changes first and verify its membership in the signed host files. The [default policy](/roundhouse/configuration/#configure-shared-policy) uses the `canary` group and a 24-hour wait. If the group has no members, normal runs skip the wait. With a member, other hosts check its journal before applying a gated item.
 
-For each item, a downstream host applies the exact digest only after the canary result has aged through the configured wait, stayed free of a later hold or revert, and remained live by publishing a later record.
+Plugin items and their definitions [skip the canary wait](/sync/state-alignment/#plugin-updates-and-trust). For a gated item, a downstream host applies the exact digest only after the canary result has aged through the configured wait, stayed free of a later hold or revert, and remained live by publishing a later record.
 
 ## Decision path
 
@@ -21,12 +21,12 @@ For each item, a downstream host applies the exact digest only after the canary 
 
 For item X at digest D, the downstream gate earns promotion through four checks:
 
-- canary journaled `applied` or `satisfied` for D at `t0`;
-- `t0` is at least the configured `canary_wait_hours` old, with a 24-hour default and fallback;
-- no later `held` or `reverted` record covers D;
-- the canary published any record after `t0 + canary_wait_hours`.
+- `t0` marks the first `applied` or `satisfied` record for D since the most recent hold or revert, if any
+- `t0` is at least the configured `canary_wait_hours` old, with a 24-hour default and fallback
+- no later `held` or `reverted` record covers X
+- the canary published any record at or after `t0 + canary_wait_hours`.
 
-The last condition closes the silenced-canary case. A canary that stops publishing cannot silently authorize further spread. `satisfied` counts because the desired identity is still observed; `held` carries a refusal and keeps the prior applied value.
+The last condition closes the silenced-canary case. A canary that stops publishing cannot silently authorize further spread. A `satisfied` record can count toward the gate. Check [what actually converges](/sync/state-alignment/) before treating that record as proof of installation.
 
 ![Canary evidence sequence: a canary applies a digest, waits for the configured canary_wait_hours with a 24-hour default and fallback, publishes liveness, and either authorizes application or causes a hold.](/diagrams/m8-canary-evidence.svg)
 

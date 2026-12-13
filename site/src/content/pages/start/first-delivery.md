@@ -7,56 +7,42 @@ nav_order: 2
 
 # First delivery
 
-Prerequisite: [install Railyard first →](/start/install/). Roundhouse provides readiness for authorized fleet placement.
+[Install Railyard](/start/install/) and open a repository in Codex or Claude Code. This example uses a webhook worker. Substitute a bug and a test you can run in your project.
 
-For authorized repository work, plain implementation, fix, and open-PR requests run through confirmed merge and any required release or deployment and verification of the actual consumer. Required approvals and repository holds take precedence. Say “PR only” or “no merge” to stop at publication. If access blocks a step, Deliver reports the blocker and continues authorized work that can proceed independently.
-
-## Easy path
+## Try a local fix
 
 ```text
-> Fix the retry path in the webhook worker.
+Fix the webhook worker so it retries a 503 response.
+Add a regression test and run it. Local only.
 ```
 
-This request names the outcome. [Orchestrate](/skills/orchestrate/) assigns a Deliver worker, who uses native tools or Compound Engineering (CE) stages and verifies the result.
+[Orchestrate](/skills/orchestrate/) assigns a [Deliver](/skills/deliver/) worker. Look for a changed test, the command it ran, and the outcome. The test should fail on the original code and pass with the fix. The changes stay in the checkout.
 
-## What happens
+**Choose where to stop before requesting a change.** For authorized work, a plain fix, implementation, or open-PR request includes merge, any required release or deployment, and verification where the change is used. Required approvals and repository holds still apply.
 
-1. Use native tools for routine work and select CE stages when they help. Resolve CE only when a selected stage needs it.
-2. Use [CE cross-engine work](/what-it-does/work-across-harnesses/) for a requested external implementer. Orchestrate creates a visible task only when its destination is permitted.
-3. Run repository checks and one independent [local review](/delivery/gates/) of the complete cumulative change before the first push. Fix actionable findings before publishing.
-4. Use `compound-engineering:ce-commit-push-pr` to publish. CE owns feedback and CI. Batch repairs and review each batch and its affected behavior before pushing again. Repeat broad review when design or risk changes materially or prior coverage is uncertain.
-5. Follow the configured merge queue, if any, and verify the PR landed. Complete applicable release or deployment steps and verify the actual consumer. For plugins, this includes required marketplace publication, a supported manager update, and installed-runtime verification.
+## Publish for review
 
-Illustrative evidence fields for a native Codex run; fill them from actual observations:
+To publish the local change and stop before merge, follow up in the same chat.
 
 ```text
-implementation=<observed engine>
-observed_allocation=<runtime evidence or unverified>
-review_and_ci=<CE disposition>
-merge=<observed merge commit> ancestry=<check result>
-post_merge_check=<focused command and result>
-release_or_deployment=<observed result when required>
-consumer_check=<installed or deployed behavior>
+Open a PR for this fix. PR only, no merge.
 ```
 
-The post-merge check is stack-specific and comes from the repository's existing tooling, such as `node --test test/retry.test.mjs` or `pytest -q`.
+By default, Deliver runs repository checks and arranges an independent [review of the whole change](/delivery/gates/). Compound Engineering (CE) publishes the PR and owns feedback and CI. Expect the PR link and check results. In an auto-merge repository, a draft or hold keeps the change from landing.
 
-## Proof point
+## Finish delivery
 
-The [delivery lifecycle](/delivery/lifecycle/) requires merge ancestry and a real post-merge check, followed by applicable release or deployment and consumer verification. Explicit narrower requests retain their stated endpoints.
+When you want to authorize the remaining work, say so explicitly.
 
-## Scope
+```text
+Finish delivery of this PR. Verify the regression test
+on the merged commit and check the deployed worker.
+```
 
-The first delivery is a complete one-machine path. Orchestrate can arrange [authorized fleet placement](/what-it-does/run-work-on-another-machine/) when another host helps a stage.
+Deliver follows the repository’s merge process. Check the [delivery result](/delivery/lifecycle/) for the PR, merge commit on the base branch, and a fresh test result. If the worker ships through a deployment, expect evidence that the deployed version handles retries, or a precise account of what remains unverified.
 
 ## Troubleshooting
 
-- **A skill is not found:** return to [Install](/start/install/) and confirm the plugin listing before restarting the harness.
-- **The repository has no GitHub remote:** add or verify `origin` before asking for a pull request; a local delivery can still run checks and report the missing publish step.
-- **The repository has no test suite:** the post-merge check uses the smallest existing verification command, or reports that no focused check is available.
-- **The review gate is stuck:** inspect [delivery gates](/delivery/gates/) for unresolved threads, settlement timing, or a missing post-merge proof.
-
-## Terms used here
-
-- [Thermos](/skills/thermos/) — the optional paired review that contributes findings to the CE owner before publication.
-- [React Doctor](/delivery/gates/) — the project-appropriate browser-visible quality check for React surfaces.
+- **Missing plugin or CE skill** — [verify the install](/start/install/#verify-the-install) and ask [Doctor](/skills/doctor/) to check the selected tools.
+- **No remote or test suite** — keep the fix local or choose another observable check. The worker should identify what it couldn’t verify.
+- **Stalled PR** — check [review threads, required checks, and holds](/delivery/gates/). A passing CI run alone cannot confirm deployment.

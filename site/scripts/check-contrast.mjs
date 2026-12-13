@@ -7,10 +7,10 @@ const focusRingModels = [
   { selector: 'button:focus-visible', outlineBackgrounds: ['var(--ground)'], boxShadowBackgrounds: ['var(--ground)'] },
   { selector: '.skip-link:focus-visible', component: '.skip-link', outlineBackgrounds: ['.skip-link'], boxShadowBackgrounds: ['var(--ground)'] },
   { selector: '.button-primary:focus-visible', component: '.button-primary', outlineBackgrounds: ['.button-primary'], boxShadowBackgrounds: ['var(--ground)'] },
-  { selector: '.promise-card:focus-visible', component: '.promise-card', outlineBackgrounds: ['.promise-card'], boxShadowBackgrounds: ['var(--ground)'] },
   { selector: '.scenario-card:focus-visible', component: '.scenario-card', outlineBackgrounds: ['.scenario-card'], boxShadowBackgrounds: ['var(--ground)'] },
   { selector: '.header-cta:focus-visible', component: '.header-cta:hover', outlineBackgrounds: ['var(--ground)'], boxShadowBackgrounds: ['var(--ground)'] },
   { selector: '.nav-group a:focus-visible', component: '.nav-group a.active', outlineBackgrounds: ['.nav-group a.active'], boxShadowBackgrounds: ['var(--ground)'] },
+  { selector: '.docs-menu > summary:focus-visible', outlineBackgrounds: ['var(--ground)'], boxShadowBackgrounds: ['var(--ground)'] },
   { selector: '.nav-group > summary:focus-visible', outlineBackgrounds: ['var(--ground)'], boxShadowBackgrounds: ['var(--ground)'] },
   { selector: '.prev-next a:focus-visible', component: '.prev-next a:hover', outlineBackgrounds: ['.prev-next a:hover'], boxShadowBackgrounds: ['var(--ground)'] },
   { selector: '.start-callout .button:focus-visible', component: '.start-callout .button', outlineBackgrounds: ['.start-callout .button'], boxShadowBackgrounds: ['.start-callout'] },
@@ -26,7 +26,6 @@ const expectedSelectors = new Set([
   '.header-cta:hover',
   '.button-primary:hover',
   '.text-link:hover',
-  '.promise-card:hover',
   '.scenario-card:hover',
   '.start-callout .button:hover',
   '.nav-group a:hover',
@@ -73,15 +72,15 @@ function parseRules(source) {
 
 const rules = parseRules(css);
 const interactionSubjects = [
-  '.global-nav a', '.header-cta', '.button-primary', '.text-link', '.promise-card', '.scenario-card',
-  '.card-number', '.scenario-number', '.start-callout', '.nav-group a', '.nav-group > summary', '.prev-next a', '.prev-next span',
+  '.global-nav a', '.header-cta', '.button-primary', '.text-link', '.scenario-card',
+  '.start-callout', '.nav-group a', '.nav-group > summary', '.prev-next a', '.prev-next span',
   '.skip-link', '.terminal a',
 ];
 const modeledPaintSelectors = new Set([
   ...focusRingModels.map(({ selector }) => selector),
   '.skip-link', '.global-nav a:hover', '.header-cta:hover', '.button-primary', '.button-primary:hover',
-  '.text-link', '.text-link:hover', '.promise-card', '.promise-card:hover', '.promise-card p', '.card-number',
-  '.scenario-card', '.scenario-card:hover', '.scenario-card p', '.scenario-number', '.start-callout',
+  '.text-link', '.text-link:hover',
+  '.scenario-card', '.scenario-card:hover', '.scenario-card p', '.start-callout',
   '.start-callout h2 em', '.start-callout p', '.start-callout .button', '.start-callout .button:hover',
   '.nav-group a', '.nav-group a:hover',
   '.nav-group > summary:hover', '.nav-group > summary::before',
@@ -369,12 +368,8 @@ const pairs = [
   ['hover: header call to action', (name, scheme) => color(scheme, declaration(rules, '.header-cta:hover', 'color', name)), (name, scheme) => color(scheme, backgroundDeclaration(rules, ['.header-cta:hover'], name)), (name, scheme) => scheme['--ground']],
   ['hover: primary button', (name, scheme) => color(scheme, primaryButtonForeground(rules, name)), (name, scheme) => color(scheme, backgroundDeclaration(rules, ['.button-primary:hover'], name)), (name, scheme) => scheme['--ground']],
   ['hover: text link', (name, scheme) => color(scheme, declaration(rules, '.text-link:hover', 'color', name)), (name, scheme) => color(scheme, backgroundDeclaration(rules, ['.text-link:hover', '.text-link'], name, 'var(--ground)')), (name, scheme) => scheme['--ground']],
-  ['hover: promise heading', (name, scheme) => color(scheme, firstDeclaration(rules, ['.promise-card h3', '.promise-card:hover', '.promise-card'], 'color', name, 'var(--ink)')), (name, scheme) => color(scheme, backgroundDeclaration(rules, ['.promise-card:hover'], name)), (name, scheme) => scheme['--paper']],
-  ['hover: promise body', (name, scheme) => color(scheme, declaration(rules, '.promise-card p', 'color', name)), (name, scheme) => color(scheme, backgroundDeclaration(rules, ['.promise-card:hover'], name)), (name, scheme) => scheme['--paper']],
-  ['hover: promise accent', (name, scheme) => color(scheme, declaration(rules, '.card-number', 'color', name)), (name, scheme) => color(scheme, backgroundDeclaration(rules, ['.promise-card:hover'], name)), (name, scheme) => scheme['--paper']],
   ['hover: scenario heading', (name, scheme) => color(scheme, firstDeclaration(rules, ['.scenario-card h3', '.scenario-card:hover', '.scenario-card'], 'color', name, 'var(--ink)')), (name, scheme) => color(scheme, backgroundDeclaration(rules, ['.scenario-card:hover'], name)), (name, scheme) => scheme['--paper']],
   ['hover: scenario body', (name, scheme) => color(scheme, declaration(rules, '.scenario-card p', 'color', name)), (name, scheme) => color(scheme, backgroundDeclaration(rules, ['.scenario-card:hover'], name)), (name, scheme) => scheme['--paper']],
-  ['hover: scenario accent', (name, scheme) => color(scheme, declaration(rules, '.scenario-number', 'color', name)), (name, scheme) => color(scheme, backgroundDeclaration(rules, ['.scenario-card:hover'], name)), (name, scheme) => scheme['--paper']],
   ['hover: start callout button', (name, scheme) => color(scheme, declaration(rules, '.start-callout .button:hover', 'color', name)), (name, scheme) => color(scheme, backgroundDeclaration(rules, ['.start-callout .button:hover'], name)), (name, scheme) => color(scheme, backgroundDeclaration(rules, ['.start-callout'], name))],
   ['hover: previous/next heading', (name, scheme) => color(scheme, firstDeclaration(rules, ['.prev-next a:hover', '.prev-next a'], 'color', name)), (name, scheme) => color(scheme, backgroundDeclaration(rules, ['.prev-next a:hover'], name)), (name, scheme) => scheme['--ground']],
   ['hover: previous/next label', (name, scheme) => color(scheme, declaration(rules, '.prev-next span', 'color', name)), (name, scheme) => color(scheme, backgroundDeclaration(rules, ['.prev-next a:hover'], name)), (name, scheme) => scheme['--ground']],
@@ -490,8 +485,8 @@ if (schemeVariables(variableMediaFixture, 'light')['--interactive-hover'] !== 'v
 }
 const variableDesktopScheme = schemeVariables(variableMediaFixture, 'light');
 if (contrast(
-  color(variableDesktopScheme, firstDeclaration(variableMediaFixture, ['.promise-card h3', '.promise-card:hover', '.promise-card'], 'color', 'light', 'var(--ink)')),
-  color(variableDesktopScheme, backgroundDeclaration(variableMediaFixture, ['.promise-card:hover'], 'light')),
+  color(variableDesktopScheme, firstDeclaration(variableMediaFixture, ['.scenario-card h3', '.scenario-card:hover', '.scenario-card'], 'color', 'light', 'var(--ink)')),
+  color(variableDesktopScheme, backgroundDeclaration(variableMediaFixture, ['.scenario-card:hover'], 'light')),
   variableDesktopScheme['--paper'],
 ) >= 4.5) {
   throw new Error('Variable self-check failed to retain a low-contrast desktop custom property');

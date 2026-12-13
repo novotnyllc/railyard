@@ -12,7 +12,7 @@ export default defineConfig({
     '/fleet/store': { status: 301, destination: '/roundhouse/store/' },
     '/fleet/convergence': { status: 301, destination: '/roundhouse/convergence/' },
     '/fleet/operating': { status: 301, destination: '/roundhouse/operating/' },
-    '/fleet/config': { status: 301, destination: '/roundhouse/store/' },
+    '/fleet/config': { status: 301, destination: '/roundhouse/configuration/' },
     '/fleet/trust': { status: 301, destination: '/roundhouse/security/trust-ratchet/' },
     '/fleet/why-jj': { status: 301, destination: '/roundhouse/store/' },
     '/security/threat-model': { status: 301, destination: '/roundhouse/security/attack-shapes/' },

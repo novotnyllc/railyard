@@ -7,28 +7,20 @@ nav_order: 4
 
 # Distribute a skill
 
-A review skill proves useful on one machine and now belongs on every enrolled development host. Declare it once, preserve its source ownership, and move the exact item through review, canary evidence, and a signed journal trail. Every receiver can prove which bytes arrived and how the rollout ended.
+You’ve tested a review skill on one machine. Before sharing it, check whether a plugin supplies it or a standalone source owns it.
 
 ## Easy path
 
 ```text
-> Add this skill to the desired agent surface, canary it, and show the rollout evidence.
+Check which development machines can use this skill in Codex
+and Claude Code. Show the source, missing prerequisites and
+proposed changes. Stop before installing anything.
 ```
 
-Declare the skill as a desired item, then run the fleet convergence path.
+For a standalone skill, check that the source and selected skill name are correct. Each target needs `npx` and skill roots for the intended agents. For a bundled skill, manage the plugin that supplies it.
 
-## The run
+## Roll out and verify
 
-The operator asks for one reviewed skill to reach every enrolled development host as the same item. Roundhouse folds its declaration through the desired-state layers, binds the marketplace SHA and version to the item identity, and lets the canary earn downstream propagation. The turn is the canary decision: aged liveness advances the exact digest, while incomplete evidence preserves the prior value. The run closes when every host journal shows that digest as `applied`, `satisfied`, or held with a named reason.
+After reviewing the proposal, authorize the changes you want. Use the [group layer](/roundhouse/store/) to share settings with the development machines. Each host evaluates its own effective setting. [Canary evidence](/roundhouse/security/canary-evidence/) gates applicable changes. Plugins and their definitions skip the canary wait.
 
-## What happens
-
-The store folds the skill's desired value through fleet, platform, group, and machine layers. Each receiving machine checks the signed change, ownership, review decision, canary evidence, and apply result. For later inspection, the journal records the item digest and outcome.
-
-## Proof point
-
-The [skill-sync guide](/sync/) documents the manager-verb alignment, while [Roundhouse convergence](/roundhouse/convergence/) supplies the receiving-host gate order and canary condition for an exact item digest. The per-machine journal and applied record make the rollout observable.
-
-## Next
-
-[Declare desired state](/what-it-does/declare-desired-state/) or [read Roundhouse convergence](/roundhouse/convergence/).
+Check the [journal outcome](/sync/#worked-receipt) on each host, then ask [Fleet agents](/skills/fleet-agents/) to confirm the skill is visible. Compare file hashes if identical contents matter. A missing installer can hold one machine while others succeed.

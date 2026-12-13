@@ -7,41 +7,46 @@ nav_order: 3
 
 # First machine
 
-Make a machine earn placement through readable state and current evidence. Give it a baseline, a signed fleet identity, and a readiness result first; every later dispatch can then rely on an explicit operating contract.
+Start with a read-only inventory. You need [Roundhouse](/start/install/), one machine, and a name for it. You can leave SSH, a shared store, and scheduled updates for later.
 
-## Easy path
-
-```text
-> Set up the fleet on this machine, then show me its readiness.
-```
-
-This plain-language request activates the mechanism: `roundhouse` inventories the host, validates the configuration, establishes the store when you opt into convergence, and reports the rows that support a placement decision.
-
-## What happens
-
-- The local configuration describes platform, transport, projects, capabilities, and auth artifacts.
-- The Roundhouse store records desired agent state in readable layers.
-- A host identity signs its store contributions and publishes host-keyed evidence.
-- `fleet-readiness` combines project, agent, inventory, and auth evidence into a placement result.
+## Ask in chat
 
 ```text
-host=host-a os=macos state=ready
-task=delivery-opaque-01 state=ready
-transport=ssh state=ready
-placement=allowed evidence=complete
+Use Roundhouse to inventory this machine only. Show me the
+host and installed agent tools. Don’t install or sync anything.
 ```
 
-## Proof point
+Expect a host identity and observed tool versions. If configuration is missing, use the local example below. If you already have a [machine map](/roundhouse/configuration/), keep it and use its local machine name.
 
-The [fleet-readiness reference](/skills/fleet-readiness/) describes a three-part readiness surface: host, task, and transport evidence. The dispatcher consults that result before placing work.
+## Try the CLI
 
-## Scope
+This shell example uses a Mac with Bash, `jq`, and the `roundhouse` launcher on your `PATH`. On Linux, change `macos` to `linux`. If the launcher is missing, ask the agent to use the installed plugin’s `scripts/roundhouse` directly.
 
-A one-machine fleet is a complete first operating surface. Add a second machine when placement, parity, or shared desired state earns its place.
+Save this example as `local.json` in a new directory. The override below applies only inside the subshell, leaving your normal fleet settings in place.
 
-## Troubleshooting
+```json
+{
+  "version": 1,
+  "machines": {
+    "local": { "transport": "local", "platform": "macos" }
+  }
+}
+```
 
-- **The agent cannot reach the host:** run [SSH Doctor](/skills/ssh-doctor/) and confirm the configured SSH name resolves before retrying enrollment.
-- **Enrollment expired or was rejected:** inspect the trust receipt, renew the enrollment through [the trust ratchet](/roundhouse/security/trust-ratchet/), and keep the prior authority until the new evidence passes.
-- **The sponsor channel is unreachable:** restore the already-trusted channel and repeat the sponsor-initiated flow; do not substitute an unverified route.
-- **Key generation fails:** generate the key on the target host, keep the private key there, and ask [Fleet hosts](/skills/fleet-hosts/) to restart the enrollment ceremony.
+```sh
+(
+  export ROUNDHOUSE_CONFIG="$PWD/local.json"
+  roundhouse validate-config &&
+  roundhouse collect --target local --section host --output host.jsonl &&
+  roundhouse validate host.jsonl &&
+  roundhouse render host.jsonl
+)
+```
+
+Look for a row beginning with `local host local present` and your hostname. This example collects only the host section. To include installed agent tools, add `--section agents` to the collect command. Keep snapshots private because they can identify machines and projects.
+
+## Check readiness for work
+
+Inventory tells you what’s present. Ask [Fleet readiness](/skills/fleet-readiness/) to check a particular task before [moving a build](/what-it-does/run-work-on-another-machine/). A preflight may flag an unverified remote on a machine without a store. You can still inspect its local inventory.
+
+To share tools and settings, [bootstrap a private fleet](/start/fleet-bootstrap/).

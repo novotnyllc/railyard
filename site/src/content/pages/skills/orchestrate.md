@@ -2,7 +2,7 @@
 layout: default
 title: Orchestrate
 parent: Skills
-nav_order: 2
+nav_order: 1
 ---
 
 # Orchestrate

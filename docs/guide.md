@@ -1,20 +1,11 @@
 # Using Railyard
 
-Railyard turns "go do X" into a verified, delivered result. The public
-documentation is canonical for installation, scenarios, delivery lifecycle,
-cross-engine implementation, quality gates, integrations, and credits:
+[Install the plugins](https://railyard.express/start/install/) for Codex or Claude Code.
+You can start with either tool on one machine.
 
-[novotnyllc.github.io/railyard](https://novotnyllc.github.io/railyard/)
+- [Railyard](https://railyard.express/start/first-delivery/) assigns a worker through Orchestrate. Try a local change or follow it through review, merge, and verification.
+- [Roundhouse](https://railyard.express/start/first-machine/) inventories a machine. Add a [private fleet store](https://railyard.express/start/fleet-bootstrap/) when you want to keep tools in sync.
+- [Use both](https://railyard.express/what-it-does/run-work-on-another-machine/) to check which machine can run a build before assigning it.
 
-This repository holds the agent-consumed source and local engineering record:
-
-- [AGENTS.md](../AGENTS.md) — repository charter and verification commands.
-- `plugins/railyard/skills/*/SKILL.md` — the skills loaded by Codex and Claude
-  Code.
-- `docs/agents/` — local workflow contracts and operating rules.
-- `docs/plans/` and `docs/specs/` — implementation records kept with the
-  source.
-
-For machine and infrastructure administration, use the public fleet section:
-
-[novotnyllc.github.io/railyard/fleet](https://novotnyllc.github.io/railyard/fleet/)
+The [public guide](https://railyard.express/) includes examples, [skills](https://railyard.express/skills/), and [troubleshooting](https://railyard.express/troubleshooting/).
+For implementation details see [AGENTS.md](../AGENTS.md), the [skill sources](../plugins/railyard/skills/), and [delivery workflows](delivery-workflows.md).

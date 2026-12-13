@@ -12,14 +12,15 @@ A webhook worker drops retries under load, and the fix matters only when it reac
 ## Easy path
 
 ```text
-> Fix the retry path in the webhook worker.
+Fix the webhook worker so it retries a 503 response.
+Add a regression test and verify the deployed worker.
 ```
 
 [Orchestrate](/skills/orchestrate/) assigns a Deliver worker. The worker handles routine implementation with native tools and uses Compound Engineering (CE) where useful.
 
 ## Illustrative workflow
 
-The operator asks for webhook retries to survive load and land on the base branch. Native tools implement the bounded fix, with focused CE stages where useful. CE owns review settlement and CI monitoring; findings and failing checks return to that same owner for repair. The requested result is complete only after the merge is observed and its focused post-merge check supports the outcome.
+The operator asks for webhook retries to survive load and land on the base branch. Native tools implement the bounded fix, with focused CE stages where useful. CE owns review settlement and CI monitoring; findings and failing checks return to that same owner for repair. After merge, run the regression test on the base branch. Once deployed, confirm that a test event receiving a 503 is retried successfully.
 
 ## What happens
 
@@ -29,7 +30,7 @@ Run repository checks and one independent [local review](/delivery/gates/) of th
 
 ## Proof point
 
-The [delivery lifecycle](/delivery/lifecycle/) records the terminal evidence contract: merge ancestry plus a real post-merge check.
+Check the [delivery result](/delivery/lifecycle/) for the PR, merge commit, regression test and evidence from the deployed worker.
 
 ## Next
 

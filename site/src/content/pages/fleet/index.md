@@ -6,9 +6,7 @@ nav_order: 5
 
 # Fleet
 
-Run the fleet as a set of accountable hosts, each converging from readable intent and publishing its own proof. Shared policy gives operators reach; signed trust, paced adoption, and host-owned evidence keep that reach explainable, so the fleet runs unattended with a durable answer to what changed, why, and where it landed.
-
-The fleet surface centers on a readable store and host-owned evidence. The standalone product section is [Roundhouse](/roundhouse/), which owns this operating model beyond delivery placement.
+[Roundhouse](/roundhouse/) manages machines independently of Railyard. [Inspect one host](/start/first-machine/) for a read-only baseline, [check whether it can run a job](/skills/fleet-readiness/), or [create a private store](/start/fleet-bootstrap/) to share settings and tools.
 
 - [Roundhouse store](/roundhouse/store/) — the layered desired-state repository.
 - [Roundhouse convergence](/roundhouse/convergence/) — one edit from source to applied state.

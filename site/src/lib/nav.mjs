@@ -1,17 +1,17 @@
 export const NAV_GROUPS = [
   { key: 'start', label: 'Start' },
-  { key: 'troubleshooting', label: 'Troubleshooting' },
-  { key: 'faq', label: 'FAQ' },
-  { key: 'why-railyard', label: 'Why Railyard' },
-  { key: 'what-it-does', label: 'Practices' },
+  { key: 'what-it-does', label: 'Examples' },
   { key: 'delivery', label: 'Delivery' },
+  { key: 'roundhouse', label: 'Roundhouse' },
   { key: 'fleet', label: 'Fleet' },
   { key: 'desired-state', label: 'Desired state' },
   { key: 'sync', label: 'Sync' },
-  { key: 'roundhouse', label: 'Roundhouse' },
   { key: 'integrations', label: 'Integrations' },
   { key: 'skills', label: 'Skills' },
   { key: 'security', label: 'Security' },
+  { key: 'troubleshooting', label: 'Troubleshooting' },
+  { key: 'faq', label: 'FAQ' },
+  { key: 'why-railyard', label: 'Why Railyard' },
   { key: 'credits', label: 'Credits' },
 ];
 

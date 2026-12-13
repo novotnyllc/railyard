@@ -7,36 +7,41 @@ has_children: true
 
 # Roundhouse
 
-Run an agent fleet from declared intent and durable proof. Give every machine a readable desired state, require signed changes to earn their way through a canary, and let each host publish its own evidence. The fleet can move unattended while operators can still explain exactly why any item applied or held.
+Roundhouse helps you answer two questions about your machines. **Which host can run this job?** **Which tools or settings have drifted?** Use it in Codex or Claude Code on its own, or pair it with [Railyard](/delivery/) to place work on a suitable host.
 
-Roundhouse is one working expression of the desired-state model. It borrows the discipline of DSC-style tooling and narrows it to exactly what an agent toolchain needs: skills, plugins, and config as the managed unit, canary gating before wider convergence, and a lightweight signed trust ratchet in place of a certificate authority. Each host pulls, reviews, applies through its owner, journals the result, and publishes the proof.
+[Install Roundhouse](/start/install/) and [inspect your first machine](/start/first-machine/). You don’t need a shared store for inventory.
 
-## The run
+## Check a machine before using it
 
-The operator asks for one machine to adopt the declared agent surface without surrendering the ability to explain each item. Roundhouse pulls signed history, folds readable desired state, checks local authority and canary evidence, then applies through the owning manager. The turn is the host's go-or-hold decision: complete evidence advances the exact digest, while a named hold keeps the last reviewed value. The run closes when the local journal and published proof show `applied`, `satisfied`, or the residual decision that still needs operator attention. [Read the five-host bring-up](/why-railyard/).
-
-## The product surface
-
-- [Store](/roundhouse/store/) — four readable layers, closed categories, definitions, and fold receipts.
-- [Convergence](/roundhouse/convergence/) — pull, gate, apply, journal, publish, and rollback through one loop.
-- [Operating](/roundhouse/operating/) — cadence, native schedulers, CLI verbs, lifecycle, and caps.
-- [Security](/roundhouse/security/) — trust, enrollment, canary evidence, privilege boundaries, and honest residuals.
-- [Scaling guide](/desired-state/scaling/) — evidence retention and the 30/50/75/100-machine breakpoints.
-
-The delivery system consumes one thin interface: fleet-readiness go/no-go. Roundhouse remains useful on its own for any agent fleet, whether the work runs through Claude, Codex, or another managed harness.
-
-Follow the same operating system through [one work request](/delivery/) or [one agent item reaching every machine](/sync/).
-
-## A small receipt
-
-An operator needs to check whether a review skill truly reached an anonymized host after a fleet change. This compact receipt carries the answer from the four-layer fold through review, apply, and publication:
+Ask in chat about a host and project in your [configuration](/roundhouse/configuration/).
 
 ```text
-roundhouse run item=skills.my-review
-fold digest=sha256:7c1a... layers=4
-review result=pass owner=skills canary=canary-1
-apply result=applied host=host-a
-journal result=applied publish=complete
+Can host-a run the tests for web-app? Check the repository,
+runtime and credentials. Show what’s missing. Don’t change anything.
 ```
 
-Read the [Roundhouse repository](https://github.com/novotnyllc/roundhouse), [releases](https://github.com/novotnyllc/roundhouse/releases), and [review trail](https://github.com/novotnyllc/roundhouse/pulls) alongside the product guide.
+[Fleet readiness](/skills/fleet-readiness/) starts with a CLI preflight, then checks the job’s requirements. For example, the host might be reachable but have the wrong checkout. Expect the reason and the next action before you send work there.
+
+## Keep tools in sync
+
+[Create a private fleet store](/start/fleet-bootstrap/) to share settings, skills, plugins, and packages. A host combines fleet, operating system, group, and local settings, then checks the signed change and any required canary evidence before updating tools through their own managers.
+
+To investigate a missing plugin on an enrolled host, substitute its name and the configured machine in this read-only check.
+
+```sh
+roundhouse fleet-explain host-a plugins.railyard
+roundhouse fleet-pending
+```
+
+The first command explains which layer set the desired value. The second reports open alerts. Compare the host’s [journal and applied record](/roundhouse/store/#receipt-paths) with [current inventory](/skills/fleet-inventory/) to see what actually reached the machine.
+
+## Operate a fleet
+
+- [Configuration](/roundhouse/configuration/) maps machines, projects and transports.
+- [Store](/roundhouse/store/) shows how a host override changes a shared default.
+- [Convergence](/roundhouse/convergence/) follows a change through review, rollout and verification.
+- [Operating commands](/roundhouse/operating/) help inspect a hold or roll back a change.
+- [Security](/roundhouse/security/) explains enrollment, signatures and privilege boundaries.
+- [Scaling](/desired-state/scaling/) covers evidence retention as the fleet grows.
+
+[Roundhouse source](https://github.com/novotnyllc/roundhouse) · [Releases](https://github.com/novotnyllc/roundhouse/releases) · [Review history](https://github.com/novotnyllc/roundhouse/pulls)
