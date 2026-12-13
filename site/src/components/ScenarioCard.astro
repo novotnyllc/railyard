@@ -1,9 +1,0 @@
----
-import { withBase } from '../config/site.mjs';
-const { title, text, slug, icon } = Astro.props;
----
-<a class="scenario-card" href={withBase(`/what-it-does/${slug}/`)}>
-  <img src={withBase(`/assets/scenarios/${icon}.svg`)} alt="" width="36" height="36" />
-  <h3>{title}</h3>
-  <p>{text}</p>
-</a>
