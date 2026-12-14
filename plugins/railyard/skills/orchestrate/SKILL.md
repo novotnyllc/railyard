@@ -36,8 +36,9 @@ schemas for an authorized route. If none can perform the assignment, report
 the specific delegation blocker without executing the task yourself.
 
 Choose [model and effort per assignment](../../references/agent-coordination.md#model-and-effort).
-Pass restrictions to every helper. For bounded work on another provider,
-verify the [native handoff](../../references/provider-task-routing.md) first.
+Pass restrictions to every helper. [Balance bounded work](../../references/provider-task-routing.md#bounded-workers)
+across authorized native workers. Reuse verified routes across threads.
+Keep integration with an Astra worker and review independent.
 Before choosing a publisher, apply the
 [publication authority rules](../../references/publication-authority.md).
 Prefer a permitted native `fork_turns="all"` from the user conversation

@@ -5,9 +5,10 @@ Preserve role restrictions, privacy and budget across every transport.
 
 ## Bounded workers
 
-Prefer native delegation in the current harness. When alternatives are
-permitted, use these preferences for independent, objectively checkable
-work. The order does not authorize retries or provider changes.
+Prefer native delegation in the current harness. When the model is open,
+assign independent, objectively checkable units to eligible workers by fit.
+Use Astra for coupled work or when no authorized alternative qualifies.
+A required route that is unavailable stays blocked.
 
 | Model | Assignment |
 | --- | --- |
@@ -17,14 +18,34 @@ work. The order does not authorize retries or provider changes.
 | GLM-5.4 | Bounded coding and tests |
 | NEAR DeepSeek V4.1 Flash 1017 Abliterated | Mechanical work only, subject to the encrypted route below |
 
-Resolve the exact enabled model, effort and required tools from the live
-destination catalog and launch schema. A listing, selection or standalone
-inference cannot establish successful delegation. Before crossing providers,
-verify owner permission for the provider, tenant, account, audience,
-retention and data class, including tool inputs and results. Use a fresh,
-self-contained, secret-free brief. If no alternative qualifies, keep open
-work on a permitted native Astra route. Report a blocked required route.
-Never reroute a refusal automatically.
+Give each unit an acceptance check and a stop condition. Keep one owner
+per unit. The Astra integration worker checks returned work against the
+same criteria regardless of provider. For a failed check, isolate the gap
+and allow one focused correction within scope before returning unresolved
+work to Astra. Preserve the independent review gate. When comparing routes,
+use observed cost, elapsed time and accepted units per hour where available.
+Include retries and integration time. Skip speculative benchmarks.
+
+## Reuse verified routes
+
+Reuse trusted host or fleet evidence across threads. Use the current
+destination catalog and launch schema already supplied by the host. A new
+thread needs no probe, history search or separate inventory. A listing,
+selection or standalone inference cannot establish successful delegation.
+
+Match the capability needed to the verified host, provider and account,
+model, parent transport, mode, tool namespace and tool scope. Recheck only
+a missing, failed or materially changed capability. An unrelated version
+or effort change does not invalidate a working transport. Current runtime
+evidence overrides stale records. A verified standalone call covers that
+path only. A verified native handoff can serve subsequent assignments
+without replaying the test.
+
+For each assignment, check role and tool fit and owner permission for the
+provider, tenant, account, audience, retention and data class, including
+tool inputs and results. Use a fresh, self-contained, secret-free brief
+when crossing providers. Prior success grants no new authority and cannot
+replace request encryption, task identity or acceptance checks.
 
 ## Classify before dispatch
 
@@ -56,17 +77,33 @@ provider boundaries that cannot decrypt it; the same model-serving provider
 does not override an unknown or different trust domain.
 
 For experimental OCX `v2-plaintext`, require explicit enablement and
-verification on the active parent route and actual tool namespace. Require
+verification on the active parent route and actual tool namespace. Reuse
 trusted evidence of readable task delivery, serving model, required tools,
 follow-ups and results for that route. Reject opaque handoffs and
 unapproved recovery. A mode setting alone proves nothing. Keep message readability
 separate from provider encryption.
 
-For NEAR require verified end-to-end encryption (E2EE) on the provider
-request, fresh eligible text and compatible tools. Never forward opaque
-parent messages, inherited history or unsupported inputs. Block unknown or
-failed encryption without plaintext fallback. These requirements also
-apply to visible tasks and retries.
+For NEAR require verified end-to-end encryption (E2EE v4 `provider_tee`),
+fresh eligible text and compatible tools. The trusted client must verify
+model identity, signature and integrity on every exchange, including
+follow-ups and tool results, before using returned text or executing tool
+calls. Gateway-only encryption and prior route evidence cannot satisfy
+this check. Reject unverified output without plaintext fallback. Never
+forward opaque parent messages, inherited history or unsupported inputs.
+These requirements also apply to visible tasks and retries.
+
+## One authorized reassignment
+
+Only when the owner opts in, a clear capability decline on an eligible
+mechanical task may trigger one automatic reassignment to a verified NEAR
+route that supports the missing capability. Confirm the original worker
+stopped and performed no side effects. Send a fresh standalone brief under
+the same restrictions and encryption requirements. Verify the result
+against the original checks. Stop after that attempt.
+
+Never reassign a safety, policy, permission, privacy or ambiguous refusal.
+Unknown execution state, possible duplicate effects or missing authority
+also block reassignment. Report the blocker.
 
 ## Verified visible provider-task bridge
 
