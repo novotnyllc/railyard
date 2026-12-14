@@ -813,3 +813,92 @@ test("fractional consumption qualifies the reported percentage at the boundary",
   assert.equal(measure(2.05).minimumMet, true);
   assert.equal(measure(2.050001).minimumMet, false);
 });
+
+function persistent(brief) {
+  const result = spawnSync(process.execPath, [path.join(pluginRoot, "skills/orchestrate/scripts/persistent.mjs")], {
+    input: JSON.stringify(brief), encoding: "utf8", timeout: 5000,
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.doesNotMatch(result.stdout + result.stderr, /private fixture/);
+  return JSON.parse(result.stdout);
+}
+
+test("Persistent requires a measurable, authorized brief even before a first attempt", () => {
+  const rules = read("references/persistent.md");
+  const brief = JSON.parse(rules.match(/```json\n([^]+?)\n```/)[1]);
+  brief.scope += " private fixture";
+  assert.equal(persistent(brief).decision, "persistent");
+  for (const field of ["scope", "metric", "measure", "quality", "next", "target", "maxAttempts", "maxStalled", "trials"]) {
+    assert.equal(persistent({ ...brief, [field]: undefined }).decision, "bounded", field);
+  }
+  for (const change of [{ longOptimization: false }, { target: "fast" }, { measure: " " },
+    { direction: "maybe" }, { maxAttempts: 0 }, { maxStalled: -1 }]) {
+    assert.equal(persistent({ ...brief, ...change }).decision, "bounded");
+  }
+  assert.equal(persistent({ ...brief, authorized: false }).decision, "blocked");
+  assert.equal(persistent({ ...brief, unblocked: false }).decision, "blocked");
+  assert.equal(persistent({ ...brief, baseline: null }).decision, "measure-once");
+  assert.equal(persistent({ ...brief, baseline: brief.target }).reason, "target");
+});
+
+test("Persistent resumes only productive work within the original limits", () => {
+  const input = {
+    authorized: true, unblocked: true, longOptimization: true, scope: "image decoder", metric: "frames/s",
+    measure: "bench private fixture", quality: "pixel equality", direction: "increase", target: 60,
+    baseline: 40, maxAttempts: 3, maxStalled: 2, next: "tile", trials: [],
+  };
+  const trial = (value, change, passed = true) => ({ value, change, passed });
+  const check = (...trials) => persistent({ ...input, trials });
+  assert.equal(check(trial(47, "batch")).decision, "persistent");
+  assert.equal(check(trial(60, "batch")).reason, "target");
+  assert.equal(check(trial(61, "batch", false)).reason, "quality");
+  assert.equal(check(trial(47, "batch"), trial(46, "simd"), trial(47, "cache")).reason, "stalled");
+  assert.equal(check(trial(47, "batch"), trial(49, "simd"), trial(51, "cache")).reason, "budget");
+  assert.equal(check(trial(45, " TILE ")).reason, "repeat");
+  assert.equal(check(trial(null, "retry")).decision, "blocked");
+  assert.equal(check(trial(60, "proof"), trial(45, "another")).reason, "target");
+});
+
+test("all Persistent launch and extension paths share the prompt check", () => {
+  for (const file of ["skills/orchestrate/SKILL.md", "references/agent-coordination.md",
+    "references/quota-aware-execution.md", "skills/orchestrate/references/cli-workers-and-lanes.md",
+    "skills/orchestrate/references/antigravity-swarm.md"]) {
+    assert.match(read(file), /persistent\.md/, file);
+  }
+  const rules = flat(read("references/persistent.md"));
+  assert.match(rules, /preselected.*resume.*ordinary effort/i);
+  assert.doesNotMatch(read("skills/orchestrate/references/cli-workers-and-lanes.md"), /quota --refresh/);
+});
+
+test("repair fills only supported gaps and revalidates the resulting prompt", () => {
+  const brief = {
+    authorized: true, unblocked: true, longOptimization: true, trials: [],
+    scope: "decode", next: "batch rows", maxAttempts: 5,
+  };
+  const evidence = { metric: "latency ms", measure: "bench fixed input", direction: "decrease",
+    target: 20, quality: "bit exact and tests pass", baseline: 25, unrelated: "private fixture" };
+  const result = persistent({ brief, evidence });
+  assert.equal(result.decision, "persistent");
+  assert.match(result.prompt, /batch rows.*bench fixed input|bench fixed input.*batch rows/s);
+  assert.match(result.prompt, /stop/i);
+  assert.equal(result.repaired.maxStalled, 2);
+  assert.equal(persistent(result.repaired).decision, "persistent");
+  assert.equal(persistent({ brief, evidence: { ...evidence, baseline: undefined } }).decision, "measure-once");
+  const example = JSON.parse(read("references/persistent.md").split("```json\n")[2].split("\n```")[0]);
+  const first = persistent(example);
+  assert.equal(first.decision, "measure-once");
+  assert.equal(persistent({ brief: first.repaired, evidence: { baseline: 25 } }).decision, "persistent");
+  assert.equal(persistent({ brief: { ...brief, quality: " " }, evidence }).decision, "persistent");
+  for (const missing of ["target", "maxAttempts", "trials"]) {
+    const partial = persistent({ brief: { ...brief, [missing]: undefined }, evidence: { ...evidence, [missing]: undefined } });
+    assert.equal(partial.decision, "bounded");
+    assert.equal(partial.prompt, undefined);
+  }
+  assert.equal(persistent({ brief: { ...brief, target: 10 }, evidence }).decision, "blocked");
+  assert.equal(persistent({ brief: { ...brief, authorized: false }, evidence }).decision, "blocked");
+  assert.equal(persistent({ brief, evidence: { ...evidence, authorized: false } }).decision, "blocked");
+  assert.equal(persistent({ brief, evidence: { ...evidence, baseline: 19 } }).reason, "target");
+  const spent = { ...brief, trials: [{ change: "batch rows", value: 24, passed: true }] };
+  assert.equal(persistent({ brief: spent, evidence }).reason, "repeat");
+  assert.equal(persistent({ brief: spent, evidence: { ...evidence, trials: [] } }).decision, "blocked");
+});

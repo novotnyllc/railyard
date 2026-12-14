@@ -64,8 +64,7 @@ transient failure.
 | **Persistent** | Long optimization with measurable, repeatable feedback. Give one owner acceptance checks and a stop condition |
 
 Check quota before expensive runs or extensions. Persistent grants no extra
-authority or guaranteed resumption. Verify each attempt. Stop on success, a
-limit or a blocker. Report results and gaps.
+authority or guaranteed resumption. Verify attempts. Stop at success, limits or blockers. Report gaps.
 
 Use [existing evidence](provider-task-routing.md#reuse-verified-routes)
 for both the model and the launch tool at the destination. If a required
@@ -76,7 +75,8 @@ Do not bypass CE with a direct CLI launch.
 
 ## Worker briefs and evidence
 
-Mark each brief as an assigned worker stage. Specify the outcome, observable
+Mark each brief as an assigned worker stage. Apply the
+[Persistent prompt preflight](persistent.md) when relevant. Specify the outcome, observable
 checks, dependencies, owned paths, permissions, publication authority and stop
 condition. Require workers and helpers to return evidence and never re-enter
 Orchestrate or redispatch the same assignment.

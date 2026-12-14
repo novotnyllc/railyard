@@ -31,7 +31,9 @@ Respect draft status, holds, branch rules and required human approvals.
 
 Treat the assignment as a scope limit. Carry the assigned pace and
 [request checkpoints](../../references/quota-aware-execution.md) through CE,
-verification, repairs and release. Return consumption evidence at handoff. Verify
+verification, repairs and release. Return consumption evidence at handoff.
+For Persistent, [repair and validate the brief](../../references/persistent.md)
+before launch or resumption. Verify
 [publication authority](../../references/publication-authority.md) before
 each external write, including merge, release and deployment. Run a
 bounded fix locally when appropriate. Report new dependencies or useful fleet

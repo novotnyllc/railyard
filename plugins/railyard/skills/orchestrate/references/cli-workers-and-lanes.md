@@ -50,6 +50,7 @@ check conversation state and local changes before retrying.
 
 ### Persistent effort in Codex CLI
 
+Apply the [Persistent prompt preflight](../../../references/persistent.md).
 Check that the destination CLI advertises `persistent` for the selected
 slug in `supported_reasoning_levels[].effort`. A different tool's picker or
 a cached catalog cannot qualify the CLI route. When the work and route
@@ -109,18 +110,11 @@ for reviewer selection.
 
 ## Quota
 
-Check headroom before a large wave: `ocx status`, `ocx provider quota
---refresh`, `ocx account list`, `claude auth status` (identity only, not
-remaining quota), and `swarm(action="models", all=True)`. Treat any lane's
-headroom as unknown unless measured. Size each wave from current limits and consumption,
-without a fixed multiplier. Count shared quota once across surfaces.
-Recheck before extending long runs or adding parallel workers. Prefer a verified native route to adding another harness.
-
-| Remaining | Policy |
-| --- | --- |
-| 30% or more | Prefer Astra for substantive assignments, including eligible persistent work |
-| 10% to below 30% | Reserve capacity for critical work and review. Defer speculative work and use other authorized lanes with verified headroom |
-| Under 10% | Start no new waves; finish in-flight reviews, settle threads, and drain the merge queue |
+Apply the [shared allowance policy](../../../references/quota-aware-execution.md)
+before large waves and extensions. Treat headroom as unknown unless measured.
+Size waves from current limits and consumption without a fixed multiplier.
+Count shared quota once across surfaces. Prefer verified native routes.
+Do not start optional new waves under 10%. Finish reviews and delivery.
 
 A `401` from a local `ocx` endpoint usually means a pooled account needs
 reauthentication; check `ocx account list` before asking the user to log in
