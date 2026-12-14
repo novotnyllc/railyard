@@ -5,10 +5,12 @@ const checkpoints = new Map([
   ["inquiry", 20], ["mechanical", 40], ["routine", 75], ["complex", 150], ["review", 40],
 ]);
 
-function pace(accounts) {
+function pace(snapshot) {
+  const { accounts, notes } = snapshot ?? {};
   const unknown = { mode: "unknown" };
-  if (!Array.isArray(accounts)) return unknown;
-  const active = accounts.filter(row => row?.provider === "openai" && row.active === true);
+  // Direct mode can report an active pool selection that does not serve requests.
+  if (!Array.isArray(accounts) || !Array.isArray(notes) || notes.length) return unknown;
+  const active = accounts.filter(row => row?.provider === "openai" && row.type === "codex" && row.active === true);
   if (active.length !== 1) return unknown;
   const [row] = active;
   if (row.health !== "Healthy" || row.paused || row.needsReauth || row.validationPending || row.selectionExcludedReason ||
@@ -37,13 +39,14 @@ function perChange(cohort) {
 function compare(data) {
   const before = perChange(data?.baseline);
   const after = perChange(data?.current);
-  const ratio = after / before;
-  const valid = Number.isFinite(ratio * 100);
-  const qualified = valid && data?.qualityPreserved === true;
+  const savings = 100 - (after / before) * 100;
+  // Compare the same value we report, removing floating-point noise at the thresholds.
+  const savingsPercent = Number.isFinite(savings) ? Number(savings.toFixed(12)) : null;
+  const qualified = savingsPercent !== null && data?.qualityPreserved === true;
   return {
-    savingsPercent: valid ? 100 - ratio * 100 : null,
-    minimumMet: qualified && ratio <= 0.5,
-    targetMet: qualified && ratio <= 0.3,
+    savingsPercent,
+    minimumMet: qualified && savingsPercent >= 50,
+    targetMet: qualified && savingsPercent >= 70,
   };
 }
 
@@ -59,7 +62,7 @@ if (work === "compare") {
 } else if (checkpoints.has(work) && (count === undefined || /^\d+$/.test(count))) {
   const checkpoint = checkpoints.get(work);
   const reassess = count === undefined ? null : Number(count) >= checkpoint;
-  console.log(JSON.stringify({ ...pace(data?.accounts), checkpoint, reassess }));
+  console.log(JSON.stringify({ ...pace(data), checkpoint, reassess }));
 } else {
   console.error("Expected inquiry|mechanical|routine|complex|review [requests], or compare");
   process.exitCode = 2;

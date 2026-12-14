@@ -751,7 +751,7 @@ function quota(args, data) {
 }
 
 const account = (remaining, hours = 1) => ({
-  active: true, provider: "openai", health: "Healthy", email: "private@example",
+  active: true, provider: "openai", type: "codex", health: "Healthy", email: "private@example",
   quota: { weeklyPercent: 100 - remaining, weeklyResetAt: Math.floor(Date.now() / 1000) + hours * 3600 },
 });
 
@@ -760,7 +760,7 @@ test("pace only the active shared allowance, tightening when behind schedule", (
     [51, 2, "balanced"], [50, 2, "prefer-alternates"], [25, 2, "prefer-alternates"],
     [20, 2, "reserve"], [20, 144, "finish"], [10, 2, "reserve"], [9, 2, "finish"], [0, 1, "finish"],
   ]) {
-    const report = quota(["routine"], { accounts: [{ ...account(100), active: false }, account(remaining, hours)] });
+    const report = quota(["routine"], { notes: [], accounts: [{ ...account(100), active: false }, account(remaining, hours)] });
     assert.equal(report.mode, mode);
     assert.equal(report.remaining, remaining);
   }
@@ -769,7 +769,7 @@ test("pace only the active shared allowance, tightening when behind schedule", (
 test("unknown allowance never implies free capacity", () => {
   for (const accounts of [[], [account(90), account(20)], [account(80, -1)], [account(-1)],
     [{ ...account(99), health: "Cooldown" }], [{ ...account(99), paused: true }], [{ ...account(99), quota: {} }]]) {
-    assert.equal(quota(["complex"], { accounts }).mode, "unknown");
+    assert.equal(quota(["complex"], { notes: [], accounts }).mode, "unknown");
   }
 });
 
@@ -794,6 +794,22 @@ test("compare matched cohort totals per accepted change, qualifying savings by q
 test("both sides of the handoff use the same execution policy", () => {
   for (const source of [orchestrate, deliver]) assert.match(source, /quota-aware-execution\.md/);
   const rules = flat(read("references/quota-aware-execution.md"));
+  assert.match(rules, /--quota --json 2>\/dev\/null \| node/);
   assert.match(rules, /800 tokens.*warm.*rebuild/i);
   assert.match(rules, /accepted change.*rework/i);
+});
+
+test("OCX direct mode does not spend the selected pool allowance", () => {
+  const result = quota(["inquiry"], { accounts: [account(80)], notes: ["openai is in direct mode"] });
+  assert.equal(result.mode, "unknown");
+});
+
+test("fractional consumption qualifies the reported percentage at the boundary", () => {
+  const measure = consumption => quota(["compare"], {
+    baseline: { consumption: 4.1, accepted: 1 }, current: { consumption, accepted: 1 }, qualityPreserved: true,
+  });
+  assert.deepEqual(measure(1.23), { savingsPercent: 70, minimumMet: true, targetMet: true });
+  assert.equal(measure(1.230001).targetMet, false);
+  assert.equal(measure(2.05).minimumMet, true);
+  assert.equal(measure(2.050001).minimumMet, false);
 });

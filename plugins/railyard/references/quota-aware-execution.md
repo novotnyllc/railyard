@@ -13,10 +13,11 @@ For a new group spending Codex quota through OCX, use the following
 pipeline when that evidence is missing and quota reads are authorized.
 Resolve the script relative to this reference. Run from a trusted shell
 with the destination's normal OCX setup. Keep the roster and diagnostics
-out of transcripts. Never persist or forward the input.
+out of transcripts. In PowerShell replace `2>/dev/null` with `2>$null`.
+Never persist or forward the input.
 
 ```sh
-ocx account list openai --quota --json | node ../skills/orchestrate/scripts/quota.mjs routine
+ocx account list openai --quota --json 2>/dev/null | node ../skills/orchestrate/scripts/quota.mjs routine
 ```
 
 Use OCX's shared runtime cache across threads. A cache miss can contact
@@ -27,6 +28,7 @@ whichever comes first. Recheck before expensive extensions or new fan-out
 after expiry, account changes or conflicting evidence.
 
 The helper subtracts weekly usage from 100 for the active OpenAI account.
+OCX notes, including a pool pin in direct mode, make the allowance unknown.
 Do not sum pool percentages or assume that another account is available.
 Reset is Unix seconds. Tighten by one row when the weekly share left is
 below the share of the week until reset. With 20% remaining, six days
