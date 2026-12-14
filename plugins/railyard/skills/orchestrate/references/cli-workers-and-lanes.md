@@ -8,9 +8,11 @@ before dispatch. Preserve required models across CLI, native and CE routes.
 
 ## Resolve current slugs
 
-Resolve live slugs at dispatch and pass them explicitly. Use the exact required
-model when specified. Otherwise prefer the newest enabled generation. A stale list or cache must not
-override live discovery. Do not silently downgrade to an older generation.
+Use current slugs from the destination and pass them explicitly. Follow
+[route reuse](../../../references/provider-task-routing.md#reuse-verified-routes).
+Use the surfaced catalog when current. Consult the table for missing or
+changed capabilities. Use the exact required model when specified, otherwise
+the newest enabled generation. Do not silently downgrade.
 
 | Surface | Discovery |
 | --- | --- |

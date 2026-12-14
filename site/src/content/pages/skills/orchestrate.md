@@ -60,9 +60,18 @@ Where permitted, prefer native workers in the same harness. Gemini 4 Neon
 High suits independent parallel implementation and automation, Claude
 Mythos 5.2 suits specialist investigations, and GLM-5.4 suits bounded
 coding and tests. NEAR DeepSeek is limited to mechanical work with fresh
-eligible text, compatible tools and verified end-to-end encryption.
-Check permission and actual handoff support before crossing providers.
-A model listing alone cannot verify delegation.
+eligible text and compatible tools. On every NEAR exchange, the client
+must verify E2EE v4 `provider_tee`, model identity, signature and integrity
+before using any response or executing tool calls.
+Keep coupled work and integration on Astra. Compare accepted work using
+the same checks, including the time and cost of corrections.
+
+Reuse verified routes across threads on the same host. Check only missing
+or changed capabilities and failures. A model listing alone cannot verify
+delegation. Each assignment still needs permission and an eligible route.
+With owner opt-in, one mechanical task declined for a clear capability
+gap can move once to a verified NEAR route before any side effects.
+A safety, policy, permission, privacy or unclear refusal stays blocked.
 
 When effort is open, Ultra
 can help with automatic parallel delegation where the coordinator has yet

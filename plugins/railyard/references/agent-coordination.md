@@ -46,9 +46,10 @@ Verify required settings even for nested CE workers.
 Never fall back to Sol, another model or lower effort under quota pressure.
 
 When the model is open, respect explicit choices, native inheritance and
-CE's engine selection.
-Prefer Astra for implementation. Consider [authorized alternatives](provider-task-routing.md#bounded-workers)
-for bounded workers. Choose the lowest sufficient effort per assignment.
+CE's engine selection. Default to Astra for routine implementation.
+[Balance independent work](provider-task-routing.md#bounded-workers)
+across eligible native workers. Assign integration and acceptance decisions
+to Astra 6.3 **high**. Choose the lowest sufficient effort per assignment.
 Raise it for reasoning gaps exposed by checks. Keep the same effort on a
 transient failure.
 
@@ -64,7 +65,8 @@ Check quota before expensive runs or extensions. Persistent grants no extra
 authority or guaranteed resumption. Verify each attempt. Stop on success, a
 limit or a blocker. Report results and gaps.
 
-Check both the model and the launch tool at the destination. If a required
+Use [existing evidence](provider-task-routing.md#reuse-verified-routes)
+for both the model and the launch tool at the destination. If a required
 model or effort is unavailable or unverified, stop and report the blocker
 before dispatch. For optional modes, keep the selected engine and use
 supported ordinary effort with explicit checkpoints. Preserve the endpoint.

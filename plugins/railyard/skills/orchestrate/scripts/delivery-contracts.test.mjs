@@ -484,11 +484,31 @@ test("workers inherit restrictions while effort and open model choices follow th
 
 test("bounded provider choices require permission, proven handoffs and separate encryption checks", () => {
   assert.match(providerRouting, /Prefer native delegation.*Gemini 4 Neon High.*parallel implementation.*Mythos 5\.2.*GLM-5\.4.*NEAR DeepSeek V4\.1 Flash 1017 Abliterated/);
-  assert.match(providerRouting, /live destination catalog and launch schema.*standalone inference cannot establish successful delegation/);
+  assert.match(providerRouting, /current destination catalog and launch schema.*standalone inference cannot establish successful delegation/);
   assert.match(providerRouting, /owner permission.*retention and data class.*fresh, self-contained, secret-free brief/);
   assert.match(providerRouting, /v2-plaintext.*explicit enablement.*active parent route and actual tool namespace.*serving model.*follow-ups and results.*Reject opaque handoffs/);
-  assert.match(providerRouting, /For NEAR require verified end-to-end encryption.*fresh eligible text and compatible tools.*without plaintext fallback.*visible tasks and retries/);
-  assert.match(providerRouting, /Never reroute a refusal automatically/);
+  assert.match(providerRouting, /For NEAR require verified end-to-end encryption .*E2EE v4 `provider_tee`.*fresh eligible text and compatible tools/);
+  assert.match(providerRouting, /trusted client must verify model identity, signature and integrity on every exchange.*follow-ups and tool results.*before using returned text or executing tool calls/);
+  assert.match(providerRouting, /Gateway-only encryption and prior route evidence cannot satisfy this check.*Reject unverified output without plaintext fallback.*visible tasks and retries/);
+});
+
+test("balance checkable work and reuse the same verified route across threads", () => {
+  assert.match(orchestrate, /Balance bounded work.*authorized native workers.*Reuse verified routes across threads/);
+  assert.match(providerRouting, /eligible workers by fit.*Use Astra for coupled work or when no authorized alternative qualifies/);
+  assert.match(providerRouting, /acceptance check and a stop condition.*Astra integration worker.*one focused correction.*independent review gate/);
+  assert.match(providerRouting, /cost, elapsed time and accepted units per hour.*retries and integration time/);
+  assert.match(providerRouting, /Reuse trusted host or fleet evidence across threads.*no probe, history search or separate inventory/);
+  assert.match(providerRouting, /verified host, provider and account.*parent transport, mode, tool namespace and tool scope.*only a missing, failed or materially changed capability/);
+  assert.match(providerRouting, /runtime evidence overrides stale records.*standalone call covers that path only/);
+  assert.match(providerRouting, /Prior success grants no new authority.*request encryption, task identity or acceptance checks/);
+  const cli = flat(read("skills/orchestrate/references/cli-workers-and-lanes.md"));
+  assert.match(cli, /provider-task-routing\.md#reuse-verified-routes.*surfaced catalog when current/);
+});
+
+test("optional NEAR reassignment stops at capability and side-effect boundaries", () => {
+  assert.match(providerRouting, /Only when the owner opts in.*clear capability decline.*mechanical task.*one automatic reassignment to a verified NEAR/);
+  assert.match(providerRouting, /stopped and performed no side effects.*fresh standalone brief.*encryption requirements.*Stop after that attempt/);
+  assert.match(providerRouting, /Never reassign a safety, policy, permission, privacy or ambiguous refusal.*duplicate effects.*block reassignment/);
 });
 
 test("Astra preference respects the destination's effort options and actual capacity", () => {
@@ -496,7 +516,7 @@ test("Astra preference respects the destination's effort options and actual capa
   const policy = flat(coordination);
   const lanes = flat(read("skills/orchestrate/references/cli-workers-and-lanes.md"));
   for (const skill of [deliver, orchestrate]) assert.match(skill, /agent-coordination\.md#model-and-effort/);
-  assert.match(policy, /When the model is open.*native inheritance and CE's engine selection.*Prefer Astra for implementation.*provider-task-routing\.md#bounded-workers/);
+  assert.match(policy, /When the model is open.*native inheritance and CE's engine selection.*Default to Astra for routine implementation.*provider-task-routing\.md#bounded-workers.*integration and acceptance decisions to Astra 6\.3 .*high/);
   assert.match(policy, /high.*bounded decisions and independent review.*xhigh.*architecture, substantial plans and complex or adversarial reviews.*max.*exceptional difficulty/);
   assert.match(policy, /With any coordinator, require Astra 6\.3 .*every review, including adversarial passes.*high.*xhigh.*max.*nested CE workers.*Never fall back to Sol/);
   assert.match(flat(read("references/whole-candidate-review.md")), /independent Astra 6\.3 reviewer even for Astra builds.*prohibit automatic cross-model peers.*xhigh or max/);
