@@ -35,8 +35,11 @@ required stage has no verified compatible host.
 For a bounded command, assign a worker to run it over approved SSH and
 return the result. Use a destination-native worker when independent
 reasoning or another authorized account warrants it. In remote briefs,
-identify the assigned worker stage and tell it to execute and report without
-re-entering Orchestrate or redispatching the assignment.
+include the assigned stage and required
+[model and effort](../../../references/agent-coordination.md#model-and-effort)
+for the worker. Pass model requirements to helpers and choose effort for each.
+Tell the worker to execute and report without re-entering Orchestrate or
+redispatching the assignment.
 
 - **Codex destination:** use the remote-control carrier described in
   Roundhouse's `references/codex-remote-control.md`. That carrier keeps its

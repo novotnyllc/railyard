@@ -8,8 +8,8 @@ before dispatch. Preserve required models across CLI, native and CE routes.
 
 ## Resolve current slugs
 
-Resolve live slugs at dispatch and pass them explicitly. Prefer the newest
-enabled generation of the selected family. A stale list or cache must not
+Resolve live slugs at dispatch and pass them explicitly. Use the exact required
+model when specified. Otherwise prefer the newest enabled generation. A stale list or cache must not
 override live discovery. Do not silently downgrade to an older generation.
 
 | Surface | Discovery |
@@ -86,7 +86,8 @@ access-program flag on ordinary turns.
 
 ## Family strengths
 
-Alternatives apply only outside critical assignments.
+Use these family choices and quota alternatives only when the model is open.
+When Astra 6.3 orchestrates, every CLI worker stays on `gpt-6.3-astra`.
 
 | Work | First choice | Alternatives and checks |
 | --- | --- | --- |

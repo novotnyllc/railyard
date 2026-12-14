@@ -28,12 +28,19 @@ refinement alone never authorizes implementation or publication.
 
 ## Assign and coordinate
 
-Classify scope, select the smallest capable worker, assign, track, resolve
+Classify scope, select a qualified worker, assign, track, resolve
 dependencies, and synthesize verified results. Delegate every substantive
 task, even a single question, edit, check, or command. Never do substantive
 work inline. Prefer a local native subagent when suitable. Check live tool
 schemas for an authorized route. If none can perform the assignment, report
 the specific delegation blocker without executing the task yourself.
+
+When Astra 6.3 orchestrates, keep every subagent on `gpt-6.3-astra` at
+every depth. Pass the requirement to each worker. For all coordinators,
+choose [model and effort per assignment](../../references/agent-coordination.md#model-and-effort).
+For Codex forks that inherit both settings, use a fresh worker
+(`fork_turns="none"`) with explicit model and effort when the task needs
+different effort.
 
 Read enough context to define the acceptance checks, authority, and sequence.
 Name the stage, scope, and stop condition in each
@@ -73,7 +80,6 @@ logs with the worker. Use [completion events](../../references/agent-coordinatio
 | Workers launched through `agy -p`, `claude -p`, `codex exec`, `opencode run`, or `ocx` | [CLI workers and lanes](references/cli-workers-and-lanes.md) |
 | Another host or account | [Remote execution](references/remote-execution.md) |
 | Target repository configures Mergify or a GitHub merge queue | [Merge queues](../../references/merge-queues.md) |
-| Worker selection | [Model and effort](../../references/agent-coordination.md#model-and-effort) |
 
 Place work on another host only when authorized and useful. Check readiness
 only for plausible hosts. Assign bounded SSH commands and fleet propagation

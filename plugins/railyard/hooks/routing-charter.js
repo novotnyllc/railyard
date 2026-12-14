@@ -11,13 +11,14 @@ const review = {
 }[config.review];
 const lines = [
   "Railyard routing and publishing:",
-  "- Start every new request under Railyard with railyard:orchestrate, including questions, brainstorming, planning, reviews, fixes, and single or multiple PRs. A plain request or a named workflow uses the same intake.",
-  "- Orchestrate coordinates only. Assign even one local task to a worker. If no authorized delegation route is available, report the blocker. Never execute substantive work inline.",
+  "- Start every new request under Railyard with railyard:orchestrate, including questions, brainstorming, planning, reviews, fixes, and single or multiple PRs. Include plain requests and named workflows.",
+  "- Orchestrate coordinates only. Assign even one local task to a worker. With no authorized delegation route, report the blocker. Never execute substantive work inline.",
   "- Already assigned as a worker? Execute the bounded stage and return evidence. Never re-enter Orchestrate or redispatch the assignment. Preserve scope, approvals, and provider and destination limits.",
-  "- Planning and review do not authorize implementation or publication. In Codex, offer `$railyard:orchestrate <plan-path>` with the actual path in chat and wait for execution intent.",
+  "- Planning and review do not authorize implementation or publication. In Codex, offer `$railyard:orchestrate <plan-path>` in chat with its path and wait for execution intent.",
   "- Deliver is the downstream shipping contract. For authorized repository work, an ordinary implementation, fix, or open-PR request includes review, CI, confirmed merge, required release or deployment, and consumer verification. Honor approvals, holds, and stops such as local-only, PR-only, or no merge.",
   review,
-  "- Require Astra 6.3 for model selection, brainstorming, planning and all reviews including adversarial passes. Use high for routine decisions, xhigh for complex work and max for the hardest cases. Apply references/agent-coordination.md to every delegate. Never downgrade.",
+  "- When Astra 6.3 orchestrates, every subagent at every depth must use gpt-6.3-astra. Choose effort per task.",
+  "- Require Astra 6.3 for model selection, brainstorming, planning and all reviews, including adversarial passes. Use high for bounded decisions, xhigh for complex work and max for the hardest cases. See references/agent-coordination.md.",
   "- When CE coordinates a PR, it owns review settlement and CI watching. Give it references/review-feedback-settlement.md.",
 ];
 

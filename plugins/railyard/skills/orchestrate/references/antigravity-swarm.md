@@ -44,7 +44,7 @@ executing, then `❓🐝`, `⚠️🐝`, `🚀🐝`, or `✅🐝` as the overall
 - A thin wrapper worker that only launches a CLI follows
   [CLI workers and lanes](cli-workers-and-lanes.md) and spends two or three
   turns per unit. Choose [model and effort](../../../references/agent-coordination.md#model-and-effort)
-  on the surface doing the work. A lightweight Swarm wrapper can launch
+  separately for the wrapper and its worker. A low-effort wrapper can launch
   a supported Astra `persistent` CLI worker and wait on its result.
 - Report `@coordinator [done] <summary>` with the requested evidence or flag
   a blocker. Reviewers return findings only. Planning workers return the
@@ -64,11 +64,12 @@ executing, then `❓🐝`, `⚠️🐝`, `🚀🐝`, or `✅🐝` as the overall
 
 ## Rate limits and stale model metadata
 
+- Preserve required models on retries, including wrappers. If no authorized
+  route supports the required model and effort, report the blocker.
 - After a `429 RESOURCE_EXHAUSTED`, `swarm(action="models")` can still show
   full quota for a model family. Do not switch workers into that family again
-  on the strength of the listing; keep wrappers on a healthy model and route
-  heavy work through a CLI lane with verified headroom.
-- Move an affected waiting worker, or yourself, with
+  on the strength of the listing. Use a qualified CLI lane with verified headroom.
+- When the model is open, move an affected waiting worker, or yourself, with
   `swarm(action="model", name=..., model=...)` rather than `kill` plus `add`,
   which loses its history.
 - `swarm(action="kill", ...)` deletes `share` and `branch` workspaces,
