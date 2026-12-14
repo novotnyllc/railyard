@@ -467,14 +467,19 @@ test("workers inherit restrictions while effort and open model choices follow th
   const policy = flat(read("references/agent-coordination.md"));
   assert.match(orchestrate, /Pass restrictions to every helper.*provider-task-routing\.md/);
   assert.match(orchestrate, /inherit both settings.*fork_turns="none".*explicit model and effort.*different model or effort, where permitted/);
-  assert.match(policy, /Astra 6\.3 .*high.*coordination and decomposition.*Astra-only rules, at every depth.*inherited values/);
+  assert.match(policy, /Astra 6\.3 .*high.*coordination and decomposition.*user and harness restrictions.*every depth/);
+  assert.match(policy, /every dispatch, follow-up, resume and phase change.*same worker.*model and effort/);
+  assert.match(policy, /inherited values.*fresh worker.*checkpoint.*running jobs.*publisher/);
+  for (const stage of [orchestrate, deliver, flat(read("skills/deliver/references/ce-call-adapter.md"))]) {
+    assert.match(stage, /[Rr]eassess .*model and effort.*dispatch.*resume/);
+  }
   assert.match(policy, /lowest sufficient effort.*reasoning gaps exposed by checks.*same effort.*transient failure/);
   assert.match(policy, /Low.*Mechanical edits.*Medium.*Routine implementation.*High.*Complex implementation/);
   const adapter = flat(read("skills/deliver/references/ce-call-adapter.md"));
   assert.match(adapter, /role and provider restrictions to every CE engine worker and nested helper.*blocker before dispatch/);
   const reference = name => flat(read(`skills/orchestrate/references/${name}.md`));
   const cli = reference("cli-workers-and-lanes");
-  assert.match(cli, /quota alternatives only when the model is open.*provider-task-routing\.md#bounded-workers.*Astra-only restriction/);
+  assert.match(cli, /quota alternatives only when the model is open.*provider-task-routing\.md#bounded-workers.*explicit model restrictions/);
   for (const text of [orchestrate, policy, adapter, cli]) {
     assert.doesNotMatch(text, /When Astra 6\.3 orchestrates/);
   }
@@ -868,6 +873,30 @@ test("all Persistent launch and extension paths share the prompt check", () => {
   const rules = flat(read("references/persistent.md"));
   assert.match(rules, /preselected.*resume.*ordinary effort/i);
   assert.doesNotMatch(read("skills/orchestrate/references/cli-workers-and-lanes.md"), /quota --refresh/);
+});
+
+test("human-selected Persistent repairs a weak first prompt and rechecks the next turn", () => {
+  const rules = flat(read("references/persistent.md"));
+  assert.match(rules, /first user prompt.*follow-up.*resume.*before.*dispatch/i);
+  assert.match(rules, /includeTurns: false.*thread.reasoningEffort.*unknown.*optimization/i);
+  assert.match(orchestrate.split("## Assign and coordinate")[0], /human-selected Persistent.*persistent\.md/i);
+  const intake = { reasoningEffort: "persistent" };
+  const brief = { authorized: true, unblocked: true, longOptimization: true, scope: "decode", trials: [] };
+  const evidence = { metric: "median ms", direction: "decrease", measure: "fixed fixture", target: 16,
+    quality: "bit exact", maxAttempts: 3, next: "reuse buffer", baseline: 25 };
+  const check = (selection, changes = {}) => persistent({ intake: selection, brief: { ...brief, ...changes }, evidence });
+  assert.equal(persistent({ intake: {}, ...brief, ...evidence, maxStalled: 2 }).decision, "blocked");
+  const first = check(intake);
+  assert.equal(first.decision, "persistent");
+  assert.match(first.prompt, /reuse buffer/);
+  assert.equal(check(intake, { trials: [{ change: "reuse buffer", value: 16, passed: true }] }).reason, "target");
+  assert.equal(check(intake, { authorized: false }).decision, "blocked");
+  assert.equal(check(intake, { longOptimization: false }).decision, "bounded");
+  assert.equal(check({ reasoningEffort: "medium" }).decision, "bounded");
+  const unknown = check({ prompt: "private fixture" });
+  assert.equal(unknown.decision, "bounded");
+  assert.equal(unknown.repaired.target, 16);
+  assert.equal(unknown.prompt, undefined);
 });
 
 test("repair fills only supported gaps and revalidates the resulting prompt", () => {

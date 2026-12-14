@@ -32,6 +32,8 @@ Respect draft status, holds, branch rules and required human approvals.
 Treat the assignment as a scope limit. Carry the assigned pace and
 [request checkpoints](../../references/quota-aware-execution.md) through CE,
 verification, repairs and release. Return consumption evidence at handoff.
+Reassess [model and effort](../../references/agent-coordination.md#model-and-effort)
+on every dispatch, follow-up, resume and phase change, including repairs.
 For Persistent, [repair and validate the brief](../../references/persistent.md)
 before launch or resumption. Verify
 [publication authority](../../references/publication-authority.md) before

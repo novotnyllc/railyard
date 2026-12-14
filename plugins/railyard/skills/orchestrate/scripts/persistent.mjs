@@ -93,10 +93,19 @@ function repair({ brief, evidence }) {
   return { ...result, repaired, prompt };
 }
 
+// Use only the host selection projected by the caller. Prompt text is never a selector.
+function preflight(input) {
+  if (input?.intake === undefined && !input?.brief) return assess(input);
+  const result = repair(input);
+  if (input.intake === undefined || input.intake?.reasoningEffort === "persistent" ||
+      !result.prompt) return result;
+  return { decision: "bounded", reason: "verify-selection", repaired: result.repaired };
+}
+
 let input;
 try {
   input = JSON.parse(readFileSync(0, "utf8"));
 } catch {
   // Malformed input provides no evidence of permission.
 }
-console.log(JSON.stringify(input?.brief ? repair(input) : assess(input)));
+console.log(JSON.stringify(preflight(input)));

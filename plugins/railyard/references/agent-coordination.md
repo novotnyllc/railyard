@@ -16,12 +16,10 @@ implementation, integration, and verification to workers, including when
 the plan has a single unit. Apply [model and effort](#model-and-effort) per
 assignment.
 
-Map dependencies, shared contracts, and runtime resources before dispatch.
-Group small related units. Run independent work together when the time
-saved outweighs setup and integration costs. Size the group to ready units
-and available capacity. Keep tightly coupled work together. Give each concurrent writer a
+Map dependencies, shared contracts and runtime resources before dispatch.
+Group coupled work. Parallelize independent units within available capacity. Give each concurrent writer a
 [worktree and branch](#worktree-ownership) and verify the base commit
-before edits. Pass relevant plan details directly if the file is untracked.
+before edits. Include relevant details from untracked plans.
 
 Use [CE's implementation routing](../skills/deliver/references/ce-call-adapter.md#implementation-engine)
 for CE Work. Split each assignment once and collect bounded handoffs. For
@@ -33,10 +31,16 @@ multiple PRs by dependency. Respect local-only and other stops.
 ## Model and effort
 
 Default to Astra 6.3 (`gpt-6.3-astra`) **high** for coordination and
-decomposition. Apply user and harness restrictions, including Astra-only
-rules, at every depth. Select effort explicitly for every dispatch.
-Confirm inherited values match before dispatch. For max, explain
-why high or xhigh cannot solve the problem.
+decomposition. Apply user and harness restrictions at every depth. The
+coordinator's model alone imposes no restriction on implementation.
+For max, explain why high or xhigh cannot solve the problem.
+
+Before every dispatch, follow-up, resume and phase change, even with the
+same worker, reassess model and effort for the remaining work. Include
+repairs, retries, wrappers and nested helpers. Select both explicitly.
+Use [safe handoffs](provider-task-routing.md#changing-settings) when
+inherited values differ. Use a fresh worker only after checking the
+checkpoint, running jobs and publisher authority.
 
 With any coordinator, require Astra 6.3 for model selection, brainstorming,
 planning, design decisions and every review, including adversarial passes.
@@ -52,8 +56,8 @@ CE's engine selection. Default to Astra for routine implementation.
 [Balance independent work](provider-task-routing.md#bounded-workers)
 across eligible native workers. Assign integration and acceptance decisions
 to Astra 6.3 **high**. Choose the lowest sufficient effort per assignment.
-Raise it for reasoning gaps exposed by checks. Keep the same effort on a
-transient failure.
+Raise it for reasoning gaps exposed by checks. Keep the same effort after
+a transient failure only if it still fits.
 
 | Effort | Good fit |
 | --- | --- |
@@ -105,15 +109,10 @@ A shared checkout is fine for read-only work. Name each writer's owned
 paths and the paths it must not touch. Assign one integration worker to
 combine verified results before publishing the change.
 
-Place worktrees and durable evidence on a persistent path outside `/tmp`,
-which a reboot can clear, such as a sibling `<repo>-worktrees/<branch>`
-directory.
-
-Reuse a suitable harness-managed worktree when a writer already has one. For
-setup, follow `compound-engineering:ce-worktree` when available. It prefers the
-harness tool and falls back to Git when necessary. Verify the path, branch,
-and intended base before edits, including when the harness creates the tree
-on dispatch. If isolation is unavailable, serialize the writes.
+Keep worktrees and durable evidence outside temporary directories.
+Reuse suitable harness worktrees or follow `compound-engineering:ce-worktree`
+when available. Verify the path, branch and base. If isolation is unavailable,
+serialize the writes.
 
 After the writer stops, remove a worktree created by this task only when its
 output is verified as integrated and the tree is clean of changes and untracked
