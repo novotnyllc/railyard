@@ -50,8 +50,12 @@ If the latest source or scope is uncertain, stop before the write.
    before automatic landing can occur. Later restrictions win.
 3. Verify the actual account, host, repository, visibility and audience
    against the authorized destination. For a push back to a private origin,
-   check all effective push URLs with `git remote get-url --push --all origin`
-   without exposing credentials. Check the reviewed commit, outgoing history,
+   compare all effective push URLs locally. Capture stdout and stderr
+   privately, including on errors. Report only the match result. From the
+   checkout, run the [origin check](../skills/deliver/scripts/check-push-origin.mjs)
+   with Node and one independently verified, credential-free URL. Stop on
+   a mismatch or failure. A match verifies only the configured URL.
+   Check the reviewed commit, outgoing history,
    payload, exact target ref and base, and side effects such as automatic
    landing. Stop on any unknown, changed audience or visibility, different
    repository, extra destination, unrelated change or additional ref. A remote

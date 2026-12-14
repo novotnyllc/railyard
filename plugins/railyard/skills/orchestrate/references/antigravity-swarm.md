@@ -38,9 +38,10 @@ executing, then `❓🐝`, `⚠️🐝`, `🚀🐝`, or `✅🐝` as the overall
 - Only a worker running a multi-step implementation unit itself invokes
   `compound-engineering:ce-work mode:return-to-caller <unit statement with
   owned paths and acceptance checks>` in its worktree, never the whole plan
-  path. Commit locally only when authorized and hand off to the designated
-  delivery worker for that lane. Publish only when the brief grants that
-  authority.
+  path. Commit locally only when authorized and return the result to the
+  designated publisher. A brief alone cannot authorize publication. The
+  publisher must verify [publication authority](../../../references/publication-authority.md)
+  before any external write. Push-only excludes even a draft PR.
 - A thin wrapper worker that only launches a CLI follows
   [CLI workers and lanes](cli-workers-and-lanes.md) and spends two or three
   turns per unit. Choose [model and effort](../../../references/agent-coordination.md#model-and-effort)
