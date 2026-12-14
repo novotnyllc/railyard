@@ -35,6 +35,8 @@ work inline. Prefer a local native subagent when suitable. Check live tool
 schemas for an authorized route. If none can perform the assignment, report
 the specific delegation blocker without executing the task yourself.
 
+Apply [quota-aware execution](../../references/quota-aware-execution.md) before dispatch.
+Give each worker the shared pace, explicit effort and next checkpoint.
 Choose [model and effort per assignment](../../references/agent-coordination.md#model-and-effort).
 Pass restrictions to every helper. [Balance bounded work](../../references/provider-task-routing.md#bounded-workers)
 across authorized native workers. Reuse verified routes across threads.

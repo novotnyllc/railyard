@@ -29,7 +29,9 @@ Respect draft status, holds, branch rules and required human approvals.
 
 ## Assigned lane
 
-Treat the assignment as a scope limit. Verify
+Treat the assignment as a scope limit. Carry the assigned pace and
+[request checkpoints](../../references/quota-aware-execution.md) through CE,
+verification, repairs and release. Return consumption evidence at handoff. Verify
 [publication authority](../../references/publication-authority.md) before
 each external write, including merge, release and deployment. Run a
 bounded fix locally when appropriate. Report new dependencies or useful fleet

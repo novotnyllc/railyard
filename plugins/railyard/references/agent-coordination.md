@@ -34,7 +34,9 @@ multiple PRs by dependency. Respect local-only and other stops.
 
 Default to Astra 6.3 (`gpt-6.3-astra`) **high** for coordination and
 decomposition. Apply user and harness restrictions, including Astra-only
-rules, at every depth. Confirm inherited values before dispatch.
+rules, at every depth. Select effort explicitly for every dispatch.
+Confirm inherited values match before dispatch. For max, explain
+why high or xhigh cannot solve the problem.
 
 With any coordinator, require Astra 6.3 for model selection, brainstorming,
 planning, design decisions and every review, including adversarial passes.

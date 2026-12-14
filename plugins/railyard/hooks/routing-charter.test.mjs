@@ -62,6 +62,7 @@ test("startup routes all new work to a worker and guards existing assignments", 
 
 test("startup preserves CE ownership, delivery gates, and required model policy", (t) => {
   const out = flat(run(fixture(t)).out);
+  assert.match(out, /Set effort and checkpoints.*quota-aware-execution.md/);
   assert.match(out, /When CE coordinates a PR, it owns review settlement and CI watching/);
   assert.match(out, /Give it references\/review-feedback-settlement\.md/);
   assert.match(out, /Deliver ships authorized repository work.*implementation, fix, or open-PR request.*review, CI, confirmed merge, required release or deployment, and consumer verification/);
