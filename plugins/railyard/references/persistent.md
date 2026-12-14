@@ -24,7 +24,7 @@ example values with the actual authorized experiment.
 > Optimize only the named scope. Establish the baseline once. Run one
 > distinct change at a time and compare with the best verified result
 > using the same workload and quality checks. Stop at the target, budget,
-> stall limit, regression, failed check or blocker. Return the best verified
+> stall limit, quality regression, failed check or blocker. Return the best verified
 > candidate, evidence, attempts spent and remaining gap. Do not repeat
 > completed proof, broaden scope or publish beyond the assigned endpoint.
 
@@ -109,7 +109,9 @@ against the same budget. An unverified attempt blocks automatic continuation.
 Never reset the budget or discard a failed trial to restart.
 
 Compare against the best result, including baseline. Stop after maxStalled
-consecutive attempts without improvement. Stop earlier for a reached target,
+consecutive attempts without improvement. A worse primary measurement counts
+as a stall. A regression on a protected metric fails quality immediately.
+Stop earlier for a reached target,
 a limit, repeated experiment, retry loop, permission change or quality loss.
 Reuse valid proof for unchanged inputs. Recheck affected behavior when
 inputs change. Never spend remaining attempts just because they are available.

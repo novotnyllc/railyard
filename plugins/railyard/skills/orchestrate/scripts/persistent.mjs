@@ -21,7 +21,10 @@ function assess(brief) {
   if (!Array.isArray(trials)) missing.push("trials");
   if (missing.length) return { decision: "bounded", missing };
 
-  if (baseline === null && !trials.length) return { decision: "measure-once" };
+  if (baseline === null && !trials.length) {
+    if (next !== undefined && !present(next)) return { decision: "bounded", missing: ["next"] };
+    return { decision: "measure-once" };
+  }
   if (!Number.isFinite(baseline)) return { decision: "bounded", missing: ["baseline"] };
 
   const sign = direction === "increase" ? 1 : -1;
@@ -49,7 +52,7 @@ function assess(brief) {
 
   if (!present(next)) return { decision: "bounded", missing: ["next"] };
   if (seen.has(key(next))) return { decision: "stop", reason: "repeat" };
-  return { decision: "persistent", attemptsLeft: maxAttempts - trials.length, stalled };
+  return { decision: "persistent", best, attemptsLeft: maxAttempts - trials.length, stalled };
 }
 
 
@@ -82,10 +85,11 @@ function repair({ brief, evidence }) {
   repaired.trials = trials.map(({ change, value, passed }) => ({ change, value, passed }));
   const instruction = result.decision === "measure-once"
     ? "Measure and verify baseline once at ordinary effort. Stop before making changes."
-    : "Run only the next experiment in scope. Verify quality and measure once by the stated protocol. " +
+    : "Run only the next experiment in scope. Verify quality, measure by the protocol and compare with the best verified value. " +
       "Stop on target, failed checks, limits, stalled progress or blockers. Never repeat completed proof. " +
       "Return evidence and recheck before continuing.";
-  const prompt = instruction + "\n" + JSON.stringify({ ...plan, attemptsSpent: trials.length, stalled: result.stalled });
+  const { best, attemptsLeft, stalled } = result;
+  const prompt = instruction + "\n" + JSON.stringify({ ...plan, best, attemptsLeft, stalled });
   return { ...result, repaired, prompt };
 }
 

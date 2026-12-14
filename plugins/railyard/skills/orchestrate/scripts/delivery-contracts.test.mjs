@@ -901,4 +901,20 @@ test("repair fills only supported gaps and revalidates the resulting prompt", ()
   const spent = { ...brief, trials: [{ change: "batch rows", value: 24, passed: true }] };
   assert.equal(persistent({ brief: spent, evidence }).reason, "repeat");
   assert.equal(persistent({ brief: spent, evidence: { ...evidence, trials: [] } }).decision, "blocked");
+  const malformed = persistent({
+    brief: { ...brief, next: { unrelated: "private fixture" } }, evidence: { ...evidence, baseline: null },
+  });
+  assert.equal(malformed.decision, "bounded");
+  assert.equal(malformed.prompt, undefined);
+
+  const trials = [
+    { change: "reuse buffer", value: 21, passed: true },
+    { change: "cache rows", value: 23, passed: true },
+  ];
+  const resumed = persistent({ brief: { ...brief, trials }, evidence });
+  assert.match(resumed.prompt, /compare.*best/i);
+  const plan = JSON.parse(resumed.prompt.split("\n")[1]);
+  assert.equal(plan.best, 21);
+  assert.equal(plan.stalled, 1);
+  assert.equal(plan.attemptsLeft, 3);
 });
