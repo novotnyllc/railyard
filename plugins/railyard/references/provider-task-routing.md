@@ -1,9 +1,30 @@
 # Provider task routing
 
-Use this reference when delegated work must cross a provider or transport
-boundary.
-Choose a compatible transport for the already-selected model and effort.
-Preserve the privacy constraints and budget.
+Apply [model and effort](agent-coordination.md#model-and-effort) first.
+Preserve role restrictions, privacy and budget across every transport.
+
+## Bounded workers
+
+Prefer native delegation in the current harness. When alternatives are
+permitted, use these preferences for independent, objectively checkable
+work. The order does not authorize retries or provider changes.
+
+| Model | Assignment |
+| --- | --- |
+| Astra 6.3 | Default implementation worker. Select medium for routine work and high for complex changes |
+| Gemini 4 Neon High | Preferred parallel implementation, exploration, browser automation and integration tests. Select the worker directly, without a second orchestrator |
+| Claude Mythos 5.2 | Specialist investigation |
+| GLM-5.4 | Bounded coding and tests |
+| NEAR DeepSeek V4.1 Flash 1017 Abliterated | Mechanical work only, subject to the encrypted route below |
+
+Resolve the exact enabled model, effort and required tools from the live
+destination catalog and launch schema. A listing, selection or standalone
+inference cannot establish successful delegation. Before crossing providers,
+verify owner permission for the provider, tenant, account, audience,
+retention and data class, including tool inputs and results. Use a fresh,
+self-contained, secret-free brief. If no alternative qualifies, keep open
+work on a permitted native Astra route. Report a blocked required route.
+Never reroute a refusal automatically.
 
 ## Classify before dispatch
 
@@ -33,6 +54,19 @@ that pass, missing evidence stays `unknown`.
 Provider-bound encrypted Codex Multi-Agent v2 content is incompatible across
 provider boundaries that cannot decrypt it; the same model-serving provider
 does not override an unknown or different trust domain.
+
+For experimental OCX `v2-plaintext`, require explicit enablement and
+verification on the active parent route and actual tool namespace. Require
+trusted evidence of readable task delivery, serving model, required tools,
+follow-ups and results for that route. Reject opaque handoffs and
+unapproved recovery. A mode setting alone proves nothing. Keep message readability
+separate from provider encryption.
+
+For NEAR require verified end-to-end encryption (E2EE) on the provider
+request, fresh eligible text and compatible tools. Never forward opaque
+parent messages, inherited history or unsupported inputs. Block unknown or
+failed encryption without plaintext fallback. These requirements also
+apply to visible tasks and retries.
 
 ## Verified visible provider-task bridge
 

@@ -463,20 +463,32 @@ test("orchestrate is a thin router with on-demand adapters", () => {
   assert.match(flat(swarm), /Before any `kill`, apply the .*worktree-ownership.*untracked or ignored files.*user-owned needs separate authorization/);
 });
 
-test("Astra 6.3 orchestration keeps the model fixed across handoffs and varies effort", () => {
+test("workers inherit restrictions while effort and open model choices follow the assignment", () => {
   const policy = flat(read("references/agent-coordination.md"));
-  assert.match(orchestrate, /When Astra 6\.3 orchestrates.*every subagent on `gpt-6\.3-astra` at every depth.*each worker/);
-  assert.match(orchestrate, /inherit both settings.*fork_turns="none".*explicit model and effort/);
-  assert.match(policy, /When Astra 6\.3 orchestrates, require `gpt-6\.3-astra` for every subagent.*mechanical tasks.*nested CE workers.*every brief/);
-  assert.match(policy, /Choose effort independently for each assignment.*inherited values/);
-  assert.match(policy, /lowest sufficient level.*reasoning gaps exposed by checks.*same effort.*transient failure/);
-  assert.match(policy, /Low.*Mechanical edits.*Medium.*Everyday implementation.*High.*Complex features/);
+  assert.match(orchestrate, /Pass restrictions to every helper.*provider-task-routing\.md/);
+  assert.match(orchestrate, /inherit both settings.*fork_turns="none".*explicit model and effort.*different model or effort, where permitted/);
+  assert.match(policy, /Astra 6\.3 .*high.*coordination and decomposition.*Astra-only rules, at every depth.*inherited values/);
+  assert.match(policy, /lowest sufficient effort.*reasoning gaps exposed by checks.*same effort.*transient failure/);
+  assert.match(policy, /Low.*Mechanical edits.*Medium.*Routine implementation.*High.*Complex implementation/);
   const adapter = flat(read("skills/deliver/references/ce-call-adapter.md"));
-  assert.match(adapter, /When Astra 6\.3 orchestrates.*`gpt-6\.3-astra` for every CE engine worker and nested helper.*blocker before dispatch/);
+  assert.match(adapter, /role and provider restrictions to every CE engine worker and nested helper.*blocker before dispatch/);
   const reference = name => flat(read(`skills/orchestrate/references/${name}.md`));
-  assert.match(reference("cli-workers-and-lanes"), /quota alternatives only when the model is open.*every CLI worker stays on `gpt-6\.3-astra`/);
+  const cli = reference("cli-workers-and-lanes");
+  assert.match(cli, /quota alternatives only when the model is open.*provider-task-routing\.md#bounded-workers.*Astra-only restriction/);
+  for (const text of [orchestrate, policy, adapter, cli]) {
+    assert.doesNotMatch(text, /When Astra 6\.3 orchestrates/);
+  }
   assert.match(reference("antigravity-swarm"), /Preserve required models on retries, including wrappers/);
   assert.match(reference("remote-execution"), /required .*model and effort.*for the worker.*model requirements to helpers.*effort for each/);
+});
+
+test("bounded provider choices require permission, proven handoffs and separate encryption checks", () => {
+  assert.match(providerRouting, /Prefer native delegation.*Gemini 4 Neon High.*parallel implementation.*Mythos 5\.2.*GLM-5\.4.*NEAR DeepSeek V4\.1 Flash 1017 Abliterated/);
+  assert.match(providerRouting, /live destination catalog and launch schema.*standalone inference cannot establish successful delegation/);
+  assert.match(providerRouting, /owner permission.*retention and data class.*fresh, self-contained, secret-free brief/);
+  assert.match(providerRouting, /v2-plaintext.*explicit enablement.*active parent route and actual tool namespace.*serving model.*follow-ups and results.*Reject opaque handoffs/);
+  assert.match(providerRouting, /For NEAR require verified end-to-end encryption.*fresh eligible text and compatible tools.*without plaintext fallback.*visible tasks and retries/);
+  assert.match(providerRouting, /Never reroute a refusal automatically/);
 });
 
 test("Astra preference respects the destination's effort options and actual capacity", () => {
@@ -484,7 +496,8 @@ test("Astra preference respects the destination's effort options and actual capa
   const policy = flat(coordination);
   const lanes = flat(read("skills/orchestrate/references/cli-workers-and-lanes.md"));
   for (const skill of [deliver, orchestrate]) assert.match(skill, /agent-coordination\.md#model-and-effort/);
-  assert.match(policy, /Only when the model is open.*native inheritance rules and CE's engine selection.*latest enabled Astra .*substantive work.*Reserve Sol for mechanical steps/);
+  assert.match(policy, /When the model is open.*native inheritance and CE's engine selection.*Prefer Astra for implementation.*provider-task-routing\.md#bounded-workers/);
+  assert.match(policy, /high.*bounded decisions and independent review.*xhigh.*architecture, substantial plans and complex or adversarial reviews.*max.*exceptional difficulty/);
   assert.match(policy, /With any coordinator, require Astra 6\.3 .*every review, including adversarial passes.*high.*xhigh.*max.*nested CE workers.*Never fall back to Sol/);
   assert.match(flat(read("references/whole-candidate-review.md")), /independent Astra 6\.3 reviewer even for Astra builds.*prohibit automatic cross-model peers.*xhigh or max/);
   assert.match(coordination, /^\| \*\*Ultra\*\* \| .*parallel.*coordinator/m);

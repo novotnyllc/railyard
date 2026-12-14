@@ -35,8 +35,8 @@ Otherwise it works read-only. Neither stage authorizes implementation or
 publication.
 Pass [model and effort](../../../references/agent-coordination.md#model-and-effort)
 into CE stages and explicitly prohibit automatic cross-model review peers.
-When Astra 6.3 orchestrates, require `gpt-6.3-astra` for every CE engine
-worker and nested helper. Choose effort per assignment. If the engine
+Apply the same role and provider restrictions to every CE engine worker
+and nested helper. Choose effort per assignment. If the engine
 cannot enforce the required settings, report the blocker before dispatch.
 
 ## Implementation engine

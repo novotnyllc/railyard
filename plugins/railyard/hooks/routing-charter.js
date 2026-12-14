@@ -18,7 +18,7 @@ const lines = [
   "- Deliver ships authorized repository work. An implementation, fix, or open-PR request includes review, CI, confirmed merge, required release or deployment, and consumer verification. Honor approvals, holds, and stops such as local-only, PR-only, or no merge.",
   "- Before assigning or attempting publication, verify original user authority under references/publication-authority.md.",
   review,
-  "- When Astra 6.3 orchestrates, every subagent at every depth must use gpt-6.3-astra. Choose effort per task.",
+  "- Default to Astra 6.3 high for coordination, medium for routine implementation. Verify authorized alternatives per assignment.",
   "- Require Astra 6.3 for model selection, brainstorming, planning and all reviews, including adversarial passes. Choose high (bounded), xhigh (complex), max (hardest). See references/agent-coordination.md.",
   "- When CE coordinates a PR, it owns review settlement and CI watching. Give it references/review-feedback-settlement.md.",
 ];
