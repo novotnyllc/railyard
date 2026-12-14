@@ -46,7 +46,8 @@ executing, then `❓🐝`, `⚠️🐝`, `🚀🐝`, or `✅🐝` as the overall
   [CLI workers and lanes](cli-workers-and-lanes.md) and spends two or three
   turns per unit. Choose [model and effort](../../../references/agent-coordination.md#model-and-effort)
   separately for the wrapper and its worker. A low-effort wrapper can launch
-  a supported Astra `persistent` CLI worker and wait on its result.
+  a supported Astra `persistent` CLI worker after
+  [prompt validation](../../../references/persistent.md) and wait on its result.
 - Report `@coordinator [done] <summary>` with the requested evidence or flag
   a blocker. Reviewers return findings only. Planning workers return the
   requested artifact. For code changes, include branch, head SHA, files

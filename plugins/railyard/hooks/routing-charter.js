@@ -18,7 +18,7 @@ const lines = [
   "- Deliver ships authorized repository work. An implementation, fix, or open-PR request includes review, CI, confirmed merge, required release or deployment, and consumer verification. Honor approvals, holds, and stops such as local-only, PR-only, or no merge.",
   "- Before assigning or attempting publication, verify original user authority under references/publication-authority.md.",
   review,
-  "- Set effort and checkpoints per references/quota-aware-execution.md. Astra 6.3 high for coordination, medium for routine implementation. Balance verified workers across threads per references/provider-task-routing.md.",
+  "- Set effort and checkpoints per references/quota-aware-execution.md. Validate Persistent. Astra 6.3 high for coordination, medium for routine implementation. Balance verified workers across threads per references/provider-task-routing.md.",
   "- Require Astra 6.3 for model selection, brainstorming, planning and all reviews, including adversarial passes. Choose high (bounded), xhigh (complex), max (hardest). references/agent-coordination.md",
   "- When CE coordinates a PR, it owns review settlement and CI watching. Give it references/review-feedback-settlement.md.",
 ];

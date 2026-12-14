@@ -37,6 +37,7 @@ the specific delegation blocker without executing the task yourself.
 
 Apply [quota-aware execution](../../references/quota-aware-execution.md) before dispatch.
 Give each worker the shared pace, explicit effort and next checkpoint.
+[Repair and validate Persistent prompts](../../references/persistent.md) before launch or continuation, even when preselected.
 Choose [model and effort per assignment](../../references/agent-coordination.md#model-and-effort).
 Pass restrictions to every helper. [Balance bounded work](../../references/provider-task-routing.md#bounded-workers)
 across authorized native workers. Reuse verified routes across threads.
