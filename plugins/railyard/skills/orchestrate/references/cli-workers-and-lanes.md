@@ -91,7 +91,7 @@ access-program flag on ordinary turns.
 
 Use these family choices and quota alternatives only when the model is open.
 Apply [bounded worker preferences and transport checks](../../../references/provider-task-routing.md#bounded-workers)
-before selecting another provider. Preserve any Astra-only restriction.
+before selecting another provider. Preserve explicit model restrictions.
 
 | Work | First choice | Alternatives and checks |
 | --- | --- | --- |

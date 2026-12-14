@@ -33,10 +33,11 @@ rules, and the stage’s scope. Reviewers work read-only. A brainstorm or
 planning worker may write only the requested artifact at its assigned path.
 Otherwise it works read-only. Neither stage authorizes implementation or
 publication.
-Pass [model and effort](../../../references/agent-coordination.md#model-and-effort)
-into CE stages and explicitly prohibit automatic cross-model review peers.
+Reassess [model and effort](../../../references/agent-coordination.md#model-and-effort)
+on every dispatch, follow-up, resume and phase change. Pass both into CE
+stages and explicitly prohibit automatic cross-model review peers.
 Apply the same role and provider restrictions to every CE engine worker
-and nested helper. Choose effort per assignment. If the engine
+and nested helper. If the engine
 cannot enforce the required settings, report the blocker before dispatch.
 
 ## Implementation engine

@@ -7,6 +7,9 @@ description: "Start here for all Railyard work, including questions, planning, r
 
 ## Where to start
 
+At first prompt, follow-up and resume, [check for human-selected Persistent
+and repair the prompt](../../references/persistent.md) before routing.
+
 Use Orchestrate for every user request under Railyard, including a plain
 request or one naming another workflow. Keep the current chat as coordinator.
 If you already have a worker assignment, stay in that role. Execute the
@@ -28,17 +31,15 @@ refinement alone never authorizes implementation or publication.
 
 ## Assign and coordinate
 
-Classify scope, select a qualified worker, assign, track, resolve
-dependencies, and synthesize verified results. Delegate every substantive
+Assign qualified workers, track dependencies and synthesize verified results. Delegate every substantive
 task, even a single question, edit, check, or command. Never do substantive
 work inline. Prefer a local native subagent when suitable. Check live tool
 schemas for an authorized route. If none can perform the assignment, report
 the specific delegation blocker without executing the task yourself.
 
 Apply [quota-aware execution](../../references/quota-aware-execution.md) before dispatch.
-Give each worker the shared pace, explicit effort and next checkpoint.
-[Repair and validate Persistent prompts](../../references/persistent.md) before launch or continuation, even when preselected.
-Choose [model and effort per assignment](../../references/agent-coordination.md#model-and-effort).
+Reassess [model and effort](../../references/agent-coordination.md#model-and-effort)
+at every dispatch, follow-up, resume and phase change. Pass both, pace and checkpoint.
 Pass restrictions to every helper. [Balance bounded work](../../references/provider-task-routing.md#bounded-workers)
 across authorized native workers. Reuse verified routes across threads.
 Keep integration with an Astra worker and review independent.

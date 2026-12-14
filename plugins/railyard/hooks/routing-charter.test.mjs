@@ -53,21 +53,32 @@ test("startup guide stays short and plain", (t) => {
 
 test("startup routes all new work to a worker and guards existing assignments", (t) => {
   const out = flat(run(fixture(t)).out);
-  assert.match(out, /Start every new request under Railyard with railyard:orchestrate.*questions.*brainstorming.*planning.*reviews.*fixes.*single or multiple PRs/);
+  assert.match(out, /Start every request with railyard:orchestrate.*questions.*brainstorming.*planning.*reviews.*fixes.*single or multiple PRs/);
   assert.match(out, /plain requests and named workflows/);
-  assert.match(out, /Orchestrate coordinates only.*Assign even one local task to a worker.*no authorized delegation route.*report the blocker.*Never execute substantive work inline/);
-  assert.match(out, /Already assigned as a worker.*Execute the bounded stage and return evidence.*Never re-enter Orchestrate or redispatch the assignment.*Preserve scope, approvals, and provider and destination limits/);
+  assert.match(out, /Orchestrate coordinates only.*Never execute substantive work inline.*Assign even one local task to a worker.*no authorized delegation route.*report the blocker/);
+  assert.match(out, /Already assigned.*Execute your stage and return evidence.*Never re-enter Orchestrate or redispatch.*Preserve scope, approvals, provider and destination limits/);
   assert.doesNotMatch(out, /Within Deliver, invoke railyard:orchestrate|Load and invoke railyard:deliver/);
+});
+
+test("the first prompt and a resumed session get Persistent intake before dispatch", (t) => {
+  const home = fixture(t);
+  for (const source of ["startup", "resume", "compact", "fork"]) {
+    const { out } = run(home, {}, { hook_event_name: "SessionStart", source, prompt: "private fixture" });
+    assert.match(out, /first prompt.*follow-up.*resume.*human-selected Persistent.*repair.*references\/persistent\.md/i);
+    assert.match(out, /Reassess model and effort.*dispatch.*resume/);
+    assert.doesNotMatch(out, /private fixture/);
+  }
+  assert.deepEqual(readdirSync(home), []);
 });
 
 test("startup preserves CE ownership, delivery gates, and required model policy", (t) => {
   const out = flat(run(fixture(t)).out);
-  assert.match(out, /Set effort and checkpoints.*quota-aware-execution\.md.*Validate Persistent/);
-  assert.match(out, /When CE coordinates a PR, it owns review settlement and CI watching/);
-  assert.match(out, /Give it references\/review-feedback-settlement\.md/);
-  assert.match(out, /Deliver ships authorized repository work.*implementation, fix, or open-PR request.*review, CI, confirmed merge, required release or deployment, and consumer verification/);
-  assert.match(out, /Honor approvals, holds, and stops such as local-only, PR-only, or no merge/);
-  assert.match(out, /Astra 6\.3 high for coordination, medium for routine implementation.*Balance verified workers across threads.*provider-task-routing\.md/);
+  assert.match(out, /checkpoints.*quota-aware-execution\.md/);
+  assert.match(out, /CE owns PR review settlement and CI watching/);
+  assert.match(out, /Apply references\/review-feedback-settlement\.md/);
+  assert.match(out, /Deliver ships authorized repository work.*Implementation, fix, or open-PR requests include.*review, CI, confirmed merge, required release or deployment, and consumer verification/);
+  assert.match(out, /Honor approvals, holds and stops.*local-only, PR-only, no merge/);
+  assert.match(out, /high for coordination.*low for mechanical.*medium for routine.*Balance via.*provider-task-routing\.md/);
   assert.doesNotMatch(out, /every subagent at every depth must use/);
   assert.match(out, /Require Astra 6\.3 for model selection, brainstorming, planning and all reviews, including adversarial passes.*high .*bounded.*xhigh .*complex.*max .*hardest.*agent-coordination\.md/);
   assert.doesNotMatch(out, /Opus|Fable|Sol|Luna|ce-plan|ce-debug|Pick Compound Engineering stages/);

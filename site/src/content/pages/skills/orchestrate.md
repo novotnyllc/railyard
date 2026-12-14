@@ -44,12 +44,13 @@ lane-b=flush-seam ready=host+task+transport
 fanout=2  canonical_writer=integration
 ```
 
-## When to use persistent effort
+## Choosing a model and effort
 
-Astra 6.3 High is the default for coordination and task decomposition.
-Use Medium for routine implementation and High for complex changes. Choose
-effort per worker where the harness permits it. Any Astra-only restriction
-continues to apply to nested helpers.
+Reassess both settings at each dispatch, follow-up, resume and phase change,
+even when the same worker continues. Use Low for mechanical work, Medium for
+routine implementation and High for complex changes. Astra 6.3 High is the
+default for coordination. Other eligible models can implement bounded work
+unless the user or harness restricts them.
 
 Model selection, brainstorming, planning, design decisions and every review
 require Astra 6.3. Use High for bounded decisions and independent reviews,
@@ -73,11 +74,20 @@ With owner opt-in, one mechanical task declined for a clear capability
 gap can move once to a verified NEAR route before any side effects.
 A safety, policy, permission, privacy or unclear refusal stays blocked.
 
-When effort is open, Ultra
-can help with automatic parallel delegation where the coordinator has yet
-to split the work. Persistent suits difficult iteration with feedback, such
-as a migration with repeatable acceptance tests and a stopping point.
-Check quota before extending a run and use normal waits for CI.
+## When to use persistent effort
+
+Ultra can help with automatic parallel delegation before work is split.
+Reserve Persistent for long optimizations with repeatable measurements.
+If you select it before the first prompt or switch mid-chat, Railyard
+repairs a working brief from your request and verified project constraints.
+It keeps your message and picker intact. On resume it preserves the original
+budget, baseline and completed attempts. Without a measurable target,
+quality checks and a stop condition, work stays bounded.
+
+The startup guide and Orchestrate carry this check. When the host hides
+effort, Railyard still checks likely optimizations before recommending
+Persistent. In Codex, review changed plugin hooks in `/hooks` or Settings
+→ Hooks if prompted. No per-message prompt hook is required.
 
 Check the chosen model and the actual launch tool. The native picker, CLI
 and CE adapter can offer different efforts. If the mode is optional and

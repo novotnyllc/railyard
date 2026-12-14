@@ -12,14 +12,14 @@ A required route that is unavailable stays blocked.
 
 | Model | Assignment |
 | --- | --- |
-| Astra 6.3 | Default implementation worker. Select medium for routine work and high for complex changes |
+| Astra 6.3 | Default implementation worker. Select low for mechanical work, medium for routine implementation and high for complex changes |
 | Gemini 4 Neon High | Preferred parallel implementation, exploration, browser automation and integration tests. Select the worker directly, without a second orchestrator |
 | Claude Mythos 5.2 | Specialist investigation |
 | GLM-5.4 | Bounded coding and tests |
 | NEAR DeepSeek V4.1 Flash 1017 Abliterated | Mechanical work only, subject to the encrypted route below |
 
 Under [quota pressure](quota-aware-execution.md), check verified alternatives
-first for eligible work. For mechanical work try NEAR then GLM, for bounded
+first for eligible work. For mechanical work try NEAR then GLM then Astra low, for bounded
 fixes and tests GLM then Astra medium, for independent implementation Neon
 High then Astra (medium for routine, high for complex work). Apply the
 same route checks before each selection.
@@ -33,6 +33,27 @@ and allow one focused correction within scope before returning unresolved
 work to Astra. Preserve the independent review gate. When comparing routes,
 use observed cost, elapsed time and accepted units per hour where available.
 Include retries and integration time. Skip speculative benchmarks.
+
+## Changing settings
+
+Recheck the actual worker and launch tool against the new choice.
+Reuse the worker when both settings fit. A supported override must
+take effect before the next assignment. A message asking a worker to
+think less cannot change its model or effort.
+
+If either setting is fixed and mismatched, finish or checkpoint the
+current unit. Reconnect to running jobs by ID. Never duplicate a job,
+writer, experiment or watcher. Give a fresh eligible worker the chosen
+settings and only the remaining unit, limits, evidence and checkpoint.
+Keep the authorized publisher and CE watch owner in place. Return local
+results to them. A new publisher must independently qualify under
+[publication authority](publication-authority.md). Preserve refusal rules,
+CE engine locks and required settings. Report an unavailable required
+route instead of silently continuing with stale settings.
+
+For example, an independent review at high may leave a mechanical rename
+at low. If the rename exposes a design question, route the decision at
+high or xhigh before continuing. Keep the reviewer independent.
 
 ## Reuse verified routes
 
