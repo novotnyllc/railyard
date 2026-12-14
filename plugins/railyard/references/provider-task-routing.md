@@ -18,6 +18,14 @@ A required route that is unavailable stays blocked.
 | GLM-5.4 | Bounded coding and tests |
 | NEAR DeepSeek V4.1 Flash 1017 Abliterated | Mechanical work only, subject to the encrypted route below |
 
+Under [quota pressure](quota-aware-execution.md), check verified alternatives
+first for eligible work. For mechanical work try NEAR then GLM, for bounded
+fixes and tests GLM then Astra medium, for independent implementation Neon
+High then Astra (medium for routine, high for complex work). Apply the
+same route checks before each selection.
+These preferences concern initial placement. Keep refusal and reassignment
+limits below.
+
 Give each unit an acceptance check and a stop condition. Keep one owner
 per unit. The Astra integration worker checks returned work against the
 same criteria regardless of provider. For a failed check, isolate the gap

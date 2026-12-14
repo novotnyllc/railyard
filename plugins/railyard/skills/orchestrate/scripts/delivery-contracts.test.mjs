@@ -740,3 +740,76 @@ test("push-only and PR-only publication preserve the user's merge boundary", () 
   assert.match(handoff, /Before pushing, verify an effective draft or repository hold and confirm that the queue cannot land the current head/);
   assert.match(handoff, /Push-only does not create a PR/);
 });
+
+function quota(args, data) {
+  const result = spawnSync(process.execPath, [path.join(pluginRoot, "skills/orchestrate/scripts/quota.mjs"), ...args], {
+    input: JSON.stringify(data), encoding: "utf8", timeout: 5000,
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.doesNotMatch(result.stdout + result.stderr, /private@example/);
+  return JSON.parse(result.stdout);
+}
+
+const account = (remaining, hours = 1) => ({
+  active: true, provider: "openai", type: "codex", health: "Healthy", email: "private@example",
+  quota: { weeklyPercent: 100 - remaining, weeklyResetAt: Math.floor(Date.now() / 1000) + hours * 3600 },
+});
+
+test("pace only the active shared allowance, tightening when behind schedule", () => {
+  for (const [remaining, hours, mode] of [
+    [51, 2, "balanced"], [50, 2, "prefer-alternates"], [25, 2, "prefer-alternates"],
+    [20, 2, "reserve"], [20, 144, "finish"], [10, 2, "reserve"], [9, 2, "finish"], [0, 1, "finish"],
+  ]) {
+    const report = quota(["routine"], { notes: [], accounts: [{ ...account(100), active: false }, account(remaining, hours)] });
+    assert.equal(report.mode, mode);
+    assert.equal(report.remaining, remaining);
+  }
+});
+
+test("unknown allowance never implies free capacity", () => {
+  for (const accounts of [[], [account(90), account(20)], [account(80, -1)], [account(-1)],
+    [{ ...account(99), health: "Cooldown" }], [{ ...account(99), paused: true }], [{ ...account(99), quota: {} }]]) {
+    assert.equal(quota(["complex"], { notes: [], accounts }).mode, "unknown");
+  }
+});
+
+test("request checkpoints flag reassessment without cancelling the worker", () => {
+  for (const [work, requests] of Object.entries({ inquiry: 20, mechanical: 40, routine: 75, complex: 150, review: 40 })) {
+    const result = quota([work, String(requests)], {});
+    assert.equal(result.checkpoint, requests);
+    assert.equal(result.reassess, true);
+  }
+  assert.equal(quota(["routine", "74"], {}).reassess, false);
+});
+
+test("compare matched cohort totals per accepted change, qualifying savings by quality", () => {
+  const baseline = { consumption: 200, accepted: 2 };
+  const current = { consumption: 90, accepted: 3 };
+  assert.deepEqual(quota(["compare"], { baseline, current, qualityPreserved: true }),
+    { savingsPercent: 70, minimumMet: true, targetMet: true });
+  assert.equal(quota(["compare"], { baseline, current }).minimumMet, false);
+  assert.equal(quota(["compare"], { baseline, current: { consumption: 1, accepted: 0 } }).savingsPercent, null);
+});
+
+test("both sides of the handoff use the same execution policy", () => {
+  for (const source of [orchestrate, deliver]) assert.match(source, /quota-aware-execution\.md/);
+  const rules = flat(read("references/quota-aware-execution.md"));
+  assert.match(rules, /--quota --json 2>\/dev\/null \| node/);
+  assert.match(rules, /800 tokens.*warm.*rebuild/i);
+  assert.match(rules, /accepted change.*rework/i);
+});
+
+test("OCX direct mode does not spend the selected pool allowance", () => {
+  const result = quota(["inquiry"], { accounts: [account(80)], notes: ["openai is in direct mode"] });
+  assert.equal(result.mode, "unknown");
+});
+
+test("fractional consumption qualifies the reported percentage at the boundary", () => {
+  const measure = consumption => quota(["compare"], {
+    baseline: { consumption: 4.1, accepted: 1 }, current: { consumption, accepted: 1 }, qualityPreserved: true,
+  });
+  assert.deepEqual(measure(1.23), { savingsPercent: 70, minimumMet: true, targetMet: true });
+  assert.equal(measure(1.230001).targetMet, false);
+  assert.equal(measure(2.05).minimumMet, true);
+  assert.equal(measure(2.050001).minimumMet, false);
+});
