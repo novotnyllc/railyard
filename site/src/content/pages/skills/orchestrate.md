@@ -46,17 +46,24 @@ fanout=2  canonical_writer=integration
 
 ## When to use persistent effort
 
-Model selection, brainstorming, planning and reviews require Astra 6.3,
-including delegated work. Use high for bounded decisions, xhigh for complex
+When Astra 6.3 coordinates the work, every subagent uses `gpt-6.3-astra`,
+including nested helpers. Choose the lowest effort that meets the task's
+requirements. Use low for mechanical edits with simple checks, medium for
+routine implementation and debugging, and high for complex features or
+difficult debugging. Raise effort when checks reveal a reasoning gap.
+Keep the same effort when retrying a transient tool failure.
+
+With any coordinator, model selection, brainstorming, planning and reviews
+require Astra 6.3, including delegated work. Use high for bounded decisions, xhigh for complex
 or adversarial work and max for the hardest cases. If the required pair
 is unavailable, report the blocker.
 
-For other work, Orchestrate prefers the latest enabled Astra
+When the model is open, Orchestrate prefers the latest enabled Astra
 (6.3 or newer) for implementation, UI, debugging and integration.
 A worker can use native tools for mechanical work. Explicit choices,
 harness restrictions and CE engine selection still apply.
 
-Use the configured effort for routine work. When effort is open, Ultra
+When effort is open, Ultra
 can help with automatic parallel delegation where the coordinator has yet
 to split the work. Persistent suits difficult iteration with feedback, such
 as a migration with repeatable acceptance tests and a stopping point.

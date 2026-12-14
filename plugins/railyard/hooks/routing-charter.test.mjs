@@ -54,7 +54,7 @@ test("startup guide stays short and plain", (t) => {
 test("startup routes all new work to a worker and guards existing assignments", (t) => {
   const out = flat(run(fixture(t)).out);
   assert.match(out, /Start every new request under Railyard with railyard:orchestrate.*questions.*brainstorming.*planning.*reviews.*fixes.*single or multiple PRs/);
-  assert.match(out, /A plain request or a named workflow uses the same intake/);
+  assert.match(out, /plain requests and named workflows/);
   assert.match(out, /Orchestrate coordinates only.*Assign even one local task to a worker.*no authorized delegation route.*report the blocker.*Never execute substantive work inline/);
   assert.match(out, /Already assigned as a worker.*Execute the bounded stage and return evidence.*Never re-enter Orchestrate or redispatch the assignment.*Preserve scope, approvals, and provider and destination limits/);
   assert.doesNotMatch(out, /Within Deliver, invoke railyard:orchestrate|Load and invoke railyard:deliver/);
@@ -66,7 +66,8 @@ test("startup preserves CE ownership, delivery gates, and required model policy"
   assert.match(out, /Give it references\/review-feedback-settlement\.md/);
   assert.match(out, /Deliver is the downstream shipping contract.*authorized repository work.*implementation, fix, or open-PR request.*review, CI, confirmed merge, required release or deployment, and consumer verification/);
   assert.match(out, /Honor approvals, holds, and stops such as local-only, PR-only, or no merge/);
-  assert.match(out, /Require Astra 6\.3 for model selection, brainstorming, planning and all reviews including adversarial passes.*high .*xhigh .*max .*every delegate.*Never downgrade/);
+  assert.match(out, /When Astra 6\.3 orchestrates, every subagent at every depth must use gpt-6\.3-astra\. Choose effort per task/);
+  assert.match(out, /Require Astra 6\.3 for model selection, brainstorming, planning and all reviews, including adversarial passes.*high .*xhigh .*max .*agent-coordination\.md/);
   assert.doesNotMatch(out, /Opus|Fable|Sol|Luna|ce-plan|ce-debug|Pick Compound Engineering stages/);
 });
 
