@@ -21,7 +21,8 @@ A required route that is unavailable stays blocked.
 Under [quota pressure](quota-aware-execution.md), check verified alternatives
 first for eligible work. For mechanical work try NEAR then GLM, for bounded
 fixes and tests GLM then Astra medium, for independent implementation Neon
-High then Astra high. Apply the same route checks before each selection.
+High then Astra (medium for routine, high for complex work). Apply the
+same route checks before each selection.
 These preferences concern initial placement. Keep refusal and reassignment
 limits below.
 
