@@ -66,7 +66,8 @@ test("startup preserves CE ownership, delivery gates, and required model policy"
   assert.match(out, /Give it references\/review-feedback-settlement\.md/);
   assert.match(out, /Deliver ships authorized repository work.*implementation, fix, or open-PR request.*review, CI, confirmed merge, required release or deployment, and consumer verification/);
   assert.match(out, /Honor approvals, holds, and stops such as local-only, PR-only, or no merge/);
-  assert.match(out, /When Astra 6\.3 orchestrates, every subagent at every depth must use gpt-6\.3-astra\. Choose effort per task/);
+  assert.match(out, /Astra 6\.3 high for coordination, medium for routine implementation.*Verify authorized alternatives per assignment/);
+  assert.doesNotMatch(out, /every subagent at every depth must use/);
   assert.match(out, /Require Astra 6\.3 for model selection, brainstorming, planning and all reviews, including adversarial passes.*high .*bounded.*xhigh .*complex.*max .*hardest.*agent-coordination\.md/);
   assert.doesNotMatch(out, /Opus|Fable|Sol|Luna|ce-plan|ce-debug|Pick Compound Engineering stages/);
 });

@@ -32,42 +32,40 @@ multiple PRs by dependency. Respect local-only and other stops.
 
 ## Model and effort
 
-When Astra 6.3 orchestrates, require `gpt-6.3-astra` for every subagent,
-including mechanical tasks, wrappers and nested CE workers. Pass this rule
-in every brief. Choose effort independently for each assignment. Confirm the
-model and effort before dispatch, including inherited values.
+Default to Astra 6.3 (`gpt-6.3-astra`) **high** for coordination and
+decomposition. Apply user and harness restrictions, including Astra-only
+rules, at every depth. Confirm inherited values before dispatch.
 
 With any coordinator, require Astra 6.3 for model selection, brainstorming,
 planning, design decisions and every review, including adversarial passes.
-Use **high** for bounded decisions, **xhigh** for complex or adversarial work,
-**max** for the hardest cases. Apply the
-[review policy](whole-candidate-review.md) for independent review.
-Verify required settings even for nested CE workers. Never fall back to Sol,
-another model or lower effort under quota pressure.
+Use **high** for bounded decisions and independent review, **xhigh** for
+architecture, substantial plans and complex or adversarial reviews,
+**max** for exceptional difficulty. Apply the
+[review policy](whole-candidate-review.md) to independent reviews.
+Verify required settings even for nested CE workers.
+Never fall back to Sol, another model or lower effort under quota pressure.
 
-Only when the model is open, honor user choices, native inheritance rules
-and CE's engine selection. Prefer the latest enabled Astra for substantive
-work. Reserve Sol for mechanical steps.
-
-When effort is open, choose the lowest sufficient level. Increase it for
-complexity or reasoning gaps exposed by checks. Keep the same effort on a
-retry for a transient failure.
+When the model is open, respect explicit choices, native inheritance and
+CE's engine selection.
+Prefer Astra for implementation. Consider [authorized alternatives](provider-task-routing.md#bounded-workers)
+for bounded workers. Choose the lowest sufficient effort per assignment.
+Raise it for reasoning gaps exposed by checks. Keep the same effort on a
+transient failure.
 
 | Effort | Good fit |
 | --- | --- |
 | **Low** | Mechanical edits and simple checks |
-| **Medium** | Everyday implementation, documentation and routine debugging |
-| **High** | Complex features, difficult debugging or consequential changes |
-| **xHigh or Max** | Especially difficult bounded problems |
-| **Ultra** | Automatic parallel delegation when the coordinator has yet to split complex work |
-| **Persistent** | Difficult iteration with repeatable feedback. Give one owner acceptance checks and a stop condition |
+| **Medium** | Routine implementation, documentation and debugging |
+| **High** | Complex implementation, difficult debugging or consequential changes |
+| **Ultra** | Automatic parallel delegation before the coordinator splits complex work |
+| **Persistent** | Long optimization with measurable, repeatable feedback. Give one owner acceptance checks and a stop condition |
 
 Check quota before expensive runs or extensions. Persistent grants no extra
-authority or guaranteed resumption. Verify each attempt. Stop on success, a limit or
-a blocker. Report verified results and gaps.
+authority or guaranteed resumption. Verify each attempt. Stop on success, a
+limit or a blocker. Report results and gaps.
 
-Verify effort support on both the model and the launch tool at the
-destination. If a required model or effort is unavailable or unverified, stop and report the blocker
+Check both the model and the launch tool at the destination. If a required
+model or effort is unavailable or unverified, stop and report the blocker
 before dispatch. For optional modes, keep the selected engine and use
 supported ordinary effort with explicit checkpoints. Preserve the endpoint.
 Do not bypass CE with a direct CLI launch.

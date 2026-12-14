@@ -35,16 +35,17 @@ work inline. Prefer a local native subagent when suitable. Check live tool
 schemas for an authorized route. If none can perform the assignment, report
 the specific delegation blocker without executing the task yourself.
 
-When Astra 6.3 orchestrates, keep every subagent on `gpt-6.3-astra` at
-every depth. Pass the requirement to each worker. For all coordinators,
-choose [model and effort per assignment](../../references/agent-coordination.md#model-and-effort).
+Choose [model and effort per assignment](../../references/agent-coordination.md#model-and-effort).
+Pass restrictions to every helper. For bounded work on another provider,
+verify the [native handoff](../../references/provider-task-routing.md) first.
 Before choosing a publisher, apply the
 [publication authority rules](../../references/publication-authority.md).
 Prefer a permitted native `fork_turns="all"` from the user conversation
 when a new Codex publisher needs the original request.
 For Codex forks that inherit both settings, use a fresh worker
 (`fork_turns="none"`) with explicit model and effort for work needing
-different effort. Limit workers with just a brief to preparation and review.
+a different model or effort, where permitted. Limit workers with just a
+brief to preparation and review.
 Reserve publication for a qualified worker with the original user request.
 
 Read enough context to define the acceptance checks, authority, and sequence.

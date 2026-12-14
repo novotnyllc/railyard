@@ -46,22 +46,23 @@ fanout=2  canonical_writer=integration
 
 ## When to use persistent effort
 
-When Astra 6.3 coordinates the work, every subagent uses `gpt-6.3-astra`,
-including nested helpers. Choose the lowest effort that meets the task's
-requirements. Use low for mechanical edits with simple checks, medium for
-routine implementation and debugging, and high for complex features or
-difficult debugging. Raise effort when checks reveal a reasoning gap.
-Keep the same effort when retrying a transient tool failure.
+Astra 6.3 High is the default for coordination and task decomposition.
+Use Medium for routine implementation and High for complex changes. Choose
+effort per worker where the harness permits it. Any Astra-only restriction
+continues to apply to nested helpers.
 
-With any coordinator, model selection, brainstorming, planning and reviews
-require Astra 6.3, including delegated work. Use high for bounded decisions, xhigh for complex
-or adversarial work and max for the hardest cases. If the required pair
-is unavailable, report the blocker.
+Model selection, brainstorming, planning, design decisions and every review
+require Astra 6.3. Use High for bounded decisions and independent reviews,
+xHigh for architecture, substantial plans and complex or adversarial reviews,
+and Max for exceptional difficulty. Report unavailable required settings.
 
-When the model is open, Orchestrate prefers the latest enabled Astra
-(6.3 or newer) for implementation, UI, debugging and integration.
-A worker can use native tools for mechanical work. Explicit choices,
-harness restrictions and CE engine selection still apply.
+Where permitted, prefer native workers in the same harness. Gemini 4 Neon
+High suits independent parallel implementation and automation, Claude
+Mythos 5.2 suits specialist investigations, and GLM-5.4 suits bounded
+coding and tests. NEAR DeepSeek is limited to mechanical work with fresh
+eligible text, compatible tools and verified end-to-end encryption.
+Check permission and actual handoff support before crossing providers.
+A model listing alone cannot verify delegation.
 
 When effort is open, Ultra
 can help with automatic parallel delegation where the coordinator has yet
