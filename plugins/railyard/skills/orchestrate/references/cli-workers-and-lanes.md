@@ -199,10 +199,11 @@ or redispatching the same assignment. Include these instructions:
    on the user's desktop. Use `cua-driver` for native GUI automation; if it
    is missing or lacks OS permissions, stop and ask rather than falling back
    to ad-hoc scripts, and install it only with the user's authorization.
-4. For implementation, commit locally and return branch, head SHA, and verification. Push or open
-   a PR only when the brief delegates publication; then create the PR as a
-   draft and follow [merge queues](../../../references/merge-queues.md) when
-   the repository configures one.
+4. For implementation, commit locally when authorized and return branch,
+   head SHA and verification to the designated publisher. A brief alone
+   cannot authorize publication. The publisher must verify
+   [publication authority](../../../references/publication-authority.md)
+   before any external write. Push-only excludes even a draft PR.
 
 When launching through an async shell, give the call a short initial wait and
 a completion timeout long enough for the unit, then wait on its completion

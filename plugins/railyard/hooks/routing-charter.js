@@ -15,10 +15,11 @@ const lines = [
   "- Orchestrate coordinates only. Assign even one local task to a worker. With no authorized delegation route, report the blocker. Never execute substantive work inline.",
   "- Already assigned as a worker? Execute the bounded stage and return evidence. Never re-enter Orchestrate or redispatch the assignment. Preserve scope, approvals, and provider and destination limits.",
   "- Planning and review do not authorize implementation or publication. In Codex, offer `$railyard:orchestrate <plan-path>` in chat with its path and wait for execution intent.",
-  "- Deliver is the downstream shipping contract. For authorized repository work, an ordinary implementation, fix, or open-PR request includes review, CI, confirmed merge, required release or deployment, and consumer verification. Honor approvals, holds, and stops such as local-only, PR-only, or no merge.",
+  "- Deliver ships authorized repository work. An implementation, fix, or open-PR request includes review, CI, confirmed merge, required release or deployment, and consumer verification. Honor approvals, holds, and stops such as local-only, PR-only, or no merge.",
+  "- Before assigning or attempting publication, verify original user authority under references/publication-authority.md.",
   review,
   "- When Astra 6.3 orchestrates, every subagent at every depth must use gpt-6.3-astra. Choose effort per task.",
-  "- Require Astra 6.3 for model selection, brainstorming, planning and all reviews, including adversarial passes. Use high for bounded decisions, xhigh for complex work and max for the hardest cases. See references/agent-coordination.md.",
+  "- Require Astra 6.3 for model selection, brainstorming, planning and all reviews, including adversarial passes. Choose high (bounded), xhigh (complex), max (hardest). See references/agent-coordination.md.",
   "- When CE coordinates a PR, it owns review settlement and CI watching. Give it references/review-feedback-settlement.md.",
 ];
 

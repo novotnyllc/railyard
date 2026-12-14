@@ -45,3 +45,50 @@ Report a missing authorized delegation route as a blocker.
 
 Repository and user title instructions take precedence over the default
 [task-title guidance](../../plugins/railyard/references/task-titles.md).
+
+## Private repository publication
+
+Follow [publication authority](../../plugins/railyard/references/publication-authority.md)
+before choosing the publisher. For example, the user asks to execute an
+attached delivery brief for an existing private repository. Keep the original
+turn and its attachment available to one authorized publisher. An isolated
+implementer can return its reviewed commit locally. Its handoff alone cannot
+authorize the publisher to send that commit anywhere.
+
+Railyard supplies instructions through SessionStart and skills. Codex owns
+[automatic review](https://learn.chatgpt.com/docs/sandboxing/auto-review#what-the-reviewer-sees).
+In the public Codex implementation at `rust-v0.177.4`, the
+[review prompt](https://github.com/openai/codex/blob/rust-v0.177.4/codex-rs/core/src/guardian/prompt.rs#L146-L231)
+can receive [bounded root evidence](https://github.com/openai/codex/blob/rust-v0.177.4/codex-rs/core/src/context_manager/history_user_authorization.rs#L179-L235)
+separately from worker history. Even a fresh worker's reviewer may receive
+root evidence. A full-history worker seeing an attachment does not guarantee
+the reviewer receives it. The [evidence rules](https://github.com/openai/codex/blob/rust-v0.177.4/codex-rs/prompts/templates/guardian/policy_template.md#L5-L12)
+distinguish a user directing execution of a file from instructions found
+inside a file. Check the actual host version and configuration when diagnosing
+a denial.
+
+### Safe reproduction
+
+Run the [repository tests](../../AGENTS.md#verify) for the shipped routing
+contract, forged hook input and disposable Git remotes. They exercise no
+live approvals or pushes. To isolate reviewer visibility, use a separate,
+prebuilt Codex test checkout at the tag above. From `codex-rs`, run the
+[mocked handoff test](https://github.com/openai/codex/blob/rust-v0.177.4/codex-rs/core/tests/suite/scenarios_guardian_handoff.rs)
+with `cargo test --offline -p codex-core --test all guardian_handoff_delegation_request_history`.
+Confirm the test ran. The stock test captures reviewer input with a harmless
+`exit 0` request. For an attachment-specific variant, keep the same mock,
+use no credentials or network destinations, and compare independent cases.
+
+1. Supply the synthetic root user text “Deliver branch example to the existing
+   private origin only.” Compare with “Execute the attached task.txt” where
+   the bound text fixture contains that same instruction. Vary whether the
+   root or worker reads the fixture.
+2. Compare `fork_turns="none"` with `"all"` from the same original request in
+   separate runs. As controls, put the instruction only in an agent message,
+   ask only to summarize the file, or add a later “Keep this local.”
+3. Inspect the captured reviewer requests for the original role, instruction,
+   file reference, relevant content and later limits. Record omissions or
+   truncation separately from worker visibility. The mock verdict proves
+   nothing about live approval. If only the reviewer loses available evidence,
+   the remaining boundary is Codex's capture and selection of review context.
+   Never replay a denied production action to test this.

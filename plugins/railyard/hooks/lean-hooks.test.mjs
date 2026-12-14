@@ -38,9 +38,15 @@ test("local and CI required suites agree and cover hook retirement", () => {
 
 // Per-repository settings in git config (repo-config.js, railyard:config).
 const configScript = path.join(pluginDirectory, "skills", "config", "scripts", "config.mjs");
+// Inherited Git overrides can redirect even a fixture's local writes.
+const isolatedEnv = (home) => ({
+  PATH: process.env.PATH, SystemRoot: process.env.SystemRoot,
+  HOME: home, USERPROFILE: home, XDG_CONFIG_HOME: path.join(home, ".config"), GIT_CONFIG_NOSYSTEM: "1",
+});
+
 const git = (cwd, ...args) => {
   const r = spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", ...args], {
-    cwd, encoding: "utf8", env: { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" },
+    cwd, encoding: "utf8", env: isolatedEnv(cwd),
   });
   assert.equal(r.status, 0, r.stderr);
   return r.stdout.trim();
@@ -55,10 +61,6 @@ function realRepo(t) {
   mkdirSync(path.join(main, "src"));
   return { root, main, home: root };
 }
-
-const isolatedEnv = (home) => ({
-  ...process.env, HOME: home, XDG_CONFIG_HOME: path.join(home, ".config"), GIT_CONFIG_NOSYSTEM: "1",
-});
 
 const configure = (cwd, home, ...args) =>
   spawnSync(process.execPath, [configScript, ...args], { cwd, encoding: "utf8", env: isolatedEnv(home) });
@@ -98,10 +100,15 @@ test("review level changes the publishing requirement", (t) => {
   assert.match(light, /review affected behavior for routine repair pushes/);
 
   configure(main, home, "review", "checks");
-  assert.match(charter(main, home), /run the repository's checks; no review passes/);
+  const checks = charter(main, home);
+  assert.match(checks, /run the repository's checks; no review passes/);
 
   assert.match(configure(main, home, "review", "full").stdout, /review: full/);
-  assert.match(charter(main, home), /whole-candidate-review\.md gate/);
+  const full = charter(main, home);
+  assert.match(full, /whole-candidate-review\.md gate/);
+  for (const guide of [light, checks, full]) {
+    assert.match(guide, /verify original user authority under references\/publication-authority\.md/);
+  }
   assert.match(configure(main, home, "review", "light").stdout, /review: light/);
   assert.equal(charter(main, home), light);
 });
@@ -140,4 +147,60 @@ test("a repository switched off with the 0.13 marker file stays off until switch
   assert.match(charter(main, home), /^Railyard is off in this repository/);
   assert.match(configure(main, home, "on").stdout, /railyard: on/);
   assert.match(charter(main, home), /^Railyard routing and publishing:/);
+});
+
+test("fixture Git writes stay local despite caller configuration", (t) => {
+  const { main, home } = realRepo(t);
+  const sentinel = path.join(home, "caller.gitconfig");
+  writeFileSync(sentinel, "# untouched\n");
+  const saved = process.env.GIT_CONFIG;
+  try {
+    process.env.GIT_CONFIG = sentinel;
+    git(main, "config", "url.https://other.invalid/.pushInsteadOf", "https://example.invalid/");
+    assert.equal(readFileSync(sentinel, "utf8"), "# untouched\n");
+  } finally {
+    if (saved === undefined) delete process.env.GIT_CONFIG;
+    else process.env.GIT_CONFIG = saved;
+  }
+});
+
+test("the private-origin check compares every target without logging URLs or errors", (t) => {
+  const { main, home } = realRepo(t);
+  const script = path.join(pluginDirectory, "skills/deliver/scripts/check-push-origin.mjs");
+  const expected = "https://example.invalid/team/private.git";
+  const other = "https://other.invalid/team/private.git";
+  const run = (...args) => spawnSync(process.execPath, [script, ...args], {
+    cwd: main, env: isolatedEnv(home), encoding: "utf8",
+  });
+  const check = (matches, url = expected) => {
+    const result = run(url);
+    assert.equal(result.status, matches ? 0 : 1);
+    assert.equal(result.stdout, matches + "\n");
+    assert.equal(result.stderr, "");
+  };
+  check(false); // No origin.
+  git(main, "remote", "add", "origin", expected);
+  check(true);
+  check(false, other);
+
+  const credentialed = new URL(expected);
+  credentialed.username = "fixture";
+  credentialed.password = "synthetic";
+  git(main, "remote", "set-url", "origin", credentialed.href);
+  check(false);
+  git(main, "remote", "set-url", "origin", expected);
+
+  git(main, "config", "url.https://other.invalid/.pushInsteadOf", "https://example.invalid/");
+  assert.equal(git(main, "remote", "get-url", "origin"), expected);
+  check(false);
+  check(true, other);
+
+  git(main, "remote", "set-url", "--add", "--push", "origin", expected);
+  git(main, "remote", "set-url", "--add", "--push", "origin", other);
+  check(false);
+  check(false, other);
+  assert.equal(run(expected, other).status, 2);
+  assert.equal(run(expected + "\n" + other).status, 2);
+  writeFileSync(path.join(main, ".git", "config"), "[broken synthetic-secret\n");
+  check(false); // Git fails while reading the configuration.
 });

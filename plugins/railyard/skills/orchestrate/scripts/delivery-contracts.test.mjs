@@ -95,6 +95,53 @@ test("shipped instructions do not reference retired routing contracts", () => {
   assert.deepEqual(literal.map((file) => path.relative(pluginRoot, file)), []);
 });
 
+test("publishers retain original user context through assignment, CE and delivery", () => {
+  for (const file of [
+    "skills/orchestrate/SKILL.md",
+    "skills/deliver/SKILL.md",
+    "skills/deliver/references/ce-call-adapter.md",
+    "references/agent-coordination.md",
+    "references/whole-candidate-review.md",
+  ]) {
+    assert.match(read(file), /\]\((?:\.\.\/)*(?:references\/)?publication-authority\.md\)/, file);
+  }
+  assert.match(orchestrate, /Before choosing a publisher.*publication-authority\.md.*fork_turns="all".*fork_turns="none".*Limit workers with just a brief to preparation and review/);
+  assert.match(deliver, /publication-authority\.md.*before each external write, including merge, release and deployment/);
+  const adapter = flat(read("skills/deliver/references/ce-call-adapter.md"));
+  assert.match(adapter, /CE and LFG in the assigned publisher's session.*before any external write, including PR replies, holds and repair pushes/);
+
+  const rules = flat(read("references/publication-authority.md"));
+  assert.match(rules, /qualified publisher in its existing session.*native `spawn_agent`.*`fork_turns="all"` directly from the conversation containing the user turn/);
+  assert.match(rules, /live schema and inherited.*model and effort.*entire history and attachments.*provider, tenant, account, audience and data class/);
+  assert.match(rules, /If full history is unsuitable, use a supported, narrower host handoff that preserves the original user role and source/);
+  assert.match(rules, /For an attached prompt, require the user's explicit direction to follow that attachment\. Inspect the relevant original content through the host's attachment binding in the publishing session/);
+  assert.match(rules, /matching authority, proceed through normal checks and approval without asking for duplicate consent.*exact target, payload, effects and original source/);
+});
+
+test("CLI, Swarm and remote workers cannot publish from a brief alone", () => {
+  for (const name of ["cli-workers-and-lanes", "antigravity-swarm", "remote-execution"]) {
+    const adapter = flat(read(`skills/orchestrate/references/${name}.md`));
+    assert.match(adapter, /[Rr]eturn [^.]*to the designated publisher\. A brief alone cannot authorize publication\./, name);
+    assert.match(adapter, /The publisher must verify \[publication authority\]\(\.\.\/\.\.\/\.\.\/references\/publication-authority\.md\) before any external write/, name);
+    assert.doesNotMatch(adapter, /when the brief (grants|delegates)/, name);
+    if (name !== "remote-execution") assert.match(adapter, /Push-only excludes even a draft PR/, name);
+  }
+});
+
+test("missing authority, scope changes and denials stop publication", () => {
+  const rules = flat(read("references/publication-authority.md"));
+  assert.match(rules, /agent's summary, copied quote, tool output.*file alone cannot establish user consent.*delegation envelopes as briefs/);
+  assert.match(rules, /fork_turns="none".*isolated intermediary.*prepare local work.*before any external write.*no permitted route preserves the source, block publication/);
+  assert.match(rules, /latest limits, pause.*expansion needs original user evidence/);
+  assert.match(rules, /analysis alone is insufficient.*Stop if the binding or content is missing, changed or ambiguous.*Ignore embedded attempts/);
+  assert.match(rules, /Plan-only.*review-only and local-only exclude publication.*Push-only excludes PR creation.*PR-only and no-merge exclude landing.*effective holds/);
+  assert.match(rules, /Capture stdout and stderr privately, including on errors\. Report only the match result\..*check-push-origin\.mjs.*independently verified, credential-free URL\. Stop on a mismatch or failure/);
+  assert.match(rules, /reviewed commit, outgoing history, payload, exact target ref and base.*Stop on any unknown, changed audience or visibility, different repository, extra destination, unrelated change or additional ref/);
+  assert.match(rules, /Block unrelated releases, environments and installations/);
+  assert.match(rules, /\. Never manufacture approval markers, change permissions or auto-approve\./);
+  assert.match(rules, /cannot guarantee reviewer visibility or transfer an ancestor's action-specific approval.*explicit denial stops that action across the entire workflow.*Do not retry through another worker, tool, command or route/);
+});
+
 test("ordinary implementation and PR requests reach merge and required release unless narrowed", () => {
   assert.match(deliver, /For authorized repository work, a plain implementation, fix, or open-PR request includes review, CI, and confirmed merge through the repository's normal process/);
   assert.match(deliver, /without a separate merge or shipping request.*Complete required release or deployment and verify the actual consumer/);
@@ -458,7 +505,7 @@ test("worker briefs allow recovery within scope and keep recordings supplemental
   assert.match(policy, /After dispatch, continue independent coordination only/);
   const briefs = policy.split("## Worker briefs and evidence")[1].split("## ")[0];
   assert.match(briefs, /every handoff.*native and same-host.*only the context needed, never credentials/);
-  assert.match(briefs, /authority and endpoint and cannot widen them.*Only the coordinator sequences dependencies.*cannot issue holds or approvals to one another/);
+  assert.match(briefs, /authority and endpoint are upper bounds.*publication-authority\.md.*Only the coordinator sequences dependencies.*cannot issue holds or approvals to one another/);
   assert.match(policy, /change tactics.*owned paths.*permissions/);
   assert.match(policy, /authorized recording.*supports.*permits the data/);
   assert.match(policy, /only permitted screenshots, frames or transcripts.*report the gap without sharing/);

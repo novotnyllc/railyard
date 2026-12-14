@@ -6,6 +6,12 @@ is assigned a Compound Engineering (CE) stage, resolve the applicable
 in their assigned session or in a delegated helper. Carry the assigned stage,
 scope, endpoint, and no-reentry rule into all CE handoffs.
 
+Run publishing steps of CE and LFG in the assigned publisher's session
+under the [publication authority rules](../../../references/publication-authority.md).
+Keep helpers without original user context local to preparation. Return
+their results to the publisher before any external write, including PR
+replies, holds and repair pushes.
+
 Pass [worktree ownership](../../../references/agent-coordination.md#worktree-ownership)
 to every CE stage that can write, including LFG and its workers. Use parallel
 writes only if CE can give each concurrent writer in the same repository a

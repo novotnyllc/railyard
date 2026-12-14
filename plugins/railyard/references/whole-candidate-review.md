@@ -7,6 +7,9 @@ publisher, not a second settlement watcher. Review does not authorize a push
 outside the user's endpoint. A focused implementation assignment or a narrow
 child handoff does not narrow the integration owner's review scope.
 
+Verify [publication authority](publication-authority.md) at every review
+level, including `checks`, before sending the reviewed change.
+
 ## Review level
 
 The repository's `railyard.review` setting (`railyard:config`) sets how much of

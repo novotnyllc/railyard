@@ -62,8 +62,10 @@ redispatching the assignment.
 
 For a worker, record the destination harness, identity, allocation, scope,
 and result. Use an authorized route and send only the bounded brief. Keep
-credentials and unrelated transcripts out of it. Push a checkpoint only when
-publication is authorized. Create a user-visible task only under the
+credentials and unrelated transcripts out of it. Return local checkpoints
+to the designated publisher. A brief alone cannot authorize publication.
+The publisher must verify [publication authority](../../../references/publication-authority.md)
+before any external write. Create a user-visible task only under the
 [user-visible task rules](../../../references/agent-coordination.md#user-visible-tasks).
 
 ## Reconnectable jobs

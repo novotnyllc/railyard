@@ -80,8 +80,9 @@ condition. Require workers and helpers to return evidence and never re-enter
 Orchestrate or redispatch the same assignment.
 
 For every handoff, including native and same-host workers, forward only the
-context needed, never credentials. Workers inherit the caller's authority and
-endpoint and cannot widen them. Only the coordinator sequences dependencies.
+context needed, never credentials. The caller's authority and
+endpoint are upper bounds. Verify [publication authority](publication-authority.md)
+independently. Only the coordinator sequences dependencies.
 Workers cannot issue holds or approvals to one another.
 
 Workers may change tactics within owned paths and permissions. Preserve
