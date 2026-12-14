@@ -29,8 +29,10 @@ Respect draft status, holds, branch rules and required human approvals.
 
 ## Assigned lane
 
-Keep the coordinator's scope and authority. Run a bounded fix locally in
-the worker when appropriate. Report new dependencies or useful fleet
+Treat the assignment as a scope limit. Verify
+[publication authority](../../references/publication-authority.md) before
+each external write, including merge, release and deployment. Run a
+bounded fix locally when appropriate. Report new dependencies or useful fleet
 placement to the coordinator. Never invoke Orchestrate from the assigned
 lane or redispatch the same work. Resume at the
 [publication gate](#before-every-push) after verified implementation and skip
@@ -157,7 +159,7 @@ shard, cut slow fixtures), never a limit to raise or a reason to skip it.
 
 Check the requested outcome with [appropriate evidence](../../references/agent-coordination.md#worker-briefs-and-evidence)
 and required repository checks. Inspect results directly. If a check fails,
-use its evidence to change approach within scope. Before retrying an external
-write, verify whether it already took effect. Continue independent work around
-a blocker. Ask before substituting a different outcome. Report what passed,
+use its evidence to change approach within scope. Before retrying a failed write,
+check whether it took effect. Stop on approval denial. Continue independent
+work around a blocker. Ask before substituting a different outcome. Report what passed,
 what remains unverified and any blocker at the requested endpoint.

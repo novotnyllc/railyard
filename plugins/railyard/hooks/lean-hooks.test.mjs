@@ -98,10 +98,15 @@ test("review level changes the publishing requirement", (t) => {
   assert.match(light, /review affected behavior for routine repair pushes/);
 
   configure(main, home, "review", "checks");
-  assert.match(charter(main, home), /run the repository's checks; no review passes/);
+  const checks = charter(main, home);
+  assert.match(checks, /run the repository's checks; no review passes/);
 
   assert.match(configure(main, home, "review", "full").stdout, /review: full/);
-  assert.match(charter(main, home), /whole-candidate-review\.md gate/);
+  const full = charter(main, home);
+  assert.match(full, /whole-candidate-review\.md gate/);
+  for (const guide of [light, checks, full]) {
+    assert.match(guide, /verify original user authority under references\/publication-authority\.md/);
+  }
   assert.match(configure(main, home, "review", "light").stdout, /review: light/);
   assert.equal(charter(main, home), light);
 });
@@ -140,4 +145,25 @@ test("a repository switched off with the 0.13 marker file stays off until switch
   assert.match(charter(main, home), /^Railyard is off in this repository/);
   assert.match(configure(main, home, "on").stdout, /railyard: on/);
   assert.match(charter(main, home), /^Railyard routing and publishing:/);
+});
+
+test("the documented private-origin check exposes rewritten and additional push targets", (t) => {
+  const { main } = realRepo(t);
+  const rules = readFileSync(path.join(pluginDirectory, "references/publication-authority.md"), "utf8");
+  const check = rules.match(/`git (remote get-url --push --all origin)`/)?.[1];
+  assert.ok(check, "inspect every effective push URL");
+  const targets = () => git(main, ...check.split(" ")).split("\n");
+
+  const expected = "https://example.invalid/team/private.git";
+  const other = "https://other.invalid/team/private.git";
+  git(main, "remote", "add", "origin", expected);
+  assert.deepEqual(targets(), [expected]);
+
+  git(main, "config", "url.https://other.invalid/.pushInsteadOf", "https://example.invalid/");
+  assert.equal(git(main, "remote", "get-url", "origin"), expected);
+  assert.deepEqual(targets(), [other]);
+
+  git(main, "remote", "set-url", "--add", "--push", "origin", expected);
+  git(main, "remote", "set-url", "--add", "--push", "origin", other);
+  assert.deepEqual(targets(), [expected, other]);
 });
