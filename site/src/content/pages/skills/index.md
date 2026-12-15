@@ -7,7 +7,7 @@ has_children: true
 
 # Skills
 
-Start every Railyard request with [Orchestrate](/skills/orchestrate/). Say what you want in chat, including any limits. For standalone machine checks, use Roundhouse directly.
+For coordinated work or delivery, start with [Orchestrate](/skills/orchestrate/). Say what you want in chat, including any limits. For standalone machine checks, use Roundhouse directly.
 
 ## Railyard
 

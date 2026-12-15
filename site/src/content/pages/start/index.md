@@ -11,10 +11,10 @@ has_children: true
 
 ## Try Railyard in a repository
 
-Use [Orchestrate](/skills/orchestrate/) for every request. It assigns a worker and brings the result back to your chat. Start with a question that leaves the repository untouched.
+Codex handles quick questions directly. To try [Orchestrate](/skills/orchestrate/), ask it to assign a worker for this read-only check.
 
 ```text
-Which checks run on a pull request here? Show me the files
+Ask Orchestrate to find out which checks run on a pull request here. Show me the files
 that define them and the commands I can run locally.
 ```
 

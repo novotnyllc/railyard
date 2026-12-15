@@ -2,10 +2,11 @@
 
 # Railyard
 
-Railyard coordinates work in Codex and Claude Code. Ask a question, review a
-diff, or ship a fix. **Orchestrate** assigns each request to a worker, even
-for one local task. The current chat tracks the work and reports what the
-worker verified. If no authorized worker is available, it tells you why.
+Railyard coordinates workers in Codex and Claude Code. In Codex, everyday
+questions and quick standalone tasks stay in chat. Use **Orchestrate** for
+long or complex work, coordination, and repository delivery. You can also
+request it explicitly for a small task. The current chat reports what the
+workers verified and flags any blocked assignments.
 
 [Get started](https://railyard.express/start/) · [Examples](https://railyard.express/what-it-does/) · [Skills](https://railyard.express/skills/)
 
@@ -30,7 +31,7 @@ claude plugin list
 ```
 
 Confirm Railyard is enabled. In a fresh chat in your repository, try a
-read-only request in plain language or name `railyard:orchestrate` explicitly.
+read-only request. To test delegation, ask Orchestrate explicitly.
 
 ```text
 Show me which checks run on a pull request and how to run them locally.
@@ -102,7 +103,7 @@ local-only requests stay local.
 | Track | Skills |
 | --- | --- |
 | Setup & health | `setup` — inspect and configure relevant prerequisites; `doctor` — diagnose drift and verify authorized fixes; `config` — per-repository settings |
-| Entry point | `orchestrate` — delegate every request, coordinate workers and PR lanes, and arrange authorized fleet placement |
+| Entry point | `orchestrate` — coordinate workers and PR lanes, and arrange authorized fleet placement |
 | Delivery | `deliver` — complete the assigned shipping lane to the authorized endpoint |
 | Specialist review | `thermos`, `thermo-nuclear-review`, `thermo-nuclear-code-quality-review` — when their perspective is useful |
 

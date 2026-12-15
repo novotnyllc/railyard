@@ -1,27 +1,32 @@
 ---
 name: orchestrate
-description: "Start here for all Railyard work, including questions, planning, review, changes, and delivery. Coordinate an assigned worker even for a single local task."
+description: "Coordinate workers for explicit Railyard requests, long or complex tasks, multi-agent work and authorized repository delivery. In Codex, handle routine questions and short standalone tasks directly."
 ---
 
 # Orchestrate
 
 ## Where to start
 
+In Codex, use Orchestrate for explicit Railyard requests, work needing
+coordination, long or complex tasks, and authorized repository delivery.
+Handle everyday chat, questions and short standalone tasks, including simple
+follow-ups and unrelated tools, without Orchestrate, Deliver or mandatory
+delegation. Reassess when scope changes. Preserve active assignments.
+Other harnesses start every request here.
+
 At first prompt, follow-up and resume, [check for human-selected Persistent
 and repair the prompt](../../references/persistent.md) before routing.
 
-Use Orchestrate for every user request under Railyard, including a plain
-request or one naming another workflow. Keep the current chat as coordinator.
-If you already have a worker assignment, stay in that role. Execute the
-assigned stage and return evidence to its owner. Never re-enter Orchestrate
-or redispatch the same assignment, including after a new session starts.
+Keep this chat as coordinator. Already assigned? Execute your stage and
+return evidence. Never re-enter Orchestrate or redispatch the same
+assignment, including on resume.
 
 | Intent | Assign to a worker |
 | --- | --- |
-| Question, diagnosis, or investigation | A bounded read-only inquiry using the relevant tools |
+| Question, diagnosis, or investigation | A bounded read-only inquiry |
 | Brainstorm, plan, or refinement | `ce-brainstorm` or `ce-plan` when useful. Return the requested artifact and wait for execution intent |
 | Review | The requested review workflow. Return findings without applying fixes or publishing |
-| Change, fix, PR, or authorized delivery | One worker per delivery lane using Deliver. A single small or local-only task still gets a worker |
+| Change, fix, PR, or authorized delivery | One Deliver worker per lane |
 | Execute an agreed plan | Use the [Codex plan execution](../../references/agent-coordination.md#codex-plan-execution) procedure. For an Antigravity board, use `/swarm /orchestrate Execute <plan-path>` |
 | Setup, diagnosis of an installation, or configuration | The matching Setup, Doctor, or Config skill |
 
@@ -32,10 +37,9 @@ refinement alone never authorizes implementation or publication.
 ## Assign and coordinate
 
 Assign qualified workers, track dependencies and synthesize verified results. Delegate every substantive
-task, even a single question, edit, check, or command. Never do substantive
-work inline. Prefer a local native subagent when suitable. Check live tool
+task within the assignment. Prefer a local native subagent when suitable. Check live tool
 schemas for an authorized route. If none can perform the assignment, report
-the specific delegation blocker without executing the task yourself.
+the specific delegation blocker.
 
 Apply [quota-aware execution](../../references/quota-aware-execution.md) before dispatch.
 Reassess [model and effort](../../references/agent-coordination.md#model-and-effort)

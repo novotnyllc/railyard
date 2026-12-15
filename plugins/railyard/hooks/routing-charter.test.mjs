@@ -26,8 +26,8 @@ function environment(home, overrides = {}) {
   };
 }
 
-function run(home, overrides = {}, input) {
-  const r = spawnSync(process.execPath, [script], {
+function run(home, overrides = {}, input, args = []) {
+  const r = spawnSync(process.execPath, [script, ...args], {
     encoding: "utf8",
     timeout: 5000,
     input: typeof input === "string" ? input : input === undefined ? undefined : JSON.stringify(input),
@@ -51,13 +51,27 @@ test("startup guide stays short and plain", (t) => {
   assert.doesNotMatch(out, /do not claim|Allocation:/i);
 });
 
-test("startup routes all new work to a worker and guards existing assignments", (t) => {
+test("Codex keeps routine requests direct and guards orchestrated assignments", (t) => {
   const out = flat(run(fixture(t)).out);
-  assert.match(out, /Start every request with railyard:orchestrate.*questions.*brainstorming.*planning.*reviews.*fixes.*single or multiple PRs/);
-  assert.match(out, /plain requests and named workflows/);
-  assert.match(out, /Orchestrate coordinates only.*Never execute substantive work inline.*Assign even one local task to a worker.*no authorized delegation route.*report the blocker/);
+  assert.match(out, /Handle chat, questions and short standalone tasks directly without Railyard or delegation/);
+  assert.match(out, /Use railyard:orchestrate for explicit Railyard requests, coordinated, long or complex work and authorized repository delivery/);
+  assert.doesNotMatch(out, /Start every request|Assign even one local task/);
+  assert.match(out, /Orchestrate coordinates only.*Assign substantive work to workers.*Report blocked delegation/);
   assert.match(out, /Already assigned.*Execute your stage and return evidence.*Never re-enter Orchestrate or redispatch.*Preserve scope, approvals, provider and destination limits/);
   assert.doesNotMatch(out, /Within Deliver, invoke railyard:orchestrate|Load and invoke railyard:deliver/);
+});
+
+test("only Claude opts into universal routing on both platforms", (t) => {
+  for (const file of ["claude-hooks.json", "../codex/hooks.json"]) {
+    const { hooks } = JSON.parse(readFileSync(path.join(path.dirname(script), file), "utf8"));
+    const entry = hooks.SessionStart[0].hooks[0];
+    for (const command of [entry.command, entry.commandWindows]) {
+      assert.equal(command.includes("--claude"), file === "claude-hooks.json");
+    }
+  }
+  const out = run(fixture(t), {}, undefined, ["--claude"]).out;
+  assert.match(out, /Start every request with railyard:orchestrate/);
+  assert.doesNotMatch(out, /without Railyard/);
 });
 
 test("the first prompt and a resumed session get Persistent intake before dispatch", (t) => {
@@ -76,7 +90,7 @@ test("startup preserves CE ownership, delivery gates, and required model policy"
   assert.match(out, /checkpoints.*quota-aware-execution\.md/);
   assert.match(out, /CE owns PR review settlement and CI watching/);
   assert.match(out, /Apply references\/review-feedback-settlement\.md/);
-  assert.match(out, /Deliver ships authorized repository work.*Implementation, fix, or open-PR requests include.*review, CI, confirmed merge, required release or deployment, and consumer verification/);
+  assert.match(out, /Deliver only ships authorized repository work.*Implementation, fix, or open-PR requests include.*review, CI, confirmed merge, required release or deployment, and consumer verification/);
   assert.match(out, /Honor approvals, holds and stops.*local-only, PR-only, no merge/);
   assert.match(out, /high for coordination.*low for mechanical.*medium for routine.*Balance via.*provider-task-routing\.md/);
   assert.doesNotMatch(out, /every subagent at every depth must use/);

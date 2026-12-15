@@ -32,7 +32,7 @@ Railyard uses [Compound Engineering (EveryInc)](https://github.com/EveryInc/comp
 
 ## Does every request need a delivery workflow?
 
-Every request starts with [Orchestrate](/skills/orchestrate/), which assigns a worker even for a question or local fix. Only authorized shipping work uses Deliver. Its worker uses `compound-engineering:ce-commit-push-pr` for PR creation and user-requested PR updates. CE owns one review settlement and CI loop. Orchestrate honors provider and destination permissions.
+No. Codex handles routine questions and short standalone tasks directly. [Orchestrate](/skills/orchestrate/) assigns workers for coordinated, long or complex tasks, authorized repository delivery and explicit Railyard requests. Only authorized shipping work uses Deliver. Its worker uses `compound-engineering:ce-commit-push-pr` for PR creation and user-requested PR updates. CE owns one review settlement and CI loop. Orchestrate honors provider and destination permissions.
 
 ## What are the formal review receipt and Thermos?
 

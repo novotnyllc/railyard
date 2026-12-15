@@ -7,7 +7,9 @@ has_children: true
 
 # Delivery
 
-Start every Railyard request through [Orchestrate](/skills/orchestrate/). It assigns even routine local work to a worker, who can use native tools or selected Compound Engineering workflows.
+[Orchestrate](/skills/orchestrate/) assigns authorized repository delivery
+to a worker who can use native tools or Compound Engineering workflows.
+Everyday questions and short standalone tasks stay in the Codex chat.
 
 For authorized repository work, plain implementation, fix, and open-PR requests continue through confirmed merge and any required release or deployment and consumer verification. Required approvals, repository holds, and explicit narrower requests take precedence. CE owns PR feedback and CI.
 

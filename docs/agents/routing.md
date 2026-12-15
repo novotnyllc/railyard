@@ -1,8 +1,10 @@
 # Delivery routing
 
-[Orchestrate](../../plugins/railyard/skills/orchestrate/SKILL.md#where-to-start)
-is the entry point for all Railyard work. The coordinator classifies requests,
-assigns a worker even for one local task, and synthesizes returned evidence.
+In Codex, answer everyday questions and handle short standalone tasks
+directly. Use [Orchestrate](../../plugins/railyard/skills/orchestrate/SKILL.md#where-to-start)
+for explicit Railyard requests, work requiring coordination or sustained
+effort, complex tasks and authorized repository delivery. Once invoked,
+the coordinator assigns workers and synthesizes returned evidence.
 A worker executes the requested stage without re-entering Orchestrate.
 Report a missing authorized delegation route as a blocker.
 
