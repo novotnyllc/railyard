@@ -12,7 +12,7 @@ source lives under `plugins/railyard/`; everything else is documentation.
   affected behavior, or review the whole change again when its design or
   risk changes materially or prior coverage is uncertain.
 
-- In Codex, handle everyday questions and short standalone tasks directly.
+- Handle everyday questions and short standalone tasks directly.
   Use Orchestrate for explicit Railyard requests, coordinated, long or complex
   work, and authorized repository delivery. The coordinator assigns workers
   and reports results. Workers execute their

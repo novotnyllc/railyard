@@ -105,4 +105,6 @@ End with one table for the selected scope: each prerequisite, host, and
 config item, its state (installed / enrolled / configured / skipped by choice
 / missing), and the exact next command for anything deferred. When all
 required items are green, report the host delivery-ready. Name
-[Orchestrate](../orchestrate/SKILL.md) as the entry point for all Railyard work.
+[Orchestrate](../orchestrate/SKILL.md) for explicit Railyard requests,
+coordinated, long or complex tasks and authorized repository delivery.
+Keep routine questions and short standalone tasks in chat.

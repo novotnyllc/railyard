@@ -11,7 +11,7 @@ has_children: true
 
 ## Try Railyard in a repository
 
-Codex handles quick questions directly. To try [Orchestrate](/skills/orchestrate/), ask it to assign a worker for this read-only check.
+Quick questions stay in chat. To try [Orchestrate](/skills/orchestrate/), ask it to assign a worker for this read-only check.
 
 ```text
 Ask Orchestrate to find out which checks run on a pull request here. Show me the files

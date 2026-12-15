@@ -51,7 +51,7 @@ test("startup guide stays short and plain", (t) => {
   assert.doesNotMatch(out, /do not claim|Allocation:/i);
 });
 
-test("Codex keeps routine requests direct and guards orchestrated assignments", (t) => {
+test("The startup guide keeps routine requests direct and guards orchestrated assignments", (t) => {
   const out = flat(run(fixture(t)).out);
   assert.match(out, /Handle chat, questions and short standalone tasks directly without Railyard or delegation/);
   assert.match(out, /Use railyard:orchestrate for explicit Railyard requests, coordinated, long or complex work and authorized repository delivery/);
@@ -61,17 +61,17 @@ test("Codex keeps routine requests direct and guards orchestrated assignments", 
   assert.doesNotMatch(out, /Within Deliver, invoke railyard:orchestrate|Load and invoke railyard:deliver/);
 });
 
-test("only Claude opts into universal routing on both platforms", (t) => {
+test("Both clients use the same guide on both platforms, including legacy Claude launches", (t) => {
   for (const file of ["claude-hooks.json", "../codex/hooks.json"]) {
     const { hooks } = JSON.parse(readFileSync(path.join(path.dirname(script), file), "utf8"));
     const entry = hooks.SessionStart[0].hooks[0];
     for (const command of [entry.command, entry.commandWindows]) {
-      assert.equal(command.includes("--claude"), file === "claude-hooks.json");
+      assert.match(command, /routing-charter\.js"/);
+      assert.doesNotMatch(command, /--claude/);
     }
   }
-  const out = run(fixture(t), {}, undefined, ["--claude"]).out;
-  assert.match(out, /Start every request with railyard:orchestrate/);
-  assert.doesNotMatch(out, /without Railyard/);
+  const home = fixture(t);
+  assert.equal(run(home, {}, undefined, ["--claude"]).out, run(home).out);
 });
 
 test("the first prompt and a resumed session get Persistent intake before dispatch", (t) => {

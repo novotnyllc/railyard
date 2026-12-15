@@ -2,7 +2,7 @@
 
 # Railyard
 
-Railyard coordinates workers in Codex and Claude Code. In Codex, everyday
+Railyard coordinates workers in Codex and Claude Code. Everyday
 questions and quick standalone tasks stay in chat. Use **Orchestrate** for
 long or complex work, coordination, and repository delivery. You can also
 request it explicitly for a small task. The current chat reports what the

@@ -1,7 +1,7 @@
 {
   "name": "railyard",
-  "version": "0.22.1",
-  "description": "Start all Railyard work through Orchestrate. Delegate questions, plans, reviews, changes, and authorized delivery.",
+  "version": "0.22.2",
+  "description": "Coordinate long or complex work and deliver authorized repository changes.",
   "author": {
     "name": "Claire Novotny LLC",
     "url": "https://github.com/novotnyllc"

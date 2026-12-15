@@ -1,18 +1,17 @@
 ---
 name: orchestrate
-description: "Coordinate workers for explicit Railyard requests, long or complex tasks, multi-agent work and authorized repository delivery. In Codex, handle routine questions and short standalone tasks directly."
+description: "Coordinate workers for explicit Railyard requests, long or complex tasks, multi-agent work and authorized repository delivery. Handle routine questions and short standalone tasks directly."
 ---
 
 # Orchestrate
 
 ## Where to start
 
-In Codex, use Orchestrate for explicit Railyard requests, work needing
+Use Orchestrate for explicit Railyard requests, work needing
 coordination, long or complex tasks, and authorized repository delivery.
 Handle everyday chat, questions and short standalone tasks, including simple
 follow-ups and unrelated tools, without Orchestrate, Deliver or mandatory
 delegation. Reassess when scope changes. Preserve active assignments.
-Other harnesses start every request here.
 
 At first prompt, follow-up and resume, [check for human-selected Persistent
 and repair the prompt](../../references/persistent.md) before routing.
