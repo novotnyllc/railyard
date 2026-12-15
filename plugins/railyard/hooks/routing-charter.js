@@ -11,9 +11,7 @@ const review = {
 }[config.review];
 const lines = [
   "Railyard routing and publishing:",
-  process.argv.includes("--claude")
-    ? "- Start every request with railyard:orchestrate, including questions, plain requests and named workflows."
-    : "- Handle chat, questions and short standalone tasks directly without Railyard or delegation. Use railyard:orchestrate for explicit Railyard requests, coordinated, long or complex work and authorized repository delivery.",
+  "- Handle chat, questions and short standalone tasks directly without Railyard or delegation. Use railyard:orchestrate for explicit Railyard requests, coordinated, long or complex work and authorized repository delivery.",
   "- In Railyard, check first prompt, follow-up or resume for human-selected Persistent and repair per references/persistent.md.",
   "- Orchestrate coordinates only. Assign substantive work to workers. Report blocked delegation.",
   "- Already assigned? Execute your stage and return evidence. Never re-enter Orchestrate or redispatch. Preserve scope, approvals, provider and destination limits.",

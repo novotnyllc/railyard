@@ -9,7 +9,7 @@ has_children: true
 
 [Orchestrate](/skills/orchestrate/) assigns authorized repository delivery
 to a worker who can use native tools or Compound Engineering workflows.
-Everyday questions and short standalone tasks stay in the Codex chat.
+Everyday questions and short standalone tasks stay in chat.
 
 For authorized repository work, plain implementation, fix, and open-PR requests continue through confirmed merge and any required release or deployment and consumer verification. Required approvals, repository holds, and explicit narrower requests take precedence. CE owns PR feedback and CI.
 

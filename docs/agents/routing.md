@@ -1,6 +1,6 @@
 # Delivery routing
 
-In Codex, answer everyday questions and handle short standalone tasks
+Answer everyday questions and handle short standalone tasks
 directly. Use [Orchestrate](../../plugins/railyard/skills/orchestrate/SKILL.md#where-to-start)
 for explicit Railyard requests, work requiring coordination or sustained
 effort, complex tasks and authorized repository delivery. Once invoked,

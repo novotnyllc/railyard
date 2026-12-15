@@ -7,10 +7,9 @@ nav_order: 1
 
 # Orchestrate
 
-Codex handles everyday questions and short standalone tasks directly.
+Everyday questions and short standalone tasks stay in chat across all clients.
 Use Orchestrate for long or complex work, coordination and authorized
 repository delivery. Ask for Railyard explicitly to delegate a smaller task.
-Claude Code starts every request through Orchestrate.
 
 Once invoked, Orchestrate assigns workers and reports the results in the
 current chat. If no authorized worker is available, it reports the blocker.

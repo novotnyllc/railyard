@@ -1,6 +1,6 @@
 # Intake, worker assignment, and delivery
 
-In Codex, handle short standalone requests and questions directly.
+Handle short standalone requests and questions directly.
 Use Orchestrate for coordinated, long or complex work, authorized repository
 delivery, or explicit Railyard requests. Within that workflow, assign
 substantive work to workers and report any delegation blocker.
