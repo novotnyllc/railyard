@@ -59,12 +59,18 @@ require Astra 6.3. Use High for bounded decisions and independent reviews,
 xHigh for architecture, substantial plans and complex or adversarial reviews,
 and Max for exceptional difficulty. Report unavailable required settings.
 
-Where permitted, prefer native workers in the same harness. Gemini 4 Neon
-High suits independent parallel implementation and automation, Claude
-Mythos 5.2 suits specialist investigations, and GLM-5.4 suits bounded
-coding and tests. NEAR DeepSeek is limited to mechanical work with fresh
-eligible text and compatible tools. On every NEAR exchange, the client
-must verify E2EE v4 `provider_tee`, model identity, signature and integrity
+Keep small edits with one owner. For independent, checkable work,
+Orchestrate uses `quota.mjs place` to select among authorized workers
+using subscription headroom and reset windows. It works with native host
+readings without OpenCodex. With equal headroom bands, Gemini 4 Neon
+High has priority for independent implementation and tests, followed by
+Claude Opus 5.5 High and Astra. Prefer native workers. A quota reading
+cannot establish route eligibility.
+
+Claude Mythos 5.2 suits specialist investigations. Paid Flash requires
+explicit spending permission and a verified route for mechanical work.
+On every approved NEAR exchange, the client must verify E2EE v4
+`provider_tee`, model identity, signature and integrity
 before using any response or executing tool calls.
 Keep coupled work and integration on Astra. Compare accepted work using
 the same checks, including the time and cost of corrections.

@@ -43,10 +43,83 @@ calls for finish and two hours for reserve.
 | 10% to below 25% | reserve | Also reserve Astra for required roles, judgment, integration and difficult repairs. Serialize optional Astra work |
 | Below 10% | finish | Also finish active work first. Defer optional expensive fan-out |
 
-If the account binding is uncertain, evidence is stale, missing or
-contradicted, or the helper returns unknown, keep one owner and required
-review. Avoid optional expansion. A blocked required route stays blocked.
+Treat unknown readings per candidate. Exclude that candidate from optional
+placement if its account binding is uncertain or evidence is stale, missing
+or contradictory. Keep one owner and required review. A blocked required route stays blocked.
 Never lower required effort or substitute a provider to fit the pace.
+
+## Place independent work
+
+Use the same offline decision in every harness. Before splitting an
+assignment, keep the owner for small, coupled or uncheckable work.
+For an independent unit, filter [eligible routes](provider-task-routing.md#bounded-workers)
+first. Exclude denied, unproven, paused, unsupported and wrong-account
+routes. Confirm permission, destination, model, effort, tools, data class
+and subscription billing without overage. Keep required roles, explicit
+model choices, engine locks and active assignments outside optional placement.
+
+Pass one JSON object to `node ../skills/orchestrate/scripts/quota.mjs place`
+on stdin. This offline example exercises a test assignment
+with two already qualified workers and simulated readings.
+
+```sh
+helper=../skills/orchestrate/scripts/quota.mjs
+now=$(date +%s)
+echo "{\"task\":\"tests\",\"independent\":true,\"checkable\":true,\"observedAt\":$now,
+\"eligible\":[\"openai\",\"anthropic\"],\"capacity\":[
+{\"provider\":\"openai\",\"weekly\":{\"remaining\":12,\"reset\":$((now+3600))}},
+{\"provider\":\"anthropic\",\"weekly\":{\"remaining\":85,\"reset\":$((now+3600))}}]}" | node "$helper" place
+```
+
+Use `implementation`, `tests` or `mechanical`. Mark a small edit with
+`small:true`. Mark `independent:true` only for disjoint scope with no
+shared decisions or required context rebuild, and `checkable:true` only
+with a concrete acceptance test. Set `complex:true` for high effort.
+For required role checks use `review` (complex for xhigh), `adversarial`
+or `integration`. Keep stronger requirements in force.
+
+Supply current host readings directly. Each `weekly` or `5h` window has
+percent remaining and Unix reset seconds. Pass the oldest observation in
+Unix seconds as `observedAt`. Reuse sanitized windows within the same
+dispatch group for up to five minutes or reset. Recheck on account or
+route changes. Never invent missing values. Include every applicable
+short window. Gemini requires both. For a different duration use
+`short` with `remaining`, `reset` and duration in `seconds`. Reject a candidate if another
+unrepresented limit might prevent its use.
+
+Apply the pacing table independently to each window using its own duration.
+The tightest band governs. Prefer balanced then prefer-alternates. Exclude
+reserve and finish from optional placement. Within a band prefer Neon,
+Opus, then Astra for implementation and tests, or Astra low, Opus, then
+Neon for mechanical work. Percentages across providers do not measure
+equivalent work. Add `flash` and `paidFlash:true` only for an approved,
+verified mechanical route with a confirmed budget. Use it only when
+every eligible subscription has confirmed pressure or exhaustion.
+
+- `assign` selects a family and effort. Resolve the current model on the
+  qualified route, confirm its settings and tell the user which will run.
+- `retain` keeps the assignment with one qualified owner. This includes
+  missing telemetry or an unavailable helper. Suppress only optional
+  additional handoffs. Still assign the initial owner and mandatory review.
+- `blocked` stops that dispatch. Required roles still need a verified
+  Astra route. Missing quota alone does not block required work.
+
+### Optional readers
+
+No provider CLI is required for placement. When authorized and serving the
+same account, these commands normalize individual readings for `capacity`.
+Use OCX only for its own active accounts. Use Antigravity for its Gemini
+Models pool. Some readers lack timestamps, so use fresh inputs only.
+
+```sh
+helper=../skills/orchestrate/scripts/quota.mjs
+ocx account list openai --quota --json 2>/dev/null | node "$helper" capacity openai
+ocx account list anthropic --quota --json 2>/dev/null | node "$helper" capacity anthropic
+agy usage --json 2>/dev/null | node "$helper" capacity gemini
+```
+
+Record the decision with accepted outcomes, corrections and attributable
+usage by provider for [comparable tasks](#measure-per-accepted-change).
 
 ## Check progress
 

@@ -52,7 +52,7 @@ Verify required settings even for nested CE workers.
 Never fall back to Sol, another model or lower effort under quota pressure.
 
 When the model is open, respect explicit choices, native inheritance and
-CE's engine selection. Default to Astra for routine implementation.
+CE's engine selection. Default to Astra for routine implementation within one coupled assignment.
 [Balance independent work](provider-task-routing.md#bounded-workers)
 across eligible native workers. Assign integration and acceptance decisions
 to Astra 6.3 **high**. Choose the lowest sufficient effort per assignment.
