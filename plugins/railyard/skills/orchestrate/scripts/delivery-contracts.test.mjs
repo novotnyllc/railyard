@@ -900,8 +900,8 @@ test("fractional consumption qualifies the reported percentage at the boundary",
   assert.equal(measure(2.050001).minimumMet, false);
 });
 
-function persistent(brief) {
-  const result = spawnSync(process.execPath, [path.join(pluginRoot, "skills/orchestrate/scripts/persistent.mjs")], {
+function persistent(brief, ...args) {
+  const result = spawnSync(process.execPath, [path.join(pluginRoot, "skills/orchestrate/scripts/persistent.mjs"), ...args], {
     input: JSON.stringify(brief), encoding: "utf8", timeout: 5000,
   });
   assert.equal(result.status, 0, result.stderr);
@@ -1088,4 +1088,49 @@ test("execution follow-ups retain prior attempts and stop on completion, exhaust
   assert.equal(resume({ ...a, outcome: "done", passed: false }).reason, "quality");
   assert.equal(resume(a, trial("retry", "unknown")).reason, "unverified");
   assert.equal(persistent({ brief: result.repaired, evidence: { trials: [] } }).conflict, "trials");
+});
+
+test("select keeps orchestration at high and requires a verified timed owner", () => {
+  const rules = read("references/persistent.md");
+  const brief = JSON.parse(rules.split("```json\n")[1].split("\n```")[0]);
+  const deadline = Math.floor(Date.now() / 1000) + 600;
+  const destination = { verifiedAstraPersistent: true, enforcesDeadline: true };
+  const select = (fields = {}) => persistent({ role: "owner", brief: { ...brief, deadline }, destination, ...fields }, "select");
+  assert.equal(select({ role: "coordinator" }).effort, "high");
+  assert.equal(select({ role: "review" }).decision, "blocked");
+  assert.equal(select({ brief }).decision, "bounded");
+  for (const missing of Object.keys(destination)) {
+    const withheld = select({ destination: { ...destination, [missing]: false } });
+    assert.equal(withheld.reason, "route-or-timeout");
+    assert.equal(withheld.prompt, undefined);
+  }
+  const result = select({ intake: { reasoningEffort: "high" } });
+  assert.equal(result.effort, "persistent");
+  assert.equal(result.deadline, deadline);
+  assert.ok(result.remainingMs > 0 && result.remainingMs <= 600000);
+  assert.equal(JSON.parse(result.prompt.split("\n")[1]).deadline, deadline);
+  const measure = { ...brief, deadline, baseline: null };
+  const once = select({ brief: measure, destination: { enforcesDeadline: true } });
+  assert.equal(once.decision, "measure-once");
+  assert.equal(once.effort, "ordinary");
+  assert.equal(once.deadline, deadline);
+  assert.ok(once.remainingMs > 0 && once.remainingMs <= 600000);
+  assert.equal(select({ brief: measure, destination: { enforcesDeadline: false } }).prompt, undefined);
+  assert.equal(select({ brief: { ...brief, baseline: null } }).prompt, undefined);
+  assert.equal(select({ brief: { ...brief, deadline: 1 } }).decision, "stop");
+  assert.equal(select({ evidence: { deadline: deadline + 1 } }).decision, "blocked");
+  assert.equal(select({ brief: { ...brief, authorized: false } }).decision, "blocked");
+});
+
+test("select preserves finite execution history across dispatches", () => {
+  const example = JSON.parse(read("references/persistent.md").split("```json\n")[3].split("\n```")[0]);
+  const destination = { verifiedAstraPersistent: true, enforcesDeadline: true };
+  const deadline = Math.floor(Date.now() / 1000) + 600;
+  const trial = change => ({ change, outcome: "stalled", passed: true });
+  const select = (...trials) => persistent({ ...example, role: "owner", destination,
+    brief: { ...example.brief, deadline, trials } }, "select");
+  assert.equal(select(trial("first")).attemptsLeft, 3);
+  assert.equal(select(trial("first"), trial("second")).reason, "stalled");
+  assert.equal(select({ ...trial("first"), passed: false }).reason, "quality");
+  assert.match(orchestrate, /persistent\.mjs select/);
 });

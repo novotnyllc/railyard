@@ -38,6 +38,28 @@ implementation, investigation, coordination, waiting or review, use the assignme
 models and effort. If Persistent is mandatory or fixed and unsuitable,
 report the conflict before work instead of silently switching.
 
+## Select the execution owner
+
+Accept `$railyard:orchestrate <outcome>`. Build the brief automatically.
+Default coordination to Astra High. Reuse one qualified execution owner.
+
+Before each Persistent launch or continuation run
+`node ../skills/orchestrate/scripts/persistent.mjs select` here.
+Alongside `brief` and `evidence` supply trusted host fields:
+
+- `role` is `owner` for execution or `coordinator` for the High recommendation.
+- Set `destination.verifiedAstraPersistent` only for an approved destination
+  with verified Astra Persistent support.
+- Set `destination.enforcesDeadline` only with an external cutoff for
+  the owner and its tools. Both assignment types require an absolute deadline.
+
+For `persistent` or ordinary `measure-once`, arm the host cutoff before dispatch. Use `deadline`
+in Unix seconds or reduce `remainingMs` for setup and tighter limits.
+Verify actual worker model, effort and cutoff at launch independently
+of the parent picker. Stop on mismatch. Bounded fallback requires the
+same enforceable limits. Report required modes or deadlines the host cannot honor. Preserve all preflight outcomes
+and limits. Report gains, regressions, usage and remaining work.
+
 ## Repair the prompt automatically
 
 Repair a weak prompt before asking for input. Extract the actual assignment
@@ -126,7 +148,7 @@ and the destination supports it. The helper cannot establish authority,
 verify intent, execute checks, change settings or enforce a runtime limit.
 
 - **persistent** permits recommending this effort after semantic review.
-  Give the validated brief to the worker. Check again before the next step or trial.
+  Run `select` before dispatch. Prompt repair alone cannot qualify a launch.
 - **measure-once** applies to an explicit null baseline and empty trials.
   Run the bounded measurement and quality checks once within scope at
   ordinary effort. Supply the verified number before selecting Persistent.
@@ -189,7 +211,8 @@ Check after wakes and before starting or extending work. A wait timeout
 doesn't stop a worker. If a required hard limit cannot be enforced, do
 not launch. Report the gap. Never rely on a model's time horizon or
 a prompt alone as a kill switch. The helper checks deadlines at
-preflight, including optional deadlines for optimization.
+preflight. Optimization can omit the deadline during prompt repair only.
+Both modes require a host-enforced deadline at launch.
 
 ## Continue from evidence
 

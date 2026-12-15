@@ -15,7 +15,9 @@ delegation. Reassess when scope changes. Preserve active assignments.
 
 At first prompt, follow-up and resume, [check for human-selected Persistent
 and repair the prompt](../../references/persistent.md) before routing.
-Recheck the remaining budget and verified progress before each step.
+Default to Astra High for coordination. Check progress and budget each step. For sustained objectives use
+[`persistent.mjs select`](../../references/persistent.md#select-the-execution-owner).
+Report actual model, effort, reason and limits per role.
 
 Keep this chat as coordinator. Already assigned? Execute your stage and
 return evidence. Never re-enter Orchestrate or redispatch the same
@@ -36,17 +38,16 @@ refinement alone never authorizes implementation or publication.
 
 ## Assign and coordinate
 
-Assign qualified workers, track dependencies and synthesize verified results. Delegate every substantive
+Track dependencies and synthesize results. Delegate every substantive
 task within the assignment. Prefer a local native subagent when suitable. Check live tool
 schemas for an authorized route. If none can perform the assignment, report
 the specific delegation blocker.
 
 Apply [quota-aware execution](../../references/quota-aware-execution.md) before dispatch.
 Reassess [model and effort](../../references/agent-coordination.md#model-and-effort)
-at every dispatch, follow-up, resume and phase change. Pass both, pace and checkpoint.
-Pass restrictions to every helper. Keep one owner for small or coupled work.
+at every dispatch, follow-up, resume and phase change. Pass both, pace and checkpoint. Pass restrictions to every helper. Keep one owner for small or coupled work.
 For independent units run [`quota.mjs place`](../../references/quota-aware-execution.md#place-independent-work)
-with verified routes and fresh capacity. Report the chosen model, effort and reason. [Balance bounded work](../../references/provider-task-routing.md#bounded-workers)
+with verified routes and fresh capacity. [Balance bounded work](../../references/provider-task-routing.md#bounded-workers)
 across authorized native workers. Reuse verified routes across threads.
 Keep integration with an Astra worker and review independent.
 Before choosing a publisher, apply the
@@ -59,7 +60,7 @@ a different model or effort, where permitted. Limit workers with just a
 brief to preparation and review.
 Reserve publication for a qualified worker with the original user request.
 
-Define checks, authority and sequence.
+Define checks and authority.
 Name the stage, scope, and stop condition in each
 [worker brief](../../references/agent-coordination.md#worker-briefs-and-evidence).
 Keep work local when required. Honor
@@ -68,9 +69,8 @@ Keep work local when required. Honor
 and [task titles](../../references/task-titles.md). Assign concurrent writers
 separate branches and worktrees under
 [worktree ownership](../../references/agent-coordination.md#worktree-ownership).
-An assigned stage may use its own bounded workflow and helpers within the
-brief. A worker sends a new prerequisite or placement need to the coordinator
-instead of creating a second coordinator or changing its authority.
+Workers may use scoped helpers. Return new prerequisites or placement
+needs to the coordinator. Never expand authority.
 
 For every Compound Engineering (CE) assignment, including standalone planning
 and review, apply the [machine-local stage rules](../deliver/references/ce-call-adapter.md#machine-local-stage-routing).
