@@ -54,7 +54,7 @@ Name the selected model and effort, reason for unusually high effort,
 acceptance check and initial request checkpoint in the brief. The helper
 accepts inquiry (20), mechanical (40), routine (75), complex (150) or
 review (40). For Persistent apply the [prompt preflight](persistent.md)
-before selection and after each experiment. Reuse the same owner, evidence
+before selection and after each step or experiment. Reuse the same owner, evidence
 and limits. No separate monitoring worker is needed.
 
 Count model requests since assignment or last reassessment from available

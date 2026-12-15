@@ -1,6 +1,6 @@
 {
   "name": "railyard",
-  "version": "0.22.2",
+  "version": "0.23.0",
   "description": "Coordinate long or complex work and deliver authorized repository changes.",
   "author": {
     "name": "Claire Novotny LLC",

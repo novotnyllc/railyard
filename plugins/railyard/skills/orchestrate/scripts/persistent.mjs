@@ -1,4 +1,4 @@
-// Validate a structured optimization brief locally. Never execute prompt text.
+// Validate a structured Persistent brief locally. Never execute prompt text.
 import { readFileSync } from "node:fs";
 import { isDeepStrictEqual } from "node:util";
 
@@ -6,47 +6,68 @@ const present = value => typeof value === "string" && value.trim().length > 0;
 const positive = value => Number.isSafeInteger(value) && value > 0;
 const key = change => change.trim().toLowerCase();
 
+const optimizationFields = ["metric", "direction", "target", "baseline"];
+const executionFields = ["objective", "done"];
+
 function assess(brief) {
   if (brief?.authorized !== true || brief.unblocked !== true) {
     return { decision: "blocked", reason: "authority-or-blocker" };
   }
-  if (brief.longOptimization !== true) return { decision: "bounded", reason: "task" };
+  const execution = brief.longExecution === true;
+  if (execution && (brief.longOptimization === true || optimizationFields.some(field => field in brief))) {
+    return { decision: "blocked", reason: "mixed-task" };
+  }
+  if (!execution && brief.longOptimization !== true) return { decision: "bounded", reason: "task" };
 
   const { baseline, direction, target, maxAttempts, maxStalled, trials, next } = brief;
-  const missing = ["scope", "metric", "measure", "quality"].filter(field => !present(brief[field]));
-  if (!["increase", "decrease"].includes(direction)) missing.push("direction");
-  if (!Number.isFinite(target)) missing.push("target");
+  const required = execution ? executionFields : ["metric", ...executionFields.filter(field => field in brief)];
+  const missing = ["scope", "measure", "quality", ...required].filter(field => !present(brief[field]));
+  if (!execution) {
+    if (!["increase", "decrease"].includes(direction)) missing.push("direction");
+    if (!Number.isFinite(target)) missing.push("target");
+  }
+  if (execution || brief.deadline !== undefined) {
+    const { deadline } = brief;
+    if (!positive(deadline) || deadline > 9_999_999_999) missing.push("deadline");
+    else if (deadline <= Date.now() / 1000) return { decision: "stop", reason: "deadline" };
+  }
   if (!positive(maxAttempts)) missing.push("maxAttempts");
   if (!positive(maxStalled) || maxStalled > maxAttempts) missing.push("maxStalled");
   if (!Array.isArray(trials)) missing.push("trials");
   if (missing.length) return { decision: "bounded", missing };
 
-  if (baseline === null && !trials.length) {
+  if (!execution && baseline === null && !trials.length) {
     if (next !== undefined && !present(next)) return { decision: "bounded", missing: ["next"] };
     return { decision: "measure-once" };
   }
-  if (!Number.isFinite(baseline)) return { decision: "bounded", missing: ["baseline"] };
+  if (!execution && !Number.isFinite(baseline)) return { decision: "bounded", missing: ["baseline"] };
 
   const sign = direction === "increase" ? 1 : -1;
-  let best = baseline;
+  let best = execution ? undefined : baseline;
   let stalled = 0;
   const seen = new Set();
-  if (sign * best >= sign * target) return { decision: "stop", reason: "target" };
+  if (!execution && sign * best >= sign * target) return { decision: "stop", reason: "target" };
 
   for (const trial of trials) {
-    if (!present(trial?.change) || !Number.isFinite(trial.value)) {
+    const verified = execution ? ["progress", "stalled", "done"].includes(trial?.outcome)
+      : Number.isFinite(trial?.value);
+    if (!present(trial?.change) || !verified) {
       return { decision: "blocked", reason: "unverified" };
     }
     if (trial.passed !== true) return { decision: "stop", reason: "quality" };
     if (seen.has(key(trial.change))) return { decision: "stop", reason: "repeat" };
     seen.add(key(trial.change));
-    if (sign * trial.value >= sign * target) return { decision: "stop", reason: "target" };
-    if (sign * trial.value > sign * best) {
-      best = trial.value;
-      stalled = 0;
-    } else if (++stalled >= maxStalled) {
-      return { decision: "stop", reason: "stalled" };
+    if (execution) {
+      if (trial.outcome === "done") return { decision: "stop", reason: "done" };
+      stalled = trial.outcome === "progress" ? 0 : stalled + 1;
+    } else {
+      if (sign * trial.value >= sign * target) return { decision: "stop", reason: "target" };
+      if (sign * trial.value > sign * best) {
+        best = trial.value;
+        stalled = 0;
+      } else stalled++;
     }
+    if (stalled >= maxStalled) return { decision: "stop", reason: "stalled" };
     if (seen.size >= maxAttempts) return { decision: "stop", reason: "budget" };
   }
 
@@ -58,32 +79,44 @@ function assess(brief) {
 
 // Only the caller can attest to authority and the actual execution history.
 function repair({ brief, evidence }) {
-  if (brief?.authorized !== true || brief.unblocked !== true || brief.longOptimization !== true) {
+  const execution = brief?.longExecution === true;
+  if (brief?.authorized !== true || brief.unblocked !== true || (!execution && brief.longOptimization !== true)) {
     return assess(brief);
   }
   const repaired = {};
-  for (const field of ["authorized", "unblocked", "longOptimization", "trials", "scope", "metric",
-    "measure", "quality", "direction", "target", "maxAttempts", "maxStalled", "baseline", "next"]) {
+  for (const field of ["authorized", "unblocked", "longOptimization", "longExecution", "trials", "scope",
+    "measure", "quality", "deadline", "maxAttempts", "maxStalled", "next", ...optimizationFields,
+    ...executionFields]) {
     const known = evidence?.[field];
     const absent = (field === "baseline" && brief[field] === null) ||
-      (typeof brief[field] === "string" && !brief[field].trim());
+      (field === "deadline" && brief[field] === null && known !== undefined) ||
+      (field !== "deadline" && typeof brief[field] === "string" && !brief[field].trim());
     const original = absent ? undefined : brief[field];
     if (known !== undefined && original !== undefined && !isDeepStrictEqual(original, known)) {
       return { decision: "blocked", conflict: field };
     }
-    repaired[field] = original === undefined && field !== "trials" ? known : original;
+    const value = original === undefined && field !== "trials" ? known : original;
+    if (value === undefined && !(field in brief)) continue;
+    if (["longExecution", "longOptimization"].includes(field) && typeof value !== "boolean") {
+      return { decision: "blocked", conflict: field };
+    }
+    repaired[field] = value;
   }
   if (repaired.maxStalled === undefined && positive(repaired.maxAttempts)) {
     repaired.maxStalled = Math.min(2, repaired.maxAttempts);
   }
-  if (repaired.baseline === undefined) repaired.baseline = null;
+  if (!execution && repaired.baseline === undefined) repaired.baseline = null;
 
   const result = assess(repaired);
   if (!["persistent", "measure-once"].includes(result.decision)) return result;
   // Keep the full history local. Send only the remaining budget and current experiment.
   const { trials, ...plan } = repaired;
-  repaired.trials = trials.map(({ change, value, passed }) => ({ change, value, passed }));
-  const instruction = result.decision === "measure-once"
+  repaired.trials = trials.map(({ change, value, outcome, passed }) =>
+    execution ? { change, outcome, passed } : { change, value, passed });
+  const instruction = execution
+    ? "Perform only the next step within the original scope and limits. Verify progress and quality. " +
+      "Stop on completion, deadline, budget, stalls, failed checks or blockers. Return evidence and recheck before continuing."
+    : result.decision === "measure-once"
     ? "Measure and verify baseline once at ordinary effort. Stop before making changes."
     : "Run only the next experiment in scope. Verify quality, measure by the protocol and compare with the best verified value. " +
       "Stop on target, failed checks, limits, stalled progress or blockers. Never repeat completed proof. " +
