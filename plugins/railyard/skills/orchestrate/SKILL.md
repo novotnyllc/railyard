@@ -15,6 +15,7 @@ delegation. Reassess when scope changes. Preserve active assignments.
 
 At first prompt, follow-up and resume, [check for human-selected Persistent
 and repair the prompt](../../references/persistent.md) before routing.
+Recheck the remaining budget and verified progress before each step.
 
 Keep this chat as coordinator. Already assigned? Execute your stage and
 return evidence. Never re-enter Orchestrate or redispatch the same

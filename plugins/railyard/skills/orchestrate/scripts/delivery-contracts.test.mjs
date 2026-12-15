@@ -849,6 +849,7 @@ test("Persistent requires a measurable, authorized brief even before a first att
   assert.equal(persistent({ ...brief, unblocked: false }).decision, "blocked");
   assert.equal(persistent({ ...brief, baseline: null }).decision, "measure-once");
   assert.equal(persistent({ ...brief, baseline: brief.target }).reason, "target");
+  assert.equal(persistent({ ...brief, deadline: 1 }).reason, "deadline");
 });
 
 test("Persistent resumes only productive work within the original limits", () => {
@@ -951,4 +952,58 @@ test("repair fills only supported gaps and revalidates the resulting prompt", ()
   assert.equal(plan.best, 21);
   assert.equal(plan.stalled, 1);
   assert.equal(plan.attemptsLeft, 3);
+});
+
+test("Persistent repairs a finite execution brief without inventing time, scope or authority", () => {
+  const example = JSON.parse(read("references/persistent.md").split("```json\n")[3].split("\n```")[0]);
+  const intake = { reasoningEffort: "persistent" };
+  const deadline = Math.floor(Date.now() / 1000) + 600;
+  const check = (fields, evidence = {}) => persistent({
+    intake, brief: { ...example.brief, deadline, ...fields }, evidence: { ...example.evidence, ...evidence },
+  });
+  const first = check({}, { extra: "private fixture" });
+  assert.equal(first.decision, "persistent");
+  assert.equal(first.attemptsLeft, 4);
+  assert.match(first.prompt, /deadline.*stalls/);
+  assert.equal(first.repaired.done, example.evidence.done);
+  assert.equal(first.repaired.maxStalled, 2);
+  assert.equal(persistent(first.repaired).decision, "persistent");
+  assert.equal(persistent(example).decision, "bounded");
+  assert.equal(check({ deadline: null }, { deadline }).decision, "persistent");
+  for (const field of ["done", "objective", "scope", "measure", "quality", "trials", "maxAttempts", "next", "deadline"]) {
+    const result = check({ [field]: undefined }, { [field]: undefined });
+    assert.equal(result.decision, "bounded", field);
+    assert.equal(result.prompt, undefined);
+  }
+  assert.equal(check({ deadline: deadline * 1000 }).decision, "bounded");
+  assert.equal(check({ deadline: 1 }).reason, "deadline");
+  assert.equal(check({ authorized: false }).decision, "blocked");
+  assert.equal(check({ longOptimization: true }).decision, "blocked");
+  assert.equal(check({}, { target: 99 }).decision, "blocked");
+  assert.equal(check({}, { deadline: deadline + 60 }).conflict, "deadline");
+  assert.equal(check({}, { maxAttempts: 10 }).conflict, "maxAttempts");
+  assert.equal(persistent({ intake: {}, brief: first.repaired }).prompt, undefined);
+});
+
+test("execution follow-ups retain prior attempts and stop on completion, exhaustion or lost proof", () => {
+  const first = JSON.parse(read("references/persistent.md").split("```json\n")[3].split("\n```")[0]);
+  first.brief.deadline = Math.floor(Date.now() / 1000) + 600;
+  const brief = persistent(first).repaired;
+  const trial = (change, outcome = "progress") => ({ change, outcome, passed: true });
+  const resume = (...trials) => persistent({ brief: { ...brief, next: "finish B", trials } });
+  const a = trial(brief.next);
+  const b = trial("start B", "stalled");
+  const c = trial("check B");
+  const result = resume(a, b, c);
+  assert.equal(result.attemptsLeft, 1);
+  assert.equal(result.stalled, 0);
+  assert.equal(result.prompt.includes(a.change), false);
+  assert.deepEqual(result.repaired.trials, [a, b, c]);
+  assert.equal(resume(a, b, c, trial("adapt B")).reason, "budget");
+  assert.equal(resume(a, b, trial("check B", "stalled")).reason, "stalled");
+  assert.equal(resume(a, trial(" FINISH B ")).reason, "repeat");
+  assert.equal(resume(a, trial("prove B", "done")).reason, "done");
+  assert.equal(resume({ ...a, outcome: "done", passed: false }).reason, "quality");
+  assert.equal(resume(a, trial("retry", "unknown")).reason, "unverified");
+  assert.equal(persistent({ brief: result.repaired, evidence: { trials: [] } }).conflict, "trials");
 });

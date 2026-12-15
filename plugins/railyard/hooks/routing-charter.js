@@ -12,7 +12,7 @@ const review = {
 const lines = [
   "Railyard routing and publishing:",
   "- Handle chat, questions and short standalone tasks directly without Railyard or delegation. Use railyard:orchestrate for explicit Railyard requests, coordinated, long or complex work and authorized repository delivery.",
-  "- In Railyard, check first prompt, follow-up or resume for human-selected Persistent and repair per references/persistent.md.",
+  "- In Railyard, check first prompt, follow-up or resume for human-selected Persistent. Automatically repair bounded briefs per references/persistent.md and preserve cumulative limits.",
   "- Orchestrate coordinates only. Assign substantive work to workers. Report blocked delegation.",
   "- Already assigned? Execute your stage and return evidence. Never re-enter Orchestrate or redispatch. Preserve scope, approvals, provider and destination limits.",
   "- Planning and review do not authorize implementation or publication. In Codex offer `$railyard:orchestrate <plan-path>` in chat and wait for execution intent.",

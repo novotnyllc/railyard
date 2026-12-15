@@ -65,7 +65,7 @@ a transient failure only if it still fits.
 | **Medium** | Routine implementation, documentation and debugging |
 | **High** | Complex implementation, difficult debugging or consequential changes |
 | **Ultra** | Automatic parallel delegation before the coordinator splits complex work |
-| **Persistent** | Long optimization with measurable, repeatable feedback. Give one owner acceptance checks and a stop condition |
+| **Persistent** | Long execution or optimization with repeatable feedback. Give one owner acceptance checks and a stop condition |
 
 Check quota before expensive runs or extensions. Persistent grants no extra
 authority or guaranteed resumption. Verify attempts. Stop at success, limits or blockers. Report gaps.

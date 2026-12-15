@@ -79,15 +79,20 @@ A safety, policy, permission, privacy or unclear refusal stays blocked.
 ## When to use persistent effort
 
 Ultra can help with automatic parallel delegation before work is split.
-Reserve Persistent for long optimizations with repeatable measurements.
-If you select it before the first prompt or switch mid-chat, Railyard
-repairs a working brief from your request and verified project constraints.
-It keeps your message and picker intact. On resume it preserves the original
-budget, baseline and completed attempts. Without a measurable target,
-quality checks and a stop condition, work stays bounded.
+Use Persistent for a long assignment with observable milestones, such as
+a migration verified one component at a time. Optimizations still require
+a baseline and measurable target. Ordinary coordination and waiting
+use ordinary effort.
+
+If you select Persistent or switch mid-chat, Railyard refines a working
+brief from your request and verified constraints, leaving your message
+and picker intact. It preserves the objective, limits and past attempts
+across follow-ups. Every step needs a check and a finite budget. Long
+execution also needs an absolute deadline. The local check can withhold
+the next step. Enforcing a live timeout requires host support.
 
 The startup guide and Orchestrate carry this check. When the host hides
-effort, Railyard still checks likely optimizations before recommending
+effort, Railyard still checks eligible long assignments before recommending
 Persistent. In Codex, review changed plugin hooks in `/hooks` or Settings
 → Hooks if prompted. No per-message prompt hook is required.
 
