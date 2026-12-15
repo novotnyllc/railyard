@@ -1,32 +1,184 @@
-// Consume the shared OCX snapshot on stdin. Never log or persist the roster.
+// Consume the provider snapshot on stdin. Never log or persist the roster.
 import { readFileSync } from "node:fs";
 
 const checkpoints = new Map([
   ["inquiry", 20], ["mechanical", 40], ["routine", 75], ["complex", 150], ["review", 40],
 ]);
 
-function pace(snapshot) {
+const week = 7 * 24 * 3600;
+
+function activeQuota(snapshot, provider, type) {
   const { accounts, notes } = snapshot ?? {};
-  const unknown = { mode: "unknown" };
   // Direct mode can report an active pool selection that does not serve requests.
-  if (!Array.isArray(accounts) || !Array.isArray(notes) || notes.length) return unknown;
-  const active = accounts.filter(row => row?.provider === "openai" && row.type === "codex" && row.active === true);
-  if (active.length !== 1) return unknown;
+  if (!Array.isArray(accounts) || !Array.isArray(notes) || notes.length) return;
+  const active = accounts.filter(row => row?.provider === provider && row.type === type && row.active === true);
+  if (active.length !== 1) return;
   const [row] = active;
   if (row.health !== "Healthy" || row.paused || row.needsReauth || row.validationPending || row.selectionExcludedReason ||
-      row.quotaUnavailable || row.weeklyQuotaConflicts?.length) return unknown;
+      row.quotaUnavailable || row.weeklyQuotaConflicts?.length) return;
 
-  const { weeklyPercent: used, weeklyResetAt: reset } = row.quota ?? {};
-  const week = 7 * 24 * 3600;
+  if (row.quota && typeof row.quota === "object" && !Array.isArray(row.quota)) return row.quota;
+}
+
+const modes = ["balanced", "prefer-alternates", "reserve", "finish"];
+
+function pressure(remaining, seconds, duration) {
+  const band = remaining > 50 ? 0 : remaining >= 25 ? 1 : remaining >= 10 ? 2 : 3;
+  const behind = remaining / 100 < seconds / duration;
+  return { index: Math.min(3, band + Number(behind)), behind };
+}
+
+function pace(snapshot) {
+  const unknown = { mode: "unknown" };
+  const { weeklyPercent: used, weeklyResetAt: reset } = activeQuota(snapshot, "openai", "codex") ?? {};
   if (!Number.isFinite(used) || used < 0 || used > 100 || !Number.isSafeInteger(reset)) return unknown;
   const seconds = reset - Math.floor(Date.now() / 1000);
   if (seconds <= 0 || seconds > week) return unknown;
 
   const remaining = 100 - used;
-  const modes = ["balanced", "prefer-alternates", "reserve", "finish"];
-  const band = remaining > 50 ? 0 : remaining >= 25 ? 1 : remaining >= 10 ? 2 : 3;
-  const behind = remaining / 100 < seconds / week;
-  return { mode: modes[Math.min(3, band + Number(behind))], remaining, reset, behind };
+  const { index, behind } = pressure(remaining, seconds, week);
+  return { mode: modes[index], remaining, reset, behind };
+}
+
+// Report independent windows only. A percentage cannot rank subscriptions.
+function capacity(snapshot, provider) {
+  const now = Date.now();
+  function window(remaining, resetMs, duration) {
+    if (!Number.isFinite(remaining) || remaining < 0 || remaining > 100 ||
+        !Number.isSafeInteger(resetMs) || resetMs <= now || resetMs > now + duration * 1000) return null;
+    return { remaining, reset: Math.floor(resetMs / 1000) };
+  }
+
+  if (provider === "gemini") {
+    const { status, command } = snapshot ?? {};
+    const groups = command?.data?.groups;
+    const matches = status === "SUCCESS" && command?.name === "usage" && Array.isArray(groups)
+      ? groups.filter(group => group?.name === "Gemini Models") : [];
+    const buckets = matches.length === 1 && matches[0].buckets;
+    function bucket(name, duration) {
+      const rows = Array.isArray(buckets) ? buckets.filter(row => row?.window === name) : [];
+      if (rows.length !== 1) return null;
+      const { remaining_fraction: fraction, reset_time: reset } = rows[0];
+      if (!Number.isFinite(fraction) || typeof reset !== "string" ||
+          !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/.test(reset)) return null;
+      return window(fraction * 100, Date.parse(reset), duration);
+    }
+    const result = { provider, weekly: bucket("weekly", week), "5h": bucket("5h", 5 * 3600) };
+    if (Array.isArray(buckets) && buckets.some(row => !["weekly", "5h"].includes(row?.window))) {
+      result.unavailable = true;
+    }
+    return result;
+  }
+
+  const codex = provider === "openai";
+  const quota = activeQuota(snapshot, provider, codex ? "codex" : "oauth") ?? {};
+  const { updatedAt, customWindows = [], unknownBudgetWindows = [] } = quota;
+  const fresh = (codex && updatedAt === undefined) ||
+    (Number.isSafeInteger(updatedAt) && updatedAt <= now && now - updatedAt < 300_000);
+  function read(prefix, seconds) {
+    const used = quota[prefix + "Percent"];
+    const reset = quota[prefix + "ResetAt"];
+    if (!fresh || !Number.isFinite(used) || !Number.isSafeInteger(reset)) return null;
+    return window(100 - used, codex ? reset * 1000 : reset, seconds);
+  }
+  const result = { provider, weekly: read("weekly", week) };
+  if ("fiveHourPercent" in quota || "fiveHourResetAt" in quota) result["5h"] = read("fiveHour", 18000);
+  if ("shortPercent" in quota || "shortResetAt" in quota || "shortWindowSeconds" in quota) {
+    const seconds = quota.shortWindowSeconds;
+    const short = Number.isSafeInteger(seconds) && seconds > 0 && seconds <= week && read("short", seconds);
+    result.short = short ? { ...short, seconds } : null;
+  }
+  // A label alone does not narrow a provider-wide restriction to another model.
+  if (!Array.isArray(unknownBudgetWindows) || unknownBudgetWindows.length ||
+      "monthlyPercent" in quota || "monthlyResetAt" in quota ||
+      !Array.isArray(customWindows) || customWindows.some(item =>
+        codex || item?.scope !== "model" || !["Fable", "Sonnet"].includes(item.label))) {
+    result.unavailable = true;
+  }
+  return result;
+}
+
+// This function never probes a provider. The caller binds each window to a
+// verified eligible account and supplies the oldest observation in this group.
+function allowance(row, now) {
+  if (!row) return;
+  let index = 0;
+  let unknown = false;
+  const limits = [["weekly", week]];
+  if (row.provider === "gemini" || "5h" in row) limits.push(["5h", 18000]);
+  if ("short" in row) limits.push(["short", row.short?.seconds]);
+  for (const [key, duration] of limits) {
+    const { remaining, reset } = row[key] ?? {};
+    if (!Number.isSafeInteger(duration) || duration <= 0 || duration > week ||
+        !Number.isFinite(remaining) || remaining < 0 || remaining > 100 ||
+        !Number.isSafeInteger(reset) || reset <= now || reset > now + duration) {
+      unknown = true;
+      continue;
+    }
+    if (remaining === 0) return "empty";
+    index = Math.max(index, pressure(remaining, reset - now, duration).index);
+  }
+  return unknown ? undefined : modes[index];
+}
+
+const families = new Map([
+  ["openai", "astra"], ["gemini", "neon"], ["anthropic", "opus"], ["flash", "flash"],
+]);
+
+function place(input) {
+  const { task, eligible, observedAt, capacity: rows } = input ?? {};
+  const stop = (action, reason) => ({ action, reason, provider: null, model: null, effort: null });
+  const assign = (provider, effort, reason) => ({
+    action: "assign", provider, model: families.get(provider), effort, reason,
+  });
+  const required = ["review", "adversarial", "integration"].includes(task);
+  const mechanical = task === "mechanical";
+  if ((!required && !["implementation", "tests", "mechanical"].includes(task)) ||
+      !Array.isArray(eligible) || eligible.some(p => !families.has(p)) ||
+      new Set(eligible).size !== eligible.length) return stop("blocked", "invalid request");
+  if (!required && (input.small === true || input.independent !== true || input.checkable !== true)) {
+    return stop("retain", "keep one owner");
+  }
+
+  const now = Math.floor(Date.now() / 1000);
+  const fresh = Number.isSafeInteger(observedAt) && observedAt <= now && now - observedAt < 300;
+  const status = new Map();
+  if (Array.isArray(rows)) {
+    for (const provider of eligible) {
+      const matches = rows.filter(row => row?.provider === provider);
+      if (matches.some(row => row.paused || row.unavailable)) {
+        status.set(provider, "unavailable");
+      } else if (fresh && provider !== "flash" && matches.length > 0) {
+        const windows = matches.map(row => allowance(row, now));
+        if (matches.length === 1) status.set(provider, windows[0]);
+        else if (required && windows.includes("empty")) status.set(provider, "empty");
+      }
+    }
+  }
+  if (required) {
+    const mode = status.get("openai");
+    if (!eligible.includes("openai") || mode === "empty" || mode === "unavailable") {
+      return stop("blocked", "required Astra unavailable");
+    }
+    const effort = task === "adversarial" || (task === "review" && input.complex === true) ? "xhigh" : "high";
+    return assign("openai", effort, "required role");
+  }
+
+  const order = mechanical ? ["openai", "anthropic", "gemini"] : ["gemini", "anthropic", "openai"];
+  for (const mode of ["balanced", "prefer-alternates"]) {
+    const provider = order.find(p => status.get(p) === mode);
+    if (provider) {
+      const effort = provider !== "openai" || input.complex === true ? "high" : mechanical ? "low" : "medium";
+      return assign(provider, effort, mode);
+    }
+  }
+
+  const subscriptions = eligible.filter(p => p !== "flash");
+  if (mechanical && input.paidFlash === true && eligible.includes("flash") && !status.has("flash") &&
+      subscriptions.length && subscriptions.every(p => ["reserve", "finish", "empty"].includes(status.get(p)))) {
+    return assign("flash", "high", "approved paid mechanical work");
+  }
+  return stop("retain", "no verified headroom");
 }
 
 function perChange(cohort) {
@@ -57,13 +209,17 @@ try {
 } catch {
   // A failed producer or malformed snapshot carries no evidence.
 }
-if (work === "compare") {
+if (work === "place" && count === undefined) {
+  console.log(JSON.stringify(place(data)));
+} else if (work === "capacity" && ["openai", "anthropic", "gemini"].includes(count)) {
+  console.log(JSON.stringify(capacity(data, count)));
+} else if (work === "compare") {
   console.log(JSON.stringify(compare(data)));
 } else if (checkpoints.has(work) && (count === undefined || /^\d+$/.test(count))) {
   const checkpoint = checkpoints.get(work);
   const reassess = count === undefined ? null : Number(count) >= checkpoint;
   console.log(JSON.stringify({ ...pace(data), checkpoint, reassess }));
 } else {
-  console.error("Expected inquiry|mechanical|routine|complex|review [requests], or compare");
+  console.error("Expected inquiry|mechanical|routine|complex|review [requests], place, compare or capacity openai|anthropic|gemini");
   process.exitCode = 2;
 }

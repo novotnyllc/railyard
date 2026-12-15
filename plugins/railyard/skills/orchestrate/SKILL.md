@@ -44,20 +44,22 @@ the specific delegation blocker.
 Apply [quota-aware execution](../../references/quota-aware-execution.md) before dispatch.
 Reassess [model and effort](../../references/agent-coordination.md#model-and-effort)
 at every dispatch, follow-up, resume and phase change. Pass both, pace and checkpoint.
-Pass restrictions to every helper. [Balance bounded work](../../references/provider-task-routing.md#bounded-workers)
+Pass restrictions to every helper. Keep one owner for small or coupled work.
+For independent units run [`quota.mjs place`](../../references/quota-aware-execution.md#place-independent-work)
+with verified routes and fresh capacity. Report the chosen model, effort and reason. [Balance bounded work](../../references/provider-task-routing.md#bounded-workers)
 across authorized native workers. Reuse verified routes across threads.
 Keep integration with an Astra worker and review independent.
 Before choosing a publisher, apply the
 [publication authority rules](../../references/publication-authority.md).
 Prefer a permitted native `fork_turns="all"` from the user conversation
 when a new Codex publisher needs the original request.
-For Codex forks that inherit both settings, use a fresh worker
+When Codex forks inherit both settings, use a fresh worker
 (`fork_turns="none"`) with explicit model and effort for work needing
 a different model or effort, where permitted. Limit workers with just a
 brief to preparation and review.
 Reserve publication for a qualified worker with the original user request.
 
-Read enough context to define the acceptance checks, authority, and sequence.
+Define checks, authority and sequence.
 Name the stage, scope, and stop condition in each
 [worker brief](../../references/agent-coordination.md#worker-briefs-and-evidence).
 Keep work local when required. Honor

@@ -5,26 +5,33 @@ Preserve role restrictions, privacy and budget across every transport.
 
 ## Bounded workers
 
-Prefer native delegation in the current harness. When the model is open,
-assign independent, objectively checkable units to eligible workers by fit.
-Use Astra for coupled work or when no authorized alternative qualifies.
-A required route that is unavailable stays blocked.
+Prefer native delegation in the current harness. Apply explicit choices and
+required roles before selecting eligible workers by fit. Use Astra for coupled
+work or when no authorized alternative qualifies. Keep an active owner on
+the same unit. The coordinator delegates the assignment once. Use direct
+tools for deterministic operations. Avoid another handoff for small edits,
+shared decisions or work needing the same context.
 
-| Model | Assignment |
+For a separable implementation, test or mechanical unit with its own
+acceptance check, run [worker placement](quota-aware-execution.md#place-independent-work)
+before opening a new assignment. Include only verified, permitted routes
+meeting tool, model, effort and data constraints. Quota never authorizes a
+worker. A required route that is unavailable stays blocked.
+
+| Model | Eligible assignment |
 | --- | --- |
-| Astra 6.3 | Default implementation worker. Select low for mechanical work, medium for routine implementation and high for complex changes |
-| Gemini 4 Neon High | Preferred parallel implementation, exploration, browser automation and integration tests. Select the worker directly, without a second orchestrator |
+| Astra 6.3 | Coupled implementation, integration and required roles |
+| Gemini 4 Neon High | Independent parallel implementation, browser automation and tests |
+| Claude Opus 5.5 High | Independent implementation and tests |
 | Claude Mythos 5.2 | Specialist investigation |
-| GLM-5.4 | Bounded coding and tests |
-| NEAR DeepSeek V4.1 Flash 1017 Abliterated | Mechanical work only, subject to the encrypted route below |
+| DeepSeek Flash | Separately authorized, bounded mechanical work within an explicit paid budget |
 
-Under [quota pressure](quota-aware-execution.md), check verified alternatives
-first for eligible work. For mechanical work try NEAR then GLM then Astra low, for bounded
-fixes and tests GLM then Astra medium, for independent implementation Neon
-High then Astra (medium for routine, high for complex work). Apply the
-same route checks before each selection.
-These preferences concern initial placement. Keep refusal and reassignment
-limits below.
+A Gemini usage reading cannot qualify interactive-only ACP for subagents.
+Where permitted, a verified first-party CLI may handle an independent
+unit with an approved public brief, no private data or inherited history,
+and tools restricted to the assignment. Check [CLI requirements](../skills/orchestrate/references/cli-workers-and-lanes.md)
+and match the allowance to the actual serving account. A CLI result
+verifies only that CLI route. Keep paid routes and NEAR opt-in only.
 
 Give each unit an acceptance check and a stop condition. Keep one owner
 per unit. The Astra integration worker checks returned work against the

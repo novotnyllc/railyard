@@ -7,6 +7,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
+import "./placement-cases.mjs";
 
 const pluginRoot = fileURLToPath(new URL("../../../", import.meta.url));
 const read = (relative) => readFileSync(path.join(pluginRoot, relative), "utf8");
@@ -488,7 +489,9 @@ test("workers inherit restrictions while effort and open model choices follow th
 });
 
 test("bounded provider choices require permission, proven handoffs and separate encryption checks", () => {
-  assert.match(providerRouting, /Prefer native delegation.*Gemini 4 Neon High.*parallel implementation.*Mythos 5\.2.*GLM-5\.4.*NEAR DeepSeek V4\.1 Flash 1017 Abliterated/);
+  assert.match(providerRouting, /Prefer native delegation.*Gemini 4 Neon High.*parallel implementation.*Opus 5\.5 High.*Mythos 5\.2.*DeepSeek Flash.*explicit paid budget/);
+  assert.match(orchestrate, /one owner for small or coupled work.*quota\.mjs place.*verified routes and fresh capacity/);
+  assert.match(providerRouting, /interactive-only ACP.*verified first-party CLI.*no private data.*actual serving account/);
   assert.match(providerRouting, /current destination catalog and launch schema.*standalone inference cannot establish successful delegation/);
   assert.match(providerRouting, /owner permission.*retention and data class.*fresh, self-contained, secret-free brief/);
   assert.match(providerRouting, /v2-plaintext.*explicit enablement.*active parent route and actual tool namespace.*serving model.*follow-ups and results.*Reject opaque handoffs/);
@@ -763,6 +766,79 @@ function quota(args, data) {
 const account = (remaining, hours = 1) => ({
   active: true, provider: "openai", type: "codex", health: "Healthy", email: "private@example",
   quota: { weeklyPercent: 100 - remaining, weeklyResetAt: Math.floor(Date.now() / 1000) + hours * 3600 },
+});
+
+test("capacity isolates subscription accounts, units and freshness without changing pace", () => {
+  const openai = account(15);
+  const reset = openai.quota.weeklyResetAt;
+  const anthropic = { ...account(97), provider: "anthropic", type: "oauth",
+    quota: { weeklyPercent: 3, weeklyResetAt: reset * 1000, updatedAt: Date.now() } };
+  const snapshot = { notes: [], accounts: [openai, anthropic, { ...anthropic, type: "api-key" }] };
+  const readWeekly = provider => quota(["capacity", provider], snapshot).weekly;
+  assert.deepEqual(readWeekly("openai"), { remaining: 15, reset });
+  assert.equal(quota(["capacity", "openai"], {
+    notes: [], accounts: [{ ...openai, quota: "private@example" }],
+  }).weekly, null);
+  assert.deepEqual(readWeekly("anthropic"), { remaining: 97, reset });
+  anthropic.quota.updatedAt -= 301_000;
+  assert.equal(readWeekly("anthropic"), null);
+  snapshot.accounts.push(openai);
+  assert.equal(readWeekly("openai"), null);
+});
+
+test("Gemini capacity isolates the model group and rejects uncertain windows independently", () => {
+  const reset = account(90).quota.weeklyResetAt;
+  const weekly = { window: "weekly", remaining_fraction: 0.9, reset_time: new Date(reset * 1000).toISOString() };
+  const short = { ...weekly, window: "5h", remaining_fraction: 0 };
+  const group = { name: "Gemini Models", buckets: [weekly, short] };
+  const groups = [{ ...group, name: "Claude and GPT models" }, group];
+  const snapshot = { status: "SUCCESS", command: { name: "usage", data: { groups } } };
+  const readGemini = () => quota(["capacity", "gemini"], snapshot);
+  assert.deepEqual(readGemini(), { provider: "gemini", weekly: { remaining: 90, reset }, "5h": { remaining: 0, reset } });
+  short.remaining_fraction = weekly.remaining_fraction = 0.8;
+  group.buckets.push({ ...short, window: "daily", remaining_fraction: 0 });
+  assert.equal(quota(["place"], { task: "tests", independent: true, checkable: true,
+    observedAt: Math.floor(Date.now() / 1000), eligible: ["gemini"], capacity: [readGemini()] }).action, "retain");
+  group.buckets.pop();
+  group.buckets.push(short);
+  assert.equal(readGemini()["5h"], null);
+  weekly.reset_time = new Date(0).toISOString();
+  assert.equal(readGemini().weekly, null);
+  groups.push(group);
+  group.buckets = [short];
+  assert.equal(readGemini()["5h"], null);
+});
+
+test("placement uses all supported OCX windows and refuses unresolved limits", () => {
+  const now = Math.floor(Date.now() / 1000);
+  function place(provider, limits) {
+    const codex = provider === "openai";
+    const row = { ...account(95), provider, type: codex ? "codex" : "oauth",
+      quota: { weeklyPercent: 5, weeklyResetAt: (now + 3600) * (codex ? 1 : 1000), updatedAt: Date.now(), ...limits } };
+    const reading = quota(["capacity", provider], { notes: [], accounts: [row] });
+    return quota(["place"], { task: "tests", independent: true, checkable: true,
+      observedAt: now, eligible: [provider], capacity: [reading] }).action;
+  }
+  for (const provider of ["openai", "anthropic"]) {
+    const reset = (now + 600) * (provider === "openai" ? 1 : 1000);
+    assert.equal(place(provider, { fiveHourPercent: 100, fiveHourResetAt: reset }), "retain");
+    assert.equal(place(provider, { shortPercent: 100, shortResetAt: reset, shortWindowSeconds: 3600 }), "retain");
+    assert.equal(place(provider, { shortPercent: 5, shortResetAt: reset, shortWindowSeconds: 3600 }), "assign");
+    assert.equal(place(provider, { shortPercent: 5, shortResetAt: reset }), "retain");
+    assert.equal(place(provider, { unknownBudgetWindows: [{ label: "unknown" }] }), "retain");
+  }
+  const scoped = { label: "Fable", scope: "model", percent: 100 };
+  assert.equal(place("anthropic", { customWindows: [scoped] }), "assign");
+  assert.equal(place("anthropic", { customWindows: [{ ...scoped, label: "Opus" }] }), "retain");
+  assert.equal(place("anthropic", { customWindows: [{ label: "Fable", percent: 100 }] }), "retain");
+});
+
+test("contradictory subscriptions cannot trigger paid fallback or bypass required exhaustion", () => {
+  const observedAt = Math.floor(Date.now() / 1000);
+  const capacity = [0, 95].map(remaining => ({ provider: "openai", weekly: { remaining, reset: observedAt + 600 } }));
+  const request = { observedAt, eligible: ["openai", "flash"], paidFlash: true, capacity, independent: true, checkable: true };
+  assert.equal(quota(["place"], { ...request, task: "mechanical" }).action, "retain");
+  assert.equal(quota(["place"], { ...request, task: "review" }).action, "blocked");
 });
 
 test("pace only the active shared allowance, tightening when behind schedule", () => {

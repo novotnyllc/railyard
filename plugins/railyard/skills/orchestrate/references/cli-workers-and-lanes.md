@@ -96,12 +96,12 @@ before selecting another provider. Preserve explicit model restrictions.
 | Work | First choice | Alternatives and checks |
 | --- | --- | --- |
 | Planning, brainstorming, model selection and reviews | `Astra` 6.3 | Follow [model and effort](../../../references/agent-coordination.md#model-and-effort) even under quota pressure |
-| Core product, full-stack, architecture, debugging, tests and integration | `Astra` | `Neon` high for parallel implementation, `GLM` for bounded coding and tests |
+| Coupled changes, architecture, debugging and integration | `Astra` | Use [worker placement](../../../references/quota-aware-execution.md#place-independent-work) for independent implementation and tests |
 | Frontend UI, design systems, accessibility and polish | `Astra` | `Opus` for visual implementation. Verify desktop and mobile rendering |
 | Compilers, build transforms, strict systems | `Astra` | Verify compiler and runtime behavior |
 | Defensive security, auth and secret-boundary audits | `Astra` 6.3 | Resolve eligibility separately. Use Daybreak plugin workflows for full scans where installed |
 | Technical writing and documentation | `Astra` | `Fable` for editorial work |
-| Mechanical rebases, lockfiles and file moves | Direct tools or eligible encrypted NEAR work | Escalate semantic conflicts to the implementation owner |
+| Mechanical rebases, lockfiles and file moves | Direct tools or the assigned owner | Escalate semantic conflicts to the implementation owner |
 | Reverse engineering and protocol recovery | `Astra` with `Mythos` | Keep the investigator's behavior-only spec separate from the fresh builder |
 | Parametric CAD | `Astra` for constraints and scripting | `Neon` for a second calculation or `Opus` for form and ergonomics |
 
