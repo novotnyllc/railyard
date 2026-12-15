@@ -135,10 +135,33 @@ function preflight(input) {
   return { decision: "bounded", reason: "verify-selection", repaired: result.repaired };
 }
 
+// Launch checks use the execution destination, independently of the chat picker.
+// The host must enforce the absolute deadline across all attempts and descendants.
+function select(input) {
+  const { role, destination } = input ?? {};
+  if (role === "coordinator") return { decision: "bounded", effort: "high", reason: "coordination" };
+  if (role !== "owner" || !input.brief) return { decision: "blocked", reason: "assignment" };
+
+  const result = repair(input);
+  const baseline = result.decision === "measure-once";
+  if (!baseline && result.decision !== "persistent") return result;
+  const { deadline } = result.repaired;
+  if (!positive(deadline)) return { decision: "bounded", reason: "deadline" };
+  if (destination?.enforcesDeadline !== true || (!baseline && destination.verifiedAstraPersistent !== true)) {
+    return { decision: "bounded", reason: "route-or-timeout" };
+  }
+  const remainingMs = deadline * 1000 - Date.now();
+  if (remainingMs <= 0) return { decision: "stop", reason: "deadline" };
+  return { ...result, effort: baseline ? "ordinary" : "persistent", deadline, remainingMs };
+}
+
 let input;
 try {
   input = JSON.parse(readFileSync(0, "utf8"));
 } catch {
   // Malformed input provides no evidence of permission.
 }
-console.log(JSON.stringify(preflight(input)));
+const mode = process.argv[2];
+const result = mode === "select" ? select(input) : mode === undefined ? preflight(input)
+  : { decision: "blocked", reason: "unknown-mode" };
+console.log(JSON.stringify(result));

@@ -84,6 +84,20 @@ A safety, policy, permission, privacy or unclear refusal stays blocked.
 
 ## When to use persistent effort
 
+Start the coordinator on Astra High and give it an outcome. For example:
+
+```text
+$railyard:orchestrate Migrate the two local readers to v2. Keep legacy fixtures
+passing. Stop after 20 minutes, four attempts or two stalls. No publication.
+```
+
+Railyard builds the brief and checks whether one Persistent worker can
+own the verified stages. It reports the actual models, efforts and stop
+conditions. Persistent dispatch requires a verified destination and an
+external cutoff for the worker and its tools. If those are missing, the
+coordinator keeps eligible work bounded and reports any required limit
+it cannot enforce.
+
 Ultra can help with automatic parallel delegation before work is split.
 Use Persistent for a long assignment with observable milestones, such as
 a migration verified one component at a time. Optimizations still require
@@ -93,9 +107,9 @@ use ordinary effort.
 If you select Persistent or switch mid-chat, Railyard refines a working
 brief from your request and verified constraints, leaving your message
 and picker intact. It preserves the objective, limits and past attempts
-across follow-ups. Every step needs a check and a finite budget. Long
-execution also needs an absolute deadline. The local check can withhold
-the next step. Enforcing a live timeout requires host support.
+across follow-ups. Every step needs a check and a finite budget. Both
+optimization and execution require a host-enforced absolute deadline
+before Persistent dispatch. The selector itself cannot terminate a worker.
 
 The startup guide and Orchestrate carry this check. When the host hides
 effort, Railyard still checks eligible long assignments before recommending

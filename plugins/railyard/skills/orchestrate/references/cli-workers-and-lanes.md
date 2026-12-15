@@ -50,7 +50,9 @@ check conversation state and local changes before retrying.
 
 ### Persistent effort in Codex CLI
 
-Apply the [Persistent prompt preflight](../../../references/persistent.md).
+Apply the [Persistent launch check](../../../references/persistent.md#select-the-execution-owner).
+Use an external supervisor that stops the process tree at the absolute
+deadline and confirms termination. A timed wait alone cannot qualify.
 Check that the destination CLI advertises `persistent` for the selected
 slug in `supported_reasoning_levels[].effort`. A different tool's picker or
 a cached catalog cannot qualify the CLI route. When the work and route
