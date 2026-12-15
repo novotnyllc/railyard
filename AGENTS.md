@@ -50,6 +50,15 @@ and macOS, alongside a `JSON.parse` of both plugin manifests.
 - [Skill authoring](docs/agents/skill-authoring.md) — both-harness rule,
   naming, attribution, validation
 
-## Merging
+## Merging PRs into `novotnyllc/railyard` on `main`
 
-PRs land through the Mergify merge queue (`.mergify.yml`), squashed into one commit on `main` titled and described by the PR; merge commits and rebase merges are turned off. Do not merge by hand. Mergify queues a PR once it is not a draft, its required checks are green, every review thread is resolved, and it is authored by clairernovotny or approved by someone with write access. Add the `do-not-merge` label to hold one back.
+Only PRs targeting `novotnyllc/railyard` on `main` must use [this Mergify
+queue](.mergify.yml). Never merge those PRs by hand. Mergify squash-merges
+ready PRs once the required checks pass, reviews are settled and the author
+or an approver meets the queue's access requirements. Use `do-not-merge`
+to hold a PR.
+
+For any other repository or base branch, check the PR's target policy
+independently of where the session started. Use Mergify only if that target
+already configures it to queue the PR. Otherwise follow the target's own
+merge process, including direct merge when authorized and permitted.
