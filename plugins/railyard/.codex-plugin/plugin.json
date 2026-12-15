@@ -1,7 +1,7 @@
 {
   "name": "railyard",
-  "version": "0.22.0",
-  "description": "Start all Railyard work through Orchestrate. Delegate questions, plans, reviews, changes, and authorized delivery.",
+  "version": "0.22.1",
+  "description": "Coordinate long or complex work and deliver authorized repository changes.",
   "author": {
     "name": "Claire Novotny LLC",
     "url": "https://github.com/novotnyllc"
@@ -13,8 +13,8 @@
   "hooks": "./codex/hooks.json",
   "interface": {
     "displayName": "Railyard",
-    "shortDescription": "Orchestrate all work, from questions through delivery",
-    "longDescription": "Orchestrate delegates every request to a worker while the current chat coordinates. Deliver carries authorized shipping work through review, merge, required release or deployment, and consumer verification. Compound Engineering owns PR review settlement and CI.",
+    "shortDescription": "Coordinate workers and ship repository changes",
+    "longDescription": "Handle everyday questions and quick tasks directly. Orchestrate assigns workers for coordinated or extended work. Deliver carries authorized shipping work through review, merge, required release or deployment, and consumer verification. Compound Engineering owns PR review settlement and CI.",
     "developerName": "Claire Novotny LLC",
     "category": "Productivity",
     "capabilities": [

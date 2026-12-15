@@ -1,8 +1,9 @@
 # Intake, worker assignment, and delivery
 
-Start every Railyard request through Orchestrate. The current chat coordinates
-and assigns each substantive request, including a question or a single local
-edit. If no authorized worker is available, report the delegation blocker.
+In Codex, handle short standalone requests and questions directly.
+Use Orchestrate for coordinated, long or complex work, authorized repository
+delivery, or explicit Railyard requests. Within that workflow, assign
+substantive work to workers and report any delegation blocker.
 
 ## Choose the smallest useful assignment
 

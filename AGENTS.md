@@ -12,8 +12,10 @@ source lives under `plugins/railyard/`; everything else is documentation.
   affected behavior, or review the whole change again when its design or
   risk changes materially or prior coverage is uncertain.
 
-- Start every new request through Orchestrate. The current chat coordinates
-  and assigns a worker even for a single local task. Workers execute their
+- In Codex, handle everyday questions and short standalone tasks directly.
+  Use Orchestrate for explicit Railyard requests, coordinated, long or complex
+  work, and authorized repository delivery. The coordinator assigns workers
+  and reports results. Workers execute their
   assigned stages without re-entering Orchestrate. Use Deliver for an assigned
   shipping lane. See [delivery routing](docs/agents/routing.md).
 - Any change under `plugins/` bumps both plugin manifests and repins the

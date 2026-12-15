@@ -7,10 +7,13 @@ nav_order: 1
 
 # Orchestrate
 
-Orchestrate is the entry point for every Railyard request. Ask in plain language
-or invoke Orchestrate by name. Keep the current chat as coordinator, even for
-one local task. It assigns the work and synthesizes the evidence. If no
-authorized worker is available, it reports the blocker.
+Codex handles everyday questions and short standalone tasks directly.
+Use Orchestrate for long or complex work, coordination and authorized
+repository delivery. Ask for Railyard explicitly to delegate a smaller task.
+Claude Code starts every request through Orchestrate.
+
+Once invoked, Orchestrate assigns workers and reports the results in the
+current chat. If no authorized worker is available, it reports the blocker.
 
 | Intent | Assigned worker |
 | --- | --- |

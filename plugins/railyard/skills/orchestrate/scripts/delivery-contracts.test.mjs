@@ -660,13 +660,15 @@ test("ships paired source manifest versions", () => {
   assert.deepEqual(claude.skills.toSorted(), skillNames.map((name) => `./skills/${name}`).toSorted());
 });
 
-test("Orchestrate delegates every new request and guards worker handoffs against reentry", () => {
+test("Orchestrate scopes Codex delegation and guards worker handoffs against reentry", () => {
   const { description } = frontmatter(read("skills/orchestrate/SKILL.md"));
-  assert.match(description, /Start here for all Railyard work.*even for a single local task/);
-  assert.match(orchestrate, /every user request under Railyard.*plain request or one naming another workflow/);
-  assert.match(orchestrate, /Delegate every substantive task, even a single question, edit, check, or command/);
+  assert.match(description, /explicit Railyard requests.*long or complex tasks.*multi-agent work.*authorized repository delivery/);
+  assert.match(description, /In Codex.*routine questions and short standalone tasks directly/);
+  assert.match(orchestrate, /simple follow-ups.*without Orchestrate, Deliver or mandatory delegation.*Reassess when scope changes/);
+  assert.match(orchestrate, /Delegate every substantive task within the assignment/);
+  assert.doesNotMatch(read(".codex-plugin/plugin.json"), /all work|all Railyard work|every request/i);
   assert.match(orchestrate, /no authorized route|none can perform the assignment, report the specific delegation blocker/);
-  assert.match(orchestrate, /Already assigned|already have a worker assignment.*Never re-enter Orchestrate or redispatch the same assignment/);
+  assert.match(orchestrate, /Already assigned.*Never re-enter Orchestrate or redispatch the same assignment/);
   assert.match(orchestrate, /Review \|.*Return findings without applying fixes or publishing/);
   assert.match(orchestrate, /Answer the user's latest message before processing child reports/);
   assert.match(deliver, /Start a new request through.*including one that names Deliver/);
