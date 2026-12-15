@@ -20,7 +20,7 @@ function assess(brief) {
   if (!execution && brief.longOptimization !== true) return { decision: "bounded", reason: "task" };
 
   const { baseline, direction, target, maxAttempts, maxStalled, trials, next } = brief;
-  const required = execution ? executionFields : ["metric"];
+  const required = execution ? executionFields : ["metric", ...executionFields.filter(field => field in brief)];
   const missing = ["scope", "measure", "quality", ...required].filter(field => !present(brief[field]));
   if (!execution) {
     if (!["increase", "decrease"].includes(direction)) missing.push("direction");
@@ -86,7 +86,7 @@ function repair({ brief, evidence }) {
   const repaired = {};
   for (const field of ["authorized", "unblocked", "longOptimization", "longExecution", "trials", "scope",
     "measure", "quality", "deadline", "maxAttempts", "maxStalled", "next", ...optimizationFields,
-    ...(execution ? executionFields : [])]) {
+    ...executionFields]) {
     const known = evidence?.[field];
     const absent = (field === "baseline" && brief[field] === null) ||
       (field === "deadline" && brief[field] === null && known !== undefined) ||
@@ -96,7 +96,7 @@ function repair({ brief, evidence }) {
       return { decision: "blocked", conflict: field };
     }
     const value = original === undefined && field !== "trials" ? known : original;
-    if (value === undefined) continue;
+    if (value === undefined && !(field in brief)) continue;
     if (["longExecution", "longOptimization"].includes(field) && typeof value !== "boolean") {
       return { decision: "blocked", conflict: field };
     }

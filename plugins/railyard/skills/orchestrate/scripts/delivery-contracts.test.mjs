@@ -929,6 +929,12 @@ test("repair fills only supported gaps and revalidates the resulting prompt", ()
     assert.equal(partial.decision, "bounded");
     assert.equal(partial.prompt, undefined);
   }
+  for (const field of ["objective", "done"]) {
+    const scoped = { ...brief, [field]: "decode within budget" };
+    assert.equal(persistent({ brief: scoped, evidence: { ...evidence, [field]: "change encoder" } }).conflict, field);
+    assert.equal(persistent({ brief: scoped, evidence }).repaired[field], scoped[field]);
+    assert.equal(persistent({ brief: { ...brief, [field]: {} }, evidence }).decision, "bounded");
+  }
   assert.equal(persistent({ brief: { ...brief, target: 10 }, evidence }).decision, "blocked");
   assert.equal(persistent({ brief: { ...brief, authorized: false }, evidence }).decision, "blocked");
   assert.equal(persistent({ brief, evidence: { ...evidence, authorized: false } }).decision, "blocked");
