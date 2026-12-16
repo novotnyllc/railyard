@@ -50,7 +50,7 @@ with verified routes and fresh capacity. [Balance bounded work](../../references
 across authorized native workers. Reuse verified routes across threads.
 
 Give each [named worker](../../references/task-titles.md) a [brief](../../references/agent-coordination.md#worker-briefs-and-evidence)
-with stage, scope, authority, model, effort, pace, checkpoint, checks and stop condition.
+with stage, scope, authority, model, effort, pace, [checkpoint](../../references/quota-aware-execution.md#check-progress), checks and stop condition.
 Workers may use scoped helpers. Return new prerequisites or placement needs here.
 Keep integration with Astra and review independent.
 
