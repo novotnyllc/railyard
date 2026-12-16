@@ -14,7 +14,8 @@ Use the user's explicit choice for this push or the repository's
 Require a fresh, independent reviewer even for Astra builds. Default to
 Astra 6.3 unless the original user explicitly names a model for that pass.
 Apply [model and effort](agent-coordination.md#model-and-effort) to CE,
-Thermos and read-only CLI reviews. Override incompatible defaults and
+Thermos and read-only reviewers. Enforce the [harness boundary](worker-surfaces.md#harness-boundary)
+for all passes, including cross-model reviews. Override incompatible defaults and
 prohibit automatic cross-model peers in the CE brief. Require xhigh or max
 for the adversarial pass. Preserve CE provider disclosure
 and [machine routing](../skills/deliver/references/ce-call-adapter.md#machine-local-stage-routing).
@@ -49,5 +50,5 @@ requires no hash-bound receipt or delivery ledger.
 ## Full review
 
 Only for `full`, follow the [full review procedure](full-review.md) before
-every push. Run the repository's checks, Thermos and `codex exec -s read-only`.
+every push. Run the repository's checks, Thermos and an independent [read-only Codex reviewer](worker-surfaces.md#launch).
 Require the complete candidate, receipt and delivery ledger.

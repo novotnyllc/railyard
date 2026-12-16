@@ -8,8 +8,9 @@ the target.
 
 Use [the shared plan contract](../../../references/agent-coordination.md#plan-execution)
 and [board launch mapping](../../../references/worker-surfaces.md#launch). Without a board,
-delegate through native subagents or another authorized route. Report
-missing routes before work.
+use native subagents where available. With or without a board, shell out to
+other authorized harnesses such as Codex, Claude Code or OpenCode as needed.
+Never launch `agy` workers from Antigravity. Report missing routes before work.
 
 ## Coordinator title
 

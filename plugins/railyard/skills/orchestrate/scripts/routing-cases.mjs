@@ -111,7 +111,7 @@ const reading = (windows, account = "a0", observedAt = now) => ({
 
 test("the unit hash spreads equivalent allowances independently of ordering or native aliases", () => {
   const input = request(Array.from({ length: 50 }, (_, i) => unit("item" + i, "integration")));
-  for (const r of input.host.routes.slice(1)) Object.assign(r, { tool: "codex", transport: "cli" });
+  for (const r of input.host.routes.slice(1)) Object.assign(r, { tool: "claude", transport: "cli" });
   const first = invoke(input).decisions;
   input.host.routes.push(...Array(20).fill(input.host.routes[0]));
   input.host.routes.reverse();
@@ -241,6 +241,54 @@ test("fallback needs proof of no start and respects locks", () => {
     input.host.attempts[0].outcome = outcome;
     assert.equal(one(input).action, "blocked");
   }
+});
+
+test("same-client CLI routes cannot take assignments, retries or retained work", () => {
+  for (const [client, tool, native] of [["codex", "codex", "spawn_agent"], ["claude", "claude", "Agent"],
+    ["antigravity", "agy", "swarm"]]) {
+    const input = request(undefined, [astra]);
+    const { host } = input;
+    Object.assign(host, { client, authorizedSwarm: true });
+    const [r] = host.routes;
+    Object.assign(r, { tool: native, mode: "fixed", levels: ["medium"], engine: "locked" });
+    const shell = { ...r, tool, transport: "cli", host: "remote", costMicros: 0 };
+    host.routes.push(shell);
+    host.pins = [{ id: "one", model: astra, engine: "locked" }];
+    const decision = one(input);
+    assert.equal(decision.tool, native);
+    assert.equal(decision.qualified, 1);
+    host.attempts = [{ id: "one", route: decision.route, outcome: "not-started" }];
+    assert.equal(one(input).reason, "attempted,same-client-cli");
+    delete host.attempts;
+    host.routes = [shell];
+    const owner = { id: "one", worker: "w", verified: true, effort: "medium", route: routeHash(shell) };
+    host.owners = [owner];
+    assert.equal(one(input).reason, "same-client-cli");
+    input.tasks[0] = { ...unit("one", "publish"), endpoint: "external" };
+    shell.original = true;
+    Object.assign(host.grants[0], { endpoints: ["external"], publication: true });
+    assert.equal(one(input).reason, "same-client-cli");
+    delete host.owners;
+    input.tasks[0] = unit("one", "review");
+    Object.assign(shell, { host: "local", mode: "explicit", levels, independent: true });
+    host.grants[0].endpoints = ["local"];
+    assert.equal(one(input).reason, "same-client-cli");
+  }
+});
+
+test("CE needs the actual launcher and keeps the lock on authorized cross-client routes", () => {
+  const input = request(undefined, [astra]);
+  const { host } = input;
+  const [r] = host.routes;
+  Object.assign(r, { transport: "ce", tool: "ce-work", engine: "locked" });
+  host.pins = [{ id: "one", engine: "locked" }];
+  assert.equal(one(input).reason, "unverified-ce-launcher");
+  Object.assign(r, { transport: "cli", tool: "codex" });
+  assert.equal(one(input).reason, "same-client-cli");
+  host.client = "claude";
+  assert.equal(one(input).tool, "codex");
+  r.engine = "other";
+  assert.equal(one(input).reason, "role-or-pin");
 });
 
 test("rank exact fit before pressure, then compare known costs without penalizing missing meters", () => {
@@ -800,6 +848,7 @@ test("an authorized Swarm shares task selection and verifies the fixed serving m
 function investigation(program = "daybreak_blue") {
   const input = request([unit("one", "debug")], ["new-model"]);
   const { host } = input;
+  host.client = "claude";
   host.checked = true;
   host.session = "s1";
   host.pins = [{ id: "one", program }];
@@ -811,6 +860,19 @@ function investigation(program = "daybreak_blue") {
     available_access_programs: { cyber: ["daybreak_blue"], daybreak_availability: "available" } });
   return input;
 }
+
+test("a Codex caller never drops a requested Daybreak program or sends it to spawn_agent", () => {
+  const input = namedReview();
+  const { host } = input;
+  host.client = "codex";
+  const [route] = host.routes;
+  assert.equal(one(input).reason, "same-client-cli");
+  Object.assign(route, { tool: "spawn_agent", transport: "native" });
+  delete host.sources[0].runtime;
+  assert.equal(one(input).reason, "unsupported-native-program");
+  delete host.pins[0].program;
+  assert.deepEqual(one(input).args, { model: route.model, fork_turns: "none", reasoning_effort: "high" });
+});
 
 test("a program pin alone cannot replace the required reviewer or act as a model alias", () => {
   const input = investigation();
@@ -863,6 +925,7 @@ function namedReview() {
 test("only a trusted named reviewer can replace Astra for its own review, with no implicit Defense Access", () => {
   const input = namedReview();
   const { host } = input;
+  host.client = "antigravity";
   const [blueRoute] = host.routes;
   const [grant] = host.grants;
   // A second independent reviewer uses an ordinary Anthropic model on the same gateway.
@@ -876,7 +939,7 @@ test("only a trusted named reviewer can replace Astra for its own review, with n
   host.pins.push({ id: "two", originalUser: true, provider, model });
   input.tasks.push(unit("two", "adversarial"), unit("three", "review"));
   const ordinary = request(undefined, [astra]).host;
-  host.routes.push({ ...ordinary.routes[0], permission: "regular", independent: true, source: "direct" });
+  host.routes.push({ ...ordinary.routes[0], permission: "regular", independent: true, source: "direct", transport: "cli", tool: "codex" });
   host.grants.push({ ...ordinary.grants[0], permission: "regular" });
   host.sources.push({ ...ordinary.sources[0], name: "direct" });
   const [blue, regular, anthropic] = invoke(input).decisions;
@@ -1084,6 +1147,7 @@ test("Defense Access binds only the requested task and never adds a Claude argum
   const [r] = host.routes;
   input.tasks.push(unit("two", "debug"));
   for (const [transport, tool] of [["native", "Agent"], ["cli", "claude"]]) {
+    host.client = transport === "native" ? "claude" : "codex";
     Object.assign(r, { transport, tool });
     host.defenseAccess[0].route = routeHash(r);
     const [defense, ordinary] = invoke(input).decisions;
@@ -1157,6 +1221,18 @@ test("Defense Access requires independent matching runtime evidence on launch an
   assert.equal(one(input).reason, "release-owner");
 });
 
+test("catalog discovery requires a known different caller before any Codex invocation", t => {
+  const dir = home(t);
+  const options = { dir, path: dir, file: join(import.meta.dirname, "catalog.mjs") };
+  writeFileSync(join(dir, "codex"), `#!${process.execPath}
+require("node:fs").writeFileSync("invoked", "unexpected");
+`, { mode: 0o700 });
+  const probe = client => invoke({ client, revision: "r1", session: "s1" }, "select", options);
+  assert.deepEqual(probe("codex"), { action: "metadata", source: "list_agent_models", projection: "sources-and-routes" });
+  for (const client of [undefined, "unknown", ["claude"]]) assert.equal(probe(client).reason, "invalid-request");
+  assert.equal(existsSync(join(dir, "invoked")), false);
+});
+
 test("the opt-in catalog adapter pages one authenticated CLI and never returns raw identity", t => {
   const dir = home(t);
   const cli = join(dir, "codex");
@@ -1192,7 +1268,7 @@ require("node:readline").createInterface({input:process.stdin}).on("line", line 
   if (id) console.log(JSON.stringify({id, result}));
 });
 `, { mode: 0o700 });
-    return invoke({ revision: "r1", session: "s1", ...config }, "select", options);
+    return invoke({ client: "claude", revision: "r1", session: "s1", ...config }, "select", options);
   };
   assert.equal(probe("switch").reason, "catalog-unconfirmed");
   assert.equal(probe("bad").reason, "catalog-unconfirmed");
@@ -1223,7 +1299,7 @@ require("node:readline").createInterface({input:process.stdin}).on("line", line 
   poolInput.host.pins[0].model = config.ocxModels[0];
   live.source.models[0].available_access_programs = { cyber: ["daybreak_red"], daybreak_availability: "available" };
   assert.equal(one(poolInput).reason, "catalog-unconfirmed");
-  const { source } = probe("ok");
+  const { source } = probe("ok", { client: "antigravity" });
   assert.equal(source.models.length, 1);
   const input = investigation("daybreak_red");
   input.host.sources = [source];

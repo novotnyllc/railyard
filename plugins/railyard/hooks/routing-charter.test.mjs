@@ -46,7 +46,7 @@ const flat = (text) => text.replace(/\s+/g, " ");
 test("startup guide stays short and plain", (t) => {
   const { out } = run(fixture(t));
   assert.match(out, /^Railyard routing and publishing:/);
-  assert.match(out, /Expand host aliases.*mapped files.*append <skill>\/SKILL\.md to roots.*links from source.*references\/ here from Railyard/);
+  assert.match(out, /Expand aliases.*mapped files.*<skill>\/SKILL\.md under roots.*source-relative links.*references\/ from Railyard/);
   assert.ok(words(out) <= 175, `SessionStart guide is ${words(out)} words`);
   assert.doesNotMatch(out.replace("<skill>/SKILL.md", ""), /\b[A-Z]{4,}\b/, "no all-caps emphasis");
   assert.doesNotMatch(out, /do not claim|Allocation:/i);
@@ -58,7 +58,7 @@ test("The startup guide keeps routine requests direct and guards orchestrated as
   assert.match(out, /railyard:recommend only advises.*Use railyard:orchestrate for explicit Railyard requests, coordination, long\/complex work and authorized delivery/);
   assert.doesNotMatch(out, /Start every request|Assign even one local task/);
   assert.match(out, /Coordinators delegate substantive work or report blockers/);
-  assert.match(out, /Workers return evidence without re-entry or reassigning their task.*Preserve scope, approvals, provider and destination limits/);
+  assert.match(out, /Workers return evidence without re-entry\/reassignment.*Preserve scope, approvals, provider and destination limits/);
   assert.doesNotMatch(out, /Within Deliver, invoke railyard:orchestrate|Load and invoke railyard:deliver/);
 });
 
@@ -80,7 +80,8 @@ test("the first prompt and a resumed session get Persistent intake before dispat
   for (const source of ["startup", "resume", "compact", "fork"]) {
     const { out } = run(home, {}, { hook_event_name: "SessionStart", source, prompt: "private fixture" });
     assert.match(out, /first prompt.*follow-up.*resume.*human-selected Persistent.*repair.*references\/persistent\.md.*cumulative limits/i);
-    assert.match(out, /Reassess model and effort.*dispatch.*resume/);
+    assert.match(out, /Reassess model\/effort.*dispatch.*resume/);
+    assert.match(out, /Same harness requires native delegation.*Never shell out to yourself.*reviews/);
     assert.match(out, /Discover models via references\/worker-surfaces\.md#model-discovery/);
     assert.doesNotMatch(out, /private fixture/);
   }
@@ -90,7 +91,7 @@ test("the first prompt and a resumed session get Persistent intake before dispat
 test("startup preserves CE ownership, delivery gates, and required model policy", (t) => {
   const out = flat(run(fixture(t)).out);
   assert.match(out, /CE owns review settlement and CI per references\/review-feedback-settlement\.md/);
-  assert.match(out, /Use railyard:deliver for authorized shipping through consumer verification.*Honor holds and stops/);
+  assert.match(out, /railyard:deliver handles authorized shipping through consumer verification.*Honor holds\/stops/);
   assert.match(out, /Require Astra 6\.3 for discretionary model selection, brainstorming and planning.*Reviews default to Astra.*references\/agent-coordination\.md/);
   const root = path.resolve(path.dirname(script), "..");
   const read = file => flat(readFileSync(path.join(root, file), "utf8"));

@@ -16,7 +16,7 @@ cost, elapsed time and accepted units per hour including retries and integration
 ## Host protocol
 
 On every client at every depth, the host calls tools. Node selects and verifies.
-Never trial-spawn or switch the lead automatically.
+Enforce the [harness boundary](worker-surfaces.md#harness-boundary). Never trial-spawn or auto-switch leads.
 
 1. Resolve `scripts/route.mjs` from the active Orchestrate skill. From Deliver
    use `../orchestrate/scripts/route.mjs`. Send ready task facts and complete
@@ -28,7 +28,7 @@ Never trial-spawn or switch the lead automatically.
    [plugin manager](../skills/doctor/references/plugins.md). Reconcile prior effects before retrying.
 2. On `metadata`, relay all available rows and live launch capabilities
    [for this client](worker-surfaces.md#launch) once. Include authorized
-   CLI and CE adapters. Retry with `checked:true` and report remaining gaps.
+   cross-harness CLI and CE adapters. Retry with `checked:true` and report remaining gaps.
 3. Before sharing context, match `binding`, `tool` and `model` to one
    authorized launcher enforcing every returned restriction. Stop on any
    ambiguity. For `assign`, invoke it once with `args` and the authorized

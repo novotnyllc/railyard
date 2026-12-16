@@ -80,7 +80,9 @@ supported manager.
 
 ## Native children and visible tasks
 
-Native subagents are the default even for one bounded task. Each assigned
+Use native subagents within the current harness. Apply the
+[harness rules](../plugins/railyard/references/worker-surfaces.md#harness-boundary)
+at every depth, including CE scripts, retries and remote work. Each assigned
 worker returns evidence to Orchestrate without re-entering intake. Give each
 mutable scope one writer and a clear validation boundary. Serialize
 shared-file integration and dependent changes.

@@ -13,6 +13,7 @@ const version = 1;
 const daybreak = ["daybreak_blue", "daybreak_red"];
 const defense = "cvp_defense"; // Railyard constraint, never a launch argument.
 const astra = "gpt-6.3-astra";
+const clientCli = { codex: "codex", claude: "claude", antigravity: "agy" };
 const levels = ["low", "medium", "high", "xhigh", "max", "persistent"];
 const mechanical = ["access", "check", "lookup", "merge", "integration", "publish"];
 const required = ["selection", "brainstorm", "planning", "architecture", "design", "acceptance", "review", "adversarial"];
@@ -181,6 +182,8 @@ function allowed(t, r, host, same) {
   if (r.paused || r.unresolved || r.overage) return "binding-limit";
 }
 
+// This checks schema only. Qualification enforces the caller boundary even
+// when an existing owner needs no launch arguments.
 function launch(r, effort, host) {
   const { client } = host;
   const fixed = r.mode === "fixed";
@@ -264,6 +267,11 @@ function choose(t, host, inventory, cache, counts, committed) {
   const peers = [];
   const failures = new Set();
   function qualify(r) {
+    // Bind to the actual launcher, regardless of model, provider or host.
+    // Project CE's underlying native or CLI route with its engine lock.
+    if (r.transport === "ce") return "unverified-ce-launcher";
+    if (r.transport === "cli" && r.tool === clientCli[host.client]) return "same-client-cli";
+    if (r.transport === "native" && daybreak.includes(pin.program)) return "unsupported-native-program";
     if (namedReview && r.proof !== "guarantee") return "unsupported-launch";
     if ((namedReview || pin.program) && r.catalogProvider !== r.provider) return "catalog-unconfirmed";
     if (cvp) {
@@ -391,7 +399,7 @@ async function route(input, command = "select") {
   if (command === "verify") return verify(input);
   const { tasks, host } = input;
   if (!only(input, ["tasks", "host", "version"]) || !Array.isArray(host?.routes) ||
-      !["codex", "claude", "antigravity"].includes(host.client) || !opaque(host.revision)) return blocked("invalid-request");
+      typeof host.client !== "string" || !Object.hasOwn(clientCli, host.client) || !opaque(host.revision)) return blocked("invalid-request");
   const now = () => Math.floor(Date.now() / 1000);
   if (command === "due" || command === "watch") {
     if (command === "watch") {

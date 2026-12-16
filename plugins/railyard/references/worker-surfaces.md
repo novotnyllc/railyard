@@ -3,11 +3,33 @@
 Use only the relevant row of each table. Apply the shared
 [host protocol](provider-task-routing.md#host-protocol) on every client.
 
+## Harness boundary
+
+At every depth identify the current harness and the actual launcher before
+discovery, dispatch, resume or retry. For the same harness require native
+delegation. Never shell out to yourself, including via scripts, wrappers, ACP,
+SSH or another account. A different model or provider changes nothing.
+Check every nested launch separately. Block unknown launchers and report
+missing native settings or permissions. Never fall back to self-launch.
+
+| Current harness | Native delegation | Forbidden self-launch |
+| --- | --- | --- |
+| Codex | `spawn_agent` | `codex exec` |
+| Claude Code | `Agent` | `claude -p` |
+| Antigravity | Authorized Swarm | `agy -p` |
+| OpenCode worker | Verified native tools | `opencode run` |
+
+Use authorized CLIs for **other** harnesses, including from Antigravity
+to Codex, Claude Code or OpenCode. Check the actual route, access, data
+and model requirements first. Pass this rule to every helper.
+
 ## Model discovery
 
 For a listing or availability question, answer directly from current metadata.
 Give exact model IDs, supported efforts and any requested program status by
-surface. State gaps. Never launch a worker to test access.
+surface. Apply the [harness boundary](#harness-boundary) first. Use live native
+metadata for your own harness. Never launch your own app server or a test worker
+for discovery. State gaps.
 For [OpenCodex](provider-task-routing.md#reuse-verified-routes) check the
 provider pool only. Never consult individual logins or organizations.
 
@@ -25,6 +47,12 @@ provider pool only. Never consult individual logins or organizations.
   effort, program or role.
 
 ## Launch
+
+Apply the [harness boundary](#harness-boundary) to every row, including
+reviewers. For a read-only Codex reviewer use an independent native
+agent inside Codex. From another harness only, use the authorized
+[read-only CLI invocation](../skills/orchestrate/references/cli-workers-and-lanes.md#invocation-hygiene).
+Block a required pass if independence, access or settings cannot be enforced.
 
 | Client | Metadata request | Assignment |
 | --- | --- | --- |

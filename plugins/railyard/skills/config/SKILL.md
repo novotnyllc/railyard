@@ -12,7 +12,7 @@ effective settings. Each action prints the result.
 - `off` replaces startup guidance with a notice. `on` restores it.
 - `review light` (default) requires repository checks and independent review
   of the whole first change, then affected behavior for routine repairs.
-- `review full` adds Thermos, read-only `codex exec` review and evidence accounting.
+- `review full` adds Thermos, an independent [read-only Codex reviewer](../../references/worker-surfaces.md#launch) and evidence accounting.
 - `review checks` runs repository checks alone.
 
 Local Git settings override `git config --global railyard.review <level>`

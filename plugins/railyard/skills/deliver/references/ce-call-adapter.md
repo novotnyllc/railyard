@@ -11,8 +11,16 @@ Pass [worktree ownership](../../../references/agent-coordination.md#worktree-own
 to every CE stage that can write, including LFG. Give each concurrent writer
 in a repository a separate worktree and branch. Serialize writes otherwise.
 
-Use native delegation or a supported CLI or ACP runtime
-on the machine. Check only the assigned route. Honor checkout restrictions, CE’s disclosure
+Apply the [harness boundary](../../../references/worker-surfaces.md#harness-boundary)
+to every CE and LFG launch. Require native delegation within the current
+harness. Use a supported CLI or ACP runtime only for another harness.
+Resolve the actual executable behind scripts, adapters and fallback chains
+before running them. Check cross-model reviews, planning model elevation,
+`ce-optimize` experiments, preflight and retries too. A different model,
+sandbox or remote host never permits shelling out to the current harness.
+Use a compatible native path or report the gap if a script requires self-launch.
+
+Check only the assigned route. Honor checkout restrictions, CE’s disclosure
 rules, and the stage’s scope. Reviewers work read-only. A brainstorm or
 planning worker may write only the requested artifact at its assigned path.
 Otherwise it works read-only. Neither stage authorizes implementation or

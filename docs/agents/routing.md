@@ -13,7 +13,7 @@ Report a missing authorized delegation route as a blocker.
   publication and focused review for later repairs, with broad review again
   when design or risk changes materially or prior coverage is uncertain.
 - For opt-in full review, run `railyard:thermos` and a read-only Codex
-  review with `codex exec -s read-only` and the
+  review using the [appropriate launcher](../../plugins/railyard/references/worker-surfaces.md#launch) and the
   [required model and effort](../../plugins/railyard/references/agent-coordination.md#model-and-effort). Give
   both reports to the CE owner. The [historical review bakeoff](../../site/src/content/pages/delivery/review-bakeoff.md)
   records the original comparison.
@@ -31,7 +31,8 @@ Report a missing authorized delegation route as a blocker.
 - Apply the [model and effort policy](../../plugins/railyard/references/agent-coordination.md#model-and-effort)
   to every assignment and CE handoff. Use distinct `ce-work` invocations for
   distinct scopes and engines when useful.
-- Native subagents are the default for delegation. A coordinator may create
+- Require native delegation within the current harness. Only use agent CLIs
+  for another harness, including in CE and remote work. A coordinator may create
   a user-visible task when it serves the work and an owner-controlled policy
   permits the destination; see
   [user-visible tasks](../../plugins/railyard/references/agent-coordination.md#user-visible-tasks).
