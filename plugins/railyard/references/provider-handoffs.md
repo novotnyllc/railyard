@@ -102,7 +102,10 @@ can qualify for [one authorized reassignment](#one-authorized-reassignment).
 
 Only a proven technical failure before launch permits excluding the route
 and rerunning selection once per distinct route. Keep all pins, permissions
-and limits. Report fallback. For a refusal or uncertain effects follow
+and limits. Carry required [access programs](worker-inputs.md#live-catalog)
+through every child, retry and handoff. Reverify the binding before dispatch
+and the receipt before accepting results. A refusal on a required program
+blocks reassignment. Report fallback. For a refusal or uncertain effects follow
 [the reassignment limits](#classify-before-dispatch).
 
 At each checkpoint reassess provider, model and effort in both directions.
