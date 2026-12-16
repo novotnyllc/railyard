@@ -1,18 +1,16 @@
 # CLI workers and lanes
 
-Load this reference only when a coordinator launches a worker or reviewer by
-shelling out to `agy -p`, `claude -p`, `codex exec`, `opencode run`, or a local `ocx`
-proxy. This is a reference table, not a chooser. Apply
-[model and effort](../../../references/agent-coordination.md#model-and-effort)
-before dispatch. Preserve required models across CLI, native and CE routes.
+For a CLI launch, read only the relevant surface, [invocation rules](#invocation-hygiene)
+and [brief](#single-shot-briefs). This is a reference table, not a chooser.
+Apply [model and effort](../../../references/agent-coordination.md#model-and-effort)
+and preserve required settings across CLI, native and CE routes.
 
 ## Resolve current slugs
 
-Use current slugs from the destination and pass them explicitly. Follow
-[route reuse](../../../references/provider-task-routing.md#reuse-verified-routes).
-Use the surfaced catalog when current. Consult the table for missing or
-changed capabilities. Use the exact required model when specified, otherwise
-the newest enabled generation. Do not silently downgrade.
+[Reuse verified routes](../../../references/provider-task-routing.md#reuse-verified-routes)
+and the surfaced catalog when current. Discover only missing or changed
+capabilities. Pass the required model explicitly or resolve the newest
+enabled generation.
 
 | Surface | Discovery |
 | --- | --- |
@@ -28,39 +26,30 @@ Pass `-m <slug>` to `codex exec`, `--model <slug>` to `claude -p`, and
 
 ### Antigravity CLI
 
-Use [headless mode](https://antigravity.google/docs/cli/headless/) for a
-single worker outside the Swarm board. Verify the destination, account, data
-scope, and effective permissions before dispatch. For read-only review, use
-a route that enforces read-only access. Keep existing approval boundaries
-and report denied actions. Check `agy --help` on the worker host for flags
-and supported efforts. Pass the selected model ID unchanged.
-
-Run from the assigned worktree with the bounded brief and resolved slug:
+Outside Swarm, use [headless mode](https://antigravity.google/docs/cli/headless/)
+for one worker. Verify destination, account, data scope and effective
+permissions. Enforce read-only access for read-only review. Keep approval
+boundaries and report denials. Check `agy --help` on the worker host for
+flags and efforts. Pass the exact model ID.
 
 ```sh
 cd "$worktree" && agy -p "$brief" --model "$slug" --output-format json
 ```
 
-Wait for the process. Require exit code zero and JSON `status` of `SUCCESS`,
-then inspect stderr for denied tools even on success. Verify the response,
-changes and checks against the brief. Retain
-`conversation_id` for follow-up with `--conversation <id>` in the same
-worktree. Avoid `--continue` with concurrent workers. After an interruption,
-check conversation state and local changes before retrying.
+Require exit code zero and JSON `status` of `SUCCESS`. Inspect stderr for
+denials, then verify response, changes and checks. Retain `conversation_id`
+for `--conversation <id>` in the same worktree. Avoid `--continue` with
+concurrent workers. After interruption verify conversation and edits before retry.
 
 ### Persistent effort in Codex CLI
 
 Apply the [Persistent launch check](../../../references/persistent.md#select-the-execution-owner).
-Use an external supervisor that stops the process tree at the absolute
-deadline and confirms termination. A timed wait alone cannot qualify.
-Check that the destination CLI advertises `persistent` for the selected
-slug in `supported_reasoning_levels[].effort`. A different tool's picker or
-a cached catalog cannot qualify the CLI route. When the work and route
-qualify, pass `-m <resolved-astra-slug> -c model_reasoning_effort='"persistent"'`
-to `codex exec` with the assignment's usual permissions. Apply the shared
-effort policy for required or optional modes the route lacks. Keep the
-[completion and waiting](../../../references/agent-coordination.md#when-the-coordinator-has-nothing-else-to-do)
-contract. A wrapper waiting on the worker needs no elevated effort.
+An external supervisor must stop the process tree at the absolute deadline
+and confirm termination. Verify `persistent` in the destination CLI's live
+`supported_reasoning_levels[].effort` for this slug. Neither a cache nor
+another picker suffices. Use `codex exec -m <resolved-astra-slug> -c model_reasoning_effort='"persistent"'`
+with normal permissions. Follow shared fallback and [waiting rules](../../../references/agent-coordination.md#when-the-coordinator-has-nothing-else-to-do).
+Waiting needs no elevated effort.
 
 ### Daybreak Blue
 
@@ -81,13 +70,10 @@ DAYBREAK_MODEL=$(jq -r '
 ' ~/.codex/models_cache.json)
 ```
 
-A model without `daybreak_availability: "available"` does not qualify. Use
-`~/.codex/opencodex-catalog.json` when `models_cache.json` is absent. When jq
-exits nonzero with `no available Daybreak Blue model`, stop the pass and report it; never fall back to
-the alias. Run it as `codex exec --cyber-access-program daybreak_blue -m
-"$DAYBREAK_MODEL" -c model_reasoning_effort='"<effort>"' -s read-only ...`
-with the required review effort on the OpenAI provider only, and omit the
-access-program flag on ordinary turns.
+If the cache is absent use `$HOME/.codex/opencodex-catalog.json` instead.
+Report an unavailable model and stop. On OpenAI only, run
+`codex exec --cyber-access-program daybreak_blue -m "$DAYBREAK_MODEL" -c model_reasoning_effort='"<effort>"' -s read-only ...`
+with required review effort. Omit the program flag on ordinary turns.
 
 ## Family strengths
 
@@ -146,61 +132,38 @@ to Codex again.
 
 ## OpenCode subscription-plan lane
 
-OpenCode can serve the Gemini families through a subscription plan provider
-such as `google-ai-plan/*`. Use it only while all of these hold:
+For `google-ai-plan/*` confirm login and slug via `opencode auth list`
+and `opencode models`. Check quota separately. Ensure current provider
+terms allow the data, including unpaid-service review or training terms.
+Before dispatch, block confidential, regulated, client, and unclassified
+private work. For this route send only inputs the owner has approved as non-confidential
+for this provider. Any fixed availability window, including one ending
+January 9, 2027, must be revalidated against the provider's current terms
+after expiry.
 
-1. `opencode auth list` and `opencode models` show the provider and slugs on
-   this run. Local login alone does not show remaining quota.
-2. The provider's terms permit the data. Consumer or pilot subscription plans
-   can carry unpaid-service terms that allow provider review or training use.
-   Before dispatch, block confidential, regulated, client, and unclassified
-   private work, and send only inputs the owner has approved as
-   non-confidential for that provider. Local authentication does not
-   authorize sending private code.
-3. The lane's availability window has not lapsed. A plan offered for a fixed
-   period, such as through January 9, 2027, is revalidated against the
-   provider's current terms after that date before further use.
-
-Run from inside the worktree with an explicit model and variant, and
-`--archived` so scripted runs stay out of interactive session lists:
-
-```bash
-cd <worktree> && NO_PROXY="${NO_PROXY:+$NO_PROXY,}127.0.0.1,localhost" \
-  opencode run -m google-ai-plan/<neon-slug>#high --archived "<brief>"
-```
-
-Omit `#<variant>` only when the provider exposes none. Make OpenCode's
-effective permissions match the assignment on every run: `--auto` approves
-every permission not explicitly denied, and brief prose does not enforce
-read-only review. Add `--standalone` only when the shared `opencode service`
-daemon must be avoided. If the provider disappears from `opencode models`,
-route the work to Antigravity or another live lane.
+From the worktree run `opencode run -m google-ai-plan/<neon-slug>#high --archived "<brief>"`
+with loopback precautions. Omit the variant only when unsupported.
+Enforce actual permissions. `--auto` approves everything not explicitly
+denied. Use `--standalone` only to avoid the shared daemon when needed.
+If unavailable, recheck eligibility for Antigravity or another live route.
 
 ## Single-shot briefs
 
-Give the CLI worker one brief that names its assigned stage. Instruct it
-to execute that stage and return evidence without re-entering Orchestrate
-or redispatching the same assignment. Include these instructions:
+Name the assigned stage. Require evidence without re-entering Orchestrate
+or redispatching. Include the applicable instructions.
 
-1. Read the repository instructions and the live base-branch integration
-   points first.
-2. For a writing assignment, edit only owned paths in its persistent
-   worktree outside `/tmp`. Keep read-only assignments read-only.
-3. Run the required checks, including UI verification where relevant. For
-   live or signed-in pages, use Ardia (`ardia browse`) background tabs where
-   installed, or the user's configured browser automation. If the browser
-   connection drops mid-action, check whether a state-changing click or
-   submit took effect before retrying anywhere else. Keep automated
-   multi-engine suites headless and never open focus-stealing headed windows
-   on the user's desktop. Use `cua-driver` for native GUI automation; if it
-   is missing or lacks OS permissions, stop and ask rather than falling back
-   to ad-hoc scripts, and install it only with the user's authorization.
-4. For implementation, commit locally when authorized and return branch,
-   head SHA and verification to the designated publisher. A brief alone
-   cannot authorize publication. The publisher must verify
-   [publication authority](../../../references/publication-authority.md)
+1. Check repository instructions and live base integration points. Respect
+   read-only scope. Writers edit only owned paths in a persistent worktree
+   outside `/tmp`. Run required checks including relevant UI verification.
+2. For live pages prefer Ardia (`ardia browse`) background tabs where installed
+   or configured browser automation. Verify state after a disconnect before
+   repeating a submit. Keep suites headless and avoid stealing focus. Native
+   GUI work requires `cua-driver`. Stop and ask if unavailable or missing
+   permissions. Install only with user authorization.
+3. Commit locally when authorized and return branch, head SHA and verification
+   to the designated publisher. A brief alone cannot authorize publication.
+   The publisher must verify [publication authority](../../../references/publication-authority.md)
    before any external write. Push-only excludes even a draft PR.
 
-When launching through an async shell, give the call a short initial wait and
-a completion timeout long enough for the unit, then wait on its completion
-rather than polling its log.
+Use a short initial wait for async shells and allow enough time for the unit
+within its limits. Wait on completion instead of polling logs.
