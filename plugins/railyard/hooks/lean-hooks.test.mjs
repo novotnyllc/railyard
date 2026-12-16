@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { featureStates } from "../skills/doctor/scripts/codex-features.mjs";
 
 const hookDirectory = path.dirname(fileURLToPath(import.meta.url));
 const pluginDirectory = path.resolve(hookDirectory, "..");
@@ -203,4 +204,49 @@ test("the private-origin check compares every target without logging URLs or err
   assert.equal(run(expected + "\n" + other).status, 2);
   writeFileSync(path.join(main, ".git", "config"), "[broken synthetic-secret\n");
   check(false); // Git fails while reading the configuration.
+});
+
+test("Setup and Doctor check effective Codex features without inferring turn controls", () => {
+  for (const skill of ["setup", "doctor"]) {
+    const dir = path.join(pluginDirectory, "skills", skill);
+    const guide = readFileSync(path.join(dir, "SKILL.md"), "utf8");
+    const link = guide.match(/\(([^()]*references\/codex-features\.md)\)/)?.[1];
+    assert.ok(link);
+    const detail = readFileSync(path.resolve(dir, link), "utf8");
+    assert.match(detail, /compress_skill_paths[\s\S]*step_model_switching[\s\S]*turn exposes a switching control/);
+  }
+  const check = (stdout, status = 0) => featureStates({ status, stdout });
+  const off = "compress_skill_paths under development false";
+  assert.deepEqual(check(off), { compress_skill_paths: "disabled", step_model_switching: "unsupported" });
+  assert.deepEqual(check(off + "\nstep_model_switching removed false"), check(off));
+  assert.deepEqual(check(off + "\nstep_model_switching stable ?"), {
+    compress_skill_paths: "disabled", step_model_switching: "unknown",
+  });
+  for (const result of [check(""), check("unrecognized output"), check(off, 1), check(off, null)]) {
+    assert.deepEqual(result, { compress_skill_paths: "unknown", step_model_switching: "unknown" });
+  }
+});
+
+test("Codex probe reads only selected effective states in an isolated home", t => {
+  const home = mkdtempSync(path.join(tmpdir(), "railyard-features-"));
+  t.after(() => rmSync(home, { recursive: true, force: true }));
+  const opts = { cwd: home, encoding: "utf8", timeout: 15000,
+    env: { ...isolatedEnv(home), CODEX_HOME: home, NO_PROXY: "127.0.0.1,localhost" } };
+  const cli = spawnSync("codex", ["features", "list"], opts);
+  if (cli.error?.code === "ENOENT") return t.skip("Codex CLI unavailable");
+  assert.equal(cli.status, 0);
+  if (Object.values(featureStates(cli)).includes("unsupported")) return t.skip("Codex lacks a selected feature");
+  const script = path.join(pluginDirectory, "skills/doctor/scripts/codex-features.mjs");
+  for (const enabled of [true, false]) {
+    const config = path.join(home, "config.toml");
+    const content = `[features]\ncompress_skill_paths = ${enabled}\nstep_model_switching = ${!enabled}\n`;
+    writeFileSync(config, content);
+    const probe = spawnSync(process.execPath, [script], opts);
+    assert.equal(probe.status, 0);
+    assert.deepEqual(JSON.parse(probe.stdout), {
+      compress_skill_paths: enabled ? "enabled" : "disabled",
+      step_model_switching: enabled ? "disabled" : "enabled",
+    });
+    assert.equal(readFileSync(config, "utf8"), content);
+  }
 });

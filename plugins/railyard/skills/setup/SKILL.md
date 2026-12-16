@@ -8,6 +8,7 @@ description: "Assigned Railyard host setup, dependencies, hooks and fleet enroll
 Inventory the selected host read-only. Show present and missing items in
 one table. Propose only gaps. Route breakage to `railyard:doctor`.
 
+- For Codex check [compact skill paths and step model switching](../doctor/references/codex-features.md).
 - Check versions with `claude plugin list` or `codex plugin list --json`
   for Railyard and selected Roundhouse, Agent Utilities and Compound
   Engineering plugins. Check relevant marketplaces

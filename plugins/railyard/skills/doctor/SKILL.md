@@ -7,13 +7,14 @@ description: "Assigned Railyard plugin, hook, marketplace or fleet repair and di
 
 Start with the reported failure and host. Expand only on evidence and
 within authority. Fleet config grants no cross-host access. Redirect stdin
-from `/dev/null`. Inspect relevant keys only and print only names and versions.
+from `/dev/null`. Inspect relevant keys only and print only names, versions and check states.
 Check required credentials by presence (`gh auth status`, `op` sign-in for
 one-password, documented keys). Direct missing secrets to dotfiles or
 1Password. Never read, print or solicit values.
 
 ## Choose checks and owners
 
+- For Codex check [compact skill paths and step model switching](references/codex-features.md).
 - [Local plugins, marketplace, CE and hook trust](references/plugins.md).
   Route missing marketplaces and first-run prerequisites to `railyard:setup`.
 - [Fleet parity, readiness and sync](references/fleet.md) for selected hosts
