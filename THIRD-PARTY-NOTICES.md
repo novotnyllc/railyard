@@ -18,7 +18,7 @@ preserved in [`LICENSE`](LICENSE) alongside our own.
 - **What:** `plugins/railyard/skills/thermos/SKILL.md`,
   `plugins/railyard/skills/thermo-nuclear-review/SKILL.md`, and
   `plugins/railyard/skills/thermo-nuclear-code-quality-review/SKILL.md`.
-  The latter two are near-verbatim copies.
+  Both reviewer rubrics condense the upstream instructions.
 - **From:** https://github.com/cursor/plugins, paths `thermos/skills/<name>`,
   commit `fa16d695b35ccf4ea179d976e5aaee0834a25b0b`.
 - **Copyright:** Copyright (c) 2026 Cursor.

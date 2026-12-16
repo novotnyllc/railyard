@@ -61,14 +61,14 @@ and Max for exceptional difficulty. Report unavailable required settings.
 
 Keep small edits with one owner. For independent, checkable work,
 Orchestrate uses `quota.mjs place` to select among authorized workers
-using subscription headroom and reset windows. It works with native host
-readings without OpenCodex. With equal headroom bands, Gemini 4 Neon
-High has priority for independent implementation and tests, followed by
-Claude Opus 5.5 High and Astra. Prefer native workers. A quota reading
-cannot establish route eligibility.
+using current capacity. It works without OpenCodex. For comparable fits
+in the same capacity band, prefer lower known incremental cost. Keep
+stable fit order when prices are equal or incomplete. Prefer native workers.
+A quota reading cannot establish route eligibility.
 
-Claude Mythos 5.2 suits specialist investigations. Paid Flash requires
-explicit spending permission and a verified route for mechanical work.
+Gemini 4 Neon High, Claude Opus 5.5 High, DeepSeek Flash and Astra
+can handle independent implementation and tests. Claude Mythos 5.2
+suits specialist investigations.
 On every approved NEAR exchange, the client must verify E2EE v4
 `provider_tee`, model identity, signature and integrity
 before using any response or executing tool calls.

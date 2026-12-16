@@ -5,23 +5,21 @@ const { repoConfig } = require("./repo-config.js");
 const config = repoConfig();
 
 const review = {
-  full: "- Before every push, load Railyard's references/whole-candidate-review.md gate, including direct CE/LFG publishing calls.",
-  light: "- Before every push, including direct CE/LFG publishing calls, apply the light policy in references/whole-candidate-review.md. Run repository checks, review the whole change independently before first publication, review affected behavior for routine repair pushes.",
-  checks: "- Before every push, run the repository's checks; no review passes (railyard.review checks).",
+  full: "load the references/whole-candidate-review.md gate (full).",
+  light: "apply the light policy in references/whole-candidate-review.md. Run checks, review the whole change independently before first publication and review affected behavior for routine repair pushes.",
+  checks: "run the repository's checks; no review passes.",
 }[config.review];
 const lines = [
   "Railyard routing and publishing:",
-  "- Handle chat, questions and short standalone tasks directly without Railyard or delegation. Use railyard:orchestrate for explicit Railyard requests, coordinated, long or complex work and authorized repository delivery.",
-  "- In Railyard, check first prompt, follow-up or resume for human-selected Persistent. Automatically repair bounded briefs per references/persistent.md and preserve cumulative limits.",
-  "- Orchestrate coordinates only. Assign substantive work to workers. Report blocked delegation.",
-  "- Already assigned? Execute your stage and return evidence. Never re-enter Orchestrate or redispatch. Preserve scope, approvals, provider and destination limits.",
-  "- Planning and review do not authorize implementation or publication. In Codex offer `$railyard:orchestrate <plan-path>` in chat and wait for execution intent.",
-  "- Deliver only ships authorized repository work. Implementation, fix, or open-PR requests include review, CI, confirmed merge, required release or deployment, and consumer verification. Honor approvals, holds and stops (local-only, PR-only, no merge).",
-  "- Before assigning or attempting publication, verify original user authority under references/publication-authority.md.",
-  review,
-  "- Reassess model and effort every dispatch and resume. Use high for coordination, low for mechanical, medium for routine work. Set checkpoints per references/quota-aware-execution.md. Balance via references/provider-task-routing.md.",
-  "- Require Astra 6.3 for model selection, brainstorming, planning and all reviews, including adversarial passes. Choose high (bounded), xhigh (complex), max (hardest). references/agent-coordination.md",
-  "- CE owns PR review settlement and CI watching. Apply references/review-feedback-settlement.md.",
+  "Handle chat, questions and short standalone work directly without delegation. Use railyard:orchestrate for explicit Railyard requests, coordination, long or complex work and authorized delivery.",
+  "On first prompt, follow-up or resume, check human-selected Persistent. Repair briefs per references/persistent.md, preserving cumulative limits.",
+  "Coordinators delegate substantive work or report blockers. Assigned workers return evidence without redispatch or re-entry. Preserve scope, approvals, provider and destination limits.",
+  "Planning and review grant no execution or publication authority. Offer `$railyard:orchestrate <plan-path>` in Codex chat and wait for execution intent.",
+  "Apply railyard:deliver to authorized shipping through consumer verification. Respect holds and earlier stops.",
+  "Before assigning or attempting publication, verify original user authority under references/publication-authority.md.",
+  `Before every push, including direct CE/LFG, ${review}`,
+  "Reassess model and effort at dispatch and resume. Require Astra 6.3 for model selection, brainstorming, planning and every review per references/agent-coordination.md.",
+  "CE owns PR review settlement and CI watching per references/review-feedback-settlement.md.",
 ];
 
 process.stdout.write(config.off

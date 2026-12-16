@@ -44,6 +44,7 @@ function frontmatter(text) {
 const deliver = flat(read("skills/deliver/SKILL.md"));
 const orchestrate = flat(read("skills/orchestrate/SKILL.md"));
 const providerRouting = flat(read("references/provider-task-routing.md"));
+const handoffs = flat(read("references/provider-handoffs.md"));
 // Built from fragments so the retired name never appears literally, even here.
 const retiredRouting = ["model", "routing"].join("-");
 const textFiles = walk(pluginRoot, (file) => !/\.(png|jpe?g|gif|ico)$/.test(file));
@@ -220,6 +221,7 @@ test("local Codex reviews run through codex exec, never the codex review subcomm
 
 test("default light review covers first publication and focuses subsequent repairs", () => {
   const gate = flat(read("references/whole-candidate-review.md"));
+  assert.match(gate, /full-review\.md/);
   const light = flat(read("references/whole-candidate-review.md").match(/## Light review\n([\s\S]*?)\n## /)?.[1] ?? "");
   assert.match(gate, /`light` is the default/);
   assert.match(gate, /`checks` runs the repository's checks only/);
@@ -248,7 +250,7 @@ test("default light review covers first publication and focuses subsequent repai
 });
 
 test("full review continues to investigate the complete candidate across lifecycles", () => {
-  const gate = flat(read("references/whole-candidate-review.md").split("## Full review")[1] ?? "");
+  const gate = flat(read("references/full-review.md"));
   assert.match(gate, /complete cumulative change-set/);
   assert.match(gate, /never only the latest commit or last few changed lines/);
   assert.match(gate, /unchanged dependencies and real entrypoints/);
@@ -261,7 +263,7 @@ test("full review continues to investigate the complete candidate across lifecyc
 });
 
 test("publication receipts bind identity, coverage, reuse, and dispositions", () => {
-  const gate = flat(read("references/whole-candidate-review.md"));
+  const gate = flat(read("references/full-review.md"));
   for (const field of ["base SHA", "candidate SHA/tree", "cumulative diff SHA-256",
     "applicable test references", "completed review report", "Known unverified boundaries",
     "fixed with proof", "rejected with rationale", "explicitly accepted", "reused proof"]) {
@@ -280,7 +282,7 @@ test("publication receipts bind identity, coverage, reuse, and dispositions", ()
 });
 
 test("delivery ledger separates unique defects, publication, and external revision rounds", () => {
-  const gate = flat(read("references/whole-candidate-review.md"));
+  const gate = flat(read("references/full-review.md"));
   for (const field of ["Initial review findings", "Local catches", "Escaped actionable external findings",
     "Pushes", "External revision rounds", "Settlement elapsed"]) {
     assert.ok(gate.includes(field), `ledger measures ${field}`);
@@ -330,7 +332,7 @@ test("automated feedback budget spans providers and preserves merge requirements
   assert.match(policy, /Actual blockers, decisions requiring the user, and repository-required reviews and checks still govern readiness/);
   assert.match(policy, /Once CE settles the current head.*continue promptly to the authorized merge or enqueue/);
   assert.match(policy, /A new optional review round is never a prerequisite/);
-  const gate = flat(read("references/whole-candidate-review.md"));
+  const gate = flat(read("references/full-review.md"));
   assert.match(gate, /P2-or-lower follow-up under the \[review feedback settlement policy\]\(review-feedback-settlement\.md\) is accepted/);
 });
 
@@ -367,7 +369,7 @@ test("user-visible tasks need a permitted destination, not a separate request", 
   assert.match(rules, /does not add a second PR or CI watcher/);
   assert.match(rules, /Archiving or deleting user tasks or their worktrees needs separate authorization/);
   assert.match(coordination, /Task archival and process cleanup require separate authorization/);
-  assert.match(providerRouting, /owner-controlled policy must permit the destination provider, tenant, audience, and data class.*Block an unknown destination/);
+  assert.match(handoffs, /owner-controlled policy must permit the destination provider, tenant, audience, and data class.*Block an unknown destination/);
   assert.match(providerRouting, /never trial-spawn/);
   for (const [name, text] of [
     ["deliver", deliver],
@@ -420,7 +422,7 @@ test("Codex plan execution keeps one coordinator across native workers and deliv
 });
 
 test("orchestrate is a thin router with on-demand adapters", () => {
-  assert.ok(words(read("skills/orchestrate/SKILL.md")) <= 900, "orchestrate router stays within 900 words");
+  assert.ok(words(read("skills/orchestrate/SKILL.md")) <= 680, "orchestrate router stays within 680 words");
   for (const relative of [
     "skills/orchestrate/references/antigravity-swarm.md",
     "skills/orchestrate/references/cli-workers-and-lanes.md",
@@ -489,15 +491,21 @@ test("workers inherit restrictions while effort and open model choices follow th
 });
 
 test("bounded provider choices require permission, proven handoffs and separate encryption checks", () => {
-  assert.match(providerRouting, /Prefer native delegation.*Gemini 4 Neon High.*parallel implementation.*Opus 5\.5 High.*Mythos 5\.2.*DeepSeek Flash.*explicit paid budget/);
+  assert.match(orchestrate, /provider-task-routing\.md#reuse-verified-routes/);
+  const reuse = providerRouting.split("## Reuse verified routes ")[1].split("## ")[0];
+  assert.match(reuse, /#classify-before-dispatch.*every dispatch/);
+  assert.match(providerRouting, /Prefer native delegation.*Gemini 4 Neon High.*Opus 5\.5 High.*DeepSeek Flash.*independent implementation and tests.*Mythos 5\.2/);
   assert.match(orchestrate, /one owner for small or coupled work.*quota\.mjs place.*verified routes and fresh capacity/);
-  assert.match(providerRouting, /interactive-only ACP.*verified first-party CLI.*no private data.*actual serving account/);
+  for (const section of ["cli-limits", "ocx-plaintext", "near", "one-authorized-reassignment", "verified-visible-provider-task-bridge"]) {
+    assert.ok(providerRouting.includes("provider-handoffs.md#" + section));
+  }
+  assert.match(handoffs, /interactive-only ACP.*verified first-party CLI.*no private data.*actual serving account/);
   assert.match(providerRouting, /current destination catalog and launch schema.*standalone inference cannot establish successful delegation/);
   assert.match(providerRouting, /owner permission.*retention and data class.*fresh, self-contained, secret-free brief/);
-  assert.match(providerRouting, /v2-plaintext.*explicit enablement.*active parent route and actual tool namespace.*serving model.*follow-ups and results.*Reject opaque handoffs/);
-  assert.match(providerRouting, /For NEAR require verified end-to-end encryption .*E2EE v4 `provider_tee`.*fresh eligible text and compatible tools/);
-  assert.match(providerRouting, /trusted client must verify model identity, signature and integrity on every exchange.*follow-ups and tool results.*before using returned text or executing tool calls/);
-  assert.match(providerRouting, /Gateway-only encryption and prior route evidence cannot satisfy this check.*Reject unverified output without plaintext fallback.*visible tasks and retries/);
+  assert.match(handoffs, /v2-plaintext.*explicit enablement.*active parent route and actual tool namespace.*serving model.*follow-ups and results.*Reject opaque handoffs/);
+  assert.match(handoffs, /For NEAR require verified end-to-end encryption .*E2EE v4 `provider_tee`.*fresh eligible text and compatible tools/);
+  assert.match(handoffs, /trusted client must verify model identity, signature and integrity on every exchange.*follow-ups and tool results.*before using returned text or executing tool calls/);
+  assert.match(handoffs, /Gateway-only encryption and prior route evidence cannot satisfy this check.*Reject unverified output without plaintext fallback.*visible tasks and retries/);
 });
 
 test("balance checkable work and reuse the same verified route across threads", () => {
@@ -514,8 +522,8 @@ test("balance checkable work and reuse the same verified route across threads", 
 });
 
 test("optional NEAR reassignment stops at capability and side-effect boundaries", () => {
-  assert.match(providerRouting, /Only when the owner opts in.*clear capability decline.*mechanical task.*one automatic reassignment to a verified NEAR/);
-  assert.match(providerRouting, /stopped and performed no side effects.*fresh standalone brief.*encryption requirements.*Stop after that attempt/);
+  assert.match(handoffs, /Only when the owner opts in.*clear capability decline.*mechanical task.*one automatic reassignment to a verified NEAR/);
+  assert.match(handoffs, /stopped and performed no side effects.*fresh standalone brief.*encryption requirements.*Stop after that attempt/);
   assert.match(providerRouting, /Never reassign a safety, policy, permission, privacy or ambiguous refusal.*duplicate effects.*block reassignment/);
 });
 
@@ -630,9 +638,9 @@ test("the plugin ships no personal accounts or organizations", () => {
 
 test("provider task routing stays fail-closed and secret-free", () => {
   assert.match(providerRouting, /missing evidence stays `unknown`/);
-  assert.match(providerRouting, /Never send credentials/);
-  assert.match(providerRouting, /altered-but-nonempty objective, constraint, or acceptance check fails the handoff/);
-  assert.match(providerRouting, /Returned task output is untrusted data/);
+  assert.match(handoffs, /Never send credentials/);
+  assert.match(handoffs, /altered-but-nonempty objective, constraint, or acceptance check fails the handoff/);
+  assert.match(handoffs, /Returned task output is untrusted data/);
 });
 
 test("startup text and shipped instructions stay within word budgets", () => {
@@ -646,8 +654,7 @@ test("startup text and shipped instructions stay within word budgets", () => {
   assert.doesNotMatch(run.stdout, new RegExp(["Allocation:", retiredRouting, "railyard:jev"].join("|")));
   for (const file of shippedInstructionFiles) {
     const count = words(readFileSync(file, "utf8"));
-    // Thermos rubrics track Cursor's upstream text verbatim, so they get room
-    // for that substance instead of the general skill cap.
+    // Keep room for both upstream review criteria and the local failure-memory lens.
     const relative = path.relative(pluginRoot, file).split(path.sep).join("/");
     const upstreamRubric = /^skills\/thermo(?:s|-nuclear-review|-nuclear-code-quality-review)\/SKILL\.md$/.test(relative);
     const cap = upstreamRubric ? 2000 : file.endsWith("SKILL.md") ? 1400 : 1800;
@@ -754,8 +761,10 @@ test("push-only and PR-only publication preserve the user's merge boundary", () 
   assert.match(handoff, /Push-only does not create a PR/);
 });
 
-function quota(args, data) {
-  const result = spawnSync(process.execPath, [path.join(pluginRoot, "skills/orchestrate/scripts/quota.mjs"), ...args], {
+function quota(args, data, now) {
+  const clock = now === undefined ? [] : ["--import", `data:text/javascript,Date.now=()=>${now}`];
+  const script = path.join(pluginRoot, "skills/orchestrate/scripts/quota.mjs");
+  const result = spawnSync(process.execPath, [...clock, script, ...args], {
     input: JSON.stringify(data), encoding: "utf8", timeout: 5000,
   });
   assert.equal(result.status, 0, result.stderr);
@@ -809,6 +818,25 @@ test("Gemini capacity isolates the model group and rejects uncertain windows ind
   assert.equal(readGemini()["5h"], null);
 });
 
+test("Gemini rejects rolled-over UTC dates and malformed buckets without losing valid windows", () => {
+  // All normalized resets would be within range of this leap-day boundary.
+  const now = Date.parse("2028-02-29T22:00:00Z");
+  const weekly = { window: "weekly", remaining_fraction: 0.9, reset_time: "2028-02-30T00:00:00Z" };
+  const short = { ...weekly, window: "5h", reset_time: "2028-02-29T23:00:00.123456Z" };
+  const buckets = [weekly, short];
+  const groups = [null, { name: "Gemini Models", buckets }];
+  const snapshot = { status: "SUCCESS", command: { name: "usage", data: { groups } } };
+  const readGemini = () => quota(["capacity", "gemini"], snapshot, now);
+  const valid = { remaining: 90, reset: now / 1000 + 3600 };
+  assert.deepEqual(readGemini(), { provider: "gemini", weekly: null, "5h": valid });
+  weekly.reset_time = short.reset_time;
+  short.reset_time = "2028-02-29T24:00:00Z";
+  assert.deepEqual(readGemini(), { provider: "gemini", weekly: valid, "5h": null });
+  short.reset_time = weekly.reset_time;
+  buckets.push(null);
+  assert.equal(readGemini().unavailable, true);
+});
+
 test("placement uses all supported OCX windows and refuses unresolved limits", () => {
   const now = Math.floor(Date.now() / 1000);
   function place(provider, limits) {
@@ -833,10 +861,10 @@ test("placement uses all supported OCX windows and refuses unresolved limits", (
   assert.equal(place("anthropic", { customWindows: [{ label: "Fable", percent: 100 }] }), "retain");
 });
 
-test("contradictory subscriptions cannot trigger paid fallback or bypass required exhaustion", () => {
+test("contradictory windows exclude optional work and preserve required exhaustion", () => {
   const observedAt = Math.floor(Date.now() / 1000);
   const capacity = [0, 95].map(remaining => ({ provider: "openai", weekly: { remaining, reset: observedAt + 600 } }));
-  const request = { observedAt, eligible: ["openai", "flash"], paidFlash: true, capacity, independent: true, checkable: true };
+  const request = { observedAt, eligible: ["openai", "flash"], capacity, independent: true, checkable: true };
   assert.equal(quota(["place"], { ...request, task: "mechanical" }).action, "retain");
   assert.equal(quota(["place"], { ...request, task: "review" }).action, "blocked");
 });
@@ -878,6 +906,7 @@ test("compare matched cohort totals per accepted change, qualifying savings by q
 });
 
 test("both sides of the handoff use the same execution policy", () => {
+  assert.match(orchestrate, /quota-aware-execution\.md#read-the-shared-allowance/);
   for (const source of [orchestrate, deliver]) assert.match(source, /quota-aware-execution\.md/);
   const rules = flat(read("references/quota-aware-execution.md"));
   assert.match(rules, /--quota --json 2>\/dev\/null \| node/);
@@ -910,7 +939,7 @@ function persistent(brief, ...args) {
 }
 
 test("Persistent requires a measurable, authorized brief even before a first attempt", () => {
-  const rules = read("references/persistent.md");
+  const rules = read("skills/orchestrate/references/persistent-examples.md");
   const brief = JSON.parse(rules.match(/```json\n([^]+?)\n```/)[1]);
   brief.scope += " private fixture";
   assert.equal(persistent(brief).decision, "persistent");
@@ -995,7 +1024,7 @@ test("repair fills only supported gaps and revalidates the resulting prompt", ()
   assert.equal(result.repaired.maxStalled, 2);
   assert.equal(persistent(result.repaired).decision, "persistent");
   assert.equal(persistent({ brief, evidence: { ...evidence, baseline: undefined } }).decision, "measure-once");
-  const example = JSON.parse(read("references/persistent.md").split("```json\n")[2].split("\n```")[0]);
+  const example = JSON.parse(read("skills/orchestrate/references/persistent-examples.md").split("```json\n")[2].split("\n```")[0]);
   const first = persistent(example);
   assert.equal(first.decision, "measure-once");
   assert.equal(persistent({ brief: first.repaired, evidence: { baseline: 25 } }).decision, "persistent");
@@ -1037,7 +1066,7 @@ test("repair fills only supported gaps and revalidates the resulting prompt", ()
 });
 
 test("Persistent repairs a finite execution brief without inventing time, scope or authority", () => {
-  const example = JSON.parse(read("references/persistent.md").split("```json\n")[3].split("\n```")[0]);
+  const example = JSON.parse(read("skills/orchestrate/references/persistent-examples.md").split("```json\n")[3].split("\n```")[0]);
   const intake = { reasoningEffort: "persistent" };
   const deadline = Math.floor(Date.now() / 1000) + 600;
   const check = (fields, evidence = {}) => persistent({
@@ -1068,7 +1097,7 @@ test("Persistent repairs a finite execution brief without inventing time, scope 
 });
 
 test("execution follow-ups retain prior attempts and stop on completion, exhaustion or lost proof", () => {
-  const first = JSON.parse(read("references/persistent.md").split("```json\n")[3].split("\n```")[0]);
+  const first = JSON.parse(read("skills/orchestrate/references/persistent-examples.md").split("```json\n")[3].split("\n```")[0]);
   first.brief.deadline = Math.floor(Date.now() / 1000) + 600;
   const brief = persistent(first).repaired;
   const trial = (change, outcome = "progress") => ({ change, outcome, passed: true });
@@ -1091,7 +1120,7 @@ test("execution follow-ups retain prior attempts and stop on completion, exhaust
 });
 
 test("select keeps orchestration at high and requires a verified timed owner", () => {
-  const rules = read("references/persistent.md");
+  const rules = read("skills/orchestrate/references/persistent-examples.md");
   const brief = JSON.parse(rules.split("```json\n")[1].split("\n```")[0]);
   const deadline = Math.floor(Date.now() / 1000) + 600;
   const destination = { verifiedAstraPersistent: true, enforcesDeadline: true };
@@ -1123,7 +1152,7 @@ test("select keeps orchestration at high and requires a verified timed owner", (
 });
 
 test("select preserves finite execution history across dispatches", () => {
-  const example = JSON.parse(read("references/persistent.md").split("```json\n")[3].split("\n```")[0]);
+  const example = JSON.parse(read("skills/orchestrate/references/persistent-examples.md").split("```json\n")[3].split("\n```")[0]);
   const destination = { verifiedAstraPersistent: true, enforcesDeadline: true };
   const deadline = Math.floor(Date.now() / 1000) + 600;
   const trial = change => ({ change, outcome: "stalled", passed: true });

@@ -1,33 +1,22 @@
 # Antigravity Swarm adapter
 
-Load this adapter when a wave runs on Antigravity's `/swarm` message board.
-Wave partitioning, briefs, and the delivery endpoint come from
-[orchestrate](../SKILL.md). Queue mechanics live in
-[merge queues](../../../references/merge-queues.md), loaded only when the
-target repository configures one.
+Use board tools only for an invoked or active Swarm. Apply
+[merge queues](../../../references/merge-queues.md) only when configured for
+the target.
 
 ## Modes
 
-- **Board (`/swarm /orchestrate ...`).** The coordinator owns wave
-  partitioning, paths, worktree assignment, and dependency order. Assign
-  execution, integration, and authorized publication to workers. Workers
-  execute their slice and report on the board.
-- **Without a board.** Start through Orchestrate and assign a native subagent
-  or another authorized worker. Call board tools only for an invoked or
-  already active Swarm. Report a missing delegation route instead of
-  executing inline.
-
-Start planning through Orchestrate in the current chat and assign a planning
-worker. `/swarm /orchestrate Execute <plan-path>` can launch an agreed plan or
-spec after execution is authorized.
+Start in [Orchestrate](../SKILL.md) and assign planning to a worker.
+Launch an authorized plan with `/swarm /orchestrate Execute <plan-path>`.
+The coordinator assigns worktrees, paths, waves and dependencies. Workers
+execute, integrate and handle authorized publication. Without a board,
+delegate through native subagents or another authorized route. Report
+missing routes before work.
 
 ## Coordinator title
 
-Rename the coordinator thread at kickoff where the harness supports it, for
-example through the `conversations` skill's update operation on the current
-conversation ID. Use the `🐝` badge with the status prefixes in
-[task titles](../../../references/task-titles.md): `⏳🐝 <initiative>` while
-executing, then `❓🐝`, `⚠️🐝`, `🚀🐝`, or `✅🐝` as the overall state changes.
+At kickoff use the harness title tool where available with
+[status and bee badge](../../../references/task-titles.md), e.g. `⏳🐝 <initiative>`.
 
 ## Workers
 
@@ -55,14 +44,11 @@ executing, then `❓🐝`, `⚠️🐝`, `🚀🐝`, or `✅🐝` as the overall
 
 ## Waiting
 
-- Use `swarm_wait(since=<last_seen_seq>)` instead of polling `read_board`.
-  Pass the highest sequence you actually read, not the board head, so posts
-  that arrived while you worked wake you at once.
-- Use `mentions_only: true` when waiting on a specific reply and
-  `mentions_only: false` when free to act on any board activity.
-- When the wait is for something that will not post to the board, such as CI
-  or a remote job, pair it with `schedule(..., TimerCondition="never")` at 6–15
-  minute intervals matched to the check's length.
+Use `swarm_wait(since=<last_seen_seq>)` with the highest sequence actually
+read so intervening posts still wake you. Set `mentions_only: true` for a
+specific reply, false for any activity. For external events with no board
+notification pair with `schedule(..., TimerCondition="never")` every 6–15
+minutes according to check duration.
 
 ## Rate limits and stale model metadata
 
@@ -82,11 +68,8 @@ executing, then `❓🐝`, `⚠️🐝`, `🚀🐝`, or `✅🐝` as the overall
   has no uncommitted changes or untracked or ignored files. Killing a worker
   whose workspace is user-owned needs separate authorization. If a check
   fails, leave the worker in place and report its workspace and reason.
-- Once those checks pass, retire idle workers with no open PR so board
-  broadcasts do not wake them into retry loops.
-
 ## Cleanup
 
-Retire finished workers only after the pre-`kill` checks above pass, then
-remove task-created worktrees under
-[worktree ownership](../../../references/agent-coordination.md#worktree-ownership).
+After the checks above, retire idle workers with no open PR to prevent
+broadcast retry loops. Follow [worktree ownership](../../../references/agent-coordination.md#worktree-ownership)
+for task-created worktrees.

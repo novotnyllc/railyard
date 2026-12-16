@@ -19,8 +19,8 @@ adaptations blindly.
 ## Adaptation Notes
 
 - Thermos and its two reviewer rubrics are tracked from Cursor's
-  `cursor/plugins` at `fa16d695b35ccf4ea179d976e5aaee0834a25b0b`. The rubric
-  bodies are upstream verbatim, with two local adaptations:
+  `cursor/plugins` at `fa16d695b35ccf4ea179d976e5aaee0834a25b0b`. The rubrics
+  condense upstream questions, approval criteria and workflow.
   `thermo-nuclear-review` adds a Failure Memory Guidelines section linking to
   its local `references/failure-memory.md` lens, and both frontmatter
   descriptions are local. Thermos keeps upstream's workflow (gather the diff

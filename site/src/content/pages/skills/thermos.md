@@ -11,7 +11,7 @@ Thermos supplies the paired correctness/security and maintainability review for 
 
 ## What it adds
 
-Thermos runs a paired review, each rubric carried over from upstream verbatim: a security/correctness rubric with an added failure-memory lens (a wrong, durable conclusion drawn from a handled failure), and a strict maintainability rubric for structure, duplication, complexity, and file-size growth.
+Thermos condenses the upstream review criteria into two rubrics. The correctness and security reviewer also checks whether a handled failure leaves behind a lasting false conclusion. The maintainability reviewer checks structure, duplication, complexity and file growth.
 
 ## How it works
 
