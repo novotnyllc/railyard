@@ -33,7 +33,12 @@ switch the lead.
    catalog and `Agent`). Include every authorized CLI and CE adapter.
    Preserve partial or unsupported sources, set `checked:true` and repeat.
    Report remaining gaps. Never infer transport proof from a listing.
-3. For `assign`, call the named tool once with the returned `args` and a
+3. Before sharing any context resolve `binding`, `tool` and `model` to
+   exactly one authorized launcher on the specified host and serving account.
+   Verify that it enforces that tenant, audience, transport, mode, tool scope,
+   permission and engine. Hold on ambiguity or a missing selector. Never
+   append binding fields to a tool that lacks them.
+   For `assign`, call the named tool once with the returned `args` and a
    separately authorized [brief](agent-coordination.md#worker-briefs-and-evidence).
    Codex uses `spawn_agent` or its current equivalent, with `fork_turns`,
    `model` and `reasoning_effort` exactly as supplied. Inherited forks omit

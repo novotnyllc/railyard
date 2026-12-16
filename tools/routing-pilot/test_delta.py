@@ -62,6 +62,28 @@ class DeltaTests(unittest.TestCase):
         update = delta.Delta(self.path, self.sha, "F", "Abliterator/deepseek-v99.1-flash-abliterated")
         self.assertEqual(update.arms, ["G"])
         self.assertEqual(update.max_slots, 3)
+        child = self.run_delta(update)
+        self.assertNotIn(key, child["requests"])
+        self.assertEqual(set(report.replay(child)), set("ACDGIK"))
+
+    def run_delta(self, update):
+        child = pilot.execute(pilot.clock(), pre=self.controls, update=update)
+        pilot.check_baseline(child)
+        report.verify_parent(self.path.parent.parent / "child" / self.path.name, child)
+        return child
+
+    def test_changed_lead_retires_its_declined_path_before_first_seal(self):
+        self.data = pilot.execute(pilot.clock(), pre=self.controls, read=True)
+        for call in self.data["requests"].values():
+            call["observed"] = call["model"]
+        self.seal()
+        update = delta.Delta(self.path, self.sha, "A", "gpt-99.1-astra")
+        child = self.run_delta(update)
+        self.assertEqual(set(report.replay(child)), {"A", "C"})
+        self.assertEqual(child["strategies"]["K"]["status"], "untested")
+        self.assertNotIn("decline", child["strategies"]["K"])
+        self.assertEqual(child["strategies"]["I"]["status"], "declined")
+
 
     def test_reject_tampering_and_aliases(self):
         for digest, model in (("0" * 64, "anthropic/claude-opus-99-1"),

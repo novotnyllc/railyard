@@ -61,12 +61,12 @@ export function capacity(snapshot, provider, recovery = false) {
       const rows = Array.isArray(buckets) ? buckets.filter(row => row?.window === name) : [];
       if (rows.length !== 1) return null;
       const { remaining_fraction: fraction, reset_time: reset } = rows[0];
-      if (recovery && fraction === 0 && !Number.isFinite(Date.parse(reset))) return { remaining: 0, reset: null };
+      const unknownReset = recovery && fraction === 0 ? { remaining: 0, reset: null } : null;
       if (!Number.isFinite(fraction) || typeof reset !== "string" ||
-          !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/.test(reset)) return null;
+          !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/.test(reset)) return unknownReset;
       // Date.parse rolls impossible dates and 24:00 into the next day.
       const resetMs = Date.parse(reset);
-      if (!Number.isFinite(resetMs) || new Date(resetMs).toISOString().slice(0, 19) !== reset.slice(0, 19)) return null;
+      if (!Number.isFinite(resetMs) || new Date(resetMs).toISOString().slice(0, 19) !== reset.slice(0, 19)) return unknownReset;
       return window(fraction * 100, resetMs, duration);
     }
     const result = { provider, weekly: bucket("weekly", week), "5h": bucket("5h", 5 * 3600) };
@@ -93,7 +93,8 @@ export function capacity(snapshot, provider, recovery = false) {
   if ("shortPercent" in quota || "shortResetAt" in quota || "shortWindowSeconds" in quota) {
     const seconds = quota.shortWindowSeconds;
     const short = Number.isSafeInteger(seconds) && seconds > 0 && seconds <= week && read("short", seconds);
-    result.short = short ? { ...short, seconds } : null;
+    if (recovery && fresh && quota.shortPercent === 100 && !short) result.short = { remaining: 0, reset: null };
+    else result.short = short ? { ...short, seconds } : null;
   }
   // A label alone does not narrow a provider-wide restriction to another model.
   if (!Array.isArray(unknownBudgetWindows) || unknownBudgetWindows.length ||

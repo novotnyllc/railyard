@@ -71,12 +71,24 @@ function band(state, provider, now) {
 }
 
 export function snapshot(host, now, claim = false) {
+  try {
+    return transaction(host, now, claim, false);
+  } catch (error) {
+    if (error.errcode !== 5 || claim || !host.readings?.length) throw error;
+    // SQLITE_BUSY. Merge the current readings with the committed state
+    // without acquiring a write lease or discarding a newly observed hold.
+    return transaction(host, now, false, true);
+  }
+}
+
+function transaction(host, now, claim, retryReadings) {
   const db = open();
   try {
+    const write = !retryReadings && (claim || host.readings?.length);
     const bindings = new Set([...host.routes, ...(host.readings ?? [])].filter(bound).map(pool));
     const states = new Map();
     if (db) {
-      db.exec(claim || host.readings?.length ? "BEGIN IMMEDIATE" : "BEGIN");
+      db.exec(write ? "BEGIN IMMEDIATE" : "BEGIN");
       const get = db.prepare("SELECT value FROM snapshots WHERE binding=?");
       for (const key of bindings) states.set(key, JSON.parse(get.get(key)?.value ?? "{}"));
     }
@@ -93,7 +105,7 @@ export function snapshot(host, now, claim = false) {
     for (const [key, state] of states) {
       const holds = windows.map(w => state[w]).filter(w => w?.remaining === 0);
       const wake = Math.min(...holds.map(w => w.next));
-      const readable = readerFor(host, key, now);
+      const readable = readerFor(host, key, now, claim);
       if (wake <= now) {
         overdue++;
         if (claim && db && readable) {
@@ -111,14 +123,14 @@ export function snapshot(host, now, claim = false) {
       if (readable) for (const record of holds) next = Math.min(next, record.next);
     }
     if (db) {
-      if (claim || host.readings?.length) {
+      if (write) {
         const put = db.prepare("INSERT OR REPLACE INTO snapshots VALUES (?,?)");
         for (const [key, state] of states) put.run(key, JSON.stringify(state));
       }
       db.exec("COMMIT");
     }
     return {
-      info: { next: Number.isFinite(next) ? next : null, overdue, missing, cached: !!db, due },
+      info: { next: Number.isFinite(next) ? next : null, overdue, missing, cached: !!db && !retryReadings, retryReadings, due },
       mode: route => band(states.get(pool(route)) ?? {}, route.provider, now),
     };
   } finally {
@@ -126,13 +138,13 @@ export function snapshot(host, now, claim = false) {
   }
 }
 
-function readerFor(host, key, now) {
+function readerFor(host, key, now, claim = true) {
   const matches = host.readers?.filter(r => bound(r) && pool(r) === key);
   if (matches?.length !== 1) return;
   const r = matches[0];
   if (r.adapter === undefined) return r;
   if (r.adapter === "ocx" && ["openai", "anthropic"].includes(r.provider) &&
-      timestamp(r.until) && r.until > now && isAbsolute(process.env.RAILYARD_OCX_READER ?? "") &&
+      timestamp(r.until) && r.until > now && (!claim || isAbsolute(process.env.RAILYARD_OCX_READER ?? "")) &&
       host.routes.some(route => pool(route) === key && route.provider === r.provider)) return r;
 }
 

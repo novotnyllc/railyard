@@ -84,7 +84,13 @@ function discover(host) {
     }
     sources.set(s.name, models);
   }
+  const unbound = new Set();
+  for (const models of sources.values()) {
+    if (models) for (const m of models.values()) if (m?.enabled) unbound.add(m);
+  }
   const routes = new Map();
+  const conflicts = new Set();
+  const capabilities = new Map();
   function* expand() {
     for (const binding of host.routes) {
       if (binding.model !== undefined) {
@@ -106,7 +112,7 @@ function discover(host) {
     const model = sources.get(r.source)?.get(r.model);
     if (model?.enabled !== true || (model.provider && model.provider !== r.provider) || !list(model.levels) || !list(r.levels) ||
         !list(r.tools) || ![r.host, r.provider, r.account, r.allowance, r.tenant, r.audience, r.permission].every(opaque) ||
-        !["guarantee", "delegated"].includes(r.proof)) {
+        (r.engine !== undefined && !opaque(r.engine)) || !["guarantee", "delegated"].includes(r.proof)) {
       gaps++;
       continue;
     }
@@ -114,12 +120,22 @@ function discover(host) {
     const route = { ...r, key, levels: r.levels.filter(l => model.levels.includes(l) && levels.includes(l)) };
     delete route.label;
     delete route.source;
-    if (routes.has(key) && !isDeepStrictEqual(routes.get(key), route)) {
+    if (!route.levels.length || !route.levels.some(level => launch(route, level, host.client))) {
       gaps++;
-      routes.set(key, null);
-    } else routes.set(key, route);
+      continue;
+    }
+    unbound.delete(model);
+    const { permission, engine, ...capability } = route;
+    // Separate authorization records may share a serving capability. They
+    // cannot disagree about the actual service, billing or transport proof.
+    if (capabilities.has(key) && !isDeepStrictEqual(capabilities.get(key), capability)) {
+      conflicts.add(key);
+      continue;
+    }
+    capabilities.set(key, capability);
+    routes.set(JSON.stringify([key, permission, engine]), route);
   }
-  return { gaps, routes: [...routes.values()].filter(Boolean) };
+  return { gaps: gaps + unbound.size + conflicts.size, routes: [...routes.values()].filter(r => !conflicts.has(r.key)) };
 }
 
 function allowed(t, r, host, same) {
@@ -129,7 +145,7 @@ function allowed(t, r, host, same) {
       !list(g.data) || !g.data.includes(t.data) || !list(g.endpoints) || !g.endpoints.includes(t.endpoint) ||
       !list(g.tools) || !t.tools.every(k => g.tools.includes(k) && r.tools.includes(k))) return "permission";
   if (!["shared", "plaintext", "near"].includes(r.trust) ||
-      (r.trust !== "shared" && (r.mode === "inherit" || g.crossProvider !== true || r.transportVerified !== true)) ||
+      (r.trust !== "shared" && (r.original || ["inherit", "preserved"].includes(r.mode) || g.crossProvider !== true || r.transportVerified !== true)) ||
       ((r.trust === "near" || r.provider === "near") && (r.trust !== "near" || r.tee !== true || g.near !== true))) return "transport";
   if ((r.publicOnly || r.model.startsWith("google-ai-plan/")) && t.data !== "public") return "public-only";
   if (t.endpoint === "external" && (g.publication !== true || r.original !== true || r.trust !== "shared" || (!same && r.mode !== "inherit" && r.mode !== "preserved"))) return "publication-authority";
@@ -230,13 +246,16 @@ function choose(t, host, inventory, cache, counts, committed) {
   const tie = (a, b) => order(score(b), score(a)) || order(a, b);
   best.sort(({ r: a }, { r: b }) =>
     (priced && a.costMicros - b.costMicros) || used(a) - used(b) ||
-    tie(pool(a), pool(b)) || Number(b.transport === "native") - Number(a.transport === "native") || tie(a.key, b.key));
+    tie(pool(a), pool(b)) || Number(b.transport === "native") - Number(a.transport === "native") || tie(a.key, b.key) ||
+    order(a.permission, b.permission) || order(a.engine ?? "", b.engine ?? ""));
   const { r, reserve, effort, mode, args, direct } = best[0];
+  const { host: destination, provider, account, tenant, audience, transport, mode: launchMode, tools, permission, engine } = r;
+  const binding = { host: destination, provider, account, tenant, audience, transport, mode: launchMode, tools, permission, engine };
   if (reserve) committed.set(r.budget, (committed.get(r.budget) ?? 0) + reserve);
   if (!owner) counts.set(pool(r), used(r) + 1);
   return {
     action: owner ? "retain" : "assign", qualified: peers.length, target, effort, reason, mode,
-    provider: r.provider, model: r.model, route: r.key, revision: host.revision,
+    provider, model: r.model, route: r.key, revision: host.revision, binding,
     fallback: prior.length > 0, reserve, fixed: r.mode === "fixed", prepareOnly: r.proof !== "guarantee",
     ...(owner ? { worker: owner.worker, step: direct ? "direct" : owner.effort === effort ? "continue" : "switch" }
       : { tool: r.tool, args }),

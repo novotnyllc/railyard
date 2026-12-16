@@ -53,7 +53,11 @@ Other authorized meters use the host relay below.
 - The private SQLite snapshot lives under `~/.railyard/routing` or a trusted
   absolute `RAILYARD_ROUTING_HOME`. Use a private owner-only directory.
   If `cached:false`, retain hard limits and schedules in trusted host
-  state and report unavailable shared recovery. Never discard a known hold.
+  state and report unavailable shared recovery. With `retryReadings:true`
+  another writer prevented a save. Carry the exact pending observations
+  into every selection, including all holds, and retry persistence outside
+  dispatch at the next active checkpoint until saved. Preserve original
+  timestamps. Never discard a known hold.
 - Each exhausted window remains blocked until a newer usable reading.
   Verification is due at the earlier of a future reset and 12 hours.
   The atomic claim reserves the next attempt before reading, so failure

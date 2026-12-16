@@ -72,7 +72,8 @@ or `regulated`. Resolve unknown data permissions before dispatch.
   Supply provider on each row of a mixed catalog. A homogeneous source can
   state its provider once. For model-specific proof or permissions relay
   exact records with `model` from the trusted adapter. Never infer common
-  permissions from a shared gateway. Collapse aliases to
+  permissions from a shared gateway. Unbound enabled rows prompt one metadata
+  request and remain visible in `gaps` afterward. Collapse aliases to
   the same slug, binding and tools. Mark stale or partial sources incomplete.
 - Supply `proof:"guarantee"` for host-guaranteed applied settings, or
   `"delegated"` for [matching prior evidence](provider-task-routing.md#reuse-verified-routes).
@@ -88,6 +89,9 @@ or `regulated`. Resolve unknown data permissions before dispatch.
   preserving the user turn. An ordinary brief never qualifies.
 - Issue a unique `permission` per verified scope and binding after checking
   provider, account, tenant, audience, retention, full data and tools.
+  Use separate grants for distinct scopes or CE locks on the same service.
+  Keep the underlying serving evidence identical. Original context requires
+  a shared trust domain, including on local tasks.
   Mark `original:true` only with verified original context and grant
   `publication:true` only to the [authorized publisher](publication-authority.md).
   Set `independent:true` only for a fresh reviewer and grant

@@ -171,7 +171,16 @@ class Delta:
                          if arms[a]["lead"] != self.account}
         self.slots = [cell for cell in order
                       if cell in self.restores or self.ids[cell[0]] + cell[1] in selected]
-        self.keep = sorted(calls.keys() - selected)
+        # Only an unchanged, dependency-closed history is valid at the first seal.
+        # Scheduled descendants are reconsidered later against the actual messages.
+        keep = {key for key, call in calls.items()
+                if key not in selected and call["account"] != self.account}
+        while True:
+            closed = {key for key in keep if set(calls[key]["parents"]) <= keep}
+            if closed == keep:
+                break
+            keep = closed
+        self.keep = sorted(keep)
         self.caps = dict(Counter(cell[-1] for cell in self.slots if cell not in self.restores))
         self.max_slots = sum(self.caps.values())
         require(self.max_slots <= MAXIMUM[self.account], "delta budget exceeded")
@@ -248,7 +257,7 @@ class Delta:
         data.update(parentSHA256=self.digest, delta=deepcopy(self.details))
         for arm, entry in data["strategies"].items():
             entry["id"] = self.ids[arm]
-            if arm not in self.arms and parent["strategies"][arm].get("decline"):
+            if self.ids[arm] + "i" in self.keep and parent["strategies"][arm].get("decline"):
                 entry["decline"] = True
         h = parent["private"]["controlResults"]
         data["private"]["controlResults"] = h

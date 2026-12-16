@@ -1,3 +1,5 @@
+import { DatabaseSync } from "node:sqlite";
+import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { cpSync, readFileSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
@@ -240,6 +242,8 @@ test("rank exact fit before pressure, then compare known costs without penalizin
   input.host.readings = [reading({ weekly: window(40) })];
   assert.equal(one(input).model, astra);
   a.levels = [];
+  assert.equal(invoke(input).action, "metadata");
+  input.host.checked = true;
   assert.equal(one(input).effort, "medium");
   a.levels = levels;
   b.levels = ["low"];
@@ -343,9 +347,20 @@ function recordingHost(client, tasks, slugs = models) {
     const worker = "w" + calls.length;
     calls.push({ tool, args, id });
     const inherited = args.fork_turns === "all";
-    const surface = input.host.routes.find(r => inherited ? r.mode === "inherit" : r.model === args.model);
+    const binding = decision.binding;
+    const matches = input.host.routes.filter(r => r.host === binding.host && r.account === binding.account &&
+      r.provider === binding.provider && r.tenant === binding.tenant && r.audience === binding.audience &&
+      r.permission === binding.permission && r.engine === binding.engine && r.transport === binding.transport &&
+      r.mode === binding.mode && r.tool === tool && r.model === decision.model &&
+      r.tools.length === binding.tools.length && r.tools.every(t => binding.tools.includes(t)) &&
+      (inherited || r.model === args.model));
+    assert.equal(matches.length, 1);
+    const [surface] = matches;
+    const identity = [surface.provider, surface.account, surface.host, surface.tenant, surface.audience,
+      surface.transport, surface.model, surface.tool, surface.mode, [...surface.tools].sort()];
+    const route = createHash("sha256").update(JSON.stringify(identity)).digest("hex");
     const applied = inherited ? surface.inherited : client === "codex" ? args.reasoning_effort : args.effort;
-    const receipt = { origin: "runtime", worker, id, model: surface.model, effort: applied, route: decision.route };
+    const receipt = { origin: "runtime", worker, id, model: surface.model, effort: applied, route };
     assert.equal(invoke({ version: 1, decision, revision: "r1", worker, receipt }, "verify").action, "verified");
     assert.equal(tool, client === "codex" ? "spawn_agent" : "Agent");
     return [surface.model, applied];
@@ -433,7 +448,11 @@ test("a verified service binding expands a complete host catalog without hand-pi
     model, enabled: true, provider: "openai", supported_reasoning_levels: levels.map(effort => ({ effort })),
   }));
   input.host.sources[0].models.push({ model: "wrong-provider", provider: "another", enabled: true, levels });
+  assert.equal(invoke(input).action, "metadata");
+  input.host.checked = true;
+  assert.equal(invoke(input).gaps, 1);
   assert.equal(one(input).qualified, 5);
+  delete input.host.checked;
   binding.proof = "delegated";
   assert.equal(invoke(input).action, "metadata");
 });
@@ -452,9 +471,101 @@ test("a due background timer runs an authorized OCX reader once, off the selecti
   };
   writeFileSync(meter, '#!/bin/sh\necho read >> counter\necho \'' + JSON.stringify({ accounts: [row], notes: [] }) + '\'\n', { mode: 0o700 });
   const options = { dir, meter, time: now + 3600 };
-  assert.equal(one(input, options).action, "blocked");
+  const selection = invoke(input, "select", { dir, time: now });
+  assert.equal(selection.decisions[0].action, "blocked");
+  assert.equal(selection.next, now + 3600);
+  assert.equal(selection.missing, 0);
   delete input.host.readings;
   assert.equal(invoke(input, "watch", options).recovered, 1);
   assert.equal(one(input, options).action, "assign");
   assert.equal(readFileSync(join(dir, "counter"), "utf8"), "read\n");
+});
+
+test("one surface can have scoped grants, while conflicting proofs fail closed", () => {
+  const recorder = recordingHost("codex", [unit("first"), { ...unit("second"), scope: "other" }], [astra]);
+  const { input } = recorder;
+  const { host } = input;
+  const [surface] = host.routes;
+  host.grants.push({ ...host.grants[0], scope: "other", permission: "other" });
+  host.routes.push({ ...surface, permission: "other", engine: "second" });
+  host.pins = [{ id: "second", engine: "second" }];
+  const { decisions } = invoke(input);
+  assert.deepEqual(decisions.map(d => d.binding.permission), ["p", "other"]);
+  decisions.forEach(recorder.dispatch);
+  host.routes.push({ ...surface, trust: "opaque" });
+  host.checked = true;
+  assert.equal(one(input).action, "blocked");
+});
+
+test("unbound models stay visible after one discovery pass", () => {
+  const input = request(undefined, [astra, "unbound"]);
+  input.host.routes.pop();
+  assert.equal(invoke(input).action, "metadata");
+  input.host.checked = true;
+  const result = invoke(input);
+  assert.equal(result.gaps, 1);
+  assert.equal(result.decisions[0].model, astra);
+});
+
+test("same slug on two different hosts dispatches to the chosen binding", () => {
+  const recorder = recordingHost("codex", [unit("one")], [astra]);
+  const [a] = recorder.input.host.routes;
+  a.costMicros = 10;
+  recorder.input.host.routes.push({ ...a, account: "a2", host: "two", costMicros: 1 });
+  const decision = one(recorder.input);
+  assert.equal(decision.binding.host, "two");
+  assert.equal(decision.binding.account, "a2");
+  recorder.dispatch(decision);
+});
+
+test("a concurrent writer cannot stall the group or erase a newly observed hold", t => {
+  const dir = home(t);
+  const input = request(undefined, [astra, "other"]);
+  input.host.readings = [reading({ weekly: window(0) })];
+  assert.equal(one(input, { dir }).model, "other");
+  const db = new DatabaseSync(join(dir, "windows.db"));
+  try {
+    db.exec("BEGIN IMMEDIATE");
+    input.host.readings = [reading({ weekly: window(0) }, "a1")];
+    const result = invoke(input, "select", { dir });
+    assert.equal(result.decisions[0].action, "blocked");
+    assert.equal(result.retryReadings, true);
+  } finally {
+    db.close();
+  }
+  assert.equal(invoke(input, "select", { dir }).cached, true);
+  delete input.host.readings;
+  assert.equal(one(input, { dir }).action, "blocked");
+});
+
+test("confirmed zero survives malformed meter dates and missing short-window duration", t => {
+  const openai = { accounts: [{ provider: "openai", type: "codex", active: true, health: "Healthy",
+    quota: { weeklyPercent: 10, weeklyResetAt: now + 3600, shortPercent: 100 } }], notes: [] };
+  const gemini = { status: "SUCCESS", command: { name: "usage", data: { groups: [
+    { name: "Gemini Models", buckets: [{ window: "5h", remaining_fraction: 0, reset_time: "2030-01-01T00:00:00+01:00" }] },
+  ] } } };
+  for (const [provider, value, key] of [["openai", openai, "short"], ["gemini", gemini, "5h"]]) {
+    const meter = spawnSync(process.execPath, ["--import", "data:text/javascript,Date.now=()=>" + now * 1000,
+      join(import.meta.dirname, "quota.mjs"), "reading", provider], { input: JSON.stringify(value), encoding: "utf8" });
+    const windows = JSON.parse(meter.stdout);
+    assert.deepEqual(windows[key], { remaining: 0, reset: null });
+    const input = request(undefined, [astra]);
+    input.host.routes[0].provider = provider;
+    input.host.readings = [reading(windows)];
+    const result = invoke(input, "select", { dir: home(t) });
+    assert.equal(result.decisions[0].reason, "exhausted");
+    assert.equal(result.next, now + 43200);
+  }
+});
+
+test("original context never crosses trust domains, including Claude preserved mode", () => {
+  for (const trust of ["plaintext", "near"]) {
+    const { input } = recordingHost("claude", [unit("one")], ["example"]);
+    const [r] = input.host.routes;
+    Object.assign(input.host.grants[0], { crossProvider: true, near: true });
+    Object.assign(r, { trust, tee: true, transportVerified: true, original: true, mode: "preserved" });
+    assert.equal(one(input).action, "blocked");
+    Object.assign(r, { original: false, mode: "explicit" });
+    assert.equal(one(input).action, "assign");
+  }
 });
