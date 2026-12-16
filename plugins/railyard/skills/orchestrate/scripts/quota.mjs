@@ -61,7 +61,10 @@ function capacity(snapshot, provider) {
       const { remaining_fraction: fraction, reset_time: reset } = rows[0];
       if (!Number.isFinite(fraction) || typeof reset !== "string" ||
           !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/.test(reset)) return null;
-      return window(fraction * 100, Date.parse(reset), duration);
+      // Date.parse rolls impossible dates and 24:00 into the next day.
+      const resetMs = Date.parse(reset);
+      if (!Number.isFinite(resetMs) || new Date(resetMs).toISOString().slice(0, 19) !== reset.slice(0, 19)) return null;
+      return window(fraction * 100, resetMs, duration);
     }
     const result = { provider, weekly: bucket("weekly", week), "5h": bucket("5h", 5 * 3600) };
     if (Array.isArray(buckets) && buckets.some(row => !["weekly", "5h"].includes(row?.window))) {

@@ -758,8 +758,10 @@ test("push-only and PR-only publication preserve the user's merge boundary", () 
   assert.match(handoff, /Push-only does not create a PR/);
 });
 
-function quota(args, data) {
-  const result = spawnSync(process.execPath, [path.join(pluginRoot, "skills/orchestrate/scripts/quota.mjs"), ...args], {
+function quota(args, data, now) {
+  const clock = now === undefined ? [] : ["--import", `data:text/javascript,Date.now=()=>${now}`];
+  const script = path.join(pluginRoot, "skills/orchestrate/scripts/quota.mjs");
+  const result = spawnSync(process.execPath, [...clock, script, ...args], {
     input: JSON.stringify(data), encoding: "utf8", timeout: 5000,
   });
   assert.equal(result.status, 0, result.stderr);
@@ -811,6 +813,25 @@ test("Gemini capacity isolates the model group and rejects uncertain windows ind
   groups.push(group);
   group.buckets = [short];
   assert.equal(readGemini()["5h"], null);
+});
+
+test("Gemini rejects rolled-over UTC dates and malformed buckets without losing valid windows", () => {
+  // All normalized resets would be within range of this leap-day boundary.
+  const now = Date.parse("2028-02-29T22:00:00Z");
+  const weekly = { window: "weekly", remaining_fraction: 0.9, reset_time: "2028-02-30T00:00:00Z" };
+  const short = { ...weekly, window: "5h", reset_time: "2028-02-29T23:00:00.123456Z" };
+  const buckets = [weekly, short];
+  const groups = [null, { name: "Gemini Models", buckets }];
+  const snapshot = { status: "SUCCESS", command: { name: "usage", data: { groups } } };
+  const readGemini = () => quota(["capacity", "gemini"], snapshot, now);
+  const valid = { remaining: 90, reset: now / 1000 + 3600 };
+  assert.deepEqual(readGemini(), { provider: "gemini", weekly: null, "5h": valid });
+  weekly.reset_time = short.reset_time;
+  short.reset_time = "2028-02-29T24:00:00Z";
+  assert.deepEqual(readGemini(), { provider: "gemini", weekly: valid, "5h": null });
+  short.reset_time = weekly.reset_time;
+  buckets.push(null);
+  assert.equal(readGemini().unavailable, true);
 });
 
 test("placement uses all supported OCX windows and refuses unresolved limits", () => {
