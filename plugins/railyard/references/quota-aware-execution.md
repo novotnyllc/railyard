@@ -8,11 +8,14 @@ context helps. Add workers only for separable parallel work, significant
 context isolation or specialist tools.
 Preserve effort, independent review, verification, authority and delivery gates.
 
-Use trusted readings for the actual account and destination. Reuse across
-threads for under five minutes, until reset, route change or conflicting
+Use trusted readings for the serving pool or direct account and destination.
+For OCX use only its aggregate routable quota for the authorized provider pool.
+Reuse across threads for under five minutes, until reset, route change or conflicting
 evidence, whichever comes first. After expiry, treat ordinary pressure as unknown.
 For missing Codex evidence through OCX, [read pace](quota-inputs.md#codex-pace)
-only when authorized and outside dispatch. Share only the result with workers on that allowance.
+only when authorized and outside dispatch. If the aggregate is missing,
+proceed with unknown pressure. Share only the result with workers on that
+allowance. A verified pool-wide block overrides remaining weekly headroom.
 
 | Weekly share left | Mode | Decision |
 | --- | --- | --- |
@@ -22,7 +25,7 @@ only when authorized and outside dispatch. Share only the result with workers on
 | Below 10% | finish | Finish active work first. Skip optional fan-out |
 
 Tighten one row when the remaining share falls below the time fraction
-until reset. Never pool balances. A reset date triggers verification.
+until reset. Never combine separate allowances. A reset date triggers verification.
 
 ## Place independent work
 
@@ -37,7 +40,7 @@ cost when known for every peer. Keep the current verified owner through
 the checkpoint. For new assignments use the least-used shared allowance in
 this batch, resolving ties by a stable hash of unit and binding. Within
 that allowance prefer native transport and use the route hash for ties.
-Never compare raw quota percentages across subscriptions.
+Never compare raw quota percentages across separate allowances.
 
 ## Check progress
 

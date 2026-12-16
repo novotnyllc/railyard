@@ -1,4 +1,5 @@
-// Consume the provider snapshot on stdin. Never log or persist the roster.
+// Read only aggregate provider windows. Never log or persist the input.
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 
 const checkpoints = new Map([
@@ -6,19 +7,6 @@ const checkpoints = new Map([
 ]);
 
 const week = 7 * 24 * 3600;
-
-function activeQuota(snapshot, provider, type) {
-  const { accounts, notes } = snapshot ?? {};
-  // Direct mode can report an active pool selection that does not serve requests.
-  if (!Array.isArray(accounts) || !Array.isArray(notes) || notes.length) return;
-  const active = accounts.filter(row => row?.provider === provider && row.type === type && row.active === true);
-  if (active.length !== 1) return;
-  const [row] = active;
-  if (row.health !== "Healthy" || row.paused || row.needsReauth || row.validationPending || row.selectionExcludedReason ||
-      row.quotaUnavailable || row.weeklyQuotaConflicts?.length) return;
-
-  if (row.quota && typeof row.quota === "object" && !Array.isArray(row.quota)) return row.quota;
-}
 
 const modes = ["balanced", "prefer-alternates", "reserve", "finish"];
 
@@ -30,28 +18,115 @@ function pressure(remaining, seconds, duration) {
 
 function pace(snapshot) {
   const unknown = { mode: "unknown" };
-  const { weeklyPercent: used, weeklyResetAt: reset } = activeQuota(snapshot, "openai", "codex") ?? {};
-  if (!Number.isFinite(used) || used < 0 || used > 100 || !Number.isSafeInteger(reset)) return unknown;
+  const windows = capacity(snapshot, "openai");
+  if (Object.entries(windows).some(([key, value]) => key !== "weekly" && value?.remaining === 0 && applies(key, "astra"))) {
+    return { mode: "finish" };
+  }
+  if (windows.unavailable || !windows.weekly) return unknown;
+  const { remaining, reset } = windows.weekly;
+  if (!reset) return { mode: "finish", remaining };
   const seconds = reset - Math.floor(Date.now() / 1000);
-  if (seconds <= 0 || seconds > week) return unknown;
-
-  const remaining = 100 - used;
   const { index, behind } = pressure(remaining, seconds, week);
   return { mode: modes[index], remaining, reset, behind };
 }
 
-// Report independent windows only. A percentage cannot rank subscriptions.
-export function capacity(snapshot, provider, recovery = false) {
-  const now = Date.now();
-  function window(remaining, resetMs, duration) {
-    if (recovery && remaining === 0 && (!Number.isSafeInteger(resetMs) || resetMs <= now ||
-        resetMs > now + duration * 1000)) return { remaining, reset: null };
-    if (!Number.isFinite(remaining) || remaining < 0 || remaining > 100 ||
-        !Number.isSafeInteger(resetMs) || resetMs <= now || resetMs > now + duration * 1000) return null;
-    return { remaining, reset: Math.floor(resetMs / 1000) };
-  }
+function utc(value) {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/.test(value)) return;
+  // Date.parse rolls impossible dates and 24:00 into the next day.
+  const time = Date.parse(value);
+  if (Number.isFinite(time) && new Date(time).toISOString().slice(0, 19) === value.slice(0, 19)) return time;
+}
 
-  if (provider === "gemini") {
+function window(remaining, resetMs, duration, now, keepZero) {
+  if (!Number.isFinite(remaining) || remaining < 0 || remaining > 100) return null;
+  if (!Number.isSafeInteger(duration) || duration <= 0 || duration > week ||
+      !Number.isSafeInteger(resetMs) || resetMs <= now || resetMs > now + duration * 1000) {
+    return keepZero && remaining === 0 ? { remaining, reset: null } : null;
+  }
+  return { remaining, reset: Math.floor(resetMs / 1000) };
+}
+
+// Keep arbitrary custom labels out of the durable snapshot. Model-family
+// windows apply only to that family on the same provider route.
+export const extraWindow = key => /^(?:meter:[a-f0-9]{64}|(?:availability:)?family:[a-z0-9_.-]{1,96})$/.test(key);
+export const availability = key => key === "availability" || key.startsWith("availability:family:");
+export function applies(key, model) {
+  if (availability(key)) key = key.slice("availability:".length);
+  if (!key.startsWith("family:") || !model) return true;
+  const slug = model.toLowerCase().split("/").at(-1);
+  return ("-" + slug + "-").includes("-" + key.slice(7) + "-");
+}
+
+// OCX owns eligibility, weighting and deduplication. Only its pooled windows
+// describe the routable allowance. Never substitute a different provider.
+export function pooledReading(snapshot, provider, recovery = true) {
+  if (snapshot?.schema !== "ocx.quota-pool/1" || !Array.isArray(snapshot.providers)) return;
+  const matches = snapshot.providers.filter(row => row?.provider === provider);
+  const rows = matches.length === 1 && matches[0].pooled?.windows;
+  if (!Array.isArray(rows)) return;
+  const now = Date.now();
+  const windows = { provider };
+  const seen = new Set();
+  let oldest = Infinity;
+  let complete = true;
+  for (const row of rows) {
+    const { id, kind, windowSeconds, usedPercent, exhausted, resetsAt, scopeModel } = row ?? {};
+    const time = utc(row?.observedAt);
+    const resetMs = utc(resetsAt);
+    // OCX retains confirmed routing blocks for up to 30 minutes. A
+    // positive estimate must independently pass the shorter pressure TTL.
+    if (time === undefined || time > now || (exhausted === true ? now - time > 1800000 : now - time >= 300000) ||
+        (resetMs !== undefined && resetMs <= now)) {
+      complete = false;
+      continue;
+    }
+    oldest = Math.min(oldest, time);
+    let key, duration;
+    if (scopeModel !== undefined) {
+      if (typeof scopeModel === "string" && scopeModel.startsWith("family:") && extraWindow(scopeModel)) {
+        key = id === "availability:" + scopeModel && exhausted === true ? id : scopeModel;
+      }
+    } else if ((kind === "credits" && typeof id === "string" && id.startsWith("credits:")) || (kind === "monthly" && id === "monthly") ||
+               (kind === "custom" && typeof id === "string" && id.startsWith("custom:"))) {
+      key = "meter:" + createHash("sha256").update(id).digest("hex");
+    } else if (kind === "weekly" && id === "weekly") [key, duration] = ["weekly", week];
+    else if (kind === "burst_5h" && id === "5h" && (windowSeconds ?? 18000) === 18000) [key, duration] = ["5h", 18000];
+    else if ((kind === "custom" && id === "short") || (kind === "daily" && id === "daily") ||
+             (kind === "burst_5h" && id === "5h")) [key, duration] = ["short", windowSeconds];
+    else if (kind === "custom" && id === "availability" && exhausted === true) [key, duration] = ["availability", week];
+    if (!key || seen.has(key)) {
+      windows.unavailable = true;
+      if (seen.has(key)) windows[key] = null;
+      continue;
+    }
+    seen.add(key);
+    // 100% of the known readings need not mean every eligible route is empty.
+    let remaining;
+    if (exhausted === true) remaining = 0;
+    else if ((exhausted === undefined || exhausted === false) && Number.isFinite(usedPercent) &&
+        !(usedPercent === 100 && exhausted === false)) remaining = 100 - usedPercent;
+    const value = extraWindow(key)
+      ? (remaining >= 0 && remaining <= 100 ? { remaining, reset: resetMs ? Math.floor(resetMs / 1000) : null } : null)
+      : window(remaining, resetMs, duration, now, true);
+    if (value && recovery) value.observedAt = Math.floor(time / 1000);
+    windows[key] = key === "short" && value?.reset ? { ...value, seconds: duration } : value;
+  }
+  if (!windows.unavailable && ![...seen].some(key => windows[key])) return;
+  // Binary recovery marker only. OCX omits availability when the pool can run.
+  const global = [...seen].filter(key => !key.includes("family:"));
+  if (complete && !windows.unavailable && global.every(key => windows[key]?.remaining > 0)) {
+    const marker = { remaining: 1, reset: null, observedAt: Math.floor(oldest / 1000) };
+    if (global.length) windows.availability = marker;
+    // A scoped block can coexist with a positive average for that family.
+    for (const key of seen) {
+      if (key.startsWith("family:") && windows[key]?.remaining > 0) windows["availability:" + key] ??= marker;
+    }
+  }
+  return { observedAt: Math.floor(oldest / 1000), windows };
+}
+
+export function capacity(snapshot, provider, recovery = false) {
+  if (provider === "gemini" && snapshot?.schema === undefined) {
     const { status, command } = snapshot ?? {};
     const groups = command?.data?.groups;
     const matches = status === "SUCCESS" && command?.name === "usage" && Array.isArray(groups)
@@ -61,13 +136,7 @@ export function capacity(snapshot, provider, recovery = false) {
       const rows = Array.isArray(buckets) ? buckets.filter(row => row?.window === name) : [];
       if (rows.length !== 1) return null;
       const { remaining_fraction: fraction, reset_time: reset } = rows[0];
-      const unknownReset = recovery && fraction === 0 ? { remaining: 0, reset: null } : null;
-      if (!Number.isFinite(fraction) || typeof reset !== "string" ||
-          !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/.test(reset)) return unknownReset;
-      // Date.parse rolls impossible dates and 24:00 into the next day.
-      const resetMs = Date.parse(reset);
-      if (!Number.isFinite(resetMs) || new Date(resetMs).toISOString().slice(0, 19) !== reset.slice(0, 19)) return unknownReset;
-      return window(fraction * 100, resetMs, duration);
+      return window(Number.isFinite(fraction) ? fraction * 100 : undefined, utc(reset), duration, Date.now(), recovery);
     }
     const result = { provider, weekly: bucket("weekly", week), "5h": bucket("5h", 5 * 3600) };
     if (Array.isArray(buckets) && buckets.some(row => !["weekly", "5h"].includes(row?.window))) {
@@ -76,56 +145,51 @@ export function capacity(snapshot, provider, recovery = false) {
     return result;
   }
 
-  const codex = provider === "openai";
-  const quota = activeQuota(snapshot, provider, codex ? "codex" : "oauth") ?? {};
-  const { updatedAt, customWindows = [], unknownBudgetWindows = [] } = quota;
-  const fresh = (codex && updatedAt === undefined) ||
-    (Number.isSafeInteger(updatedAt) && updatedAt <= now && now - updatedAt < 300_000);
-  function read(prefix, seconds) {
-    const used = quota[prefix + "Percent"];
-    const reset = quota[prefix + "ResetAt"];
-    if (recovery && fresh && used === 100 && !Number.isSafeInteger(reset)) return { remaining: 0, reset: null };
-    if (!fresh || !Number.isFinite(used) || !Number.isSafeInteger(reset)) return null;
-    return window(100 - used, codex ? reset * 1000 : reset, seconds);
+  const reading = pooledReading(snapshot, provider, recovery);
+  if (!reading) return { provider, weekly: null };
+  const { windows } = reading;
+  if (!recovery) {
+    for (const key of Object.keys(windows)) if (availability(key) && windows[key]?.remaining === 1) delete windows[key];
   }
-  const result = { provider, weekly: read("weekly", week) };
-  if ("fiveHourPercent" in quota || "fiveHourResetAt" in quota) result["5h"] = read("fiveHour", 18000);
-  if ("shortPercent" in quota || "shortResetAt" in quota || "shortWindowSeconds" in quota) {
-    const seconds = quota.shortWindowSeconds;
-    const short = Number.isSafeInteger(seconds) && seconds > 0 && seconds <= week && read("short", seconds);
-    if (recovery && fresh && quota.shortPercent === 100 && !short) result.short = { remaining: 0, reset: null };
-    else result.short = short ? { ...short, seconds } : null;
-  }
-  // A label alone does not narrow a provider-wide restriction to another model.
-  if (!Array.isArray(unknownBudgetWindows) || unknownBudgetWindows.length ||
-      "monthlyPercent" in quota || "monthlyResetAt" in quota ||
-      !Array.isArray(customWindows) || customWindows.some(item =>
-        codex || item?.scope !== "model" || !["Fable", "Sonnet"].includes(item.label))) {
-    result.unavailable = true;
-  }
-  return result;
+  return windows;
 }
 
-// Callers provide normalized capacity for each verified eligible account.
-const capacityFields = new Set(["provider", "paused", "unavailable", "budgetFits", "incrementalCostUsd", "weekly", "5h", "short"]);
+// Callers provide normalized capacity once per verified provider allowance.
+const capacityFields = new Set(["provider", "availability", "paused", "unavailable", "budgetFits", "incrementalCostUsd", "weekly", "5h", "short"]);
 
-export function allowance(row, now, partial = false) {
-  // A verified budget can stand alone only on accounts without quota windows.
-  if (row.budgetFits === true && !("weekly" in row || "5h" in row || "short" in row)) return "balanced";
+export function allowance(row, now, partial = false, model) {
+  if (row.availability?.remaining === 0) return "empty";
+
   let index = 0;
   let unknown = false;
-  const limits = [["weekly", week]];
-  if (row.provider === "gemini" || "5h" in row) limits.push(["5h", 18000]);
+  const limits = [];
+  let measured = false;
+  for (const [key, value] of Object.entries(row)) {
+    if (!extraWindow(key) || !applies(key, model)) continue;
+    const { remaining, reset } = value ?? {};
+    if (remaining === 0) return "empty";
+    if (availability(key)) continue;
+    if (!Number.isFinite(remaining) || remaining < 0 || remaining > 100 ||
+        (reset !== null && (!Number.isSafeInteger(reset) || reset <= now))) unknown = true;
+    else {
+      measured = true;
+      // A credit balance has no known replenishment cadence.
+      index = Math.max(index, pressure(remaining, 0, 1).index);
+    }
+  }
+  if ("weekly" in row) limits.push(["weekly", week]);
+  if ("5h" in row) limits.push(["5h", 18000]);
   if ("short" in row) limits.push(["short", row.short?.seconds]);
+  if (!limits.length && !measured && !unknown) return row.budgetFits === true ? "balanced" : undefined;
   for (const [key, duration] of limits) {
     const { remaining, reset } = row[key] ?? {};
+    if (remaining === 0) return "empty";
     if (!Number.isSafeInteger(duration) || duration <= 0 || duration > week ||
         !Number.isFinite(remaining) || remaining < 0 || remaining > 100 ||
         !Number.isSafeInteger(reset) || reset <= now || reset > now + duration) {
       unknown = true;
       continue;
     }
-    if (remaining === 0) return "empty";
     index = Math.max(index, pressure(remaining, reset - now, duration).index);
   }
   return unknown && (!partial || !index) ? undefined : modes[index];
@@ -159,10 +223,10 @@ function place(input) {
       const matches = rows.filter(row => row?.provider === provider);
       // Unknown fields may carry additional limits the selector cannot enforce.
       if (matches.some(row => row.paused || row.unavailable ||
-          ("budgetFits" in row && row.budgetFits !== true) || Object.keys(row).some(key => !capacityFields.has(key)))) {
+          ("budgetFits" in row && row.budgetFits !== true) || Object.keys(row).some(key => !capacityFields.has(key) && !extraWindow(key)))) {
         status.set(provider, "unavailable");
       } else if (fresh && matches.length > 0) {
-        const windows = matches.map(row => allowance(row, now));
+        const windows = matches.map(row => allowance(row, now, false, families.get(provider)));
         if (matches.length === 1) {
           status.set(provider, windows[0]);
           const cost = matches[0].incrementalCostUsd;
@@ -225,7 +289,7 @@ if (import.meta.main) {
   }
   if (work === "place" && count === undefined) {
     console.log(JSON.stringify(place(data)));
-  } else if (["capacity", "reading"].includes(work) && ["openai", "anthropic", "gemini"].includes(count)) {
+  } else if (["capacity", "reading"].includes(work) && typeof count === "string" && /^[a-zA-Z0-9_.-]{1,128}$/.test(count)) {
     console.log(JSON.stringify(capacity(data, count, work === "reading")));
   } else if (work === "compare") {
     console.log(JSON.stringify(compare(data)));
@@ -234,7 +298,7 @@ if (import.meta.main) {
     const reassess = count === undefined ? null : Number(count) >= checkpoint;
     console.log(JSON.stringify({ ...pace(data), checkpoint, reassess }));
   } else {
-    console.error("Expected inquiry|mechanical|routine|complex|review [requests], place, compare or capacity|reading openai|anthropic|gemini");
+    console.error("Expected inquiry|mechanical|routine|complex|review [requests], place, compare or capacity|reading <provider>");
     process.exitCode = 2;
   }
 }

@@ -26,7 +26,7 @@ A Gemini usage reading cannot qualify interactive-only ACP for subagents.
 Where permitted, a verified first-party CLI may handle an independent
 unit with an approved public brief, no private data or inherited history,
 and tools restricted to the assignment. Check [CLI requirements](../skills/orchestrate/references/cli-workers-and-lanes.md)
-and match the allowance to the actual serving account. A CLI result
+and match the allowance to the [serving pool or direct account](provider-task-routing.md#reuse-verified-routes). A CLI result
 verifies only that CLI route.
 
 ## One authorized reassignment

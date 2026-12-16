@@ -1,8 +1,13 @@
 // Regression scenarios reuse earlier work scopes. All allowance snapshots are fixtures.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { snapshot } from "./recovery.mjs";
+import { allowance, pooledReading } from "./quota.mjs";
 
 const helper = fileURLToPath(new URL("./quota.mjs", import.meta.url));
 const now = Math.floor(Date.now() / 1000);
@@ -143,9 +148,77 @@ test("every qualified provider can win on price with windows or a verified stand
 });
 
 test("recovery normalization preserves a confirmed zero even without a reset", () => {
-  const accounts = [{ provider: "openai", type: "codex", active: true, health: "Healthy", quota: { weeklyPercent: 100 } }];
+  const windows = [{ id: "weekly", kind: "weekly", usedPercent: 100, observedAt: new Date().toISOString() }];
+  const pool = { schema: "ocx.quota-pool/1", providers: [{ provider: "openai", pooled: { windows } }] };
   const result = JSON.parse(execFileSync(process.execPath, [helper, "reading", "openai"], {
-    env: { PATH: "" }, input: JSON.stringify({ accounts, notes: [] }), encoding: "utf8",
+    env: { PATH: "" }, input: JSON.stringify(pool), encoding: "utf8",
   }));
-  assert.deepEqual(result.weekly, { remaining: 0, reset: null });
+  assert.deepEqual(result.weekly, { remaining: 0, reset: null, observedAt: Math.floor(Date.parse(windows[0].observedAt) / 1000) });
+});
+
+test("pool recovery requires fresh evidence across all applicable windows", () => {
+  const at = Date.now();
+  const weekly = { id: "weekly", kind: "weekly", usedPercent: 50,
+    observedAt: new Date(at).toISOString(), resetsAt: new Date(at + 600000).toISOString() };
+  const burst = { ...weekly, id: "5h", kind: "burst_5h", observedAt: new Date(at - 40000).toISOString() };
+  const read = (...windows) => pooledReading({
+    schema: "ocx.quota-pool/1", providers: [{ provider: "openai", pooled: { windows },
+      get accounts() { throw Error("individual rows cannot be inspected"); } }],
+  }, "openai");
+  const result = read(weekly, burst);
+  assert.equal(result.observedAt, Math.floor((at - 40000) / 1000));
+  assert.equal(result.windows.availability.remaining, 1);
+  for (const observedAt of [undefined, new Date(at - 301000).toISOString(), new Date(at + 600000).toISOString()]) {
+    assert.equal(read(weekly, { ...burst, observedAt }).windows.availability, undefined);
+  }
+  assert.equal(read({ ...weekly, usedPercent: 100, exhausted: false }), undefined);
+  assert.equal(read(weekly, { ...burst, exhausted: true }).windows["5h"].remaining, 0);
+});
+
+test("scoped exhaustion gates only matching models on the provider", () => {
+  const observedAt = new Date().toISOString();
+  const scopeModel = "family:sonnet";
+  const windows = [
+    { id: "credits:usd", kind: "credits", usedPercent: 20, observedAt },
+    { id: scopeModel, kind: "custom", scopeModel, usedPercent: 10, observedAt },
+    { id: "availability:" + scopeModel, kind: "custom", scopeModel, exhausted: true, observedAt },
+  ];
+  const { windows: row } = pooledReading({
+    schema: "ocx.quota-pool/1", providers: [{ provider: "cursor", pooled: { windows } }],
+  }, "cursor");
+  assert.equal(allowance(row, now, true, "cursor/claude-sonnet-4"), "empty");
+  assert.equal(allowance(row, now, true, "cursor/claude-opus-4"), "balanced");
+});
+
+test("explicit pool and family blocks outrank newer inferred headroom until a fresh refill", t => {
+  const dir = mkdtempSync(join(tmpdir(), "railyard-verdict-"));
+  const prior = process.env.RAILYARD_ROUTING_HOME;
+  process.env.RAILYARD_ROUTING_HOME = dir;
+  t.after(() => {
+    if (prior === undefined) delete process.env.RAILYARD_ROUTING_HOME;
+    else process.env.RAILYARD_ROUTING_HOME = prior;
+    rmSync(dir, { recursive: true, force: true });
+  });
+  const iso = age => new Date((now - age) * 1000).toISOString();
+  for (const scopeModel of [undefined, "family:sonnet"]) {
+    const route = { provider: "cursor", ocxPool: "gw", allowance: scopeModel ? "scoped" : "all",
+      model: "cursor/claude-sonnet-4" };
+    function read(age, blocked) {
+      const windows = [{ id: scopeModel ?? "credits:usd", kind: scopeModel ? "custom" : "credits",
+        scopeModel, usedPercent: 10, observedAt: iso(age) }];
+      if (blocked) windows.push({ id: scopeModel ? "availability:" + scopeModel : "availability",
+        kind: "custom", scopeModel, exhausted: true, observedAt: iso(340) });
+      const reading = pooledReading({
+        schema: "ocx.quota-pool/1", providers: [{ provider: "cursor", pooled: { windows } }],
+      }, "cursor");
+      const result = snapshot({ routes: [route], readings: [{ ...route, source: "ocx", ...reading }] }, now);
+      if (scopeModel) assert.notEqual(result.mode({ ...route, model: "cursor/claude-opus-4" }), "exhausted");
+      return result.mode(route);
+    }
+    assert.equal(read(20, false), "balanced");
+    assert.equal(read(1, true), "exhausted");
+    assert.equal(read(20, false), "exhausted");
+    assert.equal(read(10, false), "exhausted");
+    assert.equal(read(0, false), "balanced");
+  }
 });

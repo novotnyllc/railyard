@@ -574,7 +574,7 @@ test("bounded provider choices require permission, proven handoffs and separate 
   for (const section of ["cli-limits", "ocx-plaintext", "near", "one-authorized-reassignment", "verified-visible-provider-task-bridge"]) {
     assert.ok((providerRouting + handoffs).includes("#" + section));
   }
-  assert.match(handoffs, /interactive-only ACP.*verified first-party CLI.*no private data.*actual serving account/);
+  assert.match(handoffs, /interactive-only ACP.*verified first-party CLI.*no private data.*serving pool or direct account/);
   assert.match(providerRouting, /listing or standalone call cannot verify delegation/);
   assert.match(providerRouting, /owner permission.*retention and data class/);
   assert.match(handoffs, /fresh, self-contained, secret-free brief/);
@@ -590,7 +590,7 @@ test("balance checkable work and reuse the same verified route across threads", 
   assert.match(providerRouting, /acceptance check and a stop condition.*integration worker.*one focused correction.*independent review gate/);
   assert.match(providerRouting, /cost, elapsed time and accepted units per hour.*retries and integration time/);
   assert.match(providerRouting, /Reuse matching trusted evidence across threads/);
-  assert.match(providerRouting, /host, provider, serving account.*parent transport, mode, tool namespace and scope.*Recheck missing, failed or changed capabilities/);
+  assert.match(providerRouting, /host, provider, pool or direct account.*parent transport, mode, tool namespace and scope.*Recheck missing, failed or changed capabilities/);
   assert.match(providerRouting, /Live evidence overrides stale records.*standalone call cannot verify delegation/);
   assert.match(providerRouting, /Prior success grants no authority.*identity, encryption and acceptance checks/);
   const cli = flat(read("skills/orchestrate/references/cli-workers-and-lanes.md"));
@@ -610,8 +610,8 @@ test("Worker routing respects the destination's effort options and actual capaci
   for (const skill of [deliver, orchestrate]) assert.match(skill, /agent-coordination\.md#model-and-effort/);
   assert.match(policy, /When the model is open.*native inheritance and CE's engine selection.*provider-task-routing\.md#bounded-workers.*integration.*Low.*acceptance decisions.*Astra/);
   assert.match(policy, /high.*bounded decisions and independent review.*xhigh.*architecture, substantial plans and complex or adversarial reviews.*max.*exceptional difficulty/);
-  assert.match(policy, /With any coordinator, require Astra 6\.3 .*every review, including adversarial passes.*high.*xhigh.*max.*nested CE workers.*Never fall back to Sol/);
-  assert.match(flat(read("references/whole-candidate-review.md")), /independent Astra 6\.3 reviewer even for Astra builds.*prohibit automatic cross-model peers.*xhigh or max/);
+  assert.match(policy, /Default every review, including adversarial passes, to Astra 6\.3.*explicit model named by the original user for a specific review.*for that pass.*independence, effort, access.*nested CE workers.*Never substitute a model or lower effort/);
+  assert.match(flat(read("references/whole-candidate-review.md")), /independent reviewer even for Astra builds.*Astra 6\.3 unless the original user explicitly names a model for that pass.*prohibit automatic cross-model peers.*xhigh or max/);
   assert.match(coordination, /^\| \*\*Ultra\*\* \| .*parallel.*coordinator/m);
   assert.match(coordination, /^\| \*\*Persistent\*\* \| .*repeatable feedback.*acceptance checks.*stop condition/m);
   assert.match(policy, /both the model and the launch tool/);
@@ -622,6 +622,17 @@ test("Worker routing respects the destination's effort options and actual capaci
     assert.match(lanes, new RegExp(work + "[^|]+\\| `Astra`"));
   }
   assert.match(lanes, /unknown unless measured.*without a fixed multiplier.*Count shared quota once/);
+});
+
+test("named review pins come from the original user and require live independent verification", () => {
+  const inputs = flat(read("references/worker-inputs.md"));
+  assert.match(inputs, /review.*adversarial.*explicitly named by the original user.*originalUser:true.*model.*provider.*proof:"guarantee".*fresh independent reviewer.*required effort/);
+  assert.match(inputs, /effective `provider` for `namedReview:true`.*matching `ocxPool`.*omit account and tenant/);
+  const lanes = flat(read("skills/orchestrate/references/cli-workers-and-lanes.md"));
+  assert.match(lanes, /Sol 6 review with Blue.*caller access unknown.*server enforces the requested program/);
+  assert.match(lanes, /Mythos review.*OCX Anthropic route without a program.*never requests CVP/);
+  assert.match(inputs, /Never inspect, select, compare or report subscriptions.*Anthropic, Cursor and Antigravity distinct.*direct Claude sign-in has no bearing/);
+  assert.doesNotMatch(lanes + inputs, /ocx account list|display-only|check the serving account separately/i);
 });
 
 test("worker briefs allow recovery within scope and keep recordings supplemental", () => {
@@ -867,31 +878,92 @@ function quota(args, data, now) {
   return JSON.parse(result.stdout);
 }
 
-const account = (remaining, hours = 1) => ({
-  active: true, provider: "openai", type: "codex", health: "Healthy", email: "private@example",
-  quota: { weeklyPercent: 100 - remaining, weeklyResetAt: Math.floor(Date.now() / 1000) + hours * 3600 },
+const pooledWindow = (remaining, hours = 1) => ({
+  id: "weekly", kind: "weekly", usedPercent: 100 - remaining, source: "estimated",
+  observedAt: new Date().toISOString(), resetsAt: new Date(Date.now() + hours * 3600000).toISOString(),
+});
+const projectedPool = (...windows) => ({
+  schema: "ocx.quota-pool/1", providers: [{ provider: "openai", pooled: { windows } }],
 });
 
-test("capacity isolates subscription accounts, units and freshness without changing pace", () => {
-  const openai = account(15);
-  const reset = openai.quota.weeklyResetAt;
-  const anthropic = { ...account(97), provider: "anthropic", type: "oauth",
-    quota: { weeklyPercent: 3, weeklyResetAt: reset * 1000, updatedAt: Date.now() } };
-  const snapshot = { notes: [], accounts: [openai, anthropic, { ...anthropic, type: "api-key" }] };
+test("OCX uses only the matching provider's supplied pool, with original observation times", () => {
+  const weekly = pooledWindow(15);
+  const snapshot = projectedPool(weekly);
+  snapshot.providers[0].accounts = [{ active: true, quota: { weeklyPercent: 0 }, label: "private@example" }];
+  const other = pooledWindow(97);
+  snapshot.providers.push({ provider: "anthropic", pooled: { windows: [other] } });
   const readWeekly = provider => quota(["capacity", provider], snapshot).weekly;
-  assert.deepEqual(readWeekly("openai"), { remaining: 15, reset });
-  assert.equal(quota(["capacity", "openai"], {
-    notes: [], accounts: [{ ...openai, quota: "private@example" }],
-  }).weekly, null);
-  assert.deepEqual(readWeekly("anthropic"), { remaining: 97, reset });
-  anthropic.quota.updatedAt -= 301_000;
+  assert.deepEqual(readWeekly("openai"), { remaining: 15, reset: Math.floor(Date.parse(weekly.resetsAt) / 1000) });
+  assert.equal(readWeekly("anthropic").remaining, 97);
+  other.observedAt = new Date(Date.now() - 301000).toISOString();
   assert.equal(readWeekly("anthropic"), null);
-  snapshot.accounts.push(openai);
+  snapshot.providers.push(snapshot.providers[0]);
   assert.equal(readWeekly("openai"), null);
 });
 
+test("pool-wide exhaustion overrides positive windows and retains an unknown reset", () => {
+  const block = { id: "availability", kind: "custom", exhausted: true, observedAt: new Date().toISOString() };
+  const snapshot = projectedPool(pooledWindow(93), block);
+  const limits = quota(["reading", "openai"], snapshot);
+  assert.deepEqual(limits.availability, { remaining: 0, reset: null, observedAt: Math.floor(Date.parse(block.observedAt) / 1000) });
+  assert.equal(quota(["routine"], snapshot).mode, "finish");
+  assert.equal(quota(["place"], { task: "review", observedAt: Math.floor(Date.now() / 1000),
+    eligible: ["openai"], capacity: [limits] }).action, "blocked");
+  const unknown = { ...pooledWindow(90), exhausted: true, resetsAt: undefined };
+  assert.deepEqual(quota(["reading", "openai"], projectedPool(unknown)).weekly,
+    { remaining: 0, reset: null, observedAt: Math.floor(Date.parse(unknown.observedAt) / 1000) });
+});
+
+test("OCX applies current explicit exhaustion beyond pressure freshness and drops expired signals", () => {
+  const at = Date.now();
+  const iso = ms => new Date(at + ms).toISOString();
+  const hold = { id: "availability", kind: "custom", exhausted: true, observedAt: iso(-1800000) };
+  const stale = { ...pooledWindow(90), observedAt: iso(-300001) };
+  const limits = patch => quota(["reading", "cursor"], {
+    schema: "ocx.quota-pool/1", providers: [{ provider: "cursor", pooled: { windows: [stale, { ...hold, ...patch }] } }],
+  }, at);
+  assert.equal(limits({}).availability.remaining, 0);
+  assert.ok(!limits({}).weekly);
+  for (const patch of [{ observedAt: iso(-1800001) }, { observedAt: iso(1) }, { resetsAt: iso(0) }]) {
+    assert.equal(limits(patch).availability, undefined);
+  }
+});
+
+test("recovery runs the authorized reader for any OCX provider without requiring weekly quota", t => {
+  const dir = mkdtempSync(path.join(tmpdir(), "railyard-readers-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const at = Math.floor(Date.now() / 1000);
+  const observedAt = new Date(at * 1000).toISOString();
+  const meter = path.join(dir, "meter");
+  const routes = ["cursor", "antigravity", "gemini", "new-provider"].map(provider => ({
+    provider, ocxPool: "gateway", allowance: "pool",
+  }));
+  const credits = { id: "credits:usd", kind: "credits", usedPercent: 20, observedAt };
+  const burst = { id: "5h", kind: "burst_5h", usedPercent: 20, observedAt, resetsAt: new Date(at * 1000 + 3600000).toISOString() };
+  const providers = routes.map(({ provider }, i) => ({ provider, pooled: { windows: [i % 2 ? credits : burst] } }));
+  const data = { schema: "ocx.quota-pool/1", providers };
+  writeFileSync(meter, "#!/bin/sh\necho '" + JSON.stringify(data) + "'\n", { mode: 0o700 });
+  for (const { provider } of routes) {
+    const reading = quota(["reading", provider], data);
+    assert.equal(reading.availability.remaining, 1);
+    assert.equal(reading.unavailable, undefined);
+  }
+  const host = {
+    client: "codex", revision: "r", routes,
+    readers: routes.map(r => ({ ...r, adapter: "ocx", until: at + 300 })),
+    readings: routes.map(r => ({ ...r, source: "ocx", observedAt: at - 10,
+      windows: { availability: { remaining: 0, reset: at - 1 } } })),
+  };
+  const result = spawnSync(process.execPath, [path.join(pluginRoot, "skills/orchestrate/scripts/route.mjs"), "due"], {
+    env: { RAILYARD_ROUTING_HOME: dir, RAILYARD_OCX_READER: meter },
+    input: JSON.stringify({ version: 1, host }), encoding: "utf8", timeout: 5000,
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(JSON.parse(result.stdout).recovered, routes.length);
+});
+
 test("Gemini capacity isolates the model group and rejects uncertain windows independently", () => {
-  const reset = account(90).quota.weeklyResetAt;
+  const reset = Math.floor(Date.now() / 1000) + 3600;
   const weekly = { window: "weekly", remaining_fraction: 0.9, reset_time: new Date(reset * 1000).toISOString() };
   const short = { ...weekly, window: "5h", remaining_fraction: 0 };
   const group = { name: "Gemini Models", buckets: [weekly, short] };
@@ -935,25 +1007,24 @@ test("Gemini rejects rolled-over UTC dates and malformed buckets without losing 
 test("placement uses all supported OCX windows and refuses unresolved limits", () => {
   const now = Math.floor(Date.now() / 1000);
   function place(provider, limits) {
-    const codex = provider === "openai";
-    const row = { ...account(95), provider, type: codex ? "codex" : "oauth",
-      quota: { weeklyPercent: 5, weeklyResetAt: (now + 3600) * (codex ? 1 : 1000), updatedAt: Date.now(), ...limits } };
-    const reading = quota(["capacity", provider], { notes: [], accounts: [row] });
+    const snapshot = projectedPool(pooledWindow(95), { ...pooledWindow(0), ...limits });
+    snapshot.providers[0].provider = provider;
+    const reading = quota(["capacity", provider], snapshot);
     return quota(["place"], { task: "tests", independent: true, checkable: true,
       observedAt: now, eligible: [provider], capacity: [reading] }).action;
   }
   for (const provider of ["openai", "anthropic"]) {
-    const reset = (now + 600) * (provider === "openai" ? 1 : 1000);
-    assert.equal(place(provider, { fiveHourPercent: 100, fiveHourResetAt: reset }), "retain");
-    assert.equal(place(provider, { shortPercent: 100, shortResetAt: reset, shortWindowSeconds: 3600 }), "retain");
-    assert.equal(place(provider, { shortPercent: 5, shortResetAt: reset, shortWindowSeconds: 3600 }), "assign");
-    assert.equal(place(provider, { shortPercent: 5, shortResetAt: reset }), "retain");
-    assert.equal(place(provider, { unknownBudgetWindows: [{ label: "unknown" }] }), "retain");
+    assert.equal(place(provider, { id: "5h", kind: "burst_5h" }), "retain");
+    const short = { id: "short", kind: "custom", windowSeconds: 7200 };
+    assert.equal(place(provider, short), "retain");
+    assert.equal(place(provider, { ...short, usedPercent: 5 }), "assign");
+    assert.equal(place(provider, { ...short, usedPercent: 5, windowSeconds: undefined }), "retain");
+    assert.equal(place(provider, { id: "monthly", kind: "monthly" }), "retain");
   }
-  const scoped = { label: "Fable", scope: "model", percent: 100 };
-  assert.equal(place("anthropic", { customWindows: [scoped] }), "assign");
-  assert.equal(place("anthropic", { customWindows: [{ ...scoped, label: "Opus" }] }), "retain");
-  assert.equal(place("anthropic", { customWindows: [{ label: "Fable", percent: 100 }] }), "retain");
+  const scoped = { id: "family:fable", kind: "custom", scopeModel: "family:fable" };
+  assert.equal(place("anthropic", scoped), "assign");
+  assert.equal(place("anthropic", { ...scoped, scopeModel: "family:opus" }), "retain");
+  assert.equal(place("anthropic", { ...scoped, scopeModel: undefined }), "retain");
 });
 
 test("contradictory windows exclude optional work and preserve required exhaustion", () => {
@@ -964,21 +1035,22 @@ test("contradictory windows exclude optional work and preserve required exhausti
   assert.equal(quota(["place"], { ...request, task: "review" }).action, "blocked");
 });
 
-test("pace only the active shared allowance, tightening when behind schedule", () => {
+test("pace only the routable provider total, tightening when behind schedule", () => {
   for (const [remaining, hours, mode] of [
     [51, 2, "balanced"], [50, 2, "prefer-alternates"], [25, 2, "prefer-alternates"],
     [20, 2, "reserve"], [20, 144, "finish"], [10, 2, "reserve"], [9, 2, "finish"], [0, 1, "finish"],
   ]) {
-    const report = quota(["routine"], { notes: [], accounts: [{ ...account(100), active: false }, account(remaining, hours)] });
+    const report = quota(["routine"], projectedPool(pooledWindow(remaining, hours)));
     assert.equal(report.mode, mode);
     assert.equal(report.remaining, remaining);
   }
 });
 
 test("unknown allowance never implies free capacity", () => {
-  for (const accounts of [[], [account(90), account(20)], [account(80, -1)], [account(-1)],
-    [{ ...account(99), health: "Cooldown" }], [{ ...account(99), paused: true }], [{ ...account(99), quota: {} }]]) {
-    assert.equal(quota(["complex"], { notes: [], accounts }).mode, "unknown");
+  for (const snapshot of [projectedPool(), projectedPool(pooledWindow(90), pooledWindow(20)),
+    projectedPool(pooledWindow(80, -1)), projectedPool(pooledWindow(-1)), { ...projectedPool(pooledWindow(90)), schema: "other" },
+    projectedPool({ ...pooledWindow(99), observedAt: undefined }), projectedPool({ ...pooledWindow(99), observedAt: "invalid" })]) {
+    assert.equal(quota(["complex"], snapshot).mode, "unknown");
   }
 });
 
@@ -1006,7 +1078,8 @@ test("both sides of the handoff use the same execution policy", () => {
   const rules = flat(read("references/quota-aware-execution.md"));
   const inputs = flat(read("references/quota-inputs.md"));
   assert.match(rules, /quota-inputs\.md#codex-pace.*quota-inputs\.md#placement/);
-  assert.match(inputs, /--quota --json 2>\/dev\/null \| node/);
+  assert.match(inputs, /ocx\.quota-pool\/1.*pooled\.windows/);
+  assert.doesNotMatch(inputs, /ocx account|--quota|upstreamAccountKey/);
   assert.match(inputs, /exclusive.*including retries.*cannot override windows/);
   assert.match(rules, /lowest incremental cost when known for every peer.*shared allowance/);
   assert.match(rules, /800 tokens.*warm.*rebuild/i);
@@ -1014,9 +1087,11 @@ test("both sides of the handoff use the same execution policy", () => {
   assert.match(inputs, /accepted change.*rework/i);
 });
 
-test("OCX direct mode does not spend the selected pool allowance", () => {
-  const result = quota(["inquiry"], { accounts: [account(80)], notes: ["openai is in direct mode"] });
-  assert.equal(result.mode, "unknown");
+test("an active subscription listing never supplies provider pace or capacity", () => {
+  const snapshot = { notes: [], accounts: [{ active: true, provider: "openai", type: "codex", health: "Healthy",
+    quota: { weeklyPercent: 0, weeklyResetAt: Math.floor(Date.now() / 1000) + 600 } }] };
+  assert.equal(quota(["inquiry"], snapshot).mode, "unknown");
+  assert.equal(quota(["capacity", "openai"], snapshot).weekly, null);
 });
 
 test("fractional consumption qualifies the reported percentage at the boundary", () => {
@@ -1320,7 +1395,7 @@ test("a suitable Neon High lead can route a rebase through delivery without taki
   const policy = flat(read("references/agent-coordination.md"));
   assert.match(orchestrate, /Any suitable lead can apply prescribed worker routing and coordinate delivery/);
   assert.match(policy, /Any lead can assess its own fit.*keep Gemini 4 Neon High for a routine rebase through authorized delivery/);
-  assert.match(policy, /Astra 6\.3 for discretionary model selection.*planning, design decisions and every review.*Delegate those judgments to Astra workers/);
+  assert.match(policy, /Astra 6\.3 for discretionary model selection.*planning and design decisions.*Delegate those judgments to Astra workers/);
   assert.match(policy, /route\.mjs.*verified result are routine coordination.*blocker for that unit.*continue independent work/);
   assert.doesNotMatch(policy + read("references/lead-relaunch.md"), /non-Astra lead|fixed Astra 6\.3 High handoff|Drop High to Medium/i);
 });

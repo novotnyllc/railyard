@@ -4,16 +4,20 @@ import { DatabaseSync } from "node:sqlite";
 import { lstatSync, mkdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { isAbsolute, join } from "node:path";
-import { allowance, capacity } from "./quota.mjs";
+import { allowance, applies, availability, extraWindow, pooledReading } from "./quota.mjs";
 
 const horizon = 12 * 3600;
-const windows = ["weekly", "5h", "short"];
+const windows = ["weekly", "5h", "short", "availability"];
+const keys = obj => Object.keys(obj).filter(key => windows.includes(key) || extraWindow(key));
 const timestamp = n => Number.isSafeInteger(n) && n > 0;
 export const opaque = s => typeof s === "string" && /^[a-zA-Z0-9_.-]{1,128}$/.test(s);
 export const canonical = model => typeof model === "string" && /^[A-Za-z0-9][A-Za-z0-9._/+:-]{0,127}$/.test(model) &&
   !/(^|\/)(gpt-)?daybreak([_-](blue|red))?([_-]latest)?$/i.test(model);
-export const pool = row => JSON.stringify([row.account, row.allowance]);
-const bound = row => opaque(row?.account) && opaque(row.allowance);
+export const pool = row => JSON.stringify(row.ocxPool === undefined
+  ? [row.account, row.allowance] : [row.ocxPool, row.provider, row.allowance]);
+export const bound = row => opaque(row?.allowance) && (row.ocxPool === undefined
+  ? opaque(row.account)
+  : opaque(row.ocxPool) && opaque(row.provider) && row.account === undefined && row.tenant === undefined);
 
 function open() {
   const dir = process.env.RAILYARD_ROUTING_HOME ?? join(homedir(), ".railyard", "routing");
@@ -31,20 +35,41 @@ function open() {
 function update(row, state, now) {
   const { windows: values, source, observedAt } = row;
   if (!values || typeof values !== "object" || !timestamp(observedAt) || observedAt > now || !opaque(source)) return;
+  if (row.ocxPool && values.provider !== undefined && values.provider !== row.provider) return;
   const blocked = !!(values.paused || values.unavailable ||
-    Object.keys(values).some(k => ![...windows, "provider", "paused", "unavailable"].includes(k)));
+    Object.keys(values).some(k => ![...windows, "provider", "paused", "unavailable"].includes(k) && !(row.ocxPool && extraWindow(k))));
   const explicitClear = values.paused === false && values.unavailable === false;
   if ((blocked || explicitClear) && (!state.limit || observedAt > state.limit.observedAt)) {
     state.limit = { observedAt, blocked };
   } else if (blocked && observedAt === state.limit?.observedAt) state.limit.blocked = true;
-  for (const key of windows) {
+  for (const key of keys(values)) {
     const old = state[key];
-    const { remaining, reset, seconds } = values[key] ?? {};
-    if (!Number.isFinite(remaining) || remaining < 0 || remaining > 100 || observedAt < old?.observedAt) continue;
-    const duration = key === "weekly" ? 604800 : key === "5h" ? 18000 : seconds;
-    const valid = timestamp(duration) && duration <= 604800 &&
+    const { remaining, reset, seconds, observedAt = row.observedAt } = values[key] ?? {};
+    if (!timestamp(observedAt) || observedAt > now) continue;
+    if (!Number.isFinite(remaining) || remaining < 0 || remaining > 100) continue;
+    // A pool verdict dates back to its oldest contributor. Even an older
+    // explicit block overrides inferred headroom, but never a newer block.
+    const verdict = availability(key);
+    let inferredAt;
+    if (verdict && !remaining) {
+      // Never let delayed headroom clear a block that was reported alongside
+      // newer positive usage estimates, even when a hold repeats unchanged.
+      inferredAt = Math.max(old?.inferredAt ?? 0, old?.remaining ? old.observedAt : 0);
+      for (const other of keys(values)) {
+        if (availability(other) || (other.startsWith("family:") && key !== "availability:" + other)) continue;
+        const value = values[other];
+        const time = value?.observedAt ?? row.observedAt;
+        if (value?.remaining > 0 && timestamp(time) && time <= now) inferredAt = Math.max(inferredAt, time);
+      }
+      if (old?.remaining === 0) old.inferredAt = inferredAt;
+    }
+    if (observedAt < old?.observedAt && !(verdict && !remaining && old.remaining)) continue;
+    if (verdict && remaining && observedAt <= old?.inferredAt) continue;
+    const duration = key === "weekly" || key === "availability" ? 604800 : key === "5h" ? 18000 : seconds;
+    const valid = extraWindow(key) ? timestamp(reset) && reset > observedAt : timestamp(duration) && duration <= 604800 &&
       timestamp(reset) && reset > observedAt && reset <= observedAt + duration;
-    if (remaining && !valid) continue;
+    // Pool availability is a binary hold. Only a newer affirmative reading clears it.
+    if (verdict ? remaining !== 0 && remaining !== 1 : remaining && !valid && !(extraWindow(key) && reset === null)) continue;
     if (observedAt === old?.observedAt) {
       if (!old.remaining) continue;
       if (remaining) {
@@ -54,6 +79,7 @@ function update(row, state, now) {
     }
     const record = { source, observedAt, remaining, seconds: valid ? duration : undefined, reset: valid ? reset : null };
     if (!remaining) {
+      if (verdict) record.inferredAt = inferredAt;
       record.last = observedAt;
       record.next = Math.min(observedAt + horizon, record.reset ?? Infinity);
     }
@@ -61,15 +87,16 @@ function update(row, state, now) {
   }
 }
 
-function band(state, provider, now) {
+function band(state, { provider, model }, now) {
   if (state.limit?.blocked) return "unresolved-limit";
   const fresh = { provider };
-  for (const key of windows) {
+  for (const key of keys(state)) {
+    if (!applies(key, model)) continue;
     const record = state[key];
     if (record?.remaining === 0) return "exhausted";
-    if (record && !record.conflict && now - record.observedAt < 300) fresh[key] = record;
+    if (!availability(key) && record && !record.conflict && now - record.observedAt < 300) fresh[key] = record;
   }
-  return allowance(fresh, now, true) ?? "unknown";
+  return allowance(fresh, now, true, model) ?? "unknown";
 }
 
 export function snapshot(host, now, claim = false) {
@@ -105,7 +132,7 @@ function transaction(host, now, claim, retryReadings) {
     let overdue = 0;
     let missing = 0;
     for (const [key, state] of states) {
-      const holds = windows.map(w => state[w]).filter(w => w?.remaining === 0);
+      const holds = keys(state).map(w => state[w]).filter(w => w?.remaining === 0);
       const wake = Math.min(...holds.map(w => w.next));
       const readable = readerFor(host, key, now, claim);
       if (wake <= now) {
@@ -133,7 +160,7 @@ function transaction(host, now, claim, retryReadings) {
     }
     return {
       info: { next: Number.isFinite(next) ? next : null, overdue, missing, cached: !!db && !retryReadings, retryReadings, due },
-      mode: route => band(states.get(pool(route)) ?? {}, route.provider, now),
+      mode: route => band(states.get(pool(route)) ?? {}, route, now),
     };
   } finally {
     db?.close();
@@ -145,46 +172,28 @@ function readerFor(host, key, now, claim = true) {
   if (matches?.length !== 1) return;
   const r = matches[0];
   if (r.adapter === undefined) return r;
-  if (r.adapter === "ocx" && ["openai", "anthropic"].includes(r.provider) &&
+  if (r.adapter === "ocx" && r.ocxPool &&
       timestamp(r.until) && r.until > now && (!claim || isAbsolute(process.env.RAILYARD_OCX_READER ?? "")) &&
-      host.routes.some(route => pool(route) === key && route.provider === r.provider)) return r;
+      // A single executable cannot attest to multiple gateways or provider allowances.
+      !host.readers.some(other => other.adapter === "ocx" && (other.ocxPool !== r.ocxPool ||
+        (other.provider === r.provider && other.allowance !== r.allowance))) &&
+      host.routes.some(route => bound(route) && pool(route) === key)) return r;
 }
 
 function readMeter(reader, now) {
-  const { provider, account, allowance, until } = reader;
-  function ocx(...args) {
-    const remaining = until - now();
-    if (remaining <= 0) return;
-    const env = { ...process.env, NO_PROXY: "127.0.0.1,localhost" };
-    for (const key of ["HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy"]) delete env[key];
-    const result = spawnSync(process.env.RAILYARD_OCX_READER, ["account", ...args, "--json"], {
-      timeout: Math.min(15000, remaining * 1000), killSignal: "SIGKILL", encoding: "utf8", env,
-      stdio: ["ignore", "pipe", "ignore"], cwd: homedir(),
-    });
-    if (result.status === 0) return JSON.parse(result.stdout);
-  }
-  const data = ocx("list", provider, "--quota");
-  const active = data.accounts.filter(r => r.provider === provider && r.active === true);
-  if (active.length !== 1 || (active[0].upstreamAccountKey ?? active[0].id) !== account) return;
-  const row = active[0];
-  const windows = capacity(data, provider, true);
-  if (!windows.weekly && !windows.short && !windows["5h"]) return;
-  let measured = row.quota.updatedAt;
-  if (provider === "openai" && !measured && opaque(row.id)) {
-    // Some versions omit the timestamp from list. Require matching cached
-    // observations rather than refreshing the age of the list on every read.
-    const [latest] = ocx("history", provider, row.id, "--limit", "1").observations;
-    for (const key of ["weekly", "short", "5h"]) {
-      if (!windows[key]) continue;
-      const matches = latest.windows.filter(w => w.family === "account" && w.window === key);
-      if (matches.length !== 1 || matches[0].usedPercent !== 100 - windows[key].remaining ||
-          matches[0].resetAtMs !== windows[key].reset * 1000) return;
-    }
-    measured = latest.observedAt;
-  }
-  const observedAt = Math.floor(measured / 1000);
-  if (!timestamp(measured) || observedAt > now() || now() - observedAt >= 300) return;
-  return { account, allowance, observedAt, source: "ocx", windows };
+  const { provider, ocxPool, allowance, until } = reader;
+  const remaining = until - now();
+  if (remaining <= 0) return;
+  const env = { ...process.env, NO_PROXY: "127.0.0.1,localhost" };
+  for (const key of ["HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy"]) delete env[key];
+  // The authorized reader emits the aggregate projection for this gateway.
+  const result = spawnSync(process.env.RAILYARD_OCX_READER, [], {
+    timeout: Math.min(15000, remaining * 1000), killSignal: "SIGKILL", encoding: "utf8", env,
+    stdio: ["ignore", "pipe", "ignore"], cwd: homedir(),
+  });
+  if (result.status !== 0 || now() >= until) return;
+  const reading = pooledReading(JSON.parse(result.stdout), provider);
+  if (reading) return { ocxPool, provider, allowance, source: "ocx", ...reading };
 }
 
 export function recover(host, now) {

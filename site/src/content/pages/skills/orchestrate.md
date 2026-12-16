@@ -102,8 +102,10 @@ even when the same worker continues. Use Low for mechanical work, Medium for
 routine implementation and High for complex changes. Other eligible models can implement bounded work
 unless the user or harness restricts them.
 
-Discretionary model selection, brainstorming, planning, design decisions and every review
-require Astra 6.3. Use High for bounded decisions and independent reviews,
+Discretionary model selection, brainstorming, planning and design decisions
+require Astra 6.3. Reviews default to Astra 6.3. If you explicitly name a
+model for a review, that choice applies only to that pass. Independent
+review, access and verification requirements still apply. Use High for bounded decisions and independent reviews,
 xHigh for architecture, substantial plans and complex or adversarial reviews,
 and Max for exceptional difficulty. Report unavailable required settings.
 
@@ -119,7 +121,9 @@ Among equally suitable routes in the same pressure band the router compares
 incremental cost only when every price is known. Verified exhaustion stays
 binding until a fresh reading confirms recovery. An active host schedules
 a check at reset or within 12 hours and catches up after sleep. Dispatch
-does not wait for a provider. OpenCodex is optional.
+does not wait for a provider. OpenCodex is optional. For each provider, Railyard routes
+through its authorized pool and uses only aggregate routable quota.
+It keeps Anthropic, Cursor and Antigravity separate.
 
 On every approved NEAR exchange, the client must verify E2EE v4
 `provider_tee`, model identity, signature and integrity

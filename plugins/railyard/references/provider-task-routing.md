@@ -5,9 +5,9 @@
 Consider every compatible route, including unfamiliar models. Prefer native
 transport within an allowance after fit, pressure and cost. Use the lowest
 sufficient effort. Split deterministic integration from acceptance decisions.
-Keep coupled work with one owner. Apply [CLI limits](provider-handoffs.md#cli-limits).
+Apply [CLI limits](provider-handoffs.md#cli-limits).
 
-Give each unit one owner, an acceptance check and a stop condition.
+Group coupled work. Give each unit one owner, an acceptance check and a stop condition.
 The integration worker applies the same criteria to all providers.
 Allow one focused correction within scope, then return unresolved work to
 the coordinator. Preserve the independent review gate. Compare observed
@@ -15,8 +15,7 @@ cost, elapsed time and accepted units per hour including retries and integration
 
 ## Host protocol
 
-Use the same checks on every client and at every depth. The host calls tools.
-Node selects and verifies. Reuse trusted projections across assignments.
+On every client at every depth, the host calls tools. Node selects and verifies.
 Never trial-spawn or switch the lead automatically.
 
 1. Resolve `scripts/route.mjs` from the active Orchestrate skill. From Deliver
@@ -50,15 +49,17 @@ Never trial-spawn or switch the lead automatically.
 
 ## Reuse verified routes
 
-Check host, provider, serving account, model, parent transport, mode,
+Treat each [OCX provider pool](worker-inputs.md#opencodex) as one binding.
+Check host, provider, pool or direct account, model, parent transport, mode,
 tool namespace and scope before every dispatch. Reuse matching trusted
 evidence across threads. On session or access changes repeat
 [model discovery](worker-surfaces.md#model-discovery). Recheck missing, failed or changed capabilities.
 Live evidence overrides stale records. A listing or standalone call
 cannot verify delegation.
 
-Confirm role, tools, budget and owner permission for provider, tenant,
-account, audience, retention and data class including tools and results.
+Confirm role, tools, budget and owner permission for provider, authorized
+pool or direct account and tenant, audience, retention and data class
+including tools and results.
 Require a verified shared trust domain for original context. For any
 cross-provider, encrypted or uncertain route apply
 [transport checks](provider-handoffs.md#classify-before-dispatch) before sharing.
