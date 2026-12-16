@@ -21,18 +21,56 @@ Apply [CE implementation routing](../skills/deliver/references/ce-call-adapter.m
 Split each assignment once. For one PR, assign one delivery worker to verify
 the combined change and own publication. Resume [Deliver](../skills/deliver/SKILL.md#before-every-push)
 at review and publication without routing implementation again. Sequence
-PRs by dependency and honor local-only and other stops.
+PRs by dependency and honor local-only and other stops. For one PR, commit
+prerequisites to the integration branch before dependent units branch.
+For multiple PRs, land prerequisite changes first.
+
+## Recommend a relaunch
+
+Use the live lead settings, user restrictions and [role requirements](#model-and-effort).
+A worker needing different effort does not require a lead change. Check
+workers [separately](provider-task-routing.md#changing-settings).
+Reassess on a follow-up or resume without relaunching for ordinary steering.
+
+- Honor pins and role requirements. A non-Astra lead cannot select models.
+  Apply the fixed Astra 6.3 High handoff for that decision when permitted
+  and available. Return the original request for reassessment without dispatch.
+- Compare both directions. Choose the lowest supported effort preserving
+  quality. For dependent deliveries recommend Astra 6.3 High from Low or
+  from unnecessary Max or Persistent. Drop High to Medium for routine
+  assignments or Low for mechanical dispatch. Keep a close fit to avoid churn.
+- For adaptive work [check Persistent](persistent.md#select-the-execution-owner)
+  including verified support and a team cutoff. If unavailable, keep the
+  same goal and offer a bounded alternative only where permitted.
+- If settings cannot be verified or a required change conflicts with a fixed
+  choice, explain what is missing and stop. Avoid relaunch loops.
+
+For a change, give the reason and exact choice outside **one code block**.
+Inside it put the ready-to-run request with the original objective, progress,
+checks, limits and endpoint. Preserve plan-only or review-only intent.
+For Persistent include the next checkpoint, remaining budget, deadline,
+stopping conditions and handoff. No placeholders or invented authority.
+
+Use `$railyard:orchestrate` in Codex, `/railyard:orchestrate` in Claude Code
+and the verified skill command elsewhere. Only for authorized Antigravity
+Swarm use `/swarm /orchestrate Execute <plan-path>` with the real path.
+If context pressure warrants compaction and the client supports it,
+put `/compact` first on its own line. Tell the user to submit it separately
+before the request where required. Avoid repeated compaction. Stop after
+the recommendation and verify the live choice on the next invocation.
 
 ## Model and effort
 
-Use Astra 6.3 (`gpt-6.3-astra`) **high** for routine coordination and
+Use Astra 6.3 (`gpt-6.3-astra`) **high** for dependent coordination and
 decomposition. For sustained coordination check [Persistent](persistent.md#select-the-execution-owner).
 Apply user and harness restrictions at every depth.
 
 Before every dispatch, follow-up, resume and phase change, even with the
 same worker, reassess model and effort. Set both explicitly for retries,
 repairs, wrappers and helpers too. Use [safe handoffs](provider-task-routing.md#changing-settings)
-when inherited values differ. Before assigning a fresh worker check the
+when inherited values differ. If Codex forks inherit both settings, use
+`fork_turns="none"` with explicit model and effort for a different model or
+effort where permitted. Brief-only workers cannot publish. Before assigning a fresh worker check the
 checkpoint, running jobs and publisher authority.
 
 With any coordinator, require Astra 6.3 for model selection, brainstorming,
@@ -122,7 +160,7 @@ timer, automation or visible task requires user authorization.
 
 | Surface | Coordination |
 | --- | --- |
-| Codex native | Consume pushed results. Block on `wait_agent` where available. `send_message` cannot wake an idle agent, use `followup_task`. |
+| Codex native | Consume pushed results. Use native waits where available. Resume idle agents with the host’s continuation tool. A message alone cannot wake them. |
 | Codex visible | Batch `wait_threads` within tool limits using task ID, host and latest `afterCursor` across waits. Zero timeout is a snapshot. Commentary cannot wake waits, so message blockers directly. Reserve `read_thread` for missing context or recovery. |
 | Claude Code | Top-level sessions can background children. Nested coordinators issue concurrent foreground `Agent` calls because background notices go to the top level. Use `Monitor` only with documented wake behavior. |
 | Antigravity | Follow [Swarm waiting](../skills/orchestrate/references/antigravity-swarm.md#waiting) on a board. |

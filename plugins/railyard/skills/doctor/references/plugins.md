@@ -6,11 +6,10 @@
   `claude plugin marketplace list --json` (`.[].name`). Codex declares them as
   table headers, read as bare names with `grep -oE '^\[marketplaces\.[^]]+\]'
   "${CODEX_HOME:-$HOME/.codex}/config.toml" | sed -E 's/^\[marketplaces\.//; s/\]$//'`; compare with
-  `codex plugin marketplace list --json` (`.marketplaces[].name`). A declared
-  name missing from its harness's list fails; fix with
+  `codex plugin marketplace list --json` (`.marketplaces[].name`). A missing
+  declared name fails. Use `railyard:setup` with
   `claude plugin marketplace add <source>` or
-  `codex plugin marketplace add <source>`. A marketplace declared for only one
-  harness is not a fault.
+  `codex plugin marketplace add <source>`. Compare each harness separately.
 - Plugin versions, for `railyard`, `roundhouse`, `agent-utilities`, and
   Compound Engineering when selected:
   - Installed: `claude plugin list --json` (`.[] | {id, version}`, with
@@ -21,8 +20,7 @@
     marketplace list. Codex: `<root>/.agents/plugins/plugin-versions.json`,
     from `.marketplaces[].root`. Where an entry's `version` is null or the
     file is absent, read the plugin manifest at its source path in the clone.
-  - A Claude/Codex mismatch, or an install behind the newest catalog, warns.
-    A catalog behind the other harness's is itself the finding. Claude fix:
+  - Warn on version mismatch, stale install or stale catalog. Claude fix:
     `claude plugin marketplace update <marketplace>`, then
     `claude plugin update <name>@<marketplace>`. Codex fix:
     `codex plugin marketplace upgrade <marketplace>`, then

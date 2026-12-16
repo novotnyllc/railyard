@@ -1,34 +1,18 @@
 # Calling a Compound Engineering skill
 
-A new user request under Railyard starts through Orchestrate. Once a worker
-is assigned a Compound Engineering (CE) stage, resolve the applicable
-`SKILL.md` and use that workflow within the brief. Deliver workers can run CE
-in their assigned session or in a delegated helper. Carry the assigned stage,
-scope, endpoint, and no-reentry rule into all CE handoffs.
-
-Run publishing steps of CE and LFG in the assigned publisher's session
-under the [publication authority rules](../../../references/publication-authority.md).
-Keep helpers without original user context local to preparation. Return
-their results to the publisher before any external write, including PR
-replies, holds and repair pushes.
-
-Pass [worktree ownership](../../../references/agent-coordination.md#worktree-ownership)
-to every CE stage that can write, including LFG and its workers. Use parallel
-writes only if CE can give each concurrent writer in the same repository a
-separate worktree and branch. Serialize writes otherwise.
-
 ## Machine-local stage routing
 
-Orchestrate's coordinator assigns each substantive stage, including
-planning, review, and single-unit implementation. Use CE's implementation
-engine selection when applicable. A CE worker can delegate bounded
-workflow helpers within its assignment. Return new stages, placement needs,
-and scope questions to the coordinator. Do not re-enter Orchestrate or
-redispatch the assigned stage.
+For each assigned stage read its CE `SKILL.md`. Work in the assigned
+session or use bounded helpers. Pass stage, scope, endpoint and no-reentry
+rule to every helper. Return new stages, placement and scope decisions to
+the Orchestrate coordinator.
 
-For a delegated stage, use native delegation or a supported CLI or ACP runtime
-on the machine, regardless of which harness started the chat. Check only the
-route needed for this assignment. Honor checkout restrictions, CE’s disclosure
+Pass [worktree ownership](../../../references/agent-coordination.md#worktree-ownership)
+to every CE stage that can write, including LFG. Give each concurrent writer
+in a repository a separate worktree and branch. Serialize writes otherwise.
+
+Use native delegation or a supported CLI or ACP runtime
+on the machine. Check only the assigned route. Honor checkout restrictions, CE’s disclosure
 rules, and the stage’s scope. Reviewers work read-only. A brainstorm or
 planning worker may write only the requested artifact at its assigned path.
 Otherwise it works read-only. Neither stage authorizes implementation or
@@ -37,8 +21,7 @@ Reassess [model and effort](../../../references/agent-coordination.md#model-and-
 on every dispatch, follow-up, resume and phase change. Pass both into CE
 stages and explicitly prohibit automatic cross-model review peers.
 Apply the same role and provider restrictions to every CE engine worker
-and nested helper. If the engine
-cannot enforce the required settings, report the blocker before dispatch.
+and nested helper. If unsupported, report the blocker before dispatch.
 
 ## Implementation engine
 
@@ -49,10 +32,17 @@ same coordinator assigns each bounded unit its own `ce-work` invocation and
 designates one delivery worker to handle integration, verification, and
 publishing. Use `mode:return-to-caller` for units handing off to that worker.
 
+## Publishing
+
+Run publishing steps of CE and LFG in the assigned publisher's session
+under [publication authority](../../../references/publication-authority.md).
+Helpers without original user context prepare locally and return results
+before any external write, including PR replies, holds and repair pushes.
+
 Give each publisher, including LFG and CE feedback or CI repairs, the
 [local review policy](../../../references/whole-candidate-review.md) as a
-project publishing requirement. With default `light` review, pass along the
-last reviewed head when known, the applicable review result, and the checks.
+project publishing requirement. For `light` pass the last reviewed head
+if known, review result and checks.
 An existing independent CE review can satisfy the same scope. One repair
 batch gets one focused review before its push. Material changes to design or
 risk and unknown review coverage call for a fresh whole-change review. Only
@@ -68,9 +58,8 @@ as a project settlement requirement; CE still owns the settlement loop.
 ## Repairs during the CE watch
 
 Give the watcher this publishing restriction before its first tick. Carry
-it into each delegate before it starts. A normal CE repair pipeline can push
-as part of the fix. Grant repair delegates only local edit, check, and commit
-authority. Keep the push with the publisher that runs the selected review
+it into each delegate before it starts. Grant repair delegates only local edit,
+check, and commit authority. Keep the push with the publisher that runs the selected review
 policy. Require the same gate before LFG's internal pushes and before any
 branch-currency or stack update that publishes a new head.
 
@@ -157,6 +146,4 @@ Retain any stack-aware watch and its posture across handoffs. For an
 existing PR outside LFG, the selected CE PR workflow is the single review and
 CI owner.
 
-Explicit user and repository scope or stop instructions win: a plan-only or
-local-only request stays bounded even when a loaded skill has a broader
-default.
+Preserve user and repository stops across handoffs.

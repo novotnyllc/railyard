@@ -7,6 +7,45 @@ nav_order: 1
 
 # Orchestrate
 
+```text
+$railyard:orchestrate Fix dropped retries and verify recovery. Local only.
+```
+
+In Codex, give `$railyard:orchestrate` an outcome or an approved plan path.
+In Claude Code, use `/railyard:orchestrate`. Include any limits in plain
+language. Native workers can run without OpenCodex.
+
+## When to use Persistent effort
+
+| Work | Choose in the host |
+| --- | --- |
+| Mechanical dispatch | Astra Low |
+| Routine assignments | Astra Medium |
+| Several dependent assignments | Astra High |
+| Each result determines the next assignment | Astra Persistent for the coordinator |
+| One worker iterates toward a measurable goal | Keep the coordinator bounded. Check Persistent for the worker. |
+
+The coordinator delegates implementation and verification. Railyard
+builds the working brief from your request, checks and limits. It preserves
+progress across follow-ups. Optimization needs a baseline and target.
+Persistent needs an enforceable deadline covering the role, its tools and
+any workers. A prompt alone cannot stop a run.
+
+Start at any effort. On a direct request, Orchestrate checks your current
+model and effort against the goal. If they fit, work proceeds. If raising effort would materially improve the outcome or
+lowering it would save quota at the same quality, it stops before assigning work and gives
+you the recommended setting and one copyable prompt. Change the setting
+in the host and submit the prompt. If it starts with `/compact`, run that
+line separately first.
+
+Orchestrate never switches your lead automatically. If it cannot verify
+the setting or a required change conflicts with your constraints, it
+reports the blocker. At checkpoints it can hand remaining work to a
+better-matched worker once the prior worker releases ownership.
+The same checks, limits and publication authority still apply.
+
+## What gets delegated
+
 Everyday questions and short standalone tasks stay in chat across all clients.
 Use Orchestrate for long or complex work, coordination and authorized
 repository delivery. Ask for Railyard explicitly to delegate a smaller task.
@@ -27,31 +66,11 @@ Plans and reviews stop at the requested artifact. Later execution needs
 its own authorization. Workers carry out the assigned stage without
 re-entering Orchestrate.
 
-The skill stays a thin router and loads its adapters only when a run needs them: the Antigravity Swarm board, CLI workers launched through `agy -p`, `claude -p`, `codex exec`, `opencode run`, or `ocx`, remote execution on another host, and merge-queue handling when the target repository configures Mergify or a GitHub merge queue.
-
-## How it works
-
-Routine work stays local. When a task calls for an Antigravity CLI worker,
-the coordinator can run `agy -p` in the assigned worktree without opening
-a Swarm board. It checks the available models with `agy models`, then
-checks returned evidence before handing off to the integration worker.
-
-Illustrative request and placement outline:
-
-```text
-> Run this delivery across the configured fleet; place each lane only where readiness is complete.
-objective=delivery-opaque-01 lanes=2
-lane-a=mechanical-sites ready=host+task+transport
-lane-b=flush-seam ready=host+task+transport
-fanout=2  canonical_writer=integration
-```
-
 ## Choosing a model and effort
 
 Reassess both settings at each dispatch, follow-up, resume and phase change,
 even when the same worker continues. Use Low for mechanical work, Medium for
-routine implementation and High for complex changes. Astra 6.3 High is the
-default for routine coordination. Other eligible models can implement bounded work
+routine implementation and High for complex changes. Other eligible models can implement bounded work
 unless the user or harness restricts them.
 
 Model selection, brainstorming, planning, design decisions and every review
@@ -82,53 +101,6 @@ With owner opt-in, one mechanical task declined for a clear capability
 gap can move once to a verified NEAR route before any side effects.
 A safety, policy, permission, privacy or unclear refusal stays blocked.
 
-## When to use persistent effort
-
-Use Astra High for routine dispatch. Select Astra Persistent in the host
-when each round of verified results determines what the coordinator should
-assign next. Give it an outcome and limits.
-
-```text
-$railyard:orchestrate Migrate the two local readers to v2. Keep legacy fixtures
-passing. Stop after 20 minutes, four attempts or two stalls. No publication.
-```
-
-The coordinator delegates implementation and verification. It chooses each
-worker’s effort separately. If only one worker needs repeated feedback,
-use High for the coordinator and let Railyard check that worker for
-Persistent. Railyard reports actual settings and limits. A Persistent
-coordinator requires a verified cutoff covering the entire team and its
-tools.
-
-Ultra can help with automatic parallel delegation before work is split.
-Use Persistent for a long assignment with observable milestones, such as
-a migration verified one component at a time. Optimizations still require
-a baseline and measurable target. Ordinary coordination and waiting
-use ordinary effort.
-
-If you select Persistent or switch mid-chat, Railyard refines a working
-brief from your request and verified constraints, leaving your message
-and picker intact. It preserves the objective, limits and past attempts
-across follow-ups. Every step needs a check and a finite budget. Both
-optimization and execution require a host-enforced absolute deadline
-before Persistent dispatch. The selector itself cannot terminate a worker.
-
-The startup guide and Orchestrate carry this check. When the host hides
-effort, Railyard still checks eligible long assignments before recommending
-Persistent. In Codex, review changed plugin hooks in `/hooks` or Settings
-→ Hooks if prompted. No per-message prompt hook is required.
-
-Check the chosen model and the actual launch tool. The native picker, CLI
-and CE adapter can offer different efforts. If the mode is optional and
-unavailable, keep the engine and use supported ordinary effort with
-verifiable checkpoints. Report a missing required mode before dispatch.
-
-Give workers observable acceptance checks and let them change tactics
-within their assigned scope and permissions. For motion or sound, inspect
-an authorized recording on a supported route. Use only permitted frames or
-transcripts as alternatives. Report any evidence gaps and retain required
-tests and measurements.
-
 ## Scope
 
 Orchestrate handles assignment, dependency order, authorized placement, and
@@ -136,11 +108,3 @@ synthesis. A worker runs bounded commands over approved SSH when useful and
 honors local-only constraints. Create a user-visible task only for a permitted
 provider, tenant, audience, and data class. CE owns review settlement and CI
 for each applicable shipping lane.
-
-## Source
-
-Ships in the `railyard` plugin.
-
-## Proof point
-
-An actual orchestrated run records each lane's placement, readiness, returned evidence, and terminal state against the agreed acceptance criteria. Record the model and effort when the destination provides them.

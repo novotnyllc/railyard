@@ -115,7 +115,8 @@ function repair({ brief, evidence, role }) {
     execution ? { change, outcome, passed } : { change, value, passed });
   const instruction = role === "coordinator"
     ? "Delegate the next step within the shared limits. Choose worker effort independently. " +
-      "Use verified results to redirect or stop. Recheck before every dispatch. Do not implement."
+      "Recheck before every dispatch. Stop on completion, stalls, failed checks, blockers or limits. " +
+      "Reserve time for handoff. Report verified results and gaps. Do not implement."
     : execution
     ? "Perform only the next step within the original scope and limits. Verify progress and quality. " +
       "Stop on completion, deadline, budget, stalls, failed checks or blockers. Return evidence and recheck before continuing."
@@ -131,6 +132,7 @@ function repair({ brief, evidence, role }) {
 
 // Use only the host selection projected by the caller. Prompt text is never a selector.
 function preflight(input) {
+  if (input?.role === "coordinator") return select(input);
   if (input?.intake === undefined && !input?.brief) return assess(input);
   const result = repair(input);
   if (input.intake === undefined || input.intake?.reasoningEffort === "persistent" ||
@@ -143,7 +145,7 @@ function preflight(input) {
 function select(input) {
   const { role, destination } = input ?? {};
   const coordinator = role === "coordinator";
-  const ordinary = { decision: "bounded", effort: "high", reason: "coordination" };
+  const ordinary = { decision: "bounded", reason: "coordination" };
   if (coordinator && input.brief === undefined) return ordinary;
   if ((!coordinator && role !== "owner") || !input.brief) return { decision: "blocked", reason: "assignment" };
 

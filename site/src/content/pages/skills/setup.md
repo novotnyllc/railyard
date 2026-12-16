@@ -21,6 +21,9 @@ Look for a short inventory and a next step for each missing tool. Setup checks t
 
 For an installed tool that stopped working, ask [Doctor](/skills/doctor/) to diagnose the failure. For shared settings and scheduled updates, follow [fleet bootstrap](/start/fleet-bootstrap/).
 
+For Codex, Setup checks `compress_skill_paths` and `step_model_switching`.
+[Doctor](/skills/doctor/) can check those settings again after a configuration change.
+
 ## Troubleshooting
 
 - **The marketplace is missing:** return to [Install](/start/install/) and add the shared marketplace before asking Setup to inspect plugin state.

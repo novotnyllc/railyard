@@ -1,8 +1,7 @@
 # Failure memory
 
-For every failure branch, trace what the caller records, how long it lasts,
-what evidence supports it and when it will be checked again. Follow the
-state into the next call even when the current return value looks correct.
+Trace each failure branch into the next call. Check recorded state, evidence,
+expiry and revalidation even when the current response looks correct.
 
 | Trigger | Check |
 | --- | --- |
@@ -11,7 +10,7 @@ state into the next call even when the current return value looks correct.
 | Cache hit during an outage | Mark stale data so clients cannot treat a fallback as a fresh discovery result. |
 | Interrupted or capped pagination | Keep the last known complete snapshot. Never infer removals from an incomplete walk. |
 
-Check expiry and recovery even for short-lived entries. Construct the failure
-deterministically and assert on retained state as well as the response.
+Reproduce failure and recovery deterministically, even for short-lived
+entries. Assert retained state and response.
 Require a test that would fail with the fix removed. A skipped setup or a
 fallback that accidentally recreates the expected output proves nothing.

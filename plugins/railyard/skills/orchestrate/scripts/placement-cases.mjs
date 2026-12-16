@@ -123,3 +123,21 @@ test("within a pressure band, prefer lower comparable incremental cost then stab
   assert.deepEqual(bid(0, 0.01, window(35)), flashChoice);
   for (const price of [null, undefined, -1, "0", 0.2]) assert.deepEqual(bid(0.2, price), opus);
 });
+
+test("every qualified provider can win on price with windows or a verified standalone budget", () => {
+  const candidates = [
+    [{ ...openai, weekly: window(95) }, ["assign", "openai", "astra", "medium"]],
+    [gemini, neon], [anthropic, opus], [{ provider: "flash", weekly: window(95) }, flashChoice],
+  ];
+  for (const [route, expected] of candidates) {
+    const { provider } = route;
+    const peer = provider === "anthropic" ? gemini : anthropic;
+    const fallback = peer === gemini ? neon : opus;
+    const eligible = [peer.provider, provider];
+    const bid = row => [{ ...peer, incrementalCostUsd: 1 }, { ...row, incrementalCostUsd: 0.01 }];
+    assert.deepEqual(place({ eligible, capacity: bid(route) }), expected);
+    assert.deepEqual(place({ eligible, capacity: bid({ provider, budgetFits: true }) }), expected);
+    assert.deepEqual(place({ eligible: [peer.provider], capacity: bid(route) }), fallback);
+    assert.deepEqual(place({ eligible, capacity: bid({ ...route, unavailable: true }) }), fallback);
+  }
+});

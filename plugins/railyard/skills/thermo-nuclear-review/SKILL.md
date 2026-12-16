@@ -5,42 +5,30 @@ description: "Assigned branch audit for security, correctness, breaking changes 
 
 # Thermo Nuclear Review
 
-Audit the exact candidate independently, without editing the tree. For
-publication follow the [review gate](../../references/whole-candidate-review.md)
-across the complete cumulative change, including focused fixes. Honor
-a narrower standalone request and label it insufficient for publication.
+Audit the exact candidate independently, read-only. For publication apply
+the [review gate](../../references/whole-candidate-review.md) across the
+cumulative change including fixes. Label narrower standalone scope
+insufficient for publication.
 
-## Trace the change
+Trace entrypoints, unchanged dependencies, contracts, host state and failure
+paths through delivery. Inspect both sides of each boundary for defects the
+change introduces or exposes.
 
-Follow affected entrypoints, unchanged dependencies, contracts, preserved
-host state and failure paths through the delivery lifecycle. Check both
-sides of each boundary you can inspect. Report defects introduced or
-exposed by the change, including interactions with unchanged code.
+- Follow data, permissions and side effects through callers and packages.
+  Check existing behavior, feature flags and internal access on every path.
+- Flag required local build or run changes to secrets, environment, ports,
+  networking, scripts or manual installs. Exclude optional alternatives
+  and ordinary dependency installation.
+- Apply [failure memory](references/failure-memory.md) to every affected
+  catch, fallback and default.
+- Exclude clearly intended, bounded effects unless consequences seem
+  overlooked, underestimated or malicious. Record authorized rationale
+  or explicit risk acceptance in publication receipts. Silence grants none.
 
-- **Security and correctness.** Trace data, permissions and side effects
-  across packages and callers. Check existing functionality and enforce
-  feature flags and internal-only access along every path.
-- **Local development.** Check whether existing build or run workflows now
-  require changes to secret sources, environment variables, ports, networking,
-  scripts or manual installs. Optional alternatives and ordinary dependency
-  installation alone do not break existing workflows.
-- **Failure handling.** For any catch, fallback or default, apply the
-  [failure memory checks](references/failure-memory.md) to every affected
-  branch. Trace durable beliefs through the next call and recovery.
-- **Intentional breakage.** Omit clearly intended, tightly scoped effects
-  from actionable findings unless consequences appear overlooked,
-  underestimated or malicious. For publication record the authorized
-  rationale or explicit risk acceptance in the receipt. Never infer acceptance
-  from silence.
+Finish independently before reading PR/MR discussion. For remaining medium
+or high findings on an existing PR/MR check comments via `gh` or `glab`.
+Verify additions, merge corroboration and credit BugBot or other reviewers.
 
-## Report
-
-Finish the independent audit before reading PR or MR discussion. If medium
-or high findings remain and a PR or MR exists, use `gh` or `glab` to check
-comments. Verify additional findings, merge corroborating evidence and
-attribute contributions from BugBot or other reviewers.
-
-Give a verdict and prioritized findings with file references, evidence,
-impact and disposition. Calibrate severity to demonstrated harm. Separate
-unverified boundaries from confirmed defects. Return coverage, limitations
-and evidence hashes to the publication owner.
+Return a verdict, prioritized findings with locations, evidence, demonstrated
+impact and disposition, coverage, limitations and evidence hashes. Separate
+unverified boundaries from confirmed defects.

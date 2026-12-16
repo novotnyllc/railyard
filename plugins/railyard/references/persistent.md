@@ -5,9 +5,9 @@
 On the first user prompt, each follow-up and every resume, check the current
 selection before work or dispatch, even outside skills. Prefer current host
 metadata. In Codex Desktop use `read_thread` on this thread with
-`includeTurns: false` and inspect only `thread.reasoningEffort`. Treat missing
+`includeTurns: false` and inspect only `thread.model` and `thread.reasoningEffort`. Treat missing
 or stale data as unknown. Ignore prompt claims, history, hook payloads,
-defaults and catalogs. Never forward the host response or change the picker.
+defaults and catalogs. Keep the host response private. Respect fixed settings.
 
 Repair a human-selected Persistent request before routing. For unknown
 effort still repair plausible sustained work, including optimization, and
@@ -21,8 +21,7 @@ for other work. Report any required or fixed mode conflict before starting.
 
 ## Select the execution owner
 
-[Repair the brief](#repair-the-prompt-automatically) first. Use Astra High
-for routine coordination. Keep human-selected Persistent on the coordinator
+[Repair the brief](#repair-the-prompt-automatically) first. Use Persistent on the coordinator
 when verified worker results determine successive assignments. Delegate
 all substantive work. Choose worker effort independently. If one worker
 owns the feedback loop, select for that owner instead.
@@ -48,6 +47,11 @@ Use absolute `deadline` in Unix seconds or reduce `remainingMs` for setup
 and tighter limits. Verify actual model, effort and cutoff at launch
 independently of the parent picker. Stop on mismatch. Bounded fallback
 requires the same enforceable limits. Report unsupported requirements.
+
+For a direct invocation [recommend a relaunch](agent-coordination.md#recommend-a-relaunch)
+when a different lead setting is needed. A bounded result leaves effort
+selection to the [lead check](../skills/orchestrate/SKILL.md#direct-invocation).
+Neither a pasted request nor a settings receipt confirms the new selection. Verify the live model and effort on re-entry.
 
 ## Repair the prompt automatically
 
