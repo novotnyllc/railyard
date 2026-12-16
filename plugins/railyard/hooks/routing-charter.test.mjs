@@ -46,18 +46,18 @@ const flat = (text) => text.replace(/\s+/g, " ");
 test("startup guide stays short and plain", (t) => {
   const { out } = run(fixture(t));
   assert.match(out, /^Railyard routing and publishing:/);
-  assert.ok(words(out) <= 250, `SessionStart guide is ${words(out)} words`);
+  assert.ok(words(out) <= 175, `SessionStart guide is ${words(out)} words`);
   assert.doesNotMatch(out, /\b[A-Z]{4,}\b/, "no all-caps emphasis");
   assert.doesNotMatch(out, /do not claim|Allocation:/i);
 });
 
 test("The startup guide keeps routine requests direct and guards orchestrated assignments", (t) => {
   const out = flat(run(fixture(t)).out);
-  assert.match(out, /Handle chat, questions and short standalone tasks directly without Railyard or delegation/);
-  assert.match(out, /Use railyard:orchestrate for explicit Railyard requests, coordinated, long or complex work and authorized repository delivery/);
+  assert.match(out, /Handle chat, questions and short standalone work directly without delegation/);
+  assert.match(out, /Use railyard:orchestrate for explicit Railyard requests, coordination, long or complex work and authorized delivery/);
   assert.doesNotMatch(out, /Start every request|Assign even one local task/);
-  assert.match(out, /Orchestrate coordinates only.*Assign substantive work to workers.*Report blocked delegation/);
-  assert.match(out, /Already assigned.*Execute your stage and return evidence.*Never re-enter Orchestrate or redispatch.*Preserve scope, approvals, provider and destination limits/);
+  assert.match(out, /Coordinators delegate substantive work or report blockers/);
+  assert.match(out, /Assigned workers return evidence without redispatch or re-entry.*Preserve scope, approvals, provider and destination limits/);
   assert.doesNotMatch(out, /Within Deliver, invoke railyard:orchestrate|Load and invoke railyard:deliver/);
 });
 
@@ -87,26 +87,35 @@ test("the first prompt and a resumed session get Persistent intake before dispat
 
 test("startup preserves CE ownership, delivery gates, and required model policy", (t) => {
   const out = flat(run(fixture(t)).out);
-  assert.match(out, /checkpoints.*quota-aware-execution\.md/);
-  assert.match(out, /CE owns PR review settlement and CI watching/);
-  assert.match(out, /Apply references\/review-feedback-settlement\.md/);
-  assert.match(out, /Deliver only ships authorized repository work.*Implementation, fix, or open-PR requests include.*review, CI, confirmed merge, required release or deployment, and consumer verification/);
-  assert.match(out, /Honor approvals, holds and stops.*local-only, PR-only, no merge/);
-  assert.match(out, /high for coordination.*low for mechanical.*medium for routine.*Balance via.*provider-task-routing\.md/);
+  assert.match(out, /CE owns PR review settlement and CI watching per references\/review-feedback-settlement\.md/);
+  assert.match(out, /Apply railyard:deliver to authorized shipping through consumer verification.*Respect holds and earlier stops/);
+  assert.match(out, /Require Astra 6\.3 for model selection, brainstorming, planning and every review per references\/agent-coordination\.md/);
+  const root = path.resolve(path.dirname(script), "..");
+  const read = file => flat(readFileSync(path.join(root, file), "utf8"));
+  const deliver = read("skills/deliver/SKILL.md");
+  assert.match(deliver, /implementation, fix, or open-PR request includes review, CI, and confirmed merge.*required release or deployment and verify the actual consumer/);
+  assert.match(deliver, /local-only.*PR-only.*no-merge.*holds.*approvals/);
+  const policy = read("references/agent-coordination.md");
+  assert.match(policy, /including adversarial.*high.*bounded.*xhigh.*complex.*max.*exceptional/);
+  assert.match(policy, /Low.*Mechanical edits.*Medium.*Routine implementation/);
+  const orchestrate = read("skills/orchestrate/SKILL.md");
+  assert.match(orchestrate, /High for coordination|coordination.*High/i);
+  assert.match(orchestrate, /quota-aware-execution\.md/);
+  assert.match(orchestrate, /checkpoint/);
+  assert.match(orchestrate, /provider-task-routing\.md/);
   assert.doesNotMatch(out, /every subagent at every depth must use/);
-  assert.match(out, /Require Astra 6\.3 for model selection, brainstorming, planning and all reviews, including adversarial passes.*high .*bounded.*xhigh .*complex.*max .*hardest.*agent-coordination\.md/);
   assert.doesNotMatch(out, /Opus|Fable|Sol|Luna|ce-plan|ce-debug|Pick Compound Engineering stages/);
 });
 
 test("Codex plan handoff offers a short launch without authorizing execution", (t) => {
   const out = flat(run(fixture(t)).out);
-  assert.match(out, /Codex.*offer .*\$railyard:orchestrate <plan-path>.*chat.*wait for execution intent/i);
-  assert.match(out, /Planning and review do not authorize implementation or publication/);
+  assert.match(out, /Offer .*\$railyard:orchestrate <plan-path>.*Codex chat.*wait for execution intent/i);
+  assert.match(out, /Planning and review grant no execution or publication authority/);
 });
 
 test("startup supplies the shared publication gate to direct CE and LFG callers", (t) => {
   const out = flat(run(fixture(t)).out);
-  assert.match(out, /Before every push, including direct CE\/LFG publishing calls, apply the light policy in references\/whole-candidate-review\.md/);
+  assert.match(out, /Before every push, including direct CE\/LFG, apply the light policy in references\/whole-candidate-review\.md/);
   assert.match(out, /review the whole change independently before first publication/);
   assert.match(out, /review affected behavior for routine repair pushes/);
   assert.ok(readFileSync(path.join(path.dirname(script), "../references/whole-candidate-review.md"), "utf8").includes("complete cumulative change-set"));
