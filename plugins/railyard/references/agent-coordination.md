@@ -25,6 +25,36 @@ PRs by dependency and honor local-only and other stops. For one PR, commit
 prerequisites to the integration branch before dependent units branch.
 For multiple PRs, land prerequisite changes first.
 
+## Recommend a relaunch
+
+Use the live lead settings, user restrictions and [role requirements](#model-and-effort).
+A worker needing different effort does not require a lead change. Check
+workers [separately](provider-task-routing.md#changing-settings).
+Reassess on a follow-up or resume without relaunching for ordinary steering.
+
+- For a suitable lead, proceed directly. A default alone is no reason to restart.
+- If stronger coordination is warranted, for example Astra Low facing
+  several dependent deliveries, recommend Astra 6.3 High. For adaptive work
+  [check Persistent](persistent.md#select-the-execution-owner) including verified
+  support and a team cutoff. Recommend only available settings.
+- If settings cannot be verified or a required change conflicts with a fixed
+  choice, explain what is missing and stop. Honor pinned settings. Never
+  relaunch the client or change the picker.
+
+For a change, give the reason and exact choice outside **one code block**.
+Inside it put the ready-to-run request with the original objective, progress,
+checks, limits and endpoint. Preserve plan-only or review-only intent.
+For Persistent include the next checkpoint, remaining budget, deadline,
+stopping conditions and handoff. No placeholders or invented authority.
+
+Use `$railyard:orchestrate` in Codex, `/railyard:orchestrate` in Claude Code
+and the verified skill command elsewhere. Only for authorized Antigravity
+Swarm use `/swarm /orchestrate Execute <plan-path>` with the real path.
+If context pressure warrants compaction and the client supports it,
+put `/compact` first on its own line. Tell the user to submit it separately
+before the request where required. Avoid repeated compaction. Stop after
+the recommendation and verify the live choice on the next invocation.
+
 ## Model and effort
 
 Use Astra 6.3 (`gpt-6.3-astra`) **high** for routine coordination and

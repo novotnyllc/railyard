@@ -29,10 +29,16 @@ progress across follow-ups. Optimization needs a baseline and target.
 Persistent needs an enforceable deadline covering the role, its tools and
 any workers. A prompt alone cannot stop a run.
 
-At a checkpoint an authorized host can switch from any supported Astra effort to Persistent
-if it can bind the repaired brief and verify the new effort on the active turn. Otherwise the coordinator
-stays bounded and checks the worker separately. Fixed settings stand. Running workers retain their own settings.
-Railyard reports actual settings and flags missing required capabilities.
+Start at any effort. On a direct request, Orchestrate checks your current
+model and effort against the goal. If they fit, work proceeds. If a different
+setting would help materially, it stops before assigning work and gives
+you the recommended setting and one copyable prompt. Change the setting
+in the host and submit the prompt. If it starts with `/compact`, run that
+line separately first.
+
+Orchestrate never switches your lead automatically. If it cannot verify
+the setting or a required change conflicts with your constraints, it
+reports the blocker. Workers have their own effort checks.
 
 ## What gets delegated
 

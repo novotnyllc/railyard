@@ -17,19 +17,23 @@ long work here. Otherwise handle routine questions, short tasks and
 simple follow-ups without Orchestrate, Deliver or mandatory delegation.
 Reassess when scope changes.
 
-## Choose effort
+## Direct invocation
 
-Check host effort on intake, follow-up and resume. For human-selected Persistent or plausible
-long work [repair the brief](../../references/persistent.md#human-selected-effort) automatically.
+Before dispatch or execution compare the goal with the current lead model
+and effort from live host metadata. Start at any level. Proceed when
+sufficient. If another setting would materially improve the outcome,
+**stop**. Recommend the exact model and effort and return [one copyable
+prompt](../../references/agent-coordination.md#recommend-a-relaunch) in the active harness syntax.
+Never switch the lead automatically. Report unknown or fixed conflicts first.
 
 - **High** for bounded coordination with known assignments.
-- **Persistent lead** when verified worker results determine successive assignments.
-  Require verified effort and a host deadline for the whole team and tools.
-- **Persistent worker** when one owner iterates against checks. Keep coordination at High.
+- **Persistent lead** when worker results determine successive assignments.
+- **Persistent worker** when one owner iterates. Keep coordination bounded.
 
-Check each sustained role with [`persistent.mjs select`](../../references/persistent.md#select-the-execution-owner).
-At checkpoints [switch only when authorized](../../references/persistent.md#change-effort) and verify before dispatch.
-Report actual model and effort. Preserve cumulative limits.
+On intake, follow-up and resume [repair](../../references/persistent.md#human-selected-effort)
+human-selected Persistent or plausible long work automatically. Check each
+sustained role with [`persistent.mjs select`](../../references/persistent.md#select-the-execution-owner).
+Require a host deadline covering the team and tools. Preserve cumulative limits.
 
 ## Delegate
 

@@ -49,26 +49,10 @@ and tighter limits. Verify actual model, effort and cutoff at launch
 independently of the parent picker. Stop on mismatch. Bounded fallback
 requires the same enforceable limits. Report unsupported requirements.
 
-## Change effort
-
-For adaptive coordination, any current Astra effort in the live host's
-`destination.supportedEfforts` can qualify. Require Persistent in that list
-and `destination.canChangeEffort: true` for a verified active-turn control.
-In trusted `intake` supply current `reasoningEffort`, `verifiedActiveAstra: true`,
-`atCheckpoint: true`, `fixedEffort: false` and `allowEffortChange: true` only
-under existing authority. A lead switch does not update workers. Verify
-each separately at assignment and resume.
-
-For `change-effort`, bind `preparation` to the next step before switching.
-Hold dispatch and use the host control once. Recheck with unchanged limits
-and updated progress. Keep checking authority and fixed settings. For that turn set `intake.changePending: true`
-and supply `intake.activeStepEffort` only from fresh live step metadata.
-A saved picker, `read_thread`, or settings receipt cannot confirm a switch.
-Only dispatch the repaired coordinator prompt on verified `persistent`.
-
-Without this support or confirmation keep coordination bounded and check
-the execution owner separately. Report required mode conflicts. Never
-restart a client to switch effort.
+For a direct invocation [recommend a relaunch](agent-coordination.md#recommend-a-relaunch)
+when a different lead setting is needed. A bounded decision does not change
+the host's effort. Neither a pasted request nor a settings receipt confirms
+the new selection. Verify the live model and effort on re-entry.
 
 ## Repair the prompt automatically
 

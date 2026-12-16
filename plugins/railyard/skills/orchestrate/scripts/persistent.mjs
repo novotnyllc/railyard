@@ -78,7 +78,7 @@ function assess(brief) {
 
 
 // Only the caller can attest to authority and the actual execution history.
-function repair({ brief, evidence, role }, change = false) {
+function repair({ brief, evidence, role }) {
   const execution = brief?.longExecution === true;
   if (brief?.authorized !== true || brief.unblocked !== true || (!execution && brief.longOptimization !== true)) {
     return assess(brief);
@@ -126,8 +126,7 @@ function repair({ brief, evidence, role }, change = false) {
       "Stop on target, failed checks, limits, stalled progress or blockers. Never repeat completed proof. " +
       "Return evidence and recheck before continuing.";
   const { best, attemptsLeft, stalled } = result;
-  const directive = change ? "Hold dispatch. Verify active Persistent effort and rerun selection with remaining limits. Do not implement." : instruction;
-  const prompt = directive + "\n" + JSON.stringify({ ...plan, best, attemptsLeft, stalled });
+  const prompt = instruction + "\n" + JSON.stringify({ ...plan, best, attemptsLeft, stalled });
   return { ...result, repaired, prompt };
 }
 
@@ -146,29 +145,14 @@ function preflight(input) {
 function select(input) {
   const { role, destination } = input ?? {};
   const coordinator = role === "coordinator";
-  const intake = input?.intake;
-  const switched = intake?.changePending !== undefined && intake.changePending !== false;
-  const active = switched ? intake.activeStepEffort : intake?.reasoningEffort;
-  const supported = present(active) && active !== "unknown" &&
-    Array.isArray(destination?.supportedEfforts) && destination.supportedEfforts.includes(active);
-  const ordinary = { decision: "bounded", effort: supported && active !== "persistent" ? active : "high", reason: "coordination" };
+  const ordinary = { decision: "bounded", effort: "high", reason: "coordination" };
   if (coordinator && input.brief === undefined) return ordinary;
   if ((!coordinator && role !== "owner") || !input.brief) return { decision: "blocked", reason: "assignment" };
 
-  const canSwitch = supported && intake.verifiedActiveAstra === true &&
-    destination.supportedEfforts.includes("persistent") && destination.canChangeEffort === true &&
-    intake.allowEffortChange === true && intake.fixedEffort === false;
-  const change = coordinator && !switched && canSwitch && active !== "persistent" &&
-    intake.atCheckpoint === true;
-  const result = repair(input, change);
+  const result = repair(input);
   if (coordinator) {
     if (result.decision === "stop" || result.decision === "blocked") return result;
-    if (switched && (intake.changePending !== true || !canSwitch || active !== "persistent")) return { decision: "bounded", reason: "unconfirmed-switch" };
-    if ((intake?.verifiedActiveAstra !== undefined && intake.verifiedActiveAstra !== true) ||
-        (destination?.supportedEfforts !== undefined && !supported)) {
-      return { decision: "bounded", reason: "verify-selection" };
-    }
-    if ((!change && active !== "persistent") || input.workerFeedback !== true ||
+    if (input.intake?.reasoningEffort !== "persistent" || input.workerFeedback !== true ||
         result.reason === "task") return ordinary;
     if (result.decision === "measure-once") return { decision: "bounded", reason: "delegate-baseline" };
     if (result.decision === "persistent" && destination?.enforcesTreeDeadline !== true) {
@@ -184,10 +168,6 @@ function select(input) {
   }
   const remainingMs = deadline * 1000 - Date.now();
   if (remainingMs <= 0) return { decision: "stop", reason: "deadline" };
-  // An authorized host must apply the change and supply fresh metadata before dispatch.
-  if (change) {
-    return { decision: "change-effort", requestedEffort: "persistent", deadline, remainingMs, preparation: result.prompt };
-  }
   return { ...result, effort: baseline ? "ordinary" : "persistent", deadline, remainingMs };
 }
 

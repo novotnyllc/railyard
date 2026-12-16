@@ -424,7 +424,7 @@ test("Codex plan execution keeps one coordinator across native workers and deliv
 });
 
 test("orchestrate is a thin router with on-demand adapters", () => {
-  assert.ok(words(read("skills/orchestrate/SKILL.md")) <= 520, "orchestrate router stays within 520 words");
+  assert.ok(words(read("skills/orchestrate/SKILL.md")) <= 550, "orchestrate router stays within 550 words");
   for (const relative of [
     "skills/orchestrate/references/antigravity-swarm.md",
     "skills/orchestrate/references/cli-workers-and-lanes.md",
@@ -1000,7 +1000,7 @@ test("human-selected Persistent repairs a weak first prompt and rechecks the nex
   const rules = flat(read("references/persistent.md"));
   assert.match(rules, /first user prompt.*follow-up.*resume.*before.*dispatch/i);
   assert.match(rules, /includeTurns: false.*thread.reasoningEffort.*unknown.*optimization/i);
-  assert.match(orchestrate.split("## Delegate")[0], /human-selected Persistent.*persistent\.md/i);
+  assert.match(orchestrate.split("## Delegate")[0], /persistent\.md.*human-selected Persistent/i);
   const intake = { reasoningEffort: "persistent" };
   const brief = { authorized: true, unblocked: true, longOptimization: true, scope: "decode", trials: [] };
   const evidence = { metric: "median ms", direction: "decrease", measure: "fixed fixture", target: 16,
@@ -1214,69 +1214,30 @@ test("Persistent coordination needs host selection, adaptive delegation and a te
   assert.equal(resume(...["a", "b", "c", "d"].map(key => trial(key, "progress"))).reason, "budget");
 });
 
-test("launch starts with the outcome and distinguishes the lead from a single iterating worker", () => {
+test("direct launch compares live lead settings before delegating and stops for a better choice", () => {
   const launch = orchestrate.split("## Delegate")[0];
-  assert.match(launch, /\$railyard:orchestrate <outcome>.*High.*bounded coordination.*Persistent lead.*worker results.*deadline.*Persistent worker.*one owner/);
-  assert.match(launch, /change-effort.*verify before dispatch/);
+  assert.match(launch, /\$railyard:orchestrate <outcome>.*Before dispatch or execution.*current lead model and effort.*live host metadata/);
+  assert.match(launch, /any level.*Proceed when sufficient.*materially improve.*stop.*exact model and effort.*one copyable prompt.*agent-coordination\.md#recommend-a-relaunch/);
+  assert.match(launch, /Never switch the lead automatically.*High.*bounded coordination.*Persistent lead.*worker results.*Persistent worker.*one owner/);
+  const policy = flat(read("references/agent-coordination.md").split("## Recommend a relaunch")[1].split("## Model and effort")[0]);
+  assert.match(policy, /worker needing different effort.*follow-up or resume.*Astra Low.*Astra 6\.3 High.*team cutoff/);
+  assert.match(policy, /cannot be verified.*fixed choice.*stop.*one code block.*progress.*plan-only or review-only.*remaining budget.*deadline/);
+  assert.match(policy, /\$railyard:orchestrate.*\/railyard:orchestrate.*client supports it.*\/compact.*submit it separately.*Stop after/);
 });
 
-test("an in-flight effort change requests a checkpoint switch and withholds the prompt until readback", () => {
+test("Persistent selection never switches a direct lead or issues a prompt on stale effort", () => {
   const rules = read("skills/orchestrate/references/persistent-examples.md");
   const deadline = Math.floor(Date.now() / 1000) + 600;
   const brief = { ...JSON.parse(rules.split("```json\n")[1].split("\n```")[0]), deadline };
-  const intake = { reasoningEffort: "high", verifiedActiveAstra: true, atCheckpoint: true, allowEffortChange: true, fixedEffort: false };
   const destination = { verifiedAstraPersistent: true, enforcesDeadline: true,
-    enforcesTreeDeadline: true, canChangeEffort: true,
-    supportedEfforts: ["low", "medium", "high", "xhigh", "max", "ultra", "persistent"] };
-  const fields = { role: "coordinator", workerFeedback: true, intake, destination, brief };
-  const select = (override = {}) => persistent({ ...fields, ...override }, "select");
-  const change = select();
-  assert.equal(change.decision, "change-effort");
-  assert.equal(change.requestedEffort, "persistent");
-  assert.equal(change.deadline, deadline);
-  assert.equal(change.prompt, undefined);
-  assert.equal(persistent(fields).prompt, undefined);
-  for (const key of Object.keys(intake)) {
-    assert.equal(select({ intake: { ...intake, [key]: undefined } }).decision, "bounded");
-  }
-  for (const key of Object.keys(destination)) {
-    assert.equal(select({ destination: { ...destination, [key]: false } }).decision, "bounded");
-  }
-  assert.equal(select({ intake: { ...intake, fixedEffort: true } }).decision, "bounded");
-  assert.equal(select({ workerFeedback: false }).decision, "bounded");
-  assert.equal(select({ brief: { ...brief, deadline: 1 } }).decision, "stop");
-  assert.equal(select({ brief: { ...brief, authorized: false } }).decision, "blocked");
-  assert.match(change.preparation, /^Hold dispatch/);
-  assert.equal(JSON.parse(change.preparation.split("\n")[1]).deadline, deadline);
-  for (const reasoningEffort of destination.supportedEfforts) {
-    const current = { ...intake, reasoningEffort };
-    if (reasoningEffort === "persistent") {
-      assert.equal(select({ intake: current }).decision, "persistent");
-      continue;
+    enforcesTreeDeadline: true, canChangeEffort: true };
+  for (const reasoningEffort of ["low", "medium", "high", "xhigh", "max", "ultra", null, "unknown"]) {
+    const input = { role: "coordinator", workerFeedback: true, brief, destination,
+      intake: { reasoningEffort, allowEffortChange: true, prompt: "persistent" } };
+    for (const args of [[], ["select"]]) {
+      const result = persistent(input, ...args);
+      assert.equal(result.decision, "bounded");
+      assert.equal(result.prompt, undefined);
     }
-    assert.equal(select({ intake: current }).decision, "change-effort");
-    const unsupported = select({ intake: current, destination: { ...destination, canChangeEffort: false } });
-    assert.equal(unsupported.effort, reasoningEffort);
-    assert.equal(unsupported.prompt, undefined);
-    assert.equal(select({ intake: { ...current, fixedEffort: true } }).effort, reasoningEffort);
   }
-  for (const reasoningEffort of ["unknown", null, "obsolete", true, ""]) {
-    assert.equal(select({ intake: { ...intake, reasoningEffort } }).decision, "bounded");
-  }
-  assert.equal(select({ intake: { ...intake, verifiedActiveAstra: false } }).decision, "bounded");
-  assert.equal(select({ destination: { ...destination, supportedEfforts: ["high"] } }).decision, "bounded");
-  const pending = { ...intake, changePending: true };
-  for (const stale of [pending, { ...pending, reasoningEffort: "persistent" },
-    { ...pending, activeStepEffort: "high" }]) {
-    const waiting = select({ intake: stale });
-    assert.equal(waiting.reason, "unconfirmed-switch");
-    assert.equal(waiting.prompt, undefined);
-  }
-  const live = { ...pending, activeStepEffort: "persistent" };
-  for (const changed of [{ allowEffortChange: false }, { fixedEffort: true }, { changePending: "yes" }]) {
-    assert.equal(select({ intake: { ...live, ...changed } }).prompt, undefined);
-  }
-  const verified = select({ intake: live });
-  assert.equal(verified.deadline, deadline);
-  assert.match(verified.prompt, /^Delegate .*Reserve time for handoff/);
 });
