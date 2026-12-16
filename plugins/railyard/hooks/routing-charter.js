@@ -11,8 +11,8 @@ const review = {
 }[config.review];
 const lines = [
   "Railyard routing and publishing:",
-  "Expand host aliases. Use mapped files or append <skill>/SKILL.md to roots. Resolve links from source and references/ here from Railyard.",
-  "Handle chat, questions and short standalone tasks directly. Use railyard:orchestrate for explicit Railyard requests, coordination, long/complex work and authorized delivery.",
+  "Expand host aliases. Use mapped files or append <skill>/SKILL.md to roots. Resolve links from source, references/ here from Railyard.",
+  "Handle questions and short tasks directly. railyard:recommend only advises. Use railyard:orchestrate for explicit Railyard requests, coordination, long/complex work and authorized delivery.",
   "On first prompt, follow-up or resume check human-selected Persistent. Repair briefs per references/persistent.md within cumulative limits.",
   "Coordinators delegate substantive work or report blockers. Workers return evidence without re-entry or reassigning their task. Preserve scope, approvals, provider and destination limits.",
   "Planning/review authorize neither execution nor publication. Offer `$railyard:orchestrate <plan-path>` in Codex chat for ready plans. Await execution intent.",

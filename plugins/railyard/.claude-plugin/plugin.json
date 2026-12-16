@@ -1,6 +1,6 @@
 {
   "name": "railyard",
-  "version": "0.28.0",
+  "version": "0.29.0",
   "description": "Coordinate long or complex work and deliver authorized repository changes.",
   "author": {
     "name": "Claire Novotny LLC",
@@ -23,6 +23,7 @@
     "./skills/doctor",
     "./skills/deliver",
     "./skills/orchestrate",
+    "./skills/recommend",
     "./skills/thermo-nuclear-code-quality-review",
     "./skills/thermo-nuclear-review",
     "./skills/thermos"

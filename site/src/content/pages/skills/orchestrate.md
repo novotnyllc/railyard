@@ -15,13 +15,20 @@ In Codex, give `$railyard:orchestrate` an outcome or an approved plan path.
 In Claude Code, use `/railyard:orchestrate`. Include any limits in plain
 language. Native workers can run without OpenCodex.
 
+## Get a prompt before starting
+
+Try `$railyard:recommend Plan a migration from polling to webhooks. Plan only.`
+or use `/railyard:recommend` in Claude Code. Recommend runs the same launch
+check as Orchestrate and returns a model, effort, short reason and a prompt
+you can paste. It stops there even if your current settings fit.
+
 ## When to use Persistent effort
 
 | Work | Choose in the host |
 | --- | --- |
 | Mechanical dispatch | Astra Low |
-| Routine assignments | Astra Medium |
-| Several dependent assignments | Astra High |
+| Routine steps, even a release and repin across repositories | Astra Medium |
+| Complex coordination, such as weighing migration and rollback options | Astra High |
 | Each result determines the next assignment | Astra Persistent for the coordinator |
 | One worker iterates toward a measurable goal | Keep the coordinator bounded. Check Persistent for the worker. |
 

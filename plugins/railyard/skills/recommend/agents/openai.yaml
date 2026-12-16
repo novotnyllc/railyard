@@ -1,0 +1,4 @@
+interface:
+  display_name: "Recommend"
+  short_description: "Suggest settings and a prompt without starting work."
+  default_prompt: "$railyard:recommend How should I run this task?"

@@ -1,4 +1,4 @@
 interface:
   display_name: "Orchestrate"
-  short_description: "Start any Railyard request and assign the right worker."
+  short_description: "Coordinate work and assign the right workers."
   default_prompt: "$railyard:orchestrate Coordinate this request."
