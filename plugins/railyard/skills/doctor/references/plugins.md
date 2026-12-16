@@ -14,7 +14,7 @@
   Compound Engineering when selected:
   - Installed: `claude plugin list --json` (`.[] | {id, version}`, with
     `id` as `name@marketplace`) and `codex plugin list --json`
-    (`.installed[] | {name, marketplaceName, version}`).
+    (`.installed[] | {pluginId, enabled, version}`).
   - Catalog: each marketplace clone. Claude:
     `<installLocation>/.claude-plugin/marketplace.json`, from the Claude
     marketplace list. Codex: `<root>/.agents/plugins/plugin-versions.json`,
@@ -31,8 +31,6 @@
 - Codex hook trust: verify the current hash of Railyard’s startup hook when
   enabled and check that it supplies the expected delivery guidance.
 
-- For worker routing verify the active Orchestrate skill has adjacent
-  `scripts/route.mjs`, `scripts/recovery.mjs` and `scripts/quota.mjs`
-  on Node 24. If resolution or protocol version 1 fails, resolve that
-  skill again once. Report the missing component and reload the matching
-  plugin. Never search stale versions or launch an inherited substitute.
+- For worker routing check the current installation's Orchestrate scripts
+  on Node 24. Follow the [host protocol](../../../references/provider-task-routing.md#host-protocol)
+  to continue after an upgrade. Report missing components only if still unresolved.

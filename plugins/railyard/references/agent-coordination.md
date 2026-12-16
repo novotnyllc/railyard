@@ -9,7 +9,8 @@ polling for work or repeated status requests.
 Use the same execution contract on all clients. Follow the
 [invocation syntax](../skills/orchestrate/SKILL.md#where-to-start) of the active
 client. Confirm execution intent, resolve the plan and read its prerequisites
-and limits. Ask if the plan is ambiguous. A planning or review request alone
+and limits. Resolve ambiguity [before asking](../skills/orchestrate/references/readiness.md#before-asking-the-user).
+A planning or review request alone
 authorizes neither execution nor publication.
 
 Keep the current chat as the user's coordinator. Assign research,
@@ -96,8 +97,8 @@ context needed, never credentials. Caller authority and endpoint are upper
 bounds. Verify [publication authority](publication-authority.md) independently.
 Only the coordinator sequences dependencies. Workers cannot issue holds or
 approvals to one another. They may change tactics within owned paths and
-permissions. Preserve conventions and approvals. Report dependencies and
-continue independent work around blockers.
+permissions. Preserve conventions and approvals. [Check each blocker](../skills/orchestrate/references/readiness.md#before-asking-the-user).
+Report dependencies and continue independent work around blockers.
 
 For motion, interaction or sound inspect a short authorized recording if
 the tool supports it and the route permits the data. Otherwise use only

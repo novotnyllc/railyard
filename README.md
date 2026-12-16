@@ -10,6 +10,11 @@ To get a model, effort and copyable prompt without starting work, try
 In Claude Code, use `/railyard:recommend`. Recommend uses the same launch
 check as Orchestrate and stops even when your settings already fit.
 
+Ask “Which models and efforts can I use here?” in any supported client.
+[Model discovery](plugins/railyard/references/worker-surfaces.md#model-discovery)
+uses the current client and provider catalogs without a personal model list
+or an extra setup step. Ask about a specific access program separately.
+
 Keep a suitable lead for routine work. For example, **Gemini 4 Neon High**
 can coordinate a rebase through delivery in Antigravity. When choosing Astra,
 use **Medium** for routine work, **High** for complex coordination and **Persistent** for

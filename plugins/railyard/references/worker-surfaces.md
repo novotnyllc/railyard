@@ -3,6 +3,25 @@
 Use only the relevant row of each table. Apply the shared
 [host protocol](provider-task-routing.md#host-protocol) on every client.
 
+## Model discovery
+
+For a listing or availability question, answer directly from current metadata.
+Give exact model IDs, supported efforts and any requested program status by
+surface. State gaps. Never launch a worker to test access.
+
+- Check the destination's [native worker catalog](#launch) or
+  [CLI and provider catalog](../skills/orchestrate/references/cli-workers-and-lanes.md#resolve-current-slugs).
+  The lead picker, native agents and CLI can expose different models.
+  Keep provider prefixes and resolve aliases only with a verified mapping.
+- Check [access programs](../skills/orchestrate/references/cli-workers-and-lanes.md#access-programs)
+  separately. On a provider, account, workspace, session or hardware token
+  change, discard both positive and negative results and refresh the affected
+  listing. Treat stale, partial or conflicting evidence as unknown.
+- Before dispatch, intersect verified launch settings with user pins and
+  [role requirements](agent-coordination.md#model-and-effort). If they conflict
+  or cannot be verified, report the blocker. Never silently substitute a model,
+  effort, program or role.
+
 ## Launch
 
 | Client | Metadata request | Assignment |

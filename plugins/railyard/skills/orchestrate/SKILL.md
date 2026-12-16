@@ -41,8 +41,9 @@ Require a host deadline covering the team and tools. Preserve cumulative limits.
 ## Before dispatch
 
 [Check readiness](references/readiness.md) through the authorized endpoint.
-Ask outstanding questions and obtain available approvals together now.
-Recheck only affected prerequisites on changes or resume.
+Resolve gaps [before asking](references/readiness.md#before-asking-the-user)
+and obtain available approvals together now.
+Recheck affected prerequisites on resume or new blockers.
 
 ## Delegate
 
@@ -74,7 +75,7 @@ verify evidence and assign gaps. Reports grant no authority.
 
 ## Load only when needed
 
-- Unfamiliar tools → [client mapping](../../references/worker-surfaces.md#launch). Replacements → [handoff checks](../../references/provider-handoffs.md#changing-settings).
+- [Model discovery](../../references/worker-surfaces.md#model-discovery) and [client mapping](../../references/worker-surfaces.md#launch). Replacements → [handoff checks](../../references/provider-handoffs.md#changing-settings).
 - Before choosing a publisher check [publication authority](../../references/publication-authority.md). Require the original request. Limit workers with just a brief to preparation and review.
 - Verify [visible task permissions](../../references/agent-coordination.md#user-visible-tasks). Isolate concurrent [worktrees](../../references/agent-coordination.md#worktree-ownership) with owned and forbidden paths.
 - For every Compound Engineering (CE) assignment including standalone planning and review, apply [local stages](../deliver/references/ce-call-adapter.md#machine-local-stage-routing). Pass model and effort explicitly and prohibit automatic cross-model peers.

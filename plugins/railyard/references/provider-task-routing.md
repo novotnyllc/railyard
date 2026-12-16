@@ -22,10 +22,11 @@ Never trial-spawn or switch the lead automatically.
 1. Resolve `scripts/route.mjs` from the active Orchestrate skill. From Deliver
    use `../orchestrate/scripts/route.mjs`. Send ready task facts and complete
    trusted host evidence as version 1 JSON on stdin to `node "$router" select`.
-   For a new projection use the [input schema](worker-inputs.md#selection).
-   Keep prompts and account lists out. On missing modules, empty output or
-   version mismatch resolve that skill once more, then stop and report the
-   missing component for reload. Never search other versions.
+   Follow the [input schema](worker-inputs.md#selection). Omit prompts and
+   account lists. On stale paths, missing modules, empty output or protocol
+   mismatch, resolve the whole skill from the client's current Railyard
+   installation and continue there. If unclear, consult the
+   [plugin manager](../skills/doctor/references/plugins.md). Reconcile prior effects before retrying.
 2. On `metadata`, relay all available rows and live launch capabilities
    [for this client](worker-surfaces.md#launch) once. Include authorized
    CLI and CE adapters. Retry with `checked:true` and report remaining gaps.
@@ -51,7 +52,8 @@ Never trial-spawn or switch the lead automatically.
 
 Check host, provider, serving account, model, parent transport, mode,
 tool namespace and scope before every dispatch. Reuse matching trusted
-evidence across threads. Recheck missing, failed or changed capabilities.
+evidence across threads. On session or access changes repeat
+[model discovery](worker-surfaces.md#model-discovery). Recheck missing, failed or changed capabilities.
 Live evidence overrides stale records. A listing or standalone call
 cannot verify delegation.
 

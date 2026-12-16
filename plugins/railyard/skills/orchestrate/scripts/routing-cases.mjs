@@ -40,10 +40,10 @@ function home(t) {
   return dir;
 }
 
-function invoke(input, command = "select", { dir, time = now, file = helper, meter } = {}) {
+function invoke(input, command = "select", { dir, time = now, file = helper, meter, path = "" } = {}) {
   const run = spawnSync(process.execPath, ["--import", "data:text/javascript,Date.now=()=>" + time * 1000, file, command], {
     input: JSON.stringify(input), encoding: "utf8", timeout: 5000, cwd: dir,
-    env: { PATH: "", HOME: dir ?? tmpdir(), RAILYARD_ROUTING_HOME: dir ?? "", RAILYARD_OCX_READER: meter },
+    env: { PATH: path, HOME: dir ?? tmpdir(), RAILYARD_ROUTING_HOME: dir ?? "", RAILYARD_OCX_READER: meter },
   });
   assert.equal(run.status, 0, run.stderr);
   assert.doesNotMatch(run.stdout + run.stderr, /private@example/);
@@ -66,6 +66,8 @@ test("local discovery joins host and cache rows without a CLI or alias votes", t
   input.host.routes.push({ ...input.host.routes[0], label: "private@example" });
   const result = invoke(input, "select", { dir });
   assert.equal(result.decisions[0].qualified, 5);
+  input.host.pins = [{ id: "one", model: astra }];
+  assert.equal(invoke(input, "select", { dir }).decisions[0].action, "blocked");
 });
 
 test("no task can name candidates or supply permissions, and gaps require one metadata pass", () => {
@@ -408,7 +410,7 @@ test("workload matrix records verified host calls separately for open and pinned
   t.diagnostic(JSON.stringify(counts));
 });
 
-test("clean and upgraded packages resolve only their active helper, with bounded reload on gaps", t => {
+test("clean and upgraded packages resolve only their active helper, and report protocol gaps", t => {
   for (const client of ["codex", "claude"]) {
     const dir = home(t);
     const input = request(undefined, [astra]);
@@ -428,7 +430,7 @@ test("clean and upgraded packages resolve only their active helper, with bounded
       cpSync(root, active, { recursive: true });
       assert.equal(one(input, { dir, file }).action, "assign");
     }
-    assert.equal(invoke({ ...input, version: 0 }, "select", { dir, file }).reason, "reload-plugin");
+    assert.equal(invoke({ ...input, version: 0 }, "select", { dir, file }).reason, "protocol-mismatch");
     input.host.readings = [reading({ weekly: { ...window(20), email: "private@example" } })];
     one(input, { dir, file });
     assert.ok(!readFileSync(join(dir, "windows.db")).includes("private@example"));
@@ -663,4 +665,181 @@ test("an authorized Swarm shares task selection and verifies the fixed serving m
   assert.equal(invoke(evidence, "verify").action, "hold");
   receipt.effort = "medium";
   assert.equal(invoke(evidence, "verify").action, "verified");
+});
+
+function investigation(program = "daybreak_blue") {
+  const input = request([unit("one", "debug")], ["new-model"]);
+  const { host } = input;
+  host.checked = true;
+  host.session = "s1";
+  host.pins = [{ id: "one", program }];
+  Object.assign(host.routes[0], { transport: "cli", tool: "codex" });
+  Object.assign(host.sources[0], { provider: "openai", runtime: {
+    session: "s1", account: "a0", observedAt: now, programs: ["daybreak_blue", "daybreak_red"],
+  } });
+  Object.assign(host.sources[0].models[0], { visibility: "list",
+    available_access_programs: { cyber: ["daybreak_blue"], daybreak_availability: "available" } });
+  return input;
+}
+
+test("a program is an explicit CLI restriction, never a model alias or a review exception", () => {
+  const input = investigation();
+  const { host } = input;
+  const [source] = host.sources;
+  const [row] = source.models;
+  const pin = host.pins[0];
+  assert.deepEqual(one(input).args, { model: row.slug, effort: "medium", program: pin.program });
+  pin.model = row.slug;
+  input.tasks[0].operation = "review";
+  assert.equal(one(input).reason, "role-conflict");
+  input.tasks[0].operation = "debug";
+  for (const model of ["other", "gpt-daybreak-blue-latest", "daybreak_red"]) {
+    pin.model = model;
+    assert.equal(one(input).action, "blocked");
+  }
+  pin.model = row.slug;
+  const [binding] = host.routes;
+  for (const change of [{ tool: "spawn_agent", transport: "native" }, { proof: "delegated" },
+    { provider: "other" }, { account: "other" }, { permission: "other" }]) {
+    host.routes = [{ ...binding, ...change }];
+    assert.equal(one(input).action, "blocked");
+  }
+  host.routes = [binding];
+  for (const change of [{ hidden: true }, { disabled: true }, { visibility: "hide" }, { visibility: undefined },
+    { available_access_programs: undefined }, { enabled: false }]) {
+    source.models = [{ ...row, ...change }];
+    assert.equal(one(input).action, "blocked");
+  }
+  source.models = [row];
+  delete pin.program;
+  assert.deepEqual(one(input).args, { model: row.slug, effort: "medium" });
+  delete source.runtime;
+  assert.equal(one(input).action, "assign");
+  pin.program = "daybreak_blue";
+  assert.equal(one(input).reason, "catalog-unconfirmed");
+});
+
+test("mixed ordinary and program tasks share one live CLI binding without suppressing conflicts", () => {
+  const input = investigation();
+  input.tasks.push(unit("two", "debug"));
+  const { host } = input;
+  const live = host.sources[0];
+  const check = () => {
+    const { decisions } = invoke(input);
+    assert.deepEqual(decisions.map(d => d.action), ["assign", "assign"]);
+    assert.deepEqual(decisions.map(d => d.args.program), ["daybreak_blue", undefined]);
+    assert.ok(decisions.every(d => d.session === "s1" && d.qualified === 1));
+  };
+  check();
+  host.sources.push({ ...live, name: "ordinary", runtime: undefined });
+  host.routes.push({ ...host.routes[0], source: "ordinary" });
+  check();
+  host.routes.reverse();
+  check();
+  host.routes[0].billing = "metered";
+  assert.ok(invoke(input).decisions.every(d => d.action === "blocked"));
+  host.routes[0].billing = "included";
+  host.sources[1].runtime = { ...live.runtime, session: "different" };
+  assert.ok(invoke(input).decisions.every(d => d.action === "blocked"));
+});
+
+test("caller-specific eligibility is rechecked on account and hardware key changes without negative caching", t => {
+  const input = investigation("daybreak_red");
+  const opts = { dir: home(t) };
+  const { host } = input;
+  const { models: [row], runtime } = host.sources[0];
+  const access = row.available_access_programs;
+  assert.equal(one(input, opts).reason, "program-mismatch");
+  for (const [status, reason] of [["enrollmentRequired", "enrollment-required"],
+    ["unavailable_for_model", "program-unavailable-for-model"], ["default", "catalog-unconfirmed"]]) {
+    access.daybreak_availability = status;
+    assert.equal(one(input, opts).reason, reason);
+  }
+  access.cyber = ["daybreak_red"];
+  access.daybreak_availability = "available";
+  host.session = "s2";
+  host.routes[0].account = "a1";
+  assert.equal(one(input, opts).reason, "catalog-unconfirmed");
+  runtime.account = "a1";
+  assert.equal(one(input, opts).reason, "catalog-unconfirmed");
+  runtime.session = "s2";
+  assert.equal(one(input, opts).args.program, "daybreak_red");
+  for (const time of [now + 60, now - 1]) assert.equal(one(input, { ...opts, time }).reason, "catalog-unconfirmed");
+  runtime.programs = ["daybreak_blue"];
+  assert.equal(one(input, opts).reason, "unsupported-program");
+  host.session = runtime.session = "s3";
+  runtime.programs.push("daybreak_red");
+  assert.equal(one(input, opts).action, "assign");
+});
+
+test("effective program, session, account and fresh evidence bind the dispatch and receipt", () => {
+  const input = investigation();
+  const decision = one(input);
+  const { id, model, effort, route, program, session } = decision;
+  const receipt = { origin: "runtime", id, worker: "w", model, effort, route, program, session, account: "a0" };
+  const check = (fields, current = session, time = now) => invoke({
+    version: 1, decision, revision: "r1", worker: "w", session: current, receipt: { ...receipt, ...fields },
+  }, "verify", { time });
+  assert.equal(check({}).action, "verified");
+  for (const fields of [{ program: undefined }, { program: "daybreak_red" }, { account: "a1" }, { session: "s2" }]) {
+    assert.equal(check(fields).action, "hold");
+  }
+  assert.equal(check({}, "s2").action, "hold");
+  assert.equal(check({}, session, now + 60).action, "hold");
+  assert.equal(check({ startedAt: now + 10 }, session, now + 3600).action, "verified");
+  assert.equal(check({ startedAt: now + 60 }, session, now + 3600).action, "hold");
+  input.host.sources[0].models[0].available_access_programs.cyber.push("daybreak_red");
+  input.host.pins[0].program = "daybreak_red";
+  const red = one(input);
+  assert.notEqual(red.route, route);
+  input.host.session = input.host.sources[0].runtime.session = "s2";
+  assert.notEqual(one(input).route, red.route);
+});
+
+test("the opt-in catalog adapter pages one authenticated CLI and never returns raw identity", t => {
+  const dir = home(t);
+  const cli = join(dir, "codex");
+  const options = { dir, path: dir, file: join(import.meta.dirname, "catalog.mjs") };
+  const probe = mode => {
+    writeFileSync(cli, `#!${process.execPath}
+const mode = "${mode}";
+if (process.argv.slice(2).join(" ") === "exec --help") {
+  console.log("--model <MODEL> --cyber-access-program <PROGRAM> [possible values: standard, daybreak_blue, daybreak_red]");
+  process.exit(0);
+}
+if (process.argv.slice(2).join(" ") !== "app-server --stdio") process.exit(1);
+let reads = 0;
+require("node:readline").createInterface({input:process.stdin}).on("line", line => {
+  const {method, id, params} = JSON.parse(line);
+  let result = {};
+  if (method === "initialized") console.log(JSON.stringify({method:"account/updated"}));
+  if (method === "account/read") result = { userId: mode === "switch" ? String(++reads) : "u",
+    account: { type:"chatgpt", email:"private@example" } };
+  if (method === "modelProvider/list") result = { defaultProviderId:"openai",
+    data: [{id:"openai", settings:{type:"openai"}, baseUrl:mode === "proxy" ? "http://example" :
+      mode === "spoof" ? "http://127.0.0.1:43210@example/v1" :
+      mode === "loopback" ? "http://127.0.0.1:43210/v1" : null}] };
+  if (method === "model/list") result = { data: mode === "bad" ? null : [{ model:mode === "loopback" ? "provider/new-model" : "new-model", hidden:!params.cursor,
+    supportedReasoningEfforts:[{reasoningEffort:"medium"}],
+    availableAccessPrograms:{cyber:["daybreakBlue", "daybreakRed"], daybreakAvailability:"available"} }],
+    nextCursor:params.cursor ? null : "second" };
+  if (id) console.log(JSON.stringify({id, result}));
+});
+`, { mode: 0o700 });
+    return invoke({ revision: "r1", session: "s1" }, "select", options);
+  };
+  assert.equal(probe("switch").reason, "catalog-unconfirmed");
+  assert.equal(probe("bad").reason, "catalog-unconfirmed");
+  assert.equal(probe("proxy").reason, "provider-unconfirmed");
+  assert.equal(probe("spoof").reason, "provider-unconfirmed");
+  assert.deepEqual(probe("loopback"), {
+    action: "display-only", callerAccess: "unknown",
+    candidates: [{ model: "provider/new-model", levels: ["medium"], programs: ["daybreak_blue", "daybreak_red"] }],
+  });
+  const { source } = probe("ok");
+  assert.equal(source.models.length, 1);
+  const input = investigation("daybreak_red");
+  input.host.sources = [source];
+  Object.assign(input.host.routes[0], { account: source.runtime.account, source: source.name });
+  assert.equal(one(input).args.program, "daybreak_red");
 });
