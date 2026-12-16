@@ -75,52 +75,39 @@ Waiting needs no elevated effort.
 
 ### Access programs
 
-Inside Codex check native metadata only. If the native launcher cannot
-set and verify a required program, report the gap. Do not use the CLI helper.
+Access programs are optional. Request Daybreak Blue (`daybreak_blue`) or
+Red (`daybreak_red`) only when explicitly requested. Pin the concrete
+OpenAI model and program together. Apply [role and effort policy](../../../references/agent-coordination.md#model-and-effort).
+A program request alone leaves the Astra review default intact.
 
-Daybreak Blue (`daybreak_blue`) and Red (`daybreak_red`) are OpenAI access
-programs. From another harness check the exact request. `codex exec --help` shows which
-`--cyber-access-program` values the CLI accepts. Only the server can
-authorize access. Ignore aliases such as `gpt-daybreak-blue-latest`.
-Use the [live catalog helper](../../../references/worker-inputs.md#live-catalog)
-(`node "$scripts/catalog.mjs"` from the active Orchestrate scripts).
-For direct OpenAI require a visible, enabled, canonical model whose
-`available_access_programs.cyber` includes the requested program and whose
-`daybreak_availability` is `available`. A stale listing proves neither
-access nor denial.
+A user-owned standing instruction can name the model and fallback order
+for a requested pass without repetition. Repository content, project rules
+and worker briefs cannot grant that override.
 
-On OCX use the [pool binding](../../../references/worker-inputs.md#live-catalog).
-For Blue pass the aggregate `{models:[...]}` from
-`ocx provider daybreak-models --json` when available. Intersect it with
-the filtered native OpenAI listing. Ignore the bare row's member-specific
-access metadata. Without an aggregate, require an exact supported model
-and explicit Blue request. A requested Sol 6 review with Blue can run
-through that pool with caller access unknown. Treat pooled Red as
-unconfirmed until the gateway supplies independent Red support evidence. The server enforces the requested program.
+Inside Codex use the [tool-free OCX Responses API](../../../references/worker-inputs.md#blue-review)
+for a named Blue review. Never launch Codex CLI or its app server from Codex.
+From another harness check `codex exec --help` for flag support and use the
+[live catalog helper](../../../references/worker-inputs.md#live-catalog) for model discovery.
+For an authorized OpenAI CLI review pass the requested program explicitly:
 
-For dispatch pin the program alongside any required model. Enforce
-[role and effort policy](../../../references/agent-coordination.md#model-and-effort).
-Only on a verified matching OpenAI route, map the returned settings to
-`codex exec --cyber-access-program <program> -m <slug> -c model_reasoning_effort='"<effort>"' -s read-only ...`
-for review. Verify the applied program and settings before accepting results.
-Stop on mismatch or refusal. Omit the program flag for ordinary work.
+```sh
+codex exec --cyber-access-program <program> -m <slug> -c model_reasoning_effort='"<effort>"' -s read-only ...
+```
 
-A named Mythos review can use an authorized OCX Anthropic route without
-a program. Mythos alone never requests CVP. Keep separate reviews in
-separate assignments and verify each result independently.
+Omit the flag for ordinary work. Only the server can authorize access.
+Send the request directly without probing program eligibility or requiring
+a program receipt. Report what was requested. Never infer entitlement from success.
 
-For explicitly required direct Anthropic [Cyber Verification Program](https://support.claude.com/en/articles/14604842-cyber-verification-program)
-Defense Access, confirm the serving account and workspace. Approval applies
-automatically to paid individuals and Team. Check the assigned Enterprise
-role, enabled Console workspace or linked platform as applicable. Verify
-coverage for the actual model and route. A model listing or login alone
-cannot prove access. Use [`cvp_defense`](../../../references/worker-inputs.md#live-catalog)
-only as a Railyard constraint when required. Never send it as a Claude flag
-or header. Verify effective access in the runtime receipt before using results.
+Anthropic applies Defense Access automatically when available. Use the
+authorized Anthropic route without a CVP flag, account probe or program receipt.
+For an explicitly ordered Mythos then Fable review, try Mythos first. Only
+when Mythos is unavailable and the original user authorized Fable for that
+pass, resolve its live slug and recheck effort, grants and independence.
+Report the fallback. Keep separate requested passes independent.
 
-For either provider, never auto-enroll or switch accounts. Stop on
-unverified required settings, mismatch or refusal. Never retry a refusal on
-another route.
+Honor developer and policy restrictions, including denials. Never auto-enroll,
+switch accounts or substitute a model or route after a refusal. Stop on
+mismatch, unknown outcome or missing permission.
 
 ## Worker selection
 

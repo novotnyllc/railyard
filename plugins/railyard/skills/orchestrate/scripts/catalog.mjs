@@ -1,11 +1,10 @@
 // Host-only discovery. Never invoke a CLI from the selector or start a turn.
-import { execFileSync, spawn } from "node:child_process";
+import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { createInterface } from "node:readline";
 import { canonical, opaque } from "./recovery.mjs";
 
-const programs = ["daybreak_blue", "daybreak_red"];
 const unconfirmed = { action: "blocked", reason: "catalog-unconfirmed" };
 
 // A slash on native OpenAI rows can select a subscription. Routed models
@@ -35,17 +34,13 @@ async function catalog({ client, revision, session, ocxPool, ocxBaseUrl, ocxMode
   // current host's own worker listing and launch schema, even for discovery.
   if (client === "codex") return { action: "metadata", source: "list_agent_models", projection: "sources-and-routes" };
   if (!["claude", "antigravity"].includes(client)) return { action: "blocked", reason: "invalid-request" };
+  // A legacy pool hint alone must never trigger direct account discovery.
   const pooled = [ocxPool, ocxBaseUrl, ocxModels, ocxDaybreak].some(value => value !== undefined);
   if (pooled && (!opaque(ocxPool) || !Array.isArray(ocxModels) || !ocxModels.length ||
-      !ocxModels.every(slug => pooledSlug("openai", slug)) || typeof ocxBaseUrl !== "string" ||
-      (ocxDaybreak !== undefined && (!Array.isArray(ocxDaybreak?.models) ||
-        !ocxDaybreak.models.every(slug => pooledSlug("openai", slug)))))) {
+      !ocxModels.every(slug => pooledSlug("openai", slug)) || typeof ocxBaseUrl !== "string")) {
     return { action: "blocked", reason: "invalid-request" };
   }
   if (!opaque(revision) || !opaque(session)) return { action: "blocked", reason: "invalid-request" };
-  const help = execFileSync("codex", ["exec", "--help"], { encoding: "utf8", timeout: 5000, stdio: ["ignore", "pipe", "ignore"] });
-  if (!help.includes("--model")) return unconfirmed;
-  const choices = help.match(/--cyber-access-program <[^>]+>[^[]*\[possible values: ([^\]]+)\]/)?.[1].split(/,\s*/);
   const observedAt = Math.floor(Date.now() / 1000);
   const cli = spawn("codex", ["app-server", "--stdio"], {
     stdio: ["pipe", "pipe", "ignore"], timeout: 15000, killSignal: "SIGKILL",
@@ -93,23 +88,15 @@ async function catalog({ client, revision, session, ocxPool, ocxBaseUrl, ocxMode
       const page = await read("model/list", { modelProvider: "openai", includeHidden: false, cursor });
       for (const m of page.data) {
         if (m.hidden !== false || m.disabled || m.enabled === false) continue;
-        if (!canonical(m.model) || m.alias || m.model !== (m.id ?? m.model)) continue;
+        if (!canonical(m.model) || m.alias || m.nativeAlias || m.model !== (m.id ?? m.model)) continue;
         if (loopback && (!pooledSlug("openai", m.model) || m.native === false ||
             (m.provider !== undefined && m.provider !== "openai"))) continue;
         if (!loopback && !opaque(m.model)) return unconfirmed;
         // Mixed gateway listings need an independent provider mapping from the host.
         if (pooled && !ocxModels.includes(m.model)) continue;
-        // Bare pooled rows can reflect just the primary credential. Blue
-        // candidates come from the gateway's separate pool-wide projection.
-        const access = loopback ? undefined : m.availableAccessPrograms;
-        const cyber = access?.cyber?.map(p => p === "daybreakBlue" ? "daybreak_blue" : p === "daybreakRed" ? "daybreak_red" : p);
         models.push({
           slug: m.model, visibility: "list", enabled: true,
           levels: m.supportedReasoningEfforts.map(l => l.reasoningEffort),
-          available_access_programs: loopback ? undefined : {
-            cyber,
-            daybreak_availability: access?.daybreakAvailability,
-          },
         });
       }
       cursor = page.nextCursor;
@@ -121,10 +108,9 @@ async function catalog({ client, revision, session, ocxPool, ocxBaseUrl, ocxMode
       action: "display-only", callerAccess: "unknown",
       candidates: models.map(m => ({ model: m.slug, levels: m.levels })),
     };
-    const blueModels = ocxDaybreak?.models.filter(slug => models.some(m => m.slug === slug));
     return { action: "catalog", ...(pooled && { callerAccess: "unknown" }),
       source: { name: pooled ? "ocx-live" : "codex-live", provider: "openai", complete: true, revision, models,
-        runtime: { account, ocxPool, blueModels, session, observedAt, programs: programs.filter(p => choices?.includes(p)) } } };
+        runtime: { account, ocxPool, session, observedAt } } };
   } finally {
     lines.close();
     cli.kill("SIGKILL");

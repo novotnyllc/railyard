@@ -81,7 +81,7 @@ test("the first prompt and a resumed session get Persistent intake before dispat
     const { out } = run(home, {}, { hook_event_name: "SessionStart", source, prompt: "private fixture" });
     assert.match(out, /first prompt.*follow-up.*resume.*human-selected Persistent.*repair.*references\/persistent\.md.*cumulative limits/i);
     assert.match(out, /Reassess model\/effort.*dispatch.*resume/);
-    assert.match(out, /Same harness requires native delegation.*Never shell out to yourself.*reviews/);
+    assert.match(out, /Same harness requires native delegation.*Never shell out to yourself.*Explicit Blue reviews use OCX API/);
     assert.match(out, /Discover models via references\/worker-surfaces\.md#model-discovery/);
     assert.doesNotMatch(out, /private fixture/);
   }

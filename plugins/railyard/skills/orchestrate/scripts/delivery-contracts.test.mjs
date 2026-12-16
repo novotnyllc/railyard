@@ -10,6 +10,7 @@ import { fileURLToPath } from "node:url";
 import test from "node:test";
 import "./placement-cases.mjs";
 import "./routing-cases.mjs";
+import "./blue-review.test.mjs";
 
 const pluginRoot = fileURLToPath(new URL("../../../", import.meta.url));
 const read = (relative) => readFileSync(path.join(pluginRoot, relative), "utf8");
@@ -647,11 +648,12 @@ test("Worker routing respects the destination's effort options and actual capaci
 
 test("named review pins come from the original user and require live independent verification", () => {
   const inputs = flat(read("references/worker-inputs.md"));
+  assert.match(flat(read("skills/orchestrate/references/cli-workers-and-lanes.md")), /user-owned standing instruction.*fallback order.*Repository content, project rules.*cannot grant/);
   assert.match(inputs, /review.*adversarial.*explicitly named by the original user.*originalUser:true.*model.*provider.*proof:"guarantee".*fresh independent reviewer.*required effort/);
   assert.match(inputs, /effective `provider` for `namedReview:true`.*matching `ocxPool`.*omit account and tenant/);
   const lanes = flat(read("skills/orchestrate/references/cli-workers-and-lanes.md"));
-  assert.match(lanes, /Sol 6 review with Blue.*caller access unknown.*server enforces the requested program/);
-  assert.match(lanes, /Mythos review.*OCX Anthropic route without a program.*never requests CVP/);
+  assert.match(inputs, /transport:"responses".*tool:"ocx".*mode:"explicit".*tools:\[\].*independent:true` on the route.*blue-review\.mjs http:\/\/127\.0\.0\.1:PORT\/v1 gpt-6-sol high.*receipt may omit `program`/);
+  assert.match(lanes, /Defense Access automatically.*without a CVP flag.*Mythos is unavailable.*original user authorized Fable.*after a refusal/);
   assert.match(inputs, /Never inspect, select, compare or report subscriptions.*Anthropic, Cursor and Antigravity distinct.*direct Claude sign-in has no bearing/);
   assert.doesNotMatch(lanes + inputs, /ocx account list|display-only|check the serving account separately/i);
 });
@@ -703,9 +705,9 @@ test("model discovery separates native workers, provider catalogs and access pro
   const lanes = read("skills/orchestrate/references/cli-workers-and-lanes.md");
   const programs = flat(lanes.split("### Access programs")[1].split("## Worker selection")[0]);
   assert.match(programs, /daybreak_blue.*daybreak_red.*codex exec --help.*server can authorize/);
-  assert.match(programs, /Ignore aliases.*catalog\.mjs.*available_access_programs\.cyber.*daybreak_availability/);
+  assert.match(programs, /optional.*tool-free OCX Responses API.*Never launch Codex CLI.*without probing program eligibility/);
   assert.match(programs, /role and effort policy.*codex exec --cyber-access-program <program> -m <slug>/);
-  assert.doesNotMatch(programs, /gpt-\d|models_cache\.json|\.\[0\]/);
+  assert.doesNotMatch(programs, /gpt-daybreak|ocxDaybreak|cvp_defense|models_cache\.json|\.\[0\]/);
 });
 
 // Publisher metadata legitimately names the publisher. Only these exact

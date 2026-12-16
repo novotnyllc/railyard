@@ -86,8 +86,8 @@ function discover(host) {
       const m = {
         slug: raw?.slug ?? raw?.model, provider: raw?.provider ?? s.provider,
         levels: raw?.levels ?? raw?.supported_reasoning_levels?.map?.(level => level?.effort),
-        enabled: raw?.enabled === true && !raw.disabled && !raw.hidden && (raw.visibility ?? "list") === "list",
-        cached: !!s.cache, cachePool: s.cache === "ocx" ? s.ocxPool : undefined, runtime: s.runtime, access: s.runtime && raw?.available_access_programs,
+        enabled: raw?.enabled === true && !raw.disabled && !raw.hidden && !raw.alias && !raw.nativeAlias && (raw.visibility ?? "list") === "list",
+        cached: !!s.cache, cachePool: s.cache === "ocx" ? s.ocxPool : undefined, runtime: s.runtime,
       };
       if (!canonical(m.slug) || (!m.provider && qualified.has(m.slug))) { gaps++; continue; }
       if (s.runtime && (s.cache || s.provider !== "openai" || raw?.visibility !== "list" || !opaque(m.slug))) m.enabled = false;
@@ -136,7 +136,7 @@ function discover(host) {
     }
     const identity = [r.provider, r.account, r.host, r.ocxPool ?? r.tenant, r.audience, r.transport, r.model, r.tool, r.mode, [...r.tools].sort()];
     const physical = hash(...identity);
-    const route = { ...r, physical, cached: model.cached, runtime: model.runtime, access: model.access,
+    const route = { ...r, physical, cached: model.cached, runtime: model.runtime,
       levels: r.levels.filter(l => model.levels.includes(l) && levels.includes(l)) };
     delete route.label;
     delete route.source;
@@ -145,16 +145,16 @@ function discover(host) {
       continue;
     }
     unbound.delete(model);
-    const { permission, engine, cached, runtime, access, ...capability } = route;
+    const { permission, engine, cached, runtime, ...capability } = route;
     // Separate authorization records may share a serving capability. They
     // cannot disagree about the actual service, billing or transport proof.
     if ((capabilities.has(physical) && !isDeepStrictEqual(capabilities.get(physical), capability)) ||
-        (runtime && observations.has(physical) && !isDeepStrictEqual(observations.get(physical), { runtime, access }))) {
+        (runtime && observations.has(physical) && !isDeepStrictEqual(observations.get(physical), runtime))) {
       conflicts.add(physical);
       continue;
     }
     capabilities.set(physical, capability);
-    if (runtime) observations.set(physical, { runtime, access });
+    if (runtime) observations.set(physical, runtime);
     route.key = hash(...identity, permission, engine ?? null);
     // Prefer the same binding's caller-specific evidence, regardless of source order.
     const prior = routes.get(route.key);
@@ -199,6 +199,10 @@ function launch(r, effort, host) {
     return;
   }
   if (!fixed && r.mode !== "explicit") return;
+  if (r.transport === "responses") {
+    if (r.tool === "ocx" && r.ocxPool && r.provider === "openai" && !fixed && !r.tools.length) return { model, effort };
+    return;
+  }
   if (r.transport === "native") {
     if (client === "codex" && r.tool === "spawn_agent") {
       return { model, fork_turns: "none", ...(!fixed && { reasoning_effort: effort }) };
@@ -222,25 +226,6 @@ function spend(r, host, committed) {
   return r.maximum;
 }
 
-function programFailure(r, { program, model }) {
-  if (!list(r.runtime.programs) || !r.runtime.programs.includes(program)) return "unsupported-program";
-  if (r.ocxPool) {
-    if (program !== "daybreak_blue") return "catalog-unconfirmed";
-    // The gateway can enforce an exact request even without an aggregate
-    // listing. Never infer support from the primary credential or pick a guess.
-    const { blueModels } = r.runtime;
-    if (blueModels === undefined) return model === r.model ? undefined : "catalog-unconfirmed";
-    if (!list(blueModels)) return "catalog-unconfirmed";
-    if (!blueModels.includes(r.model)) return "program-mismatch";
-    return;
-  }
-  const { cyber, daybreak_availability: status } = r.access ?? {};
-  if (["enrollmentRequired", "enrollment_required"].includes(status)) return "enrollment-required";
-  if (["unavailableForModel", "unavailable_for_model"].includes(status)) return "program-unavailable-for-model";
-  if (status !== "available" || !list(cyber)) return "catalog-unconfirmed";
-  if (!cyber.includes(program)) return "program-mismatch";
-}
-
 function choose(t, host, inventory, cache, counts, committed) {
   const { target, locked, review, reason } = classify(t);
   const records = name => (host[name] ?? []).filter(v => v.id === t.id);
@@ -251,6 +236,7 @@ function choose(t, host, inventory, cache, counts, committed) {
   if (extra || duplicate || (owner && (!opaque(owner.worker) || owner.verified !== true || review || !levels.includes(owner.effort))) ||
       prior.some(a => a.outcome !== "not-started" || !opaque(a.route))) return blocked("reconcile-owner-or-attempt");
   const cvp = pin.program === defense;
+  const program = cvp ? undefined : pin.program;
   // Only the trusted host can resolve a reviewer named in the original user turn.
   const namedReview = review && pin.originalUser === true && canonical(pin.model) && opaque(pin.provider);
   if (namedReview && ["design", "acceptance"].includes(t.judgment)) return blocked("role-conflict");
@@ -259,8 +245,7 @@ function choose(t, host, inventory, cache, counts, committed) {
   if (namedReview) fields.push("originalUser");
   if (cvp) fields.push("account", "tenant");
   if (!only(pin, fields) ||
-      (cvp ? !opaque(pin.account) || !opaque(pin.tenant) :
-        pin.program !== undefined && !daybreak.includes(pin.program)) ||
+      (!cvp && pin.program !== undefined && !daybreak.includes(pin.program)) ||
       (pin.model !== undefined && !canonical(pin.model)) ||
       (pin.effort !== undefined && !levels.includes(pin.effort))) return blocked("invalid-pin");
   if (requireAstra && ((pin.model && pin.model !== astra) || (pin.provider && pin.provider !== "openai"))) return blocked("role-conflict");
@@ -274,33 +259,28 @@ function choose(t, host, inventory, cache, counts, committed) {
     if (r.transport === "native" && daybreak.includes(pin.program)) return "unsupported-native-program";
     if (namedReview && r.proof !== "guarantee") return "unsupported-launch";
     if ((namedReview || pin.program) && r.catalogProvider !== r.provider) return "catalog-unconfirmed";
-    if (cvp) {
-      if (r.provider !== "anthropic" || r.account !== pin.account || r.tenant !== pin.tenant ||
-          r.cached || r.runtime || r.proof !== "guarantee") return "defense-access-unconfirmed";
-      // Match the full ordinary binding before deriving a session-specific route.
-      const [proof, duplicate] = (host.defenseAccess ?? []).filter(a => a.route === r.key);
-      if (!proof || duplicate || proof.active !== true || proof.tenant !== r.tenant) return "defense-access-unconfirmed";
-      r = { ...r, runtime: proof };
-    }
-    if (pin.program && !r.runtime) return "catalog-unconfirmed";
-    if (pin.model && r.cached) return "catalog-unconfirmed";
+    const responses = r.transport === "responses";
+    if (responses && (!namedReview || pin.program !== "daybreak_blue")) return "unsupported-launch";
+    if (cvp && (r.provider !== "anthropic" || r.proof !== "guarantee" || r.cached ||
+        (pin.account !== undefined && pin.account !== r.account) ||
+        (pin.tenant !== undefined && pin.tenant !== r.tenant))) return "role-or-pin";
+    if ((program || r.runtime) && !responses && (r.provider !== "openai" || r.transport !== "cli" ||
+        r.tool !== "codex" || r.mode !== "explicit" || r.proof !== "guarantee")) return "unsupported-launch";
+    if (program && r.ocxPool && (program !== "daybreak_blue" || !pin.model)) return "catalog-unconfirmed";
+    if ((pin.model || program) && r.cached) return "catalog-unconfirmed";
     if (r.runtime) {
       const { session, account, observedAt } = r.runtime;
       if (!opaque(session) || session !== host.session || !current(observedAt) ||
           r.ocxPool !== r.runtime.ocxPool ||
           (r.ocxPool ? account !== undefined || r.runtime.tenant !== undefined : r.account !== account)) return "catalog-unconfirmed";
-      if (!cvp && (r.provider !== "openai" || r.transport !== "cli" || r.tool !== "codex" ||
-          r.mode !== "explicit" || r.proof !== "guarantee")) return "unsupported-launch";
-      r = { ...r, key: hash(...r.identity, pin.program ?? null, session, r.permission, r.engine ?? null) };
+    }
+    if (program || r.runtime) {
+      r = { ...r, key: hash(...r.identity, program ?? null, r.runtime?.session, r.permission, r.engine ?? null) };
     }
     if (prior.some(a => a.route === r.key)) return "attempted";
     if (requireAstra && (r.model !== astra || r.provider !== "openai")) return "role-conflict";
     if ((pin.model !== undefined && pin.model !== r.model) || (pin.provider !== undefined && pin.provider !== r.provider) ||
         (pin.engine !== undefined && pin.engine !== r.engine) || (pin.route !== undefined && pin.route !== r.key)) return "role-or-pin";
-    if (pin.program && !cvp) {
-      const failure = programFailure(r, pin);
-      if (failure) return failure;
-    }
     const same = owner?.route === r.key;
     const denial = allowed(t, r, host, same);
     if (denial) return denial;
@@ -320,7 +300,7 @@ function choose(t, host, inventory, cache, counts, committed) {
     if (same && owner.effort !== effort && owner.switchable !== true) return "switch-or-handoff";
     const args = direct ? {} : launch(r, effort, host);
     if (!args) return "launch-schema";
-    if (pin.program && !cvp) args.program = pin.program;
+    if (program) args.program = program;
     peers.push({ r, reserve, effort, mode, args, direct });
   }
   for (const route of inventory) {
@@ -354,7 +334,8 @@ function choose(t, host, inventory, cache, counts, committed) {
     action: owner ? "retain" : "assign", qualified: peers.length, target, effort, reason, mode,
     provider, model: r.model, route: r.key, revision: host.revision, binding,
     ...(namedReview && { namedReview }),
-    ...(r.runtime && { session: r.runtime.session, observedAt: r.runtime.observedAt, program: pin.program }),
+    ...(program && { program }),
+    ...(r.runtime && { session: r.runtime.session, observedAt: r.runtime.observedAt }),
     fallback: prior.length > 0, reserve, fixed: r.mode === "fixed", prepareOnly: r.proof !== "guarantee",
     ...(owner ? { worker: owner.worker, step: direct ? "direct" : owner.effort === effort ? "continue" : "switch" }
       : { tool: r.tool, args }),
@@ -362,16 +343,13 @@ function choose(t, host, inventory, cache, counts, committed) {
 }
 
 function matchesProgram(d, r) {
-  if (r.program !== d.program) return false;
+  if (r.program !== undefined && r.program !== d.program) return false;
   if (d.program === undefined) return true;
-  if (!d.session || d.binding?.provider !== d.provider || (!d.binding.ocxPool && !opaque(d.binding.tenant))) return false;
-  if (d.program === defense) {
-    return d.provider === "anthropic" && d.args?.program === undefined &&
-      r.provider === d.provider && r.tenant === d.binding.tenant;
-  }
+  if (d.binding?.provider !== d.provider || (!d.binding.ocxPool && !opaque(d.binding.tenant))) return false;
   return daybreak.includes(d.program) && d.provider === "openai" &&
     (d.action === "retain" || d.args?.program === d.program) &&
     (r.provider === undefined || r.provider === d.provider) &&
+    (r.account === undefined || r.account === d.binding.account) &&
     (r.tenant === undefined || r.tenant === d.binding.tenant);
 }
 

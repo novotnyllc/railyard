@@ -49,9 +49,12 @@ provider pool only. Never consult individual logins or organizations.
 ## Launch
 
 Apply the [harness boundary](#harness-boundary) to every row, including
-reviewers. For a read-only Codex reviewer use an independent native
+reviewers. For a read-only Codex agent reviewer use an independent native
 agent inside Codex. From another harness only, use the authorized
 [read-only CLI invocation](../skills/orchestrate/references/cli-workers-and-lanes.md#invocation-hygiene).
+For an explicitly named Blue review inside Codex, use the authorized
+[tool-free OCX Responses API](worker-inputs.md#blue-review). This direct
+model request launches no harness and cannot replace a required agent.
 Block a required pass if independence, access or settings cannot be enforced.
 
 | Client | Metadata request | Assignment |
