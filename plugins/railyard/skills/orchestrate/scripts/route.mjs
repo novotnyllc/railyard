@@ -116,8 +116,9 @@ function discover(host) {
       gaps++;
       continue;
     }
-    const key = hash(r.provider, r.account, r.host, r.tenant, r.audience, r.transport, r.model, r.tool, r.mode, [...r.tools].sort());
-    const route = { ...r, key, levels: r.levels.filter(l => model.levels.includes(l) && levels.includes(l)) };
+    const identity = [r.provider, r.account, r.host, r.tenant, r.audience, r.transport, r.model, r.tool, r.mode, [...r.tools].sort()];
+    const physical = hash(...identity);
+    const route = { ...r, physical, levels: r.levels.filter(l => model.levels.includes(l) && levels.includes(l)) };
     delete route.label;
     delete route.source;
     if (!route.levels.length || !route.levels.some(level => launch(route, level, host.client))) {
@@ -128,14 +129,15 @@ function discover(host) {
     const { permission, engine, ...capability } = route;
     // Separate authorization records may share a serving capability. They
     // cannot disagree about the actual service, billing or transport proof.
-    if (capabilities.has(key) && !isDeepStrictEqual(capabilities.get(key), capability)) {
-      conflicts.add(key);
+    if (capabilities.has(physical) && !isDeepStrictEqual(capabilities.get(physical), capability)) {
+      conflicts.add(physical);
       continue;
     }
-    capabilities.set(key, capability);
-    routes.set(JSON.stringify([key, permission, engine]), route);
+    capabilities.set(physical, capability);
+    route.key = hash(...identity, permission, engine ?? null);
+    routes.set(route.key, route);
   }
-  return { gaps: gaps + unbound.size + conflicts.size, routes: [...routes.values()].filter(r => !conflicts.has(r.key)) };
+  return { gaps: gaps + unbound.size + conflicts.size, routes: [...routes.values()].filter(r => !conflicts.has(r.physical)) };
 }
 
 function allowed(t, r, host, same) {
@@ -246,8 +248,7 @@ function choose(t, host, inventory, cache, counts, committed) {
   const tie = (a, b) => order(score(b), score(a)) || order(a, b);
   best.sort(({ r: a }, { r: b }) =>
     (priced && a.costMicros - b.costMicros) || used(a) - used(b) ||
-    tie(pool(a), pool(b)) || Number(b.transport === "native") - Number(a.transport === "native") || tie(a.key, b.key) ||
-    order(a.permission, b.permission) || order(a.engine ?? "", b.engine ?? ""));
+    tie(pool(a), pool(b)) || Number(b.transport === "native") - Number(a.transport === "native") || tie(a.key, b.key));
   const { r, reserve, effort, mode, args, direct } = best[0];
   const { host: destination, provider, account, tenant, audience, transport, mode: launchMode, tools, permission, engine } = r;
   const binding = { host: destination, provider, account, tenant, audience, transport, mode: launchMode, tools, permission, engine };

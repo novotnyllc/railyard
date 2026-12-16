@@ -357,7 +357,7 @@ function recordingHost(client, tasks, slugs = models) {
     assert.equal(matches.length, 1);
     const [surface] = matches;
     const identity = [surface.provider, surface.account, surface.host, surface.tenant, surface.audience,
-      surface.transport, surface.model, surface.tool, surface.mode, [...surface.tools].sort()];
+      surface.transport, surface.model, surface.tool, surface.mode, [...surface.tools].sort(), surface.permission, surface.engine ?? null];
     const route = createHash("sha256").update(JSON.stringify(identity)).digest("hex");
     const applied = inherited ? surface.inherited : client === "codex" ? args.reasoning_effort : args.effort;
     const receipt = { origin: "runtime", worker, id, model: surface.model, effort: applied, route };
@@ -568,4 +568,25 @@ test("original context never crosses trust domains, including Claude preserved m
     Object.assign(r, { original: false, mode: "explicit" });
     assert.equal(one(input).action, "assign");
   }
+});
+
+test("a new grant and CE lock invalidate prior ownership and applied receipts", () => {
+  const recorder = recordingHost("codex", [unit("one")], [astra]);
+  const { host } = recorder.input;
+  const [r] = host.routes;
+  r.engine = "ce1";
+  host.grants.push({ ...host.grants[0], permission: "p2" });
+  host.routes.push({ ...r, engine: "ce2", permission: "p2" });
+  function choose(engine) {
+    host.pins = [{ id: "one", engine }];
+    return one(recorder.input);
+  }
+  const first = choose("ce1");
+  const second = choose("ce2");
+  assert.notEqual(first.route, second.route);
+  recorder.dispatch(second);
+  host.owners = [{ id: "one", worker: "w", route: first.route, effort: "medium", verified: true }];
+  assert.equal(choose("ce2").action, "blocked");
+  const receipt = { worker: "w", origin: "runtime", id: "one", model: astra, effort: "medium", route: first.route };
+  assert.equal(invoke({ version: 1, decision: second, worker: "w", revision: "r1", receipt }, "verify").action, "hold");
 });

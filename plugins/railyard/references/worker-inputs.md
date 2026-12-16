@@ -128,7 +128,9 @@ the returned native `worker` ID and a separate `receipt` containing
 effective `effort` and `route`. Derive the latter by matching independently
 attested runtime identity to the saved host capability. The route key is
 SHA-256 in lowercase hex over UTF-8 JSON with no whitespace, an array of
-provider, account, host, tenant, audience, transport, model, tool, mode and
-sorted tool list. Verify every field before using the matching hash.
+provider, account, host, tenant, audience, transport, model, tool, mode,
+sorted tool list, permission and engine (JSON null when absent). Use this
+same effective identity for pins, prior attempts, retained owners and receipts.
+Changing a grant or CE engine requires a fresh authorization check. Verify every field before using the matching hash.
 A self-report or requested arguments cannot attest to applied settings.
 Keep only the verified redacted receipt. Hold on unknown identity.
