@@ -1,36 +1,58 @@
 ---
 name: thermos
-description: "Assigned paired correctness/security and maintainability review for full publication or standalone findings. Start new requests through Orchestrate."
+description: "Assigned paired correctness, security and maintainability reviews for publication or standalone findings. Start new requests through Orchestrate."
 ---
 
 # Thermos
 
-Run the two thermo review passes as concurrent subagents, collect both results directly, then synthesize them.
+Coordinate two independent, read-only passes. Apply [model and effort](../../references/agent-coordination.md#model-and-effort)
+to both reviewers and synthesis. Orchestrate can assign a single concern
+directly to its specialist.
 
-Use it before every push in `railyard:deliver` when the selected review level is
-`full`. In that mode it runs beside a
-read-only `codex exec` review and its findings go to the CE owner. Orchestrate
-can assign Thermos for a standalone review or select a sibling skill for a
-single concern. Each reviewer returns findings within the assigned scope.
-The caller owns the parallel Codex review in full publication mode.
+## Establish scope
 
-Apply [model and effort](../../references/agent-coordination.md#model-and-effort) to both reviewers and synthesis.
+For publication follow the [review gate](../../references/whole-candidate-review.md).
+In full mode run both passes before every push alongside the caller's
+read-only `codex exec` review. Revalidate the entire cumulative change and
+affected lifecycle even after a focused fix. Preserve the required receipt.
+A larger frozen packet is optional.
 
-## Workflow
+For standalone work, label any narrower scope and explain its limits for
+publication. Reuse prior reports only for the same concern, matching inputs,
+hashes, assumptions and required independence. Check changed interactions
+and uncovered boundaries.
 
-1. For delivery or publication, read the [whole-candidate review gate](../../references/whole-candidate-review.md). Scope both passes to the complete cumulative change-set and affected lifecycle, even for a focused fix. For a standalone review, honor an explicitly narrower user scope and label that limitation; it cannot satisfy the publication gate.
-2. Freeze the exact candidate and gather its cumulative diff, unchanged dependencies, entrypoints, contracts, host-preservation requirements, and failure paths. Include existing proof and known limitations. Publication requires the gate's hash-bound coverage receipt; a larger frozen packet remains optional. Diff scope bounds reported defects, not investigation.
-   - Revalidate the whole candidate before every push. Reuse prior proof only for unchanged inputs and behaviors with matching hashes and assumptions; investigate changed interactions and uncovered boundaries. Reviewers need not rerun broad suites whose proof remains valid.
-3. Reuse a completed review only when it covers the same inputs and concern with the independence the caller needs. Launch the uncovered passes, normally both, in parallel:
-   - Correctness/security, for bugs, breakages, security, devex regressions, feature-flag leaks, and other branch-audit risks: give the reviewer the full instructions of `../thermo-nuclear-review/SKILL.md` and its `references/failure-memory.md`.
-   - Maintainability, for structure, file-size growth, spaghetti, abstractions, and codebase-health risks: give the reviewer the full instructions of `../thermo-nuclear-code-quality-review/SKILL.md`.
-   - Launch both reviewers concurrently and collect their results directly rather than waiting on background completion notices: a nested background subagent's completion notice can go to the top-level session instead of this coordinator, which then waits on reviews that already finished.
-     - Claude Code: two foreground (blocking) `Agent` calls issued together in one message, so both run concurrently and return their results as tool results.
-     - Codex: `spawn_agent` returns immediately, so spawn both reviewers together (read-only `explorer` role where available), then collect both final reports with `wait_agent` or the native result mechanism before continuing.
-   - Attach the sibling skill, or include its instructions in the prompt when structured skill attachments are unavailable. Use a registered thermo review agent type only after confirming it exists.
-4. Pass each subagent the same complete candidate and lifecycle context in a self-contained brief (a fresh reviewer has none of this conversation's history) and ask it to return prioritized findings with file references and evidence, plus an explicit disposition for its concern. Reviewers do not edit the shared tree.
-   - Where the change ships a runtime artifact (script, hook, manifest, package, or installed file), have the reviewer validate the actual producer, package, install, and consumer path. An actual delivery/packaging risk is a finding; a missing formal receipt alone is not a code defect. For publication, missing required receipt evidence still blocks the publishing decision under the gate.
-5. Collect every launched reviewer's final report; a spawn acknowledgement or progress update is not a completed review. Then synthesize the results with findings first, deduplicated across reviewers. Weight overlapping findings more heavily, resolve disagreements with your own judgment, and keep summaries brief. Launch a further reviewer only for a specific unresolved question.
-6. Return the unified verdict, coverage and known unverified boundaries, evidence hashes, and findings disposition to the workflow owner for the publication receipt and delivery ledger. For delivery, grade each finding and propose its default disposition by the [review feedback settlement policy](../../references/review-feedback-settlement.md). CE owns review settlement and CI: when CE owns delivery, it resolves feedback, settles review, and monitors CI. Thermos supplies findings and starts no watcher, re-review loop, or merge gate.
+## Assign the passes
 
-If individual reviewer summaries are already visible to the user, do not restate them wholesale. Surface the unified verdict, the highest-signal findings, and any remaining uncertainty.
+Give each reviewer the same self-contained brief with candidate identity,
+requirements, cumulative diff, entrypoints, unchanged dependencies, contracts,
+host state, failure paths, proof and gaps. For runtime artifacts trace
+production, packaging, installation and consumer behavior. Limit findings
+to defects introduced or exposed by the change.
+
+Attach each uncovered rubric or include its full instructions in the brief.
+Use registered reviewer types only after confirming availability.
+
+- [Correctness and security](../thermo-nuclear-review/SKILL.md). Supply
+  [failure memory](../thermo-nuclear-review/references/failure-memory.md)
+  when the change involves failure branches.
+- [Maintainability and design](../thermo-nuclear-code-quality-review/SKILL.md).
+
+Launch uncovered passes together. In Claude Code issue foreground `Agent`
+calls in one message so nested results return directly. In Codex spawn
+read-only `explorer` agents where available and collect each final report
+through `wait_agent` or native completion. A launch or progress update
+cannot substitute for a report.
+
+## Synthesize
+
+Require each verdict, prioritized findings, locations and evidence. Lead
+with deduplicated findings, give corroborated issues extra weight and
+resolve disagreements independently. Add a reviewer only for a specific
+unresolved question. Summarize visible reports once.
+
+Return one verdict, coverage, evidence hashes, dispositions and unresolved
+risks to the owner. Missing required proof blocks publication without
+itself constituting a code defect. For delivery propose dispositions under
+the [settlement policy](../../references/review-feedback-settlement.md).
+CE owns settlement and CI. Start no separate watcher, review loop or merge gate.
