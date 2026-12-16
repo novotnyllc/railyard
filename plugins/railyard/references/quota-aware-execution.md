@@ -10,8 +10,7 @@ Preserve effort, independent review, verification, authority and delivery gates.
 
 Use trusted readings for the actual account and destination. Reuse across
 threads for under five minutes, until reset, route change or conflicting
-evidence, whichever comes first. After expiry, recheck before costly
-extensions or fan-out.
+evidence, whichever comes first. After expiry, treat ordinary pressure as unknown.
 For missing Codex evidence through OCX, [read pace](quota-inputs.md#codex-pace)
 only when authorized. Share only the result with workers on that allowance.
 
@@ -19,30 +18,26 @@ only when authorized. Share only the result with workers on that allowance.
 | --- | --- | --- |
 | Above 50% | balanced | Apply [bounded routing](provider-task-routing.md#bounded-workers) |
 | 25–50% | prefer-alternates | Prefer verified alternatives for eligible work |
-| 10% to below 25% | reserve | Also reserve Astra for required roles, judgment, integration and hard repairs. Serialize optional Astra work |
-| Below 10% | finish | Also finish active work first and defer expensive optional fan-out |
+| 10% to below 25% | reserve | Protect required roles and existing owners. Skip optional fan-out |
+| Below 10% | finish | Finish active work first. Skip optional fan-out |
 
 Tighten one row when the remaining share falls below the time fraction
-until reset. Never pool balances or assume a reset, subscription or spare
-account guarantees capacity. Exclude uncertain accounts and stale, missing
-or conflicting readings from optional placement. Keep required roles and
-one owner. Report unavailable required routes.
+until reset. Never pool balances. A reset date triggers verification.
 
 ## Place independent work
 
-Keep small, coupled or uncheckable work with its owner. Preserve explicit
-choices, required roles and engine locks. For comparable [verified routes](provider-task-routing.md#reuse-verified-routes),
-confirm permissions, account, data, tools, effort and spending limits first.
+Use [cached inputs](quota-inputs.md#placement) with the
+[worker router](provider-task-routing.md#host-protocol). Never wait for
+telemetry. Exclude pauses, exhausted windows, unresolved binding limits
+and unauthorized spend. Unknown pressure ranks with balanced, ahead of
+prefer-alternates. Use the tightest known applicable window.
 
-Pipe [placement JSON](quota-inputs.md#placement) to
-`node ../skills/orchestrate/scripts/quota.mjs place` from here. Optional work
-uses balanced then prefer-alternates. Within the first available band,
-pick the lowest incremental cost when known for every peer. Otherwise
-keep fit order. Never equate quota percentages across subscriptions.
-
-- `assign` gives a family and effort. Verify and report actual settings.
-- `retain` skips optional handoffs. Keep the owner and required review.
-- `blocked` stops dispatch. Missing quota alone cannot block required work.
+Prefer exact effort fit, then lower pressure, then the lowest incremental
+cost when known for every peer. Keep the current verified owner through
+the checkpoint. For new assignments use the least-used shared allowance in
+this batch, resolving ties by a stable hash of unit and binding. Within
+that allowance prefer native transport and use the route hash for ties.
+Never compare raw quota percentages across subscriptions.
 
 ## Check progress
 

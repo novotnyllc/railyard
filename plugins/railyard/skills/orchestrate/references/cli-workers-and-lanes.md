@@ -75,26 +75,19 @@ Report an unavailable model and stop. On OpenAI only, run
 `codex exec --cyber-access-program daybreak_blue -m "$DAYBREAK_MODEL" -c model_reasoning_effort='"<effort>"' -s read-only ...`
 with required review effort. Omit the program flag on ordinary turns.
 
-## Family strengths
+## Worker selection
 
-Use these family choices and quota alternatives only when the model is open.
-Apply [bounded worker preferences and transport checks](../../../references/provider-task-routing.md#bounded-workers)
-before selecting another provider. Preserve explicit model restrictions.
+Use the [worker router](../../../references/provider-task-routing.md#bounded-workers).
+Honor explicit model restrictions. Include the full authorized catalog
+without a family shortlist. Read existing local caches on the dispatch path.
+Use network-capable discovery only outside dispatch and with permission.
 
-| Work | First choice | Alternatives and checks |
+| Work | Required model | Checks |
 | --- | --- | --- |
-| Planning, brainstorming, model selection and reviews | `Astra` 6.3 | Follow [model and effort](../../../references/agent-coordination.md#model-and-effort) even under quota pressure |
-| Coupled changes, architecture, debugging and integration | `Astra` | Use [worker placement](../../../references/quota-aware-execution.md#place-independent-work) for independent implementation and tests |
-| Frontend UI, design systems, accessibility and polish | `Astra` | `Opus` for visual implementation. Verify desktop and mobile rendering |
-| Compilers, build transforms, strict systems | `Astra` | Verify compiler and runtime behavior |
-| Defensive security, auth and secret-boundary audits | `Astra` 6.3 | Resolve eligibility separately. Use Daybreak plugin workflows for full scans where installed |
-| Technical writing and documentation | `Astra` | `Fable` for editorial work |
-| Mechanical rebases, lockfiles and file moves | Direct tools or the assigned owner | Escalate semantic conflicts to the implementation owner |
-| Reverse engineering and protocol recovery | `Astra` with `Mythos` | Keep the investigator's behavior-only spec separate from the fresh builder |
-| Parametric CAD | `Astra` for constraints and scripting | `Neon` for a second calculation or `Opus` for form and ergonomics |
+| Planning, brainstorming, model selection and reviews | `Astra` 6.3 | Apply [role levels](../../../references/agent-coordination.md#model-and-effort) |
+| Implementation, investigations, documentation and integration | Any qualified route within policy | Verify actual tool access and task-specific checks |
 
-Use the [independent review policy](../../../references/whole-candidate-review.md)
-for reviewer selection.
+For review apply the [independent review policy](../../../references/whole-candidate-review.md).
 
 ## Quota
 

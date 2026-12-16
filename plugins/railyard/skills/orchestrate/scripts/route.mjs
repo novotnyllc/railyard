@@ -1,0 +1,292 @@
+// This process consumes a trusted harness projection, never worker output.
+// Only the harness can call its tools or attest to an effective launch.
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
+import { isDeepStrictEqual } from "node:util";
+import { opaque, pool, snapshot, recover } from "./recovery.mjs";
+
+const version = 1;
+const astra = "gpt-6.3-astra";
+const levels = ["low", "medium", "high", "xhigh", "max", "persistent"];
+const mechanical = ["access", "check", "lookup", "merge", "integration", "publish"];
+const required = ["selection", "brainstorm", "planning", "architecture", "design", "acceptance", "review", "adversarial"];
+const operations = [...mechanical, ...required, "implementation", "documentation", "tests", "repair", "debug", "adaptive"];
+const taskFields = ["id", "operation", "scope", "tools", "data", "endpoint", "dependencies", "checks", "conflict", "judgment"];
+const list = a => Array.isArray(a) && a.every(opaque);
+const only = (obj, fields) => Object.keys(obj).every(k => fields.includes(k));
+const slug = s => typeof s === "string" && /^[A-Za-z0-9][A-Za-z0-9._/+:-]{0,127}$/.test(s);
+const hash = (...parts) => createHash("sha256").update(JSON.stringify(parts)).digest("hex");
+const order = (a, b) => a < b ? -1 : a > b ? 1 : 0;
+const money = n => Number.isSafeInteger(n) && n >= 0;
+const blocked = reason => ({ action: "blocked", reason });
+
+function valid(t) {
+  return only(t, taskFields) && opaque(t.id) && operations.includes(t.operation) &&
+    ["public", "private", "regulated"].includes(t.data) && ["local", "external"].includes(t.endpoint) &&
+    (t.operation !== "publish" || t.endpoint === "external") && opaque(t.scope) && list(t.tools) &&
+    list(t.dependencies ?? []) && list(t.checks ?? []) &&
+    [undefined, "semantic", "dependency", "contradiction", "reasoning"].includes(t.conflict) &&
+    [undefined, "acceptance", "design", "substantial", "exceptional"].includes(t.judgment);
+}
+
+function classify(t) {
+  const op = t.operation;
+  const review = ["review", "adversarial"].includes(op);
+  const locked = required.includes(op) || !!t.judgment;
+  if (op === "adaptive") return { target: "persistent", reason: op, locked: true };
+  if (locked) {
+    const deep = ["architecture", "adversarial"].includes(op) || t.judgment === "substantial" || (review && t.conflict);
+    return { locked, review, target: t.judgment === "exceptional" ? "max" : deep ? "xhigh" : "high",
+      reason: t.judgment ?? t.conflict ?? op };
+  }
+  if (t.conflict) return { target: "high", reason: t.conflict };
+  return { target: mechanical.includes(op) ? "low" : "medium", reason: op };
+}
+
+function catalog(source) {
+  if (!source.cache) return source.models;
+  const file = { codex: "models_cache.json", ocx: "opencodex-catalog.json" }[source.cache];
+  if (typeof file !== "string") return;
+  try {
+    const dir = process.env.CODEX_HOME || join(homedir(), ".codex");
+    const { models } = JSON.parse(readFileSync(join(dir, file), "utf8"));
+    return models.map(m => ({
+      slug: m.slug, enabled: m.visibility === "list" && !m.disabled,
+      levels: m.supported_reasoning_levels?.map(l => l.effort),
+    }));
+  } catch { return; }
+}
+
+function discover(host) {
+  const sources = new Map();
+  let gaps = 0;
+  for (const s of host.sources ?? []) {
+    const rows = s?.complete === true && s.revision === host.revision && catalog(s);
+    if (!opaque(s?.name) || !Array.isArray(rows) || sources.has(s.name)) {
+      gaps++;
+      sources.set(s?.name, null);
+      continue;
+    }
+    const models = new Map();
+    for (const raw of rows) {
+      const m = {
+        slug: raw?.slug ?? raw?.model, provider: raw?.provider ?? s.provider,
+        levels: raw?.levels ?? raw?.supported_reasoning_levels?.map?.(level => level?.effort),
+        enabled: raw?.enabled === true && raw.disabled !== true,
+      };
+      if (!slug(m?.slug)) { gaps++; continue; }
+      const conflict = models.has(m.slug) && !isDeepStrictEqual(models.get(m.slug), m);
+      if (conflict) gaps++;
+      models.set(m.slug, conflict ? null : m);
+    }
+    sources.set(s.name, models);
+  }
+  const routes = new Map();
+  function* expand() {
+    for (const binding of host.routes) {
+      if (binding.model !== undefined) {
+        yield binding;
+        continue;
+      }
+      // Prior delegation and inherited settings are specific to one slug.
+      const catalog = sources.get(binding.source);
+      if (!catalog || binding.proof !== "guarantee" || binding.mode === "inherit") {
+        gaps++;
+        continue;
+      }
+      for (const row of catalog.values()) {
+        if (row?.enabled && row.provider === binding.provider) yield { ...binding, model: row.slug };
+      }
+    }
+  }
+  for (const r of expand()) {
+    const model = sources.get(r.source)?.get(r.model);
+    if (model?.enabled !== true || (model.provider && model.provider !== r.provider) || !list(model.levels) || !list(r.levels) ||
+        !list(r.tools) || ![r.host, r.provider, r.account, r.allowance, r.tenant, r.audience, r.permission].every(opaque) ||
+        !["guarantee", "delegated"].includes(r.proof)) {
+      gaps++;
+      continue;
+    }
+    const key = hash(r.provider, r.account, r.host, r.tenant, r.audience, r.transport, r.model, r.tool, r.mode, [...r.tools].sort());
+    const route = { ...r, key, levels: r.levels.filter(l => model.levels.includes(l) && levels.includes(l)) };
+    delete route.label;
+    delete route.source;
+    if (routes.has(key) && !isDeepStrictEqual(routes.get(key), route)) {
+      gaps++;
+      routes.set(key, null);
+    } else routes.set(key, route);
+  }
+  return { gaps, routes: [...routes.values()].filter(Boolean) };
+}
+
+function allowed(t, r, host, same) {
+  const grant = host.grants?.filter(g => g.permission === r.permission);
+  const g = grant?.length === 1 && grant[0];
+  if (!g || g.scope !== t.scope || g.tenant !== r.tenant || g.audience !== r.audience ||
+      !list(g.data) || !g.data.includes(t.data) || !list(g.endpoints) || !g.endpoints.includes(t.endpoint) ||
+      !list(g.tools) || !t.tools.every(k => g.tools.includes(k) && r.tools.includes(k))) return "permission";
+  if (!["shared", "plaintext", "near"].includes(r.trust) ||
+      (r.trust !== "shared" && (r.mode === "inherit" || g.crossProvider !== true || r.transportVerified !== true)) ||
+      ((r.trust === "near" || r.provider === "near") && (r.trust !== "near" || r.tee !== true || g.near !== true))) return "transport";
+  if ((r.publicOnly || r.model.startsWith("google-ai-plan/")) && t.data !== "public") return "public-only";
+  if (t.endpoint === "external" && (g.publication !== true || r.original !== true || r.trust !== "shared" || (!same && r.mode !== "inherit" && r.mode !== "preserved"))) return "publication-authority";
+  if (t.operation === "adaptive" && g.persistentPreflight !== true) return "persistent-preflight";
+  if (r.paused || r.unresolved || r.overage) return "binding-limit";
+}
+
+function launch(r, effort, client) {
+  const fixed = r.mode === "fixed";
+  const model = r.model;
+  if (fixed && r.levels.length !== 1) return;
+  if (r.mode === "inherit") {
+    if (r.transport === "native" && r.tool === "spawn_agent" && client === "codex" && r.inherited === effort) return { fork_turns: "all" };
+    return;
+  }
+  if (r.mode === "preserved") {
+    if (client === "claude" && r.transport === "native" && r.tool === "Agent" && r.original === true &&
+        r.proof === "guarantee") return { model, effort };
+    return;
+  }
+  if (!fixed && r.mode !== "explicit") return;
+  if (r.transport === "native") {
+    if (client === "codex" && r.tool === "spawn_agent") {
+      return { model, fork_turns: "none", ...(!fixed && { reasoning_effort: effort }) };
+    }
+    if (client !== "claude" || r.tool !== "Agent") return;
+  } else if (!(r.transport === "cli" && ["codex", "claude", "opencode", "agy"].includes(r.tool)) &&
+             !(r.transport === "ce" && r.tool === "ce-work")) return;
+  return { model, ...(!fixed && { effort }) };
+}
+
+function spend(r, host, committed) {
+  if (r.billing === "included") return 0;
+  const rows = host.budgets?.filter(b => b.id === r.budget);
+  const b = rows?.length === 1 && rows[0];
+  if (r.billing !== "metered" || !opaque(r.budget) || !b || b.exclusive !== true ||
+      ![b.limit, b.committed, b.reserved, r.maximum].every(money) || !r.maximum ||
+      r.maximum > b.limit - b.committed - b.reserved - (committed.get(r.budget) ?? 0)) return;
+  return r.maximum;
+}
+
+function choose(t, host, inventory, cache, counts, committed) {
+  const { target, locked, review, reason } = classify(t);
+  const records = name => (host[name] ?? []).filter(v => v.id === t.id);
+  const [pin = {}, extra] = records("pins");
+  const [owner, duplicate] = records("owners");
+  const prior = records("attempts");
+  if (pin.engine !== undefined && !opaque(pin.engine)) return blocked("invalid-pin");
+  if (extra || duplicate || (owner && (!opaque(owner.worker) || owner.verified !== true || review || !levels.includes(owner.effort))) ||
+      prior.some(a => a.outcome !== "not-started" || !opaque(a.route))) return blocked("reconcile-owner-or-attempt");
+  if (!only(pin, ["id", "model", "provider", "effort", "engine", "route"]) ||
+      (pin.effort !== undefined && !levels.includes(pin.effort))) return blocked("invalid-pin");
+  const peers = [];
+  const failures = new Set();
+  function qualify(r) {
+    if (prior.some(a => a.route === r.key)) return "attempted";
+    if ((locked && (r.model !== astra || r.provider !== "openai")) ||
+        (pin.model !== undefined && pin.model !== r.model) || (pin.provider !== undefined && pin.provider !== r.provider) ||
+        (pin.engine !== undefined && pin.engine !== r.engine) || (pin.route !== undefined && pin.route !== r.key)) return "role-or-pin";
+    const same = owner?.route === r.key;
+    const denial = allowed(t, r, host, same);
+    if (denial) return denial;
+    if (owner && !same) return "release-owner";
+    if (review && (["inherit", "preserved"].includes(r.mode) || r.independent !== true)) return "independent-review";
+    const mode = cache.mode(r);
+    if (["exhausted", "unresolved-limit"].includes(mode) ||
+        (!same && !locked && ["reserve", "finish"].includes(mode))) return mode;
+    const reserve = spend(r, host, committed);
+    if (reserve === undefined) return "spend";
+    const direct = same && target === "low" && t.endpoint === "external" && !pin.effort && owner.switchable !== true;
+    const supported = r.mode === "inherit" ? [r.inherited] : r.levels;
+    const minimum = target === "low" && !supported.includes("low") ? "medium" : target;
+    const effort = direct ? owner.effort : pin.effort ?? minimum;
+    if (!r.levels.includes(effort) || levels.indexOf(effort) < levels.indexOf(target) ||
+        (effort === "persistent" && target !== "persistent")) return "unsupported-effort";
+    if (same && owner.effort !== effort && owner.switchable !== true) return "switch-or-handoff";
+    const args = direct ? {} : launch(r, effort, host.client);
+    if (!args) return "launch-schema";
+    peers.push({ r, reserve, effort, mode, args, direct });
+  }
+  for (const route of inventory) {
+    const failure = qualify(route);
+    if (failure) failures.add(failure);
+  }
+  if (!peers.length) return blocked([...failures].sort().join(",") || "missing-capability");
+  const pressure = p => Math.max(0, ["balanced", "prefer-alternates", "reserve", "finish"].indexOf(p.mode));
+  const fit = Math.min(...peers.map(p => levels.indexOf(p.effort)));
+  const fitted = peers.filter(p => levels.indexOf(p.effort) === fit);
+  const minimum = Math.min(...fitted.map(pressure));
+  const best = fitted.filter(p => pressure(p) === minimum);
+  const priced = best.every(p => money(p.r.costMicros));
+  const used = r => counts.get(pool(r)) ?? 0;
+  const scores = new Map();
+  function score(key) {
+    if (!scores.has(key)) scores.set(key, hash(t.id, key));
+    return scores.get(key);
+  }
+  const tie = (a, b) => order(score(b), score(a)) || order(a, b);
+  best.sort(({ r: a }, { r: b }) =>
+    (priced && a.costMicros - b.costMicros) || used(a) - used(b) ||
+    tie(pool(a), pool(b)) || Number(b.transport === "native") - Number(a.transport === "native") || tie(a.key, b.key));
+  const { r, reserve, effort, mode, args, direct } = best[0];
+  if (reserve) committed.set(r.budget, (committed.get(r.budget) ?? 0) + reserve);
+  if (!owner) counts.set(pool(r), used(r) + 1);
+  return {
+    action: owner ? "retain" : "assign", qualified: peers.length, target, effort, reason, mode,
+    provider: r.provider, model: r.model, route: r.key, revision: host.revision,
+    fallback: prior.length > 0, reserve, fixed: r.mode === "fixed", prepareOnly: r.proof !== "guarantee",
+    ...(owner ? { worker: owner.worker, step: direct ? "direct" : owner.effort === effort ? "continue" : "switch" }
+      : { tool: r.tool, args }),
+  };
+}
+
+function verify({ decision: d, revision, worker, receipt: r }) {
+  if (!["assign", "retain"].includes(d?.action) || !opaque(worker) || !opaque(revision) || d.revision !== revision ||
+      !opaque(d.id) || !slug(d.model) || !levels.includes(d.effort) || !/^[a-f0-9]{64}$/.test(d.route) ||
+      (d.action === "retain" && d.worker !== worker) || r?.origin !== "runtime" || r.worker !== worker ||
+      !["id", "model", "effort", "route"].every(k => r[k] === d[k])) {
+    return { action: "hold", reason: "reconnect-by-id" };
+  }
+  return { action: "verified", id: d.id, route: d.route, worker };
+}
+
+async function route(input, command = "select") {
+  if (input?.version !== version) return blocked("reload-plugin");
+  if (command === "verify") return verify(input);
+  const { tasks, host } = input;
+  if (!only(input, ["tasks", "host", "version"]) || !Array.isArray(host?.routes) ||
+      !["codex", "claude"].includes(host.client) || !opaque(host.revision)) return blocked("invalid-request");
+  const now = () => Math.floor(Date.now() / 1000);
+  if (command === "due" || command === "watch") {
+    if (command === "watch") {
+      const { next, cached } = snapshot(host, now()).info;
+      if (!cached || next === null) return blocked("no-timer");
+      await sleep(Math.max(1, (next - now()) * 1000));
+    }
+    return recover(host, now);
+  }
+  if (command !== "select" || !Array.isArray(tasks) || !tasks.length || !tasks.every(valid) ||
+      new Set(tasks.map(t => t.id)).size !== tasks.length) return blocked("invalid-request");
+  const cache = snapshot(host, now());
+  const { routes, gaps } = discover(host);
+  if ((gaps || !routes.length) && !host.checked) {
+    return { action: "metadata", source: host.client === "codex" ? "list_agent_models" : "Agent", projection: "sources-and-routes" };
+  }
+  const counts = new Map(), committed = new Map();
+  const decisions = tasks.toSorted((a,b) => order(a.id, b.id)).map(t => ({
+    id: t.id, ...choose(t, host, routes, cache, counts, committed),
+  }));
+  return { version, gaps, decisions, ...cache.info };
+}
+
+if (import.meta.main) {
+  try {
+    const input = JSON.parse(readFileSync(0, "utf8"));
+    console.log(JSON.stringify(await route(input, process.argv[2])));
+  } catch (e) {
+    console.log(JSON.stringify(blocked(e.code === "ERR_SQLITE_ERROR" ? "state-unavailable" : "invalid-request")));
+  }
+}

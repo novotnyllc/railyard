@@ -95,10 +95,10 @@ for nested CE workers. Never fall back to Sol, another model or lower
 effort under quota pressure.
 
 When the model is open, honor explicit choices, native inheritance and
-CE's engine selection. Default to Astra for routine implementation within
-a coupled assignment. [Balance independent work](provider-task-routing.md#bounded-workers)
-across eligible native workers. Assign integration and acceptance decisions
-to Astra 6.3 **high**. Use the lowest sufficient effort. Raise it for
+CE's engine selection. Run the [worker router](provider-task-routing.md#bounded-workers)
+on the current operation. Prescribed integration, access checks and mechanical
+publication can use Low. Separate acceptance decisions, which require Astra.
+Use the lowest sufficient effort. Raise it for
 reasoning gaps exposed by checks. Retain the same effort after a transient
 failure only if still appropriate.
 

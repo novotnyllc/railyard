@@ -31,6 +31,9 @@ Keep the assigned scope, pace and [checkpoints](../../references/quota-aware-exe
 through release. Return usage at handoff.
 Reassess [model and effort](../../references/agent-coordination.md#model-and-effort)
 at each dispatch, follow-up, resume, repair and phase change.
+Use `route.mjs` and the [host protocol](../../references/provider-task-routing.md#host-protocol)
+for wrappers and nested workers separately. Keep the engine, watcher and publisher
+locks. Recheck the current owner before resuming or handing off.
 For Persistent [validate the brief](../../references/persistent.md) before launch or resume.
 Verify [publication authority](../../references/publication-authority.md) before
 each external write, including merge, release and deployment.

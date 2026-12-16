@@ -30,3 +30,9 @@
   `ce-babysit-pr` when watching a PR.
 - Codex hook trust: verify the current hash of Railyard’s startup hook when
   enabled and check that it supplies the expected delivery guidance.
+
+- For worker routing verify the active Orchestrate skill has adjacent
+  `scripts/route.mjs`, `scripts/recovery.mjs` and `scripts/quota.mjs`
+  on Node 24. If resolution or protocol version 1 fails, resolve that
+  skill again once. Report the missing component and reload the matching
+  plugin. Never search stale versions or launch an inherited substitute.

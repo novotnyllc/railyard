@@ -2,22 +2,61 @@
 
 ## Bounded workers
 
-Prefer native delegation. Apply [model and effort](agent-coordination.md#model-and-effort),
-explicit choices and role limits before ranking eligible workers by fit.
-Use Astra for coupled work or when no authorized alternative qualifies.
-Keep small or shared-context work with its owner. Use tools for deterministic steps.
-
-Consider Gemini 4 Neon High, Claude Opus 5.5 High, DeepSeek Flash and Astra
-for independent implementation and tests. Use Mythos 5.2 for specialist
-investigations. Check [routes](#reuse-verified-routes) before [placement](quota-aware-execution.md#place-independent-work).
-For CLI dispatch apply [CLI limits](provider-handoffs.md#cli-limits).
+Consider every compatible route, including unfamiliar models. Prefer native
+transport within an allowance after fit, pressure and cost. Use the lowest
+sufficient effort. Split deterministic integration from acceptance decisions.
+Keep coupled work with one owner. Apply [CLI limits](provider-handoffs.md#cli-limits).
 
 Give each unit one owner, an acceptance check and a stop condition.
-The Astra integration worker applies the same criteria to all providers.
+The integration worker applies the same criteria to all providers.
 Allow one focused correction within scope, then return unresolved work to
-Astra. Preserve the independent review gate. Compare observed cost, elapsed
-time and accepted units per hour including retries and integration time.
-Skip speculative benchmarks.
+the coordinator. Preserve the independent review gate. Compare observed
+cost, elapsed time and accepted units per hour including retries and integration time.
+
+## Host protocol
+
+Use this sequence on Codex and Claude Code at every assignment boundary,
+including CE, repairs, follow-ups and phase changes. The skill calls session
+tools. Node only selects and verifies. Never launch a probe or automatically
+switch the lead.
+
+1. Resolve `scripts/route.mjs` relative to the active Orchestrate skill
+   (from Deliver use `../orchestrate/scripts/route.mjs`). Pipe a
+   [version 1 request](worker-inputs.md) on stdin to `node "$router" select`.
+   Share one host projection and [cached readings](quota-inputs.md#placement)
+   per group. Keep the brief separate. Never include account lists or prompts.
+   On missing modules, empty output or version mismatch, resolve the active
+   skill once more. If still broken, name the missing component and ask for
+   plugin reload. Never search other installs or dispatch by inheritance.
+2. For `metadata`, relay **all** available rows once from the indicated
+   surface and active schema (Codex `list_agent_models`, Claude Code session
+   catalog and `Agent`). Include every authorized CLI and CE adapter.
+   Preserve partial or unsupported sources, set `checked:true` and repeat.
+   Report remaining gaps. Never infer transport proof from a listing.
+3. For `assign`, call the named tool once with the returned `args` and a
+   separately authorized [brief](agent-coordination.md#worker-briefs-and-evidence).
+   Codex uses `spawn_agent` or its current equivalent, with `fork_turns`,
+   `model` and `reasoning_effort` exactly as supplied. Inherited forks omit
+   overrides. Claude Code uses `Agent` with the returned `model` and, only
+   when supported, `effort`. Fixed settings omit effort. For CLI and CE
+   [map the settings](../skills/orchestrate/references/cli-workers-and-lanes.md)
+   to verified launch parameters. Hold on any schema mismatch. For
+   `prepareOnly` restrict the first action to permitted read-only preparation
+   until verification. An immediate mutable launch requires a binding host
+   guarantee. Check destination permissions before sending even a brief.
+4. For `retain` reconnect to the given worker. Use direct tools for `direct`,
+   or verify existing settings for `continue`. For `switch` apply the supported
+   override and verify it before sending work. Never spawn on retain. For
+   `blocked` stop that unit and report its reason. Continue independent units.
+5. Pipe [runtime evidence](worker-inputs.md#verification) to
+   `node "$router" verify`. Proceed only on `verified`. On `hold`, missing
+   evidence or possible launch, reconnect by ID without another launch.
+   Use [safe handoffs](#changing-settings) for mismatches. Only proven
+   prelaunch technical failures can exclude a route and repeat selection
+   once per distinct route. Report fallback and keep all limits and pins.
+6. At dispatch, sleep recovery and session resume, maintain the
+   [single recovery timer](quota-inputs.md#recovery). Never wait for a
+   reader to dispatch or use a quota reading as permission.
 
 ## Reuse verified routes
 

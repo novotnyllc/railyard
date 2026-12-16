@@ -19,6 +19,9 @@ Otherwise it works read-only. Neither stage authorizes implementation or
 publication.
 Reassess [model and effort](../../../references/agent-coordination.md#model-and-effort)
 on every dispatch, follow-up, resume and phase change. Pass both into CE
+Use `route.mjs` and the [host protocol](../../../references/provider-task-routing.md#host-protocol)
+for wrappers and nested workers separately. Keep the engine, watcher and publisher
+locks. Recheck the current owner before resuming or handing off.
 stages and explicitly prohibit automatic cross-model review peers.
 Apply the same role and provider restrictions to every CE engine worker
 and nested helper. If unsupported, report the blocker before dispatch.

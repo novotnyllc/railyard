@@ -141,3 +141,11 @@ test("every qualified provider can win on price with windows or a verified stand
     assert.deepEqual(place({ eligible, capacity: bid({ ...route, unavailable: true }) }), fallback);
   }
 });
+
+test("recovery normalization preserves a confirmed zero even without a reset", () => {
+  const accounts = [{ provider: "openai", type: "codex", active: true, health: "Healthy", quota: { weeklyPercent: 100 } }];
+  const result = JSON.parse(execFileSync(process.execPath, [helper, "reading", "openai"], {
+    env: { PATH: "" }, input: JSON.stringify({ accounts, notes: [] }), encoding: "utf8",
+  }));
+  assert.deepEqual(result.weekly, { remaining: 0, reset: null });
+});
