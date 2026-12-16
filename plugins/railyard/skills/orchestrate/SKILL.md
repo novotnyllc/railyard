@@ -32,6 +32,12 @@ human-selected Persistent or plausible long work automatically. Check each
 sustained role with [`persistent.mjs select`](../../references/persistent.md#select-the-execution-owner).
 Require a host deadline covering the team and tools. Preserve cumulative limits.
 
+## Before dispatch
+
+Once settings fit, [check readiness](references/readiness.md) through the authorized endpoint.
+Ask outstanding questions and obtain available approvals together now.
+On resume or scope changes, recheck only affected prerequisites.
+
 ## Delegate
 
 Delegate every substantive task within the assignment. Prefer native workers.

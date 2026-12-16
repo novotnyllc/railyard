@@ -51,6 +51,17 @@ reports the blocker. At checkpoints it can hand remaining work to a
 better-matched worker once the prior worker releases ownership.
 The same checks, limits and publication authority still apply.
 
+## Questions and approvals before work starts
+
+Once the settings fit, Orchestrate checks the access your task needs and
+asks for missing decisions and permissions together. For example, a release
+might need you to sign in to a registry now and approve the final build
+later. Independent work can proceed while you answer.
+
+Use the service or your approved secret manager to provide keys. Keep
+secrets out of chat. For 1Password CLI, the owner reuses one private tmux
+session for the task. A lock or expiry can still require another unlock.
+
 ## What gets delegated
 
 Everyday questions and short standalone tasks stay in chat across all clients.
