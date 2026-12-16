@@ -491,6 +491,9 @@ test("workers inherit restrictions while effort and open model choices follow th
 });
 
 test("bounded provider choices require permission, proven handoffs and separate encryption checks", () => {
+  assert.match(orchestrate, /provider-task-routing\.md#reuse-verified-routes/);
+  const reuse = providerRouting.split("## Reuse verified routes ")[1].split("## ")[0];
+  assert.match(reuse, /#classify-before-dispatch.*every dispatch/);
   assert.match(providerRouting, /Prefer native delegation.*Gemini 4 Neon High.*Opus 5\.5 High.*DeepSeek Flash.*independent implementation and tests.*Mythos 5\.2/);
   assert.match(orchestrate, /one owner for small or coupled work.*quota\.mjs place.*verified routes and fresh capacity/);
   for (const section of ["cli-limits", "ocx-plaintext", "near", "one-authorized-reassignment", "verified-visible-provider-task-bridge"]) {
@@ -903,6 +906,7 @@ test("compare matched cohort totals per accepted change, qualifying savings by q
 });
 
 test("both sides of the handoff use the same execution policy", () => {
+  assert.match(orchestrate, /quota-aware-execution\.md#read-the-shared-allowance/);
   for (const source of [orchestrate, deliver]) assert.match(source, /quota-aware-execution\.md/);
   const rules = flat(read("references/quota-aware-execution.md"));
   assert.match(rules, /--quota --json 2>\/dev\/null \| node/);

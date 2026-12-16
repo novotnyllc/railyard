@@ -78,7 +78,7 @@ under five minutes, until reset or a route change, whichever comes first.
 A window contains percent `remaining` and Unix `reset` seconds. Include `weekly`,
 applicable `5h` (both required for the Gemini subscription) and any other
 `short` window with duration `seconds`. The tightest band governs.
-Exclude routes with unrepresented limits.
+Omit extra fields. Flag paused or unrepresented limits with `unavailable:true`.
 
 For accounts without windows, `budgetFits:true` means verified available
 funds cover this unit including retries within existing authority.

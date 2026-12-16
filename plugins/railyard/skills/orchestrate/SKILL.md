@@ -41,7 +41,7 @@ workers. Check live schemas and [route evidence](../../references/provider-task-
 Report a specific blocker if no authorized route qualifies.
 
 Reassess [model and effort](../../references/agent-coordination.md#model-and-effort)
-at every dispatch, follow-up, resume and phase change. Check [pace](../../references/quota-aware-execution.md)
+at every dispatch, follow-up, resume and phase change. Check [pace](../../references/quota-aware-execution.md#read-the-shared-allowance)
 before dispatch and progress and budget each step. Pass restrictions to every helper.
 
 Keep one owner for small or coupled work. For independent units run

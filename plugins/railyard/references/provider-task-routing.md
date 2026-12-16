@@ -13,7 +13,7 @@ shared-context work. Use tools for deterministic operations.
 Choose among Gemini 4 Neon High, Claude Opus 5.5 High, DeepSeek Flash
 and Astra for independent implementation and tests. Use Mythos 5.2
 for specialist investigations. Check [route evidence](#reuse-verified-routes)
-and [transport](#classify-before-dispatch) before [placement](quota-aware-execution.md#place-independent-work).
+before [placement](quota-aware-execution.md#place-independent-work).
 For CLI dispatch, check [CLI limits](provider-handoffs.md#cli-limits).
 A required route that is unavailable stays blocked.
 
@@ -48,6 +48,7 @@ high or xhigh before continuing. Keep the reviewer independent.
 
 ## Reuse verified routes
 
+[Classify transport](#classify-before-dispatch) for every dispatch, including reused routes.
 Reuse trusted host or fleet evidence across threads. Use the current
 destination catalog and launch schema already supplied by the host. A new
 thread needs no probe, history search or separate inventory. A listing,

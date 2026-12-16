@@ -101,8 +101,9 @@ function capacity(snapshot, provider) {
   return result;
 }
 
-// This function never probes a provider. The caller binds each window to a
-// verified eligible account and supplies the oldest observation in this group.
+// Callers provide normalized capacity for each verified eligible account.
+const capacityFields = new Set(["provider", "paused", "unavailable", "budgetFits", "incrementalCostUsd", "weekly", "5h", "short"]);
+
 function allowance(row, now) {
   // A verified budget can stand alone only on accounts without quota windows.
   if (row.budgetFits === true && !("weekly" in row || "5h" in row || "short" in row)) return "balanced";
@@ -151,7 +152,9 @@ function place(input) {
   if (Array.isArray(rows)) {
     for (const provider of eligible) {
       const matches = rows.filter(row => row?.provider === provider);
-      if (matches.some(row => row.paused || row.unavailable || ("budgetFits" in row && row.budgetFits !== true))) {
+      // Unknown fields may carry additional limits the selector cannot enforce.
+      if (matches.some(row => row.paused || row.unavailable ||
+          ("budgetFits" in row && row.budgetFits !== true) || Object.keys(row).some(key => !capacityFields.has(key)))) {
         status.set(provider, "unavailable");
       } else if (fresh && matches.length > 0) {
         const windows = matches.map(row => allowance(row, now));

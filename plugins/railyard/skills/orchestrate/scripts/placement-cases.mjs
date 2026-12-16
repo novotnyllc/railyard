@@ -78,7 +78,7 @@ test("a verified Astra review can proceed without telemetry but respects explici
   const request = { task: "review", capacity: undefined };
   assert.deepEqual(place(request), ["assign", "openai", "astra", "high"]);
   assert.deepEqual(place({ ...request, eligible: ["gemini"] }), blocked);
-  for (const status of [{ paused: true }, { unavailable: true }, { "5h": window(0) }]) {
+  for (const status of [{ paused: true }, { unavailable: true }, { "5h": window(0) }, { monthly: window(0) }]) {
     assert.deepEqual(place({ ...request, capacity: [{ ...openai, ...status }, gemini] }), blocked);
   }
 });
@@ -99,8 +99,11 @@ test("verified accounts support the same independent tasks with or without windo
 
 test("a budget cannot replace route checks, freshness or applicable limits", () => {
   const bid = { eligible: ["flash"], capacity: [flash] };
-  for (const fields of [{paused: true}, {unavailable: true}, {budgetFits: false},
-    {budgetFits: "yes"}, {weekly: null}, {weekly: window(0)}, {"5h": window(0)}]) {
+  for (const fields of [
+    { paused: true }, { unavailable: true }, { budgetFits: false }, { budgetFits: "yes" },
+    { weekly: null }, { weekly: window(0) }, { "5h": window(0) },
+    { monthly: window(0) }, { unknownBudgetWindows: ["month"] }, { weekly: window(80), daily: window(0) },
+  ]) {
     assert.deepEqual(place({ ...bid, capacity: [{ ...flash, ...fields }] }), retain);
   }
   assert.deepEqual(place({ ...bid, capacity: [flash, flash] }), retain);
