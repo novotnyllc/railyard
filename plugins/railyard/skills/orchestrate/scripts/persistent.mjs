@@ -145,7 +145,7 @@ function preflight(input) {
 function select(input) {
   const { role, destination } = input ?? {};
   const coordinator = role === "coordinator";
-  const ordinary = { decision: "bounded", effort: "high", reason: "coordination" };
+  const ordinary = { decision: "bounded", reason: "coordination" };
   if (coordinator && input.brief === undefined) return ordinary;
   if ((!coordinator && role !== "owner") || !input.brief) return { decision: "blocked", reason: "assignment" };
 

@@ -1137,7 +1137,7 @@ test("select checks the execution owner independently of the coordinator", () =>
   const deadline = Math.floor(Date.now() / 1000) + 600;
   const destination = { verifiedAstraPersistent: true, enforcesDeadline: true };
   const select = (fields = {}) => persistent({ role: "owner", brief: { ...brief, deadline }, destination, ...fields }, "select");
-  assert.equal(select({ role: "coordinator" }).effort, "high");
+  assert.deepEqual(select({ role: "coordinator" }), { decision: "bounded", reason: "coordination" });
   assert.equal(select({ role: "review" }).decision, "blocked");
   assert.equal(select({ brief }).decision, "bounded");
   for (const missing of Object.keys(destination)) {
@@ -1192,7 +1192,7 @@ test("Persistent coordination needs host selection, adaptive delegation and a te
   for (const fields of [{ intake: undefined }, { intake: { reasoningEffort: "high" } },
     { intake: { prompt: "persistent" } }, { workerFeedback: "true" }, { workerFeedback: undefined }]) {
     const withheld = select(fields);
-    assert.equal(withheld.effort, "high");
+    assert.equal(withheld.effort, undefined);
     assert.equal(withheld.prompt, undefined);
   }
   for (const missing of Object.keys(destination)) {
@@ -1240,6 +1240,7 @@ test("Persistent selection never switches a direct lead or issues a prompt on st
     for (const args of [[], ["select"]]) {
       const result = persistent(input, ...args);
       assert.equal(result.decision, "bounded");
+      assert.equal(result.effort, undefined);
       assert.equal(result.prompt, undefined);
     }
   }

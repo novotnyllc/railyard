@@ -71,7 +71,7 @@ can qualify for [one authorized reassignment](provider-handoffs.md#one-authorize
 At each checkpoint reassess provider, model and effort in both directions.
 Check authorization and availability. For equal fit compare quota and
 known incremental cost. Switch when the benefit justifies the handoff.
-Reuse the worker only if both settings match or
+Reuse the worker only if provider, model and effort match or
 a supported override takes effect before assignment. A message cannot
 change model or effort.
 

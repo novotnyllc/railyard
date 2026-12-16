@@ -70,8 +70,7 @@ re-entering Orchestrate.
 
 Reassess both settings at each dispatch, follow-up, resume and phase change,
 even when the same worker continues. Use Low for mechanical work, Medium for
-routine implementation and High for complex changes. Astra 6.3 High is the
-default for routine coordination. Other eligible models can implement bounded work
+routine implementation and High for complex changes. Other eligible models can implement bounded work
 unless the user or harness restricts them.
 
 Model selection, brainstorming, planning, design decisions and every review

@@ -21,8 +21,7 @@ for other work. Report any required or fixed mode conflict before starting.
 
 ## Select the execution owner
 
-[Repair the brief](#repair-the-prompt-automatically) first. Use Astra High
-for routine coordination. Use Persistent on the coordinator
+[Repair the brief](#repair-the-prompt-automatically) first. Use Persistent on the coordinator
 when verified worker results determine successive assignments. Delegate
 all substantive work. Choose worker effort independently. If one worker
 owns the feedback loop, select for that owner instead.
@@ -50,9 +49,9 @@ independently of the parent picker. Stop on mismatch. Bounded fallback
 requires the same enforceable limits. Report unsupported requirements.
 
 For a direct invocation [recommend a relaunch](agent-coordination.md#recommend-a-relaunch)
-when a different lead setting is needed. High in a bounded result
-is a default. Keep a sufficient current lead. Neither a pasted request nor a settings receipt confirms
-the new selection. Verify the live model and effort on re-entry.
+when a different lead setting is needed. A bounded result leaves effort
+selection to the [lead check](../skills/orchestrate/SKILL.md#direct-invocation).
+Neither a pasted request nor a settings receipt confirms the new selection. Verify the live model and effort on re-entry.
 
 ## Repair the prompt automatically
 
