@@ -27,8 +27,9 @@ Reassess when scope changes.
 
 Before dispatch or execution check current lead model and effort from live
 host metadata. [Assess fit](../../references/agent-coordination.md#recommend-a-relaunch)
-from any level. Proceed if well matched. For materially better quality **or
-lower cost at equal quality**, recommend the exact model and effort, give
+from any level. Proceed if well matched. Any suitable lead can apply prescribed
+worker routing and coordinate delivery. Only for a verified lead mismatch
+(materially better quality **or lower cost at equal quality**), recommend the exact model and effort, give
 one copyable prompt in client syntax and **stop**. Never switch
 the lead automatically. Respect pins.
 

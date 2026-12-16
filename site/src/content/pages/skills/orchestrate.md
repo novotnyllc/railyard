@@ -28,7 +28,7 @@ you can paste. It stops there even if your current settings fit.
 
 ## When to use Persistent effort
 
-| Work | Choose in the host |
+| Work | Suggested settings when choosing Astra |
 | --- | --- |
 | Mechanical dispatch | Astra Low |
 | Routine steps, even a release and repin across repositories | Astra Medium |
@@ -42,9 +42,13 @@ progress across follow-ups. Optimization needs a baseline and target.
 Persistent needs an enforceable deadline covering the role, its tools and
 any workers. A prompt alone cannot stop a run.
 
-Start at any effort. On a direct request, Orchestrate checks your current
-model and effort against the goal. If they fit, work proceeds. If raising effort would materially improve the outcome or
-lowering it would save quota at the same quality, it stops before assigning work and gives
+Start at any effort. A suitable lead can apply the worker routing rules and
+coordinate delivery. For example, Antigravity can keep Gemini 4 Neon High
+in charge of a routine rebase while an independent Astra worker reviews it.
+Effort labels alone tell you little about cost across providers.
+
+If Orchestrate verifies that changing the lead would materially improve the
+outcome or save quota at the same quality, it stops before assigning work and gives
 you the recommended setting and one copyable prompt. Change the setting
 in the host and submit the prompt. If it starts with `/compact`, run that
 line separately first.
@@ -98,7 +102,7 @@ even when the same worker continues. Use Low for mechanical work, Medium for
 routine implementation and High for complex changes. Other eligible models can implement bounded work
 unless the user or harness restricts them.
 
-Model selection, brainstorming, planning, design decisions and every review
+Discretionary model selection, brainstorming, planning, design decisions and every review
 require Astra 6.3. Use High for bounded decisions and independent reviews,
 xHigh for architecture, substantial plans and complex or adversarial reviews,
 and Max for exceptional difficulty. Report unavailable required settings.

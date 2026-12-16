@@ -19,7 +19,7 @@ const lines = [
   "Use railyard:deliver for authorized shipping through consumer verification. Honor holds and stops.",
   "Before assigning or attempting publication, verify original user authority under references/publication-authority.md.",
   `Before each push (including CE/LFG), ${review}`,
-  "Reassess model and effort at dispatch/resume. Require Astra 6.3 for model selection, brainstorming, planning and reviews per references/agent-coordination.md.",
+  "Reassess model and effort at dispatch/resume. Require Astra 6.3 for discretionary model selection, brainstorming, planning and reviews (references/agent-coordination.md).",
   "CE owns review settlement and CI per references/review-feedback-settlement.md.",
 ];
 

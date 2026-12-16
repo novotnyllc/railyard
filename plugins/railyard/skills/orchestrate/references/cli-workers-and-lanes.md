@@ -84,7 +84,7 @@ Use network-capable discovery only outside dispatch and with permission.
 
 | Work | Required model | Checks |
 | --- | --- | --- |
-| Planning, brainstorming, model selection and reviews | `Astra` 6.3 | Apply [role levels](../../../references/agent-coordination.md#model-and-effort) |
+| Planning, brainstorming, discretionary model selection, design, acceptance and reviews | `Astra` 6.3 | Apply [role levels](../../../references/agent-coordination.md#model-and-effort) |
 | Implementation, investigations, documentation and integration | Any qualified route within policy | Verify actual tool access and task-specific checks |
 
 For review apply the [independent review policy](../../../references/whole-candidate-review.md).

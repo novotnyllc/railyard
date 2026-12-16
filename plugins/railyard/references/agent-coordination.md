@@ -30,9 +30,11 @@ For multiple PRs, land prerequisite changes first.
 ## Recommend a relaunch
 
 On direct invocation compare live lead settings with the work in both
-directions. Keep a suitable lead. A worker setting never requires a lead
-change. Stop on unknown settings or conflicting pins. For Recommend, a
-non-Astra lead, adaptive work or a material mismatch, apply the
+directions. Any lead can assess its own fit and apply prescribed worker
+routes. Keep a suitable lead through delivery. In Antigravity, keep Gemini 4
+Neon High for a routine rebase through authorized delivery. A worker setting
+never requires a lead change. Stop on unknown lead settings or conflicting pins.
+For Recommend, adaptive work or a material mismatch, apply the
 [lead checks and copyable prompt](lead-relaunch.md).
 
 ## Model and effort
@@ -48,8 +50,11 @@ when inherited values differ. Brief-only workers cannot publish.
 Before assigning a fresh worker check the
 checkpoint, running jobs and publisher authority.
 
-With any coordinator, require Astra 6.3 for model selection, brainstorming,
-planning, design decisions and every review, including adversarial passes.
+With any coordinator, require Astra 6.3 for discretionary model selection,
+brainstorming, planning, design decisions and every review, including adversarial passes.
+Delegate those judgments to Astra workers. Running `route.mjs` and following
+its verified result are routine coordination. If a required route is missing,
+report the specific blocker for that unit and continue independent work.
 Use **high** for bounded decisions and independent review, **xhigh** for
 architecture, substantial plans and complex or adversarial reviews,
 **max** for exceptional difficulty with justification over high or xhigh.
