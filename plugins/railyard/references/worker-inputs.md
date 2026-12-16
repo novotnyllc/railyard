@@ -64,7 +64,7 @@ or `regulated`. Resolve unknown data permissions before dispatch.
   it on changes. Set `client` to `codex`, `claude` or `antigravity`.
   Only an authorized, active Swarm may use `authorizedSwarm:true`. Each source contains
   a complete current listing of canonical slugs with enabled status and
-  verified normalized levels. For a trusted current destination cache,
+  verified normalized levels. For unpinned work with a trusted current destination cache,
   substitute `cache:"codex"` or `cache:"ocx"` for `models` to read
   `models_cache.json` or `opencodex-catalog.json` under the trusted Codex
   home. Use a compact binding for each verified service, as above.
@@ -115,7 +115,7 @@ or `regulated`. Resolve unknown data permissions before dispatch.
   dispatch or reselection. Use `costMicros` only for comparable incremental
   USD millionths. Omit unknown estimates. See [quota inputs](quota-inputs.md#placement).
 - In `host.pins` give one record per restricted task with `id` and required
-  `model`, `provider`, `effort`, CE `engine` or `route` hash as applicable.
+  `model`, `provider`, `effort`, `program`, CE `engine` or `route` hash as applicable.
   Match the route's `engine` to the CE lock. Never use preferences as pins.
   In `owners` supply `id`, native `worker`, verified `route` hash, applied
   `effort`, `verified:true` and `switchable:true` only if supported.
@@ -123,6 +123,37 @@ or `regulated`. Resolve unknown data permissions before dispatch.
   across resumes. In `attempts` retain `id`, `route` and `outcome` for
   each failed launch. Only `not-started` means a technical failure with
   proof of no launch. Other outcomes hold for reconciliation.
+
+### Live catalog
+
+Ordinary tasks can share the same verified `runtime` binding as a pinned
+task. A model pin alone can also use a complete live host listing. Both pin types
+exclude caches. For [access programs](../skills/orchestrate/references/cli-workers-and-lanes.md#access-programs)
+pin `program` to `daybreak_blue` or `daybreak_red`. Include an exact `model`
+pin when required. Rotate the opaque `host.session` and `host.revision`
+on login, workspace, token, hardware key or entitlement changes. Never use
+credential material as an identifier.
+
+Use the helper with a current ChatGPT account, without a static
+`model_catalog_json` override. Only direct OpenAI can supply a route.
+On a configured numeric loopback endpoint, `action:"display-only"` lists candidates
+with unknown caller access. Never turn these into a source or binding.
+From Orchestrate's scripts directory pass current host values in place
+of these synthetic IDs.
+
+```sh
+printf '%s\n' '{"revision":"r1","session":"s1"}' | node catalog.mjs
+```
+
+On `action:"catalog"`, verify that the listing reflects the current account,
+workspace and access state before adding `source` to `host.sources`.
+The timestamp alone cannot establish that the provider refreshed its data.
+Use its opaque `runtime.account` for the matching explicit `codex` CLI
+route with `proof:"guarantee"`. Match `runtime.session` to `host.session`.
+`runtime.programs` lists CLI options only. Require `runtime.observedAt`
+in epoch seconds less than 60 seconds old at selection. On
+`provider-unconfirmed` or `catalog-unconfirmed`, report the gap unless
+the host can independently attest equivalent caller-specific evidence.
 
 ## Verification
 
@@ -133,8 +164,14 @@ effective `effort` and `route`. Derive the latter by matching independently
 attested runtime identity to the saved host capability. The route key is
 SHA-256 in lowercase hex over UTF-8 JSON with no whitespace, an array of
 provider, account, host, tenant, audience, transport, model, tool, mode,
-sorted tool list, permission and engine (JSON null when absent). Use this
-same effective identity for pins, prior attempts, retained owners and receipts.
+sorted tool list, permission and engine (JSON null when absent). For
+`runtime` routes insert program (or null) and session just before permission.
+Supply the current `session` at the top level and verify `account`,
+`session` and any requested `program` independently in the receipt. Verify
+within the same 60 seconds or supply an independently attested
+`receipt.startedAt` in epoch seconds within that window. Hold on stale
+evidence or a missing receipt. Use the same effective identity for
+pins, prior attempts, retained owners and receipts.
 Changing a grant or CE engine requires a fresh authorization check. Verify every field before using the matching hash.
 A self-report or requested arguments cannot attest to applied settings.
 Keep only the verified redacted receipt. Hold on unknown identity.

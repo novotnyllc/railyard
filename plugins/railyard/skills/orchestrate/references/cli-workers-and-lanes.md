@@ -9,17 +9,17 @@ and preserve required settings across CLI, native and CE routes.
 
 [Reuse verified routes](../../../references/provider-task-routing.md#reuse-verified-routes)
 and the surfaced catalog when current. Discover only missing or changed
-capabilities. Pass the required model explicitly or resolve the newest
-enabled generation.
+capabilities. On the worker host, check the intended account and provider
+before consulting their catalog. Read the [native worker list](../../../references/worker-surfaces.md#launch)
+separately. Use network-capable discovery only with permission, before dispatch.
 
 | Surface | Discovery |
 | --- | --- |
 | Antigravity CLI | `agy models` for the exact model ID, including any effort suffix. Check headroom with `agy usage --json`. |
-| Antigravity Swarm | `swarm(action="models", all=True)` |
-| Codex CLI | `codex debug models` where supported, otherwise `~/.codex/models_cache.json` |
-| `ocx` | `ocx models live` first, then `ocx models list` or `~/.codex/opencodex-catalog.json` |
-| OpenCode | `opencode auth list` and `opencode models` for live `provider/model` slugs |
-| Claude Code | `claude auth status` for login and account; the slug comes from the harness's model list |
+| Codex CLI | Use the [direct OpenAI helper](../../../references/worker-inputs.md#live-catalog) or the destination app server’s `account/read` and `model/list` for the intended `modelProvider`. Follow every `nextCursor`. `codex debug models` can show a mixed, cached or default catalog. |
+| OpenCodex (optional) | `ocx models live --json` for the running proxy. `ocx models list` includes saved and custom entries. Check the serving account separately. |
+| OpenCode | `opencode auth list` and `opencode models` for configured providers and `provider/model` IDs. Verify variants on the destination. |
+| Claude Code | `claude auth status` for login and account. Verify full IDs in the current provider catalog and effort support in `claude --help`. |
 
 Pass `-m <slug>` to `codex exec`, `--model <slug>` to `claude -p`, and
 `-m <provider/model>[#<variant>]` to `opencode run`.
@@ -51,36 +51,38 @@ another picker suffices. Use `codex exec -m <resolved-astra-slug> -c model_reaso
 with normal permissions. Follow shared fallback and [waiting rules](../../../references/agent-coordination.md#when-the-coordinator-has-nothing-else-to-do).
 Waiting needs no elevated effort.
 
-### Daybreak Blue
+### Access programs
 
-Do not use the deprecated `gpt-daybreak-blue-latest` alias, including with
-`--cyber-access-program daybreak_blue`. Resolve the model at run time:
+Daybreak Blue (`daybreak_blue`) and Red (`daybreak_red`) are OpenAI access
+programs. Check the exact request. `codex exec --help` shows which
+`--cyber-access-program` values the CLI accepts. Only the server can
+authorize access. Ignore aliases such as `gpt-daybreak-blue-latest`.
+On a configured OpenCodex loopback, the helper below returns display-only
+candidates. For a live proxy listing use `ocx models live --json`.
+`ocx provider daybreak-models --json` aggregates Blue candidates across
+eligible logins. Caller access stays unknown on pooled routes. Never infer Red
+availability from Blue or dispatch from these listings.
 
-```bash
-DAYBREAK_MODEL=$(jq -r '
-  .models
-  | map(select(
-      .slug == "gpt-6.3-astra" and .visibility == "list"
-      and ((.available_access_programs.cyber // []) | index("daybreak_blue"))
-      and .available_access_programs.daybreak_availability == "available"
-      and ((.slug | test("daybreak")) | not)
-    ))
-  | sort_by(.opencodex_native_source_priority // .priority // 9999)
-  | .[0].slug // error("no available Daybreak Blue model")
-' ~/.codex/models_cache.json)
-```
+For direct OpenAI discovery run `node "$scripts/catalog.mjs"` with
+[`revision` and `session`](../../../references/worker-inputs.md#live-catalog)
+as JSON on stdin. Resolve `$scripts` from the active Orchestrate skill.
+Require a visible, enabled, canonical model whose current
+`available_access_programs.cyber` includes the requested program and whose
+`daybreak_availability` is `available`. A cache or missing metadata
+cannot establish access or denial. Report unresolved checks.
 
-If the cache is absent use `$HOME/.codex/opencodex-catalog.json` instead.
-Report an unavailable model and stop. On OpenAI only, run
-`codex exec --cyber-access-program daybreak_blue -m "$DAYBREAK_MODEL" -c model_reasoning_effort='"<effort>"' -s read-only ...`
-with required review effort. Omit the program flag on ordinary turns.
+For dispatch pin the program alongside any required model. Enforce
+[role and effort policy](../../../references/agent-coordination.md#model-and-effort).
+Only on a verified matching OpenAI route, map the returned settings to
+`codex exec --cyber-access-program <program> -m <slug> -c model_reasoning_effort='"<effort>"' -s read-only ...`
+for review. Verify the applied program and settings before accepting results.
+Stop on mismatch or refusal. Omit the program flag for ordinary work.
 
 ## Worker selection
 
 Use the [worker router](../../../references/provider-task-routing.md#bounded-workers).
 Honor explicit model restrictions. Include the full authorized catalog
-without a family shortlist. Read existing local caches on the dispatch path.
-Use network-capable discovery only outside dispatch and with permission.
+without a family shortlist. Use only current trusted evidence on the dispatch path.
 
 | Work | Required model | Checks |
 | --- | --- | --- |

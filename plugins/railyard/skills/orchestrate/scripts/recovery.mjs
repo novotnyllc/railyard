@@ -10,6 +10,8 @@ const horizon = 12 * 3600;
 const windows = ["weekly", "5h", "short"];
 const timestamp = n => Number.isSafeInteger(n) && n > 0;
 export const opaque = s => typeof s === "string" && /^[a-zA-Z0-9_.-]{1,128}$/.test(s);
+export const canonical = model => typeof model === "string" && /^[A-Za-z0-9][A-Za-z0-9._/+:-]{0,127}$/.test(model) &&
+  !/(^|\/)(gpt-)?daybreak([_-](blue|red))?([_-]latest)?$/i.test(model);
 export const pool = row => JSON.stringify([row.account, row.allowance]);
 const bound = row => opaque(row?.account) && opaque(row.allowance);
 

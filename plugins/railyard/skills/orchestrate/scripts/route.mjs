@@ -6,7 +6,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { isDeepStrictEqual } from "node:util";
-import { opaque, pool, snapshot, recover } from "./recovery.mjs";
+import { canonical, opaque, pool, snapshot, recover } from "./recovery.mjs";
 
 const version = 1;
 const astra = "gpt-6.3-astra";
@@ -17,11 +17,12 @@ const operations = [...mechanical, ...required, "implementation", "documentation
 const taskFields = ["id", "operation", "scope", "tools", "data", "endpoint", "dependencies", "checks", "conflict", "judgment"];
 const list = a => Array.isArray(a) && a.every(opaque);
 const only = (obj, fields) => Object.keys(obj).every(k => fields.includes(k));
-const slug = s => typeof s === "string" && /^[A-Za-z0-9][A-Za-z0-9._/+:-]{0,127}$/.test(s);
 const hash = (...parts) => createHash("sha256").update(JSON.stringify(parts)).digest("hex");
 const order = (a, b) => a < b ? -1 : a > b ? 1 : 0;
 const money = n => Number.isSafeInteger(n) && n >= 0;
 const blocked = reason => ({ action: "blocked", reason });
+const current = (at, start = Math.floor(Date.now() / 1000)) => Number.isSafeInteger(at) && at > 0 &&
+  Number.isSafeInteger(start) && at <= start && start <= Date.now() / 1000 && start - at < 60;
 
 function valid(t) {
   return only(t, taskFields) && opaque(t.id) && operations.includes(t.operation) &&
@@ -75,9 +76,11 @@ function discover(host) {
       const m = {
         slug: raw?.slug ?? raw?.model, provider: raw?.provider ?? s.provider,
         levels: raw?.levels ?? raw?.supported_reasoning_levels?.map?.(level => level?.effort),
-        enabled: raw?.enabled === true && raw.disabled !== true,
+        enabled: raw?.enabled === true && !raw.disabled && !raw.hidden && (raw.visibility ?? "list") === "list",
+        cached: !!s.cache, runtime: s.runtime, access: s.runtime && raw?.available_access_programs,
       };
-      if (!slug(m?.slug)) { gaps++; continue; }
+      if (!canonical(m.slug)) { gaps++; continue; }
+      if (s.runtime && (s.cache || s.provider !== "openai" || raw?.visibility !== "list" || !opaque(m.slug))) m.enabled = false;
       const conflict = models.has(m.slug) && !isDeepStrictEqual(models.get(m.slug), m);
       if (conflict) gaps++;
       models.set(m.slug, conflict ? null : m);
@@ -91,6 +94,7 @@ function discover(host) {
   const routes = new Map();
   const conflicts = new Set();
   const capabilities = new Map();
+  const observations = new Map();
   function* expand() {
     for (const binding of host.routes) {
       if (binding.model !== undefined) {
@@ -118,7 +122,8 @@ function discover(host) {
     }
     const identity = [r.provider, r.account, r.host, r.tenant, r.audience, r.transport, r.model, r.tool, r.mode, [...r.tools].sort()];
     const physical = hash(...identity);
-    const route = { ...r, physical, levels: r.levels.filter(l => model.levels.includes(l) && levels.includes(l)) };
+    const route = { ...r, physical, cached: model.cached, runtime: model.runtime, access: model.access,
+      levels: r.levels.filter(l => model.levels.includes(l) && levels.includes(l)) };
     delete route.label;
     delete route.source;
     if (!route.levels.length || !route.levels.some(level => launch(route, level, host))) {
@@ -126,15 +131,21 @@ function discover(host) {
       continue;
     }
     unbound.delete(model);
-    const { permission, engine, ...capability } = route;
+    const { permission, engine, cached, runtime, access, ...capability } = route;
     // Separate authorization records may share a serving capability. They
     // cannot disagree about the actual service, billing or transport proof.
-    if (capabilities.has(physical) && !isDeepStrictEqual(capabilities.get(physical), capability)) {
+    if ((capabilities.has(physical) && !isDeepStrictEqual(capabilities.get(physical), capability)) ||
+        (runtime && observations.has(physical) && !isDeepStrictEqual(observations.get(physical), { runtime, access }))) {
       conflicts.add(physical);
       continue;
     }
     capabilities.set(physical, capability);
+    if (runtime) observations.set(physical, { runtime, access });
     route.key = hash(...identity, permission, engine ?? null);
+    // Prefer the same binding's caller-specific evidence, regardless of source order.
+    const prior = routes.get(route.key);
+    if (!runtime && prior && (prior.runtime || cached)) continue;
+    if (model.runtime) route.identity = identity;
     routes.set(route.key, route);
   }
   return { gaps: gaps + unbound.size + conflicts.size, routes: [...routes.values()].filter(r => !conflicts.has(r.physical)) };
@@ -193,6 +204,15 @@ function spend(r, host, committed) {
   return r.maximum;
 }
 
+function programFailure(r, program) {
+  if (!list(r.runtime.programs) || !r.runtime.programs.includes(program)) return "unsupported-program";
+  const { cyber, daybreak_availability: status } = r.access ?? {};
+  if (["enrollmentRequired", "enrollment_required"].includes(status)) return "enrollment-required";
+  if (["unavailableForModel", "unavailable_for_model"].includes(status)) return "program-unavailable-for-model";
+  if (status !== "available" || !list(cyber)) return "catalog-unconfirmed";
+  if (!cyber.includes(program)) return "program-mismatch";
+}
+
 function choose(t, host, inventory, cache, counts, committed) {
   const { target, locked, review, reason } = classify(t);
   const records = name => (host[name] ?? []).filter(v => v.id === t.id);
@@ -202,15 +222,31 @@ function choose(t, host, inventory, cache, counts, committed) {
   if (pin.engine !== undefined && !opaque(pin.engine)) return blocked("invalid-pin");
   if (extra || duplicate || (owner && (!opaque(owner.worker) || owner.verified !== true || review || !levels.includes(owner.effort))) ||
       prior.some(a => a.outcome !== "not-started" || !opaque(a.route))) return blocked("reconcile-owner-or-attempt");
-  if (!only(pin, ["id", "model", "provider", "effort", "engine", "route"]) ||
+  if (!only(pin, ["id", "model", "provider", "effort", "engine", "route", "program"]) ||
+      (pin.program !== undefined && !["daybreak_blue", "daybreak_red"].includes(pin.program)) ||
+      (pin.model !== undefined && !canonical(pin.model)) ||
       (pin.effort !== undefined && !levels.includes(pin.effort))) return blocked("invalid-pin");
+  if (locked && ((pin.model && pin.model !== astra) || (pin.provider && pin.provider !== "openai"))) return blocked("role-conflict");
   const peers = [];
   const failures = new Set();
   function qualify(r) {
+    if (pin.program && !r.runtime) return "catalog-unconfirmed";
+    if (pin.model && r.cached) return "catalog-unconfirmed";
+    if (r.runtime) {
+      const { session, account, observedAt } = r.runtime;
+      if (!opaque(session) || session !== host.session || r.account !== account || !current(observedAt)) return "catalog-unconfirmed";
+      if (r.provider !== "openai" || r.transport !== "cli" || r.tool !== "codex" ||
+          r.mode !== "explicit" || r.proof !== "guarantee") return "unsupported-launch";
+      r = { ...r, key: hash(...r.identity, pin.program ?? null, session, r.permission, r.engine ?? null) };
+    }
     if (prior.some(a => a.route === r.key)) return "attempted";
-    if ((locked && (r.model !== astra || r.provider !== "openai")) ||
-        (pin.model !== undefined && pin.model !== r.model) || (pin.provider !== undefined && pin.provider !== r.provider) ||
+    if (locked && (r.model !== astra || r.provider !== "openai")) return "role-conflict";
+    if ((pin.model !== undefined && pin.model !== r.model) || (pin.provider !== undefined && pin.provider !== r.provider) ||
         (pin.engine !== undefined && pin.engine !== r.engine) || (pin.route !== undefined && pin.route !== r.key)) return "role-or-pin";
+    if (pin.program) {
+      const failure = programFailure(r, pin.program);
+      if (failure) return failure;
+    }
     const same = owner?.route === r.key;
     const denial = allowed(t, r, host, same);
     if (denial) return denial;
@@ -230,6 +266,7 @@ function choose(t, host, inventory, cache, counts, committed) {
     if (same && owner.effort !== effort && owner.switchable !== true) return "switch-or-handoff";
     const args = direct ? {} : launch(r, effort, host);
     if (!args) return "launch-schema";
+    if (pin.program) args.program = pin.program;
     peers.push({ r, reserve, effort, mode, args, direct });
   }
   for (const route of inventory) {
@@ -261,16 +298,21 @@ function choose(t, host, inventory, cache, counts, committed) {
   return {
     action: owner ? "retain" : "assign", qualified: peers.length, target, effort, reason, mode,
     provider, model: r.model, route: r.key, revision: host.revision, binding,
+    ...(r.runtime && { session: r.runtime.session, observedAt: r.runtime.observedAt, program: pin.program }),
     fallback: prior.length > 0, reserve, fixed: r.mode === "fixed", prepareOnly: r.proof !== "guarantee",
     ...(owner ? { worker: owner.worker, step: direct ? "direct" : owner.effort === effort ? "continue" : "switch" }
       : { tool: r.tool, args }),
   };
 }
 
-function verify({ decision: d, revision, worker, receipt: r }) {
+function verify({ decision: d, revision, session, worker, receipt: r }) {
   if (!["assign", "retain"].includes(d?.action) || !opaque(worker) || !opaque(revision) || d.revision !== revision ||
-      !opaque(d.id) || !slug(d.model) || !levels.includes(d.effort) || !/^[a-f0-9]{64}$/.test(d.route) ||
+      !opaque(d.id) || !canonical(d.model) || !levels.includes(d.effort) || !/^[a-f0-9]{64}$/.test(d.route) ||
       (d.action === "retain" && d.worker !== worker) || r?.origin !== "runtime" || r.worker !== worker ||
+      (d.session !== undefined && (!opaque(session) || session !== d.session || r.session !== session ||
+        !current(d.observedAt, r.startedAt) || !opaque(r.account) || r.account !== d.binding?.account)) ||
+      (d.program !== undefined && (!d.session || (d.action === "assign" && d.args?.program !== d.program))) ||
+      r.program !== d.program ||
       !["id", "model", "effort", "route"].every(k => r[k] === d[k])) {
     return { action: "hold", reason: "reconnect-by-id" };
   }
@@ -278,7 +320,7 @@ function verify({ decision: d, revision, worker, receipt: r }) {
 }
 
 async function route(input, command = "select") {
-  if (input?.version !== version) return blocked("reload-plugin");
+  if (input?.version !== version) return blocked("protocol-mismatch");
   if (command === "verify") return verify(input);
   const { tasks, host } = input;
   if (!only(input, ["tasks", "host", "version"]) || !Array.isArray(host?.routes) ||

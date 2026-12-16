@@ -443,6 +443,20 @@ test("Orchestrate checks only required access after launch fit and before delega
   assert.match(readiness, /ongoing access.*initial approval.*Skip the timer.*service accounts.*original pane.*op-refresh\.mjs.*12-hour limit/);
 });
 
+test("resolve technical blockers and recover deployments within existing authority", () => {
+  const readiness = flat(read("skills/orchestrate/references/readiness.md"));
+  const briefs = read("references/agent-coordination.md").split("## Worker briefs and evidence")[1];
+  for (const source of [orchestrate, deliver, briefs]) {
+    assert.match(source, /readiness\.md#before-asking-the-user/);
+  }
+  assert.match(readiness, /each new blocker.*authorized tools or tests.*straightforward questions directly/);
+  assert.match(readiness, /unresolved technical judgment within scope.*one .*qualified reviewer.*existing security reviewer/);
+  assert.match(readiness, /cannot grant consent.*override requirements.*independent review.*separate/);
+  assert.match(readiness, /authorized deployment.*runtime port compatibility.*Delete a failed resource.*this task created it.*no data, dependents or shared use/);
+  assert.match(readiness, /without asking again.*Switch regions.*cost, residency, compliance, functionality and owner constraints.*pins and holds/);
+  assert.match(readiness, /Ask only for unresolved intent.*missing authority.*data risks.*human-only prompts/);
+});
+
 test("desktop refresh is scoped, quiet and bounded", { skip: process.platform === "win32" }, t => {
   const dir = mkdtempSync(path.join(tmpdir(), "op-refresh-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
@@ -638,12 +652,28 @@ test("the OpenCode subscription lane blocks private work before dispatch", () =>
   assert.match(lanes, /Before dispatch, block confidential, regulated, client, and unclassified private work/);
   assert.match(lanes, /send only inputs the owner has approved as non-confidential/);
   assert.match(lanes, /revalidated against the provider's current terms/);
-  assert.match(lanes, /Do not use the deprecated `gpt-daybreak-blue-latest` alias/);
-  assert.match(lanes, /\.slug == "gpt-6\.3-astra" and \.visibility == "list"/);
-  assert.match(lanes, /and \.available_access_programs\.daybreak_availability == "available"/);
-  assert.match(lanes, /\.\[0\]\.slug \/\/ error\("no available Daybreak Blue model"\)/);
   assert.doesNotMatch(lanes, /model_reasoning_effort='"high"'/);
   assert.match(lanes, /Do not set `ANTHROPIC_API_KEY` for `claude -p`/);
+});
+
+test("stale paths follow the current installation through upgrades", () => {
+  const doctor = flat(read("skills/doctor/references/plugins.md"));
+  assert.match(providerRouting, /resolve the whole skill.*client's current Railyard installation.*continue.*Reconcile prior effects/);
+  assert.match(doctor, /provider-task-routing\.md#host-protocol.*continue after an upgrade/);
+  assert.doesNotMatch(providerRouting + doctor, /reload|never search (?:other|stale) versions/i);
+});
+
+test("model discovery separates native workers, provider catalogs and access programs", () => {
+  for (const skill of ["orchestrate", "deliver", "recommend"]) {
+    assert.match(read(`skills/${skill}/SKILL.md`), /worker-surfaces\.md#model-discovery/);
+  }
+  assert.match(surfaces, /native worker catalog.*CLI and provider catalog.*hardware token.*positive and negative/);
+  const lanes = read("skills/orchestrate/references/cli-workers-and-lanes.md");
+  const programs = flat(lanes.split("### Access programs")[1].split("## Worker selection")[0]);
+  assert.match(programs, /daybreak_blue.*daybreak_red.*codex exec --help.*server can authorize/);
+  assert.match(programs, /Ignore aliases.*catalog\.mjs.*available_access_programs\.cyber.*daybreak_availability/);
+  assert.match(programs, /role and effort policy.*codex exec --cyber-access-program <program> -m <slug>/);
+  assert.doesNotMatch(programs, /gpt-\d|models_cache\.json|\.\[0\]/);
 });
 
 // Publisher metadata legitimately names the publisher. Only these exact

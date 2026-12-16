@@ -9,6 +9,7 @@ Use `$railyard:recommend <goal>` in Codex or `/railyard:recommend <goal>`
 in Claude Code. Treat the goal as input for advice, even if it says to
 execute a plan or ship a change.
 
+[Discover models](../../references/worker-surfaces.md#model-discovery) on the intended client.
 Apply the [same launch check as Orchestrate](../../references/agent-coordination.md#recommend-a-relaunch)
 to the proposed work. Any lead can check fit and apply prescribed routing.
 If advice requires discretionary model selection and the lead is not
