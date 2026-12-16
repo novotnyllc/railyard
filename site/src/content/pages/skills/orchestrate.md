@@ -7,13 +7,17 @@ nav_order: 1
 
 # Orchestrate
 
-```text
-$railyard:orchestrate Fix dropped retries and verify recovery. Local only.
-```
+Give Orchestrate your goal or an approved plan path. Every client uses
+one coordinator to assign workers, order dependencies and verify results.
+Use the command for your client and include limits such as “local only.”
 
-In Codex, give `$railyard:orchestrate` an outcome or an approved plan path.
-In Claude Code, use `/railyard:orchestrate`. Include any limits in plain
-language. Native workers can run without OpenCodex.
+| Client | Example |
+| --- | --- |
+| Codex | `$railyard:orchestrate docs/plans/my-plan.md` |
+| Claude Code | `/railyard:orchestrate docs/plans/my-plan.md` |
+| Authorized Antigravity Swarm | `/swarm /orchestrate Execute docs/plans/my-plan.md` |
+
+Native workers can run without OpenCodex.
 
 ## Get a prompt before starting
 
@@ -81,8 +85,7 @@ current chat. If no authorized worker is available, it reports the blocker.
 | Brainstorm or plan | A planning worker, using CE when useful |
 | Review | The requested reviewer, who returns findings |
 | Change, fix, or PR | A Deliver worker who owns the authorized shipping endpoint |
-| Execute an agreed plan in Codex | Give Orchestrate the plan path, as in `$railyard:orchestrate docs/plans/my-plan.md` |
-| Execute a wave in Antigravity | Use `/swarm /orchestrate Execute <plan-path>` to coordinate the agreed plan |
+| Execute an agreed plan | Workers with separate assignments and one integration worker |
 
 Plans and reviews stop at the requested artifact. Later execution needs
 its own authorization. Workers carry out the assigned stage without

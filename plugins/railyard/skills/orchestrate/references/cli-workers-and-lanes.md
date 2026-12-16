@@ -134,8 +134,9 @@ for this provider. Any fixed availability window, including one ending
 January 9, 2027, must be revalidated against the provider's current terms
 after expiry.
 
-From the worktree run `opencode run -m google-ai-plan/<neon-slug>#high --archived "<brief>"`
-with loopback precautions. Omit the variant only when unsupported.
+From the worktree run `opencode run -m google-ai-plan/<slug>#<variant> --archived "<brief>"`
+with loopback precautions. Use the selected model and verified effort mapping.
+Omit the variant only for a verified fixed mode.
 Enforce actual permissions. `--auto` approves everything not explicitly
 denied. Use `--standalone` only to avoid the shared daemon when needed.
 If unavailable, recheck eligibility for Antigravity or another live route.

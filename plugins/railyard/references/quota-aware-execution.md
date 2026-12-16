@@ -12,7 +12,7 @@ Use trusted readings for the actual account and destination. Reuse across
 threads for under five minutes, until reset, route change or conflicting
 evidence, whichever comes first. After expiry, treat ordinary pressure as unknown.
 For missing Codex evidence through OCX, [read pace](quota-inputs.md#codex-pace)
-only when authorized. Share only the result with workers on that allowance.
+only when authorized and outside dispatch. Share only the result with workers on that allowance.
 
 | Weekly share left | Mode | Decision |
 | --- | --- | --- |

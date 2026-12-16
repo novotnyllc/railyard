@@ -15,116 +15,50 @@ cost, elapsed time and accepted units per hour including retries and integration
 
 ## Host protocol
 
-Use this sequence on Codex and Claude Code at every assignment boundary,
-including CE, repairs, follow-ups and phase changes. The skill calls session
-tools. Node only selects and verifies. Never launch a probe or automatically
-switch the lead.
+Use the same checks on every client and at every depth. The host calls tools.
+Node selects and verifies. Reuse trusted projections across assignments.
+Never trial-spawn or switch the lead automatically.
 
-1. Resolve `scripts/route.mjs` relative to the active Orchestrate skill
-   (from Deliver use `../orchestrate/scripts/route.mjs`). Pipe a
-   [version 1 request](worker-inputs.md) on stdin to `node "$router" select`.
-   Share one host projection and [cached readings](quota-inputs.md#placement)
-   per group. Keep the brief separate. Never include account lists or prompts.
-   On missing modules, empty output or version mismatch, resolve the active
-   skill once more. If still broken, name the missing component and ask for
-   plugin reload. Never search other installs or dispatch by inheritance.
-2. For `metadata`, relay **all** available rows once from the indicated
-   surface and active schema (Codex `list_agent_models`, Claude Code session
-   catalog and `Agent`). Include every authorized CLI and CE adapter.
-   Preserve partial or unsupported sources, set `checked:true` and repeat.
-   Report remaining gaps. Never infer transport proof from a listing.
-3. Before sharing any context resolve `binding`, `tool` and `model` to
-   exactly one authorized launcher on the specified host and serving account.
-   Verify that it enforces that tenant, audience, transport, mode, tool scope,
-   permission and engine. Hold on ambiguity or a missing selector. Never
-   append binding fields to a tool that lacks them.
-   For `assign`, call the named tool once with the returned `args` and a
-   separately authorized [brief](agent-coordination.md#worker-briefs-and-evidence).
-   Codex uses `spawn_agent` or its current equivalent, with `fork_turns`,
-   `model` and `reasoning_effort` exactly as supplied. Inherited forks omit
-   overrides. Claude Code uses `Agent` with the returned `model` and, only
-   when supported, `effort`. Fixed settings omit effort. For CLI and CE
-   [map the settings](../skills/orchestrate/references/cli-workers-and-lanes.md)
-   to verified launch parameters. Hold on any schema mismatch. For
-   `prepareOnly` restrict the first action to permitted read-only preparation
-   until verification. An immediate mutable launch requires a binding host
-   guarantee. Check destination permissions before sending even a brief.
-4. For `retain` reconnect to the given worker. Use direct tools for `direct`,
-   or verify existing settings for `continue`. For `switch` apply the supported
-   override and verify it before sending work. Never spawn on retain. For
-   `blocked` stop that unit and report its reason. Continue independent units.
-5. Pipe [runtime evidence](worker-inputs.md#verification) to
-   `node "$router" verify`. Proceed only on `verified`. On `hold`, missing
-   evidence or possible launch, reconnect by ID without another launch.
-   Use [safe handoffs](#changing-settings) for mismatches. Only proven
-   prelaunch technical failures can exclude a route and repeat selection
-   once per distinct route. Report fallback and keep all limits and pins.
-6. At dispatch, sleep recovery and session resume, maintain the
-   [single recovery timer](quota-inputs.md#recovery). Never wait for a
-   reader to dispatch or use a quota reading as permission.
+1. Resolve `scripts/route.mjs` from the active Orchestrate skill. From Deliver
+   use `../orchestrate/scripts/route.mjs`. Send ready task facts and complete
+   trusted host evidence as version 1 JSON on stdin to `node "$router" select`.
+   For a new projection use the [input schema](worker-inputs.md#selection).
+   Keep prompts and account lists out. On missing modules, empty output or
+   version mismatch resolve that skill once more, then stop and report the
+   missing component for reload. Never search other versions.
+2. On `metadata`, relay all available rows and live launch capabilities
+   [for this client](worker-surfaces.md#launch) once. Include authorized
+   CLI and CE adapters. Retry with `checked:true` and report remaining gaps.
+3. Before sharing context, match `binding`, `tool` and `model` to one
+   authorized launcher enforcing every returned restriction. Stop on any
+   ambiguity. For `assign`, invoke it once with `args` and the authorized
+   brief. Never add binding fields to the tool arguments. For `prepareOnly`,
+   allow only read-only preparation until verification. Immediate mutation
+   requires a binding host guarantee.
+4. For `retain`, reconnect by ID. Use direct tools for `direct`. Confirm
+   settings for `continue` or verify an effective override for `switch`.
+   Never spawn on retain. Report `blocked` for that unit and continue
+   independent work.
+5. Send the decision, current revision, native ID and independent
+   [runtime receipt](worker-inputs.md#verification) to `node "$router" verify`.
+   Proceed only on `verified`. On `hold` or possible launch reconnect by ID.
+   Never retry a refusal, uncertain effect or missing permission.
+   For failure, refusal or change use [handoff rules](provider-handoffs.md#changing-settings).
+6. Share one snapshot. On exhaustion or overdue checks maintain the
+   [recovery timer](quota-inputs.md#recovery) outside dispatch.
 
 ## Reuse verified routes
 
-[Classify transport](#classify-before-dispatch) on every dispatch. Reuse
-trusted host or fleet evidence across threads. With the current destination
-catalog and launch schema a new thread needs no probe, history search or
-separate inventory. A listing, selection or standalone inference cannot
-establish successful delegation.
+Check host, provider, serving account, model, parent transport, mode,
+tool namespace and scope before every dispatch. Reuse matching trusted
+evidence across threads. Recheck missing, failed or changed capabilities.
+Live evidence overrides stale records. A listing or standalone call
+cannot verify delegation.
 
-Match the verified host, provider and account, model, parent transport,
-mode, tool namespace and tool scope. Recheck only a missing, failed or
-materially changed capability. Unrelated effort or version changes preserve
-verification. Current runtime evidence overrides stale records. A verified
-standalone call covers that path only.
-
-Check role, tools, budget and owner permission for provider, tenant, account,
-audience, retention and data class including tool inputs and results.
-Cross providers only with a fresh, self-contained, secret-free brief.
-Prior success grants no new authority and cannot replace request encryption,
-task identity or acceptance checks.
-
-## Classify before dispatch
-
-Identify the collaboration transport, who can decrypt its payload on
-each side (trust domains), both model-serving providers and destination
-capabilities. Use declared transport or tool metadata first, then the
-current task's configured provider. Matching gateway, model or provider
-labels cannot prove shared trust.
-
-Make one metadata-only discovery pass for gaps. Never probe with a child
-or follow-up and never trial-spawn. After that pass,
-missing evidence stays `unknown`. If any gap remains, block and report the native route.
-Apply [OCX plaintext](provider-handoffs.md#ocx-plaintext)
-and [NEAR](provider-handoffs.md#near) checks to every applicable handoff.
-
-- Permit native children only within a verified shared trust domain or
-  with verified cross-provider plaintext.
-- Block provider-bound encrypted traffic including Codex Multi-Agent v2
-  when the target cannot decrypt. Use a [visible provider task](provider-handoffs.md#verified-visible-provider-task-bridge)
-  only with a permitted destination and verified returned provider, model
-  and task ID. If a required route is unavailable, report the blocker.
-  Never silently substitute providers or models.
-
-Never reassign a safety, policy, permission, privacy or ambiguous refusal.
-Unknown execution state, possible duplicate effects or missing authority
-also block reassignment. Report blockers. Only a clear capability decline
-can qualify for [one authorized reassignment](provider-handoffs.md#one-authorized-reassignment).
-
-## Changing settings
-
-At each checkpoint reassess provider, model and effort in both directions.
-Check authorization and availability. For equal fit compare quota and
-known incremental cost. Switch when the benefit justifies the handoff.
-Reuse the worker only if provider, model and effort match or
-a supported override takes effect before assignment. A message cannot
-change model or effort.
-
-To replace a worker, finish or checkpoint the unit. Confirm the prior
-worker released ownership before reassigning. Proceed within existing
-authority without another approval. Reconnect to running
-jobs by ID without duplicating jobs, writers, experiments or watchers.
-Give a fresh qualified worker only the remaining unit, chosen settings,
-limits, evidence and checkpoint. Preserve refusal rules, CE engine locks
-and required settings. Keep the CE watch owner and authorized publisher.
-Return local results to them. Any replacement publisher must independently
-verify [authority](publication-authority.md).
+Confirm role, tools, budget and owner permission for provider, tenant,
+account, audience, retention and data class including tools and results.
+Require a verified shared trust domain for original context. For any
+cross-provider, encrypted or uncertain route apply
+[transport checks](provider-handoffs.md#classify-before-dispatch) before sharing.
+Prior success grants no authority or exemption from identity, encryption
+and acceptance checks.

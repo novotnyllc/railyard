@@ -15,7 +15,7 @@ const lines = [
   "Handle questions and short tasks directly. railyard:recommend only advises. Use railyard:orchestrate for explicit Railyard requests, coordination, long/complex work and authorized delivery.",
   "On first prompt, follow-up or resume check human-selected Persistent. Repair briefs per references/persistent.md within cumulative limits.",
   "Coordinators delegate substantive work or report blockers. Workers return evidence without re-entry or reassigning their task. Preserve scope, approvals, provider and destination limits.",
-  "Planning/review authorize neither execution nor publication. Offer `$railyard:orchestrate <plan-path>` in Codex chat for ready plans. Await execution intent.",
+  "Planning/review authorize neither execution nor publication. Offer the client’s Orchestrate command with the plan path. Await execution intent.",
   "Use railyard:deliver for authorized shipping through consumer verification. Honor holds and stops.",
   "Before assigning or attempting publication, verify original user authority under references/publication-authority.md.",
   `Before each push (including CE/LFG), ${review}`,

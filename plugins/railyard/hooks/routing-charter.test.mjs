@@ -109,9 +109,9 @@ test("startup preserves CE ownership, delivery gates, and required model policy"
   assert.doesNotMatch(out, /Opus|Fable|Sol|Luna|ce-plan|ce-debug|Pick Compound Engineering stages/);
 });
 
-test("Codex plan handoff offers a short launch without authorizing execution", (t) => {
+test("Shared plan handoff offers a short launch without authorizing execution", (t) => {
   const out = flat(run(fixture(t)).out);
-  assert.match(out, /Offer .*\$railyard:orchestrate <plan-path>.*Codex chat for ready plans.*await execution intent/i);
+  assert.match(out, /Offer the client.*Orchestrate command.*plan path.*await execution intent/i);
   assert.match(out, /Planning\/review authorize neither execution nor publication/);
 });
 

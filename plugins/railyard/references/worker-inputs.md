@@ -59,7 +59,8 @@ or `regulated`. Resolve unknown data permissions before dispatch.
 ### Host projection
 
 - Bind `revision` to current evidence, including restrictions, and invalidate
-  it on changes. Use `client` of `codex` or `claude`. Each source contains
+  it on changes. Set `client` to `codex`, `claude` or `antigravity`.
+  Only an authorized, active Swarm may use `authorizedSwarm:true`. Each source contains
   a complete current listing of canonical slugs with enabled status and
   verified normalized levels. For a trusted current destination cache,
   substitute `cache:"codex"` or `cache:"ocx"` for `models` to read
@@ -82,6 +83,7 @@ or `regulated`. Resolve unknown data permissions before dispatch.
   Use only verified mappings to `low`, `medium`, `high`, `xhigh`, `max`
   or `persistent`. A `fixed` mode needs one proven level.
 - Use `native` transport with Codex `spawn_agent` or Claude Code `Agent`,
+  authorized Antigravity `swarm` for fixed modes verified on the board,
   `cli` with `codex`, `claude`, `agy` or `opencode`, or `ce` with `ce-work`.
   Check the live schema before declaring `explicit` settings. For Codex
   `inherit`, supply only the live parent model and `inherited` effort. A
@@ -98,7 +100,7 @@ or `regulated`. Resolve unknown data permissions before dispatch.
   `persistentPreflight:true` only for a valid supervised assignment.
 - Use `trust:"shared"` only within the verified trust domain. For
   `plaintext` or `near`, require `transportVerified:true` and grant
-  `crossProvider:true` only after [handoff checks](provider-handoffs.md).
+  `crossProvider:true` only after [transport checks](provider-handoffs.md#classify-before-dispatch).
   NEAR also requires grant `near:true` and route `tee:true` for mandatory
   verification on every exchange. Mark restricted CLI routes `publicOnly:true`.
   Exclude unknown transports. Keep all bindings opaque.
@@ -109,7 +111,7 @@ or `regulated`. Resolve unknown data permissions before dispatch.
   `committed`, `reserved` and `exclusive:true` only for funds exclusively
   reserved for this batch. Carry each returned `reserve` forward before
   dispatch or reselection. Use `costMicros` only for comparable incremental
-  USD millionths. Omit unknown estimates. See [quota inputs](quota-inputs.md).
+  USD millionths. Omit unknown estimates. See [quota inputs](quota-inputs.md#placement).
 - In `host.pins` give one record per restricted task with `id` and required
   `model`, `provider`, `effort`, CE `engine` or `route` hash as applicable.
   Match the route's `engine` to the CE lock. Never use preferences as pins.

@@ -26,7 +26,7 @@ If concurrent spend cannot be bounded, exclude the route.
 ## Recovery
 
 Use one background `node "$router" watch` per active host through the
-Codex background shell or Claude Code background Bash tool. Pass the same
+Codex background shell or Claude Code background Bash tool, or an authorized Swarm background shell. Pass the same
 host projection with `readings` removed and `readers` listing only authorized
 `{account, allowance}` bindings. Start when `next` is non-null. Cancel and
 re-arm if the earliest deadline changes. Stop at session end. With no

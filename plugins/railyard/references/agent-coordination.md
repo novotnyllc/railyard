@@ -1,14 +1,16 @@
-# Agent completion and waiting
+# Agent coordination
 
 After dispatch, continue independent coordination only. Workers and descendants
 report completion, blockers and dependencies. Avoid duplicate assignments,
 polling for work or repeated status requests.
 
-## Codex plan execution
+## Plan execution
 
-`$railyard:orchestrate <plan-path>` requests execution. Resolve the intended
-plan from the conversation, asking if unclear. Read it and respect its
-limits and prerequisites.
+Use the same execution contract on all clients. Follow the
+[invocation syntax](../skills/orchestrate/SKILL.md#where-to-start) of the active
+client. Confirm execution intent, resolve the plan and read its prerequisites
+and limits. Ask if the plan is ambiguous. A planning or review request alone
+authorizes neither execution nor publication.
 
 Keep the current chat as the user's coordinator. Assign research,
 implementation, integration, and verification to workers even for a single unit.
@@ -27,49 +29,11 @@ For multiple PRs, land prerequisite changes first.
 
 ## Recommend a relaunch
 
-For Recommend and direct Orchestrate, check the [live lead settings](persistent.md#human-selected-effort),
-user restrictions and [role requirements](#model-and-effort).
-Assess what the lead must decide. Repository count and ordered steps alone
-do not raise effort. A routine change followed by a prescribed marketplace
-repin stays Medium. Resolving conflicting requirements across components
-or choosing a migration sequence with rollback tradeoffs warrants High.
-A worker needing different effort does not require a lead change. Check
-workers [separately](provider-task-routing.md#changing-settings).
-Reassess on a follow-up or resume without relaunching for ordinary steering.
-
-- Honor pins and role requirements. A non-Astra lead cannot select models.
-  Apply the fixed Astra 6.3 High handoff for that decision when permitted
-  and available. Return the original request for reassessment without dispatch.
-- Compare both directions. Choose the lowest supported effort preserving
-  quality. For complex coordination recommend Astra 6.3 High from Low or
-  from unnecessary Max or Persistent. Drop High to Medium for routine
-  assignments or Low for mechanical dispatch. Keep a close fit to avoid churn.
-- For adaptive work [check Persistent](persistent.md#select-the-execution-owner)
-  including verified support and a team cutoff. Use a Persistent lead when
-  worker results determine successive assignments. Use a Persistent worker
-  when one owner iterates and keep coordination bounded. If unavailable, keep the
-  same goal and offer a bounded alternative only where permitted.
-- If settings cannot be verified or a required change conflicts with a fixed
-  choice, explain what is missing and stop. Avoid relaunch loops.
-
-For Recommend or a suggested relaunch, give the exact model and effort
-and one short reason outside **one code block**.
-Inside it put the ready-to-run request with the original objective, progress,
-checks, limits and endpoint. Preserve brainstorming, investigation,
-plan-only or review-only intent. If the goal leaves the stage open,
-ask only when the answer changes the proposed work.
-For Persistent include the next checkpoint, remaining budget, deadline,
-stopping conditions and handoff. No placeholders or invented authority.
-
-For ordinary questions and short standalone tasks, give a direct prompt
-unless orchestration was requested. For coordinated, long or complex work
-and repository delivery, use `$railyard:orchestrate` in Codex, `/railyard:orchestrate` in Claude Code
-and the verified skill command elsewhere. Only for authorized Antigravity
-Swarm use `/swarm /orchestrate Execute <plan-path>` with the real path.
-If context pressure warrants compaction and the client supports it,
-put `/compact` first on its own line. Tell the user to submit it separately
-before the request where required. Avoid repeated compaction. Stop after
-the recommendation and verify the live choice on the next invocation.
+On direct invocation compare live lead settings with the work in both
+directions. Keep a suitable lead. A worker setting never requires a lead
+change. Stop on unknown settings or conflicting pins. For Recommend, a
+non-Astra lead, adaptive work or a material mismatch, apply the
+[lead checks and copyable prompt](lead-relaunch.md).
 
 ## Model and effort
 
@@ -79,10 +43,9 @@ Apply user and harness restrictions at every depth.
 
 Before every dispatch, follow-up, resume and phase change, even with the
 same worker, reassess model and effort. Set both explicitly for retries,
-repairs, wrappers and helpers too. Use [safe handoffs](provider-task-routing.md#changing-settings)
-when inherited values differ. If Codex forks inherit both settings, use
-`fork_turns="none"` with explicit model and effort for a different model or
-effort where permitted. Brief-only workers cannot publish. Before assigning a fresh worker check the
+repairs, wrappers and helpers too. Use [safe handoffs](provider-handoffs.md#changing-settings)
+when inherited values differ. Brief-only workers cannot publish.
+Before assigning a fresh worker check the
 checkpoint, running jobs and publisher authority.
 
 With any coordinator, require Astra 6.3 for model selection, brainstorming,
@@ -164,44 +127,10 @@ until complete. Timeout leaves work pending. Poll only for concrete recovery
 or when the carrier lacks events and waits, with a deadline and backoff.
 Retain ownership and verify artifacts before acceptance.
 
-## Tool behavior
-
-Use the active schema for the relevant surface. CE's existing watcher owns PR
-review and CI. The coordinator owns dependencies. Adding a substitute watcher,
-timer, automation or visible task requires user authorization.
-
-| Surface | Coordination |
-| --- | --- |
-| Codex native | Consume pushed results. Use native waits where available. Resume idle agents with the host’s continuation tool. A message alone cannot wake them. |
-| Codex visible | Batch `wait_threads` within tool limits using task ID, host and latest `afterCursor` across waits. Zero timeout is a snapshot. Commentary cannot wake waits, so message blockers directly. Reserve `read_thread` for missing context or recovery. |
-| Claude Code | Top-level sessions can background children. Nested coordinators issue concurrent foreground `Agent` calls because background notices go to the top level. Use `Monitor` only with documented wake behavior. |
-| Antigravity | Follow [Swarm waiting](../skills/orchestrate/references/antigravity-swarm.md#waiting) on a board. |
-| Remote | Prefer streams, callbacks or native waits, then bounded log or result checks with backoff. |
+Use the [client wait mapping](worker-surfaces.md#tool-behavior) when a
+carrier needs specific wake or resume handling.
 
 ## User-visible tasks
 
-A coordinator can open a task when it serves the authorized work or a
-user-raised initiative. Report worker-discovered side issues instead.
-A visible task is never a way to get a different model. No separate request
-is needed within the following limits.
-
-- Check title, brief, attachments, and inherited history. By default a new
-  non-forked task must use the current provider, tenant, account, and audience
-  (shared no more widely), existing session data and a data class allowed by
-  owner policy. Every fork, even on the same account, copies retained context
-  and needs a destination and data-class check. For forks and any different
-  destination require owner-controlled policy permitting provider, tenant,
-  audience, and data class. Block an unknown or unpermitted destination.
-- Follow carrier creation and archive rules. While Roundhouse's Codex Desktop
-  remote-control carrier archives the tasks it completes, do not select it
-  even via a provider bridge unless the user requests that operation.
-- Verify creation, messaging and waits in the live schema. Bind messages
-  and waits to the returned task ID and provider metadata. Stop on missing
-  or mismatched identity under [provider routing](provider-task-routing.md).
-  Do not create a task as a probe or trial-spawn one.
-- Send only necessary context, never credentials, tokens, or recovery material.
-  A new task does not add a second PR or CI watcher or replace missing waits.
-  Archiving or deleting user tasks or their worktrees needs separate authorization.
-
-Report title and native link or ID. If creation is unavailable, return a
-short starter prompt.
+Before creating or forking a task, verify destination, data and retained
+history under the [visible task checks](worker-surfaces.md#user-visible-tasks).

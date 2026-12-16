@@ -121,7 +121,7 @@ function discover(host) {
     const route = { ...r, physical, levels: r.levels.filter(l => model.levels.includes(l) && levels.includes(l)) };
     delete route.label;
     delete route.source;
-    if (!route.levels.length || !route.levels.some(level => launch(route, level, host.client))) {
+    if (!route.levels.length || !route.levels.some(level => launch(route, level, host))) {
       gaps++;
       continue;
     }
@@ -155,7 +155,8 @@ function allowed(t, r, host, same) {
   if (r.paused || r.unresolved || r.overage) return "binding-limit";
 }
 
-function launch(r, effort, client) {
+function launch(r, effort, host) {
+  const { client } = host;
   const fixed = r.mode === "fixed";
   const model = r.model;
   if (fixed && r.levels.length !== 1) return;
@@ -172,6 +173,9 @@ function launch(r, effort, client) {
   if (r.transport === "native") {
     if (client === "codex" && r.tool === "spawn_agent") {
       return { model, fork_turns: "none", ...(!fixed && { reasoning_effort: effort }) };
+    }
+    if (client === "antigravity" && host.authorizedSwarm === true && r.tool === "swarm" && fixed) {
+      return { action: "add", model };
     }
     if (client !== "claude" || r.tool !== "Agent") return;
   } else if (!(r.transport === "cli" && ["codex", "claude", "opencode", "agy"].includes(r.tool)) &&
@@ -224,7 +228,7 @@ function choose(t, host, inventory, cache, counts, committed) {
     if (!r.levels.includes(effort) || levels.indexOf(effort) < levels.indexOf(target) ||
         (effort === "persistent" && target !== "persistent")) return "unsupported-effort";
     if (same && owner.effort !== effort && owner.switchable !== true) return "switch-or-handoff";
-    const args = direct ? {} : launch(r, effort, host.client);
+    const args = direct ? {} : launch(r, effort, host);
     if (!args) return "launch-schema";
     peers.push({ r, reserve, effort, mode, args, direct });
   }
@@ -278,7 +282,7 @@ async function route(input, command = "select") {
   if (command === "verify") return verify(input);
   const { tasks, host } = input;
   if (!only(input, ["tasks", "host", "version"]) || !Array.isArray(host?.routes) ||
-      !["codex", "claude"].includes(host.client) || !opaque(host.revision)) return blocked("invalid-request");
+      !["codex", "claude", "antigravity"].includes(host.client) || !opaque(host.revision)) return blocked("invalid-request");
   const now = () => Math.floor(Date.now() / 1000);
   if (command === "due" || command === "watch") {
     if (command === "watch") {
@@ -293,7 +297,7 @@ async function route(input, command = "select") {
   const cache = snapshot(host, now());
   const { routes, gaps } = discover(host);
   if ((gaps || !routes.length) && !host.checked) {
-    return { action: "metadata", source: host.client === "codex" ? "list_agent_models" : "Agent", projection: "sources-and-routes" };
+    return { action: "metadata", source: ({ codex: "list_agent_models", claude: "Agent", antigravity: host.authorizedSwarm === true ? "swarm" : "catalog" })[host.client], projection: "sources-and-routes" };
   }
   const counts = new Map(), committed = new Map();
   const decisions = tasks.toSorted((a,b) => order(a.id, b.id)).map(t => ({

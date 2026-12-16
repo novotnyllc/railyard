@@ -509,7 +509,8 @@ def delta(path, digest, data, paths=None):
     plan = str(PLAN) if PLAN.exists() else "the routing pilot"
     prompts = ["## Optional delta requiring separate authorization", "",
                "Choose one route and replace the model placeholder with an approved, available ID. "
-               "Preview eligibility offline and reduce these maxima when branches are unavailable."]
+               "Preview eligibility offline and reduce these maxima when branches are unavailable. "
+               "Use the active client’s Orchestrate command with one approved request."]
     for account in "CAF":
         model = data["settings"]["models"].get(account)
         selected = [a for a in paths if account in ROUTES[a]]
@@ -524,8 +525,8 @@ def delta(path, digest, data, paths=None):
                   if flash else "Use no Flash calls.")
         require(re.fullmatch(r"[\w./-]+", model), "invalid model label")
         prompts += ["", f"### {NAMES[account]}", "", "~~~text",
-                    f"$railyard:orchestrate {plan} Compare {account}=<approved-model-id> against "
-                    f"{model} using {path} and SHA-256 {digest}. Update only {arms}. "
+                    f"Compare {account}=<approved-model-id> against "
+                    f"{model} under {plan}. Use {path} and SHA-256 {digest}. Update only {arms}. "
                     "Preserve the synthetic inputs, effort settings and isolated checks. "
                     f"Limit the delta to 20 minutes and {participants + 10} total requests including "
                     f"up to ten controls. {credit} No overage, top-up, retries or unrelated reruns.",

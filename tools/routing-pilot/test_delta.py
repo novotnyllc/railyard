@@ -79,6 +79,8 @@ class DeltaTests(unittest.TestCase):
         self.seal()
         update = delta.Delta(self.path, self.sha, "A", "gpt-99.1-astra")
         instructions = report.delta(self.path, self.sha, self.data)
+        self.assertNotIn("$railyard:orchestrate", instructions)
+        self.assertIn("active client", instructions)
         for account, model in (("A", "gpt-99.1-astra"), ("C", "anthropic/claude-opus-99-1")):
             candidate = delta.Delta(self.path, self.sha, account, model)
             prompt = next(line for line in instructions.splitlines() if f"Compare {account}=" in line)

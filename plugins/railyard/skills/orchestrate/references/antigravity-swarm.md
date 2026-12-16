@@ -6,10 +6,8 @@ the target.
 
 ## Modes
 
-Start in [Orchestrate](../SKILL.md) and assign planning to a worker.
-Launch an authorized plan with `/swarm /orchestrate Execute <plan-path>`.
-The coordinator assigns worktrees, paths, waves and dependencies. Workers
-execute, integrate and handle authorized publication. Without a board,
+Use [the shared plan contract](../../../references/agent-coordination.md#plan-execution)
+and [board launch mapping](../../../references/worker-surfaces.md#launch). Without a board,
 delegate through native subagents or another authorized route. Report
 missing routes before work.
 
@@ -57,7 +55,7 @@ minutes according to check duration.
 - After a `429 RESOURCE_EXHAUSTED`, `swarm(action="models")` can still show
   full quota for a model family. Do not switch workers into that family again
   on the strength of the listing. Use a qualified CLI lane with verified headroom.
-- When the model is open, move an affected waiting worker, or yourself, with
+- When the model is open, move an affected waiting worker with
   `swarm(action="model", name=..., model=...)` rather than `kill` plus `add`,
   which loses its history.
 - `swarm(action="kill", ...)` deletes `share` and `branch` workspaces,

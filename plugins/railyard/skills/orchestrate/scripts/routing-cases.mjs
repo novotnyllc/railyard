@@ -630,3 +630,22 @@ test("a refill blocked after meter execution stays pending until durably saved",
   delete input.host.readings;
   assert.equal(one(input, { dir, time: at }).action, "assign");
 });
+test("an authorized Swarm shares task selection and verifies the fixed serving mode", () => {
+  const input = request(undefined, ["example-medium"]);
+  input.host.client = "antigravity";
+  const [r] = input.host.routes;
+  Object.assign(r, { tool: "swarm", mode: "fixed", levels: ["medium"] });
+  input.host.checked = true;
+  assert.equal(one(input).action, "blocked");
+  input.host.authorizedSwarm = true;
+  const d = one(input);
+  assert.equal(d.tool, "swarm");
+  assert.deepEqual(d.args, { action: "add", model: "example-medium" });
+  assert.equal(d.effort, "medium");
+  const decision = { ...d, revision: input.host.revision };
+  const receipt = { worker: "s1", origin: "runtime", id: "one", model: "example-medium", effort: "high", route: d.route };
+  const evidence = { version: 1, revision: input.host.revision, decision, receipt, worker: "s1" };
+  assert.equal(invoke(evidence, "verify").action, "hold");
+  receipt.effort = "medium";
+  assert.equal(invoke(evidence, "verify").action, "verified");
+});
