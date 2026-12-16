@@ -75,7 +75,8 @@ or `regulated`. Resolve unknown data permissions before dispatch.
   for that pool, provider, audience, data, retention and tools. Keep
   `allowance` stable across aliases. Never project member identities.
 - Bind `revision` to current evidence, including restrictions, and invalidate
-  it on changes. Set `client` to `codex`, `claude` or `antigravity`.
+  it on changes. Set `client` to the current harness (`codex`, `claude` or `antigravity`)
+  at each depth, including remote launches.
   Only an authorized, active Swarm may use `authorizedSwarm:true`. Each source contains
   a complete current listing of canonical slugs with enabled status and
   verified normalized levels. For unpinned work with a trusted current destination cache,
@@ -102,7 +103,9 @@ or `regulated`. Resolve unknown data permissions before dispatch.
   or `persistent`. A `fixed` mode needs one proven level.
 - Use `native` transport with Codex `spawn_agent` or Claude Code `Agent`,
   authorized Antigravity `swarm` for fixed modes verified on the board,
-  `cli` with `codex`, `claude`, `agy` or `opencode`, or `ce` with `ce-work`.
+  or `cli` with another harness (`codex`, `claude`, `agy` or `opencode`).
+  For CE, project the actual native or CLI launcher with its `engine` lock.
+  Opaque `ce` routes and same-harness CLI launches are blocked.
   Check the live schema before declaring `explicit` settings. For Codex
   `inherit`, supply only the live parent model and `inherited` effort. A
   Claude `preserved` mode requires a separate verified host mechanism
@@ -166,7 +169,9 @@ Require `proof:"guarantee"` and a current model listing. The router binds the
 decision to that program and session without changing launch arguments.
 
 For OpenAI pin `program` to `daybreak_blue` or `daybreak_red` when required.
-Run the helper without a static `model_catalog_json` override.
+Inside Codex use `list_agent_models`. The current native tool cannot set
+Daybreak. Report the gap. Only from Claude Code or Antigravity run the
+helper with the actual `client` and no static `model_catalog_json` override.
 For direct OpenAI use the current ChatGPT account and workspace.
 For OCX supply the authorized `ocxPool`, exact trusted numeric loopback
 `ocxBaseUrl` and `ocxModels`, the bare slugs from that pool's
@@ -174,11 +179,12 @@ For OCX supply the authorized `ocxPool`, exact trusted numeric loopback
 For Blue pass the current pool-wide `ocx provider daybreak-models --json`
 result as `ocxDaybreak` when available. Never attribute a mixed catalog
 to one provider.
-From Orchestrate's scripts directory substitute current host values below.
+These examples assume Claude Code and Antigravity respectively. From
+Orchestrate's scripts directory substitute the actual client and host values.
 
 ```sh
-printf '%s\n' '{"revision":"r1","session":"s1"}' | node catalog.mjs
-printf '%s\n' '{"revision":"r1","session":"s1","ocxPool":"p1","ocxBaseUrl":"http://127.0.0.1:1234/v1","ocxModels":["m1"],"ocxDaybreak":{"models":["m1"]}}' | node catalog.mjs
+printf '%s\n' '{"client":"claude","revision":"r1","session":"s1"}' | node catalog.mjs
+printf '%s\n' '{"client":"antigravity","revision":"r1","session":"s1","ocxPool":"p1","ocxBaseUrl":"http://127.0.0.1:1234/v1","ocxModels":["m1"],"ocxDaybreak":{"models":["m1"]}}' | node catalog.mjs
 ```
 
 An unbound loopback listing cannot establish a route.

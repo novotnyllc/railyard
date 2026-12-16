@@ -99,7 +99,7 @@ Reuse only with unchanged candidate and inputs. Send combined findings
 and coverage to the CE owner.
 
 - `railyard:thermos`
-- `codex exec -s read-only` with the [required model and effort](../../references/agent-coordination.md#model-and-effort), prompted to review the complete diff against `<base>`
+- An independent [read-only Codex reviewer](../../references/worker-surfaces.md#launch) with the [required model and effort](../../references/agent-coordination.md#model-and-effort), prompted to review the complete diff against `<base>`
 
 Report findings only. CE still settles review and CI.
 

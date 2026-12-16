@@ -18,7 +18,7 @@ matches it and the receipt binds final commit and base. Recheck identity
 after metadata edits. Renew review after tree, base, requirement or dependency
 changes.
 
-Run both Thermos passes alongside `codex exec -s read-only` with the resolved
+Run both Thermos passes alongside an independent [read-only Codex reviewer](worker-surfaces.md#launch) with the resolved
 model and required effort. Use their completed reports and do not add a third
 review tree or watcher. Give every reviewer the candidate, requirements
 and affected lifecycle. Trace unchanged dependencies and real entrypoints

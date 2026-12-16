@@ -18,6 +18,13 @@ implementer preferences from `.compound-engineering/config.local.yaml` and
 `.compound-engineering/config.yaml` when it runs. You can also name an engine for
 a particular assignment.
 
+At every step, a harness uses its native tools to delegate within that
+harness. Changing the model, account or machine keeps this rule in force.
+For example, Codex uses a native agent for a Codex review. Antigravity can
+launch an authorized Codex, Claude Code or OpenCode CLI worker. That worker
+must follow the same rule for its own helpers. If native tools cannot supply
+required settings, Railyard reports the gap.
+
 Each run binds a single implementation engine. Give one run ownership of a
 shared file at a time. CE checks the requested engine, isolates external edits
 in a worktree, and returns evidence to the coordinating chat. Use

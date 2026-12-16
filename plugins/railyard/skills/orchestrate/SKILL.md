@@ -47,7 +47,7 @@ Recheck affected prerequisites on resume or new blockers.
 
 ## Delegate
 
-Delegate every substantive task within the assignment. Prefer native workers.
+Delegate every substantive task within the assignment. Require [native delegation](../../references/worker-surfaces.md#harness-boundary) within a harness.
 If no authorized route qualifies, report the blocker.
 
 | Intent | Worker |

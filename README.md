@@ -101,6 +101,11 @@ a worker who uses Deliver for the requested shipping endpoint. The worker
 can use native tools for a small fix or Compound Engineering (CE) for a structured
 implementation. CE Work defaults to the current harness.
 
+Within the current harness, delegate through native tools only. An authorized
+worker can use another harness’s CLI. This applies at every depth, including
+reviews and remote work. Report any missing native capability before launch.
+See the [harness rules](plugins/railyard/references/worker-surfaces.md#harness-boundary).
+
 CE Work uses one external engine per run. The coordinator can give separate
 assignments to different engines and isolate concurrent writers. For Groq-hosted
 models, use the OpenCode route with a configured `groq/<model-id>`.

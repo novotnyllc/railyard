@@ -30,7 +30,11 @@ function project(rows, provider) {
   return { models };
 }
 
-async function catalog({ revision, session, ocxPool, ocxBaseUrl, ocxModels, ocxDaybreak }) {
+async function catalog({ client, revision, session, ocxPool, ocxBaseUrl, ocxModels, ocxDaybreak }) {
+  // Only another known harness may probe the Codex CLI. Codex uses the
+  // current host's own worker listing and launch schema, even for discovery.
+  if (client === "codex") return { action: "metadata", source: "list_agent_models", projection: "sources-and-routes" };
+  if (!["claude", "antigravity"].includes(client)) return { action: "blocked", reason: "invalid-request" };
   const pooled = [ocxPool, ocxBaseUrl, ocxModels, ocxDaybreak].some(value => value !== undefined);
   if (pooled && (!opaque(ocxPool) || !Array.isArray(ocxModels) || !ocxModels.length ||
       !ocxModels.every(slug => pooledSlug("openai", slug)) || typeof ocxBaseUrl !== "string" ||

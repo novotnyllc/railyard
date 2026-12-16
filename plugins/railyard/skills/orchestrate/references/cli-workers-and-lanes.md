@@ -1,5 +1,10 @@
 # CLI workers and lanes
 
+Use this reference **only from another harness** for agent CLI commands.
+Apply the [harness boundary](../../../references/worker-surfaces.md#harness-boundary)
+before discovery and launch, including review, Persistent and access programs.
+Use native tools within the current harness. Report unsupported settings.
+
 For a CLI launch, read only the relevant surface, [invocation rules](#invocation-hygiene)
 and [brief](#single-shot-briefs). This is a reference table, not a chooser.
 Apply [model and effort](../../../references/agent-coordination.md#model-and-effort)
@@ -43,7 +48,7 @@ a slug. Apply these rules to every provider, including new ones.
 
 ### Antigravity CLI
 
-Outside Swarm, use [headless mode](https://antigravity.google/docs/cli/headless/)
+From another harness, use [headless mode](https://antigravity.google/docs/cli/headless/)
 for one worker. Verify destination, account, data scope and effective
 permissions. Enforce read-only access for read-only review. Keep approval
 boundaries and report denials. Check `agy --help` on the worker host for
@@ -70,8 +75,11 @@ Waiting needs no elevated effort.
 
 ### Access programs
 
+Inside Codex check native metadata only. If the native launcher cannot
+set and verify a required program, report the gap. Do not use the CLI helper.
+
 Daybreak Blue (`daybreak_blue`) and Red (`daybreak_red`) are OpenAI access
-programs. Check the exact request. `codex exec --help` shows which
+programs. From another harness check the exact request. `codex exec --help` shows which
 `--cyber-access-program` values the CLI accepts. Only the server can
 authorize access. Ignore aliases such as `gpt-daybreak-blue-latest`.
 Use the [live catalog helper](../../../references/worker-inputs.md#live-catalog)
@@ -141,7 +149,7 @@ individual accounts, switch organizations or ask for a direct login.
 
 ## Invocation hygiene
 
-- **Codex.** Use `codex exec` for every local Codex worker and review, not the
+- **Codex from another harness.** Use `codex exec` for workers and reviews, not the
   `codex review` subcommand. A read-only review is
   `codex exec -s read-only -m <slug> -c model_reasoning_effort='"<effort>"'
   -C <worktree> "<review prompt naming the base and scope>"`, with the

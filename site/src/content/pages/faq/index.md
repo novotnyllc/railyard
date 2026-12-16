@@ -37,4 +37,4 @@ No. All clients handle routine questions and short standalone tasks directly. [O
 ## What are the formal review receipt and Thermos?
 
 - The [formal review receipt](/delivery/gates/) records candidate identity, coverage, checks, and findings when full review is selected.
-- [Thermos](/skills/thermos/) supplies both lenses for the [optional full review](/delivery/gates/) alongside a read-only Codex review (`codex exec -s read-only`). Its findings feed the existing CE owner.
+- [Thermos](/skills/thermos/) supplies both lenses for the [optional full review](/delivery/gates/) alongside an independent read-only Codex review. Its findings feed the existing CE owner.

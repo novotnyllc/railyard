@@ -32,7 +32,9 @@ Thermos runs two lenses against that same complete candidate:
 - `thermo-nuclear-review`: correctness, security, breakage, developer experience, and feature-leak risk.
 - `thermo-nuclear-code-quality-review`: structure, duplication, maintainability, and complexity.
 
-At the `full` level, run both lenses alongside a read-only Codex review (`codex exec -s read-only` with the resolved model and configured effort) before publication. Reuse their completed evidence at settlement only while candidate identity, inputs and coverage still match. Standalone reviews can use a narrower pair or single lens, but they do not satisfy the publication gate. Findings return to the implementation owner and existing CE loop. When full review is selected, apply the whole-candidate gate before each push. CE owns review and CI settlement.
+At the `full` level, run both lenses alongside an independent read-only Codex review with the resolved model and configured effort before publication. Inside Codex, use a native reviewer. Only another harness may run `codex exec -s read-only`. If the required settings or permissions are unavailable, report the gap and hold publication.
+
+Reuse their completed evidence at settlement only while candidate identity, inputs and coverage still match. Standalone reviews can use a narrower pair or single lens, but they do not satisfy the publication gate. Findings return to the implementation owner and existing CE loop. When full review is selected, apply the whole-candidate gate before each push. CE owns review and CI settlement.
 
 This sequence shows the optional `full` level. CE uses the completed whole-candidate receipt before each push and checks current evidence before merging.
 

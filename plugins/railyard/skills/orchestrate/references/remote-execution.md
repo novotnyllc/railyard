@@ -27,6 +27,11 @@ no verified compatible host.
 
 ## Carriers
 
+Apply the [harness boundary](../../../references/worker-surfaces.md#harness-boundary)
+across hosts, SSH, tmux, WSL and reconnects. Use verified native tools
+for the same harness or report the missing route. The agent CLI examples
+below apply only from another harness.
+
 For a bounded command, assign a worker to run it over approved SSH and
 return the result. Use a destination-native worker when independent
 reasoning or another authorized account warrants it. In remote briefs,
@@ -41,9 +46,9 @@ redispatching the assignment.
   own task-creation and archive rules; use it autonomously only where those
   rules allow, and otherwise on user request. A blocked carrier does not
   authorize switching transport. A destination-native agent CLI is an
-  alternative only when the configured transport permits it. Claude Code
+  alternative only from another harness when the transport permits it. Claude Code
   cannot call Codex app tools directly; use a documented cross-harness carrier.
-- **Claude Code destination:** launch a destination-native worker over
+- **Claude Code destination from another harness:** launch a destination-native worker over
   fleet-verified SSH in the verified checkout, using the configured SSH alias,
   a login shell, bounded timeouts, a destination-local result log, and an
   assigned session ID:

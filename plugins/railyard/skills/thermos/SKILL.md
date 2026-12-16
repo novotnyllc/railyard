@@ -9,7 +9,7 @@ Coordinate independent, read-only reviews. Apply [model and effort](../../refere
 to reviewers and synthesis. Orchestrate can assign one specialist directly.
 
 For publication apply the [review gate](../../references/whole-candidate-review.md).
-In full mode run both passes alongside the caller's read-only `codex exec`
+In full mode run both passes alongside the caller's [read-only Codex reviewer](../../references/worker-surfaces.md#launch)
 before every push. Revalidate cumulative changes and lifecycle after fixes.
 Keep the required receipt. Larger frozen packets are optional.
 
@@ -33,6 +33,7 @@ Use registered reviewer types only after confirming availability.
   when the change involves failure branches.
 - [Maintainability and design](../thermo-nuclear-code-quality-review/SKILL.md).
 
+Apply the [harness boundary](../../references/worker-surfaces.md#harness-boundary) to every pass.
 Launch outstanding passes together. Use foreground Claude Code `Agent`
 calls in one message or Codex read-only `explorer` agents where available.
 Collect final reports via direct return, `wait_agent` or native completion.

@@ -204,11 +204,11 @@ test("full review retains Thermos plus configured Codex review", () => {
   assert.match(review, /`full`-level/);
   assert.match(review, /in parallel/);
   assert.match(review, /`railyard:thermos`/);
-  assert.match(review, /`codex exec -s read-only` with the .*required model and effort.*complete diff against `<base>`/);
+  assert.match(review, /independent .*read-only Codex reviewer.*worker-surfaces\.md#launch.*required model and effort.*complete diff against `<base>`/);
   assert.match(review, /CE still settles review and CI/);
 });
 
-test("local Codex reviews run through codex exec, never the codex review subcommand", () => {
+test("full review uses native Codex inside Codex and read-only CLI only from another harness", () => {
   // Allowed mentions only steer away from the subcommand or name the hosted PR reviewer.
   const allowed = /(?:not|do not use) the `codex review` subcommand|`@codex review`/g;
   const hits = [];
@@ -218,10 +218,31 @@ test("local Codex reviews run through codex exec, never the codex review subcomm
     }
   }
   assert.deepEqual(hits, []);
-  for (const relative of ["skills/thermos/SKILL.md", "skills/config/SKILL.md", "references/whole-candidate-review.md"]) {
-    assert.match(flat(read(relative)), /`codex exec/, relative);
+  for (const relative of ["skills/thermos/SKILL.md", "skills/config/SKILL.md", "skills/deliver/SKILL.md",
+    "references/whole-candidate-review.md", "references/full-review.md"]) {
+    assert.match(flat(read(relative)), /read-only Codex reviewer.*worker-surfaces\.md#launch/, relative);
+    assert.doesNotMatch(read(relative), /`codex exec/, relative);
   }
-  assert.match(flat(read("skills/orchestrate/references/cli-workers-and-lanes.md")), /`codex exec -s read-only -m <slug>/);
+  assert.match(surfaces, /independent native agent inside Codex.*From another harness only.*read-only CLI invocation/);
+  assert.match(flat(read("skills/orchestrate/references/cli-workers-and-lanes.md")),
+    /Codex from another harness.*`codex exec -s read-only -m <slug>/);
+});
+
+test("dispatch instructions guard the actual launcher at every depth", () => {
+  assert.match(providerRouting, /worker-surfaces\.md#harness-boundary/);
+  assert.match(surfaces, /every depth.*actual launcher.*same harness require native delegation.*scripts, wrappers, ACP, SSH.*missing native settings/);
+  for (const command of ["codex exec", "claude -p", "agy -p", "opencode run"]) {
+    assert.ok(surfaces.split("Forbidden self-launch")[1].includes("`" + command + "`"), command);
+  }
+  assert.match(flat(read("skills/orchestrate/references/antigravity-swarm.md")),
+    /shell out to other authorized harnesses.*Never launch `agy` workers from Antigravity/);
+  assert.match(flat(read("skills/orchestrate/references/remote-execution.md")),
+    /harness boundary.*SSH.*same harness.*only from another harness/);
+  assert.match(flat(read("skills/deliver/references/ce-call-adapter.md")),
+    /actual executable.*scripts.*fallback chains.*cross-model reviews.*model elevation.*ce-optimize.*retries/);
+  const inputs = flat(read("references/worker-inputs.md"));
+  assert.match(inputs, /actual native or CLI launcher.*engine.*Opaque `ce` routes.*blocked/);
+  assert.match(inputs, /Inside Codex use `list_agent_models`.*cannot set Daybreak/);
 });
 
 test("default light review covers first publication and focuses subsequent repairs", () => {
@@ -234,7 +255,7 @@ test("default light review covers first publication and focuses subsequent repai
   assert.match(light, /First publication.*one coordinated local review round.*complete cumulative change-set against the integration base/);
   assert.match(light, /Reuse a completed independent CE review covering that candidate and scope/);
   const routing = flat(read("skills/deliver/references/ce-call-adapter.md"));
-  assert.match(routing, /native delegation or a supported CLI or ACP runtime on the machine/);
+  assert.match(routing, /native delegation within the current harness.*CLI or ACP runtime only for another harness/);
   assert.match(light, /Ponytail Review.*same review brief.*Thermos passes for requested specialist or full review/);
   assert.match(light, /fix serious and medium defects.*one focused pass/);
   assert.match(light, /feedback repairs.*repair batch against the previously reviewed published head.*relevant to the affected behavior/);
