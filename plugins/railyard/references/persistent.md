@@ -50,8 +50,8 @@ independently of the parent picker. Stop on mismatch. Bounded fallback
 requires the same enforceable limits. Report unsupported requirements.
 
 For a direct invocation [recommend a relaunch](agent-coordination.md#recommend-a-relaunch)
-when a different lead setting is needed. A bounded decision does not change
-the host's effort. Neither a pasted request nor a settings receipt confirms
+when a different lead setting is needed. High in a bounded result
+is a default. Keep a sufficient current lead. Neither a pasted request nor a settings receipt confirms
 the new selection. Verify the live model and effort on re-entry.
 
 ## Repair the prompt automatically

@@ -36,7 +36,9 @@ Reassess on a follow-up or resume without relaunching for ordinary steering.
 - If stronger coordination is warranted, for example Astra Low facing
   several dependent deliveries, recommend Astra 6.3 High. For adaptive work
   [check Persistent](persistent.md#select-the-execution-owner) including verified
-  support and a team cutoff. Recommend only available settings.
+  support and a team cutoff. Recommend only available settings. If the
+  preferred mode is unavailable, keep the same goal and offer a qualified
+  bounded alternative only where permitted. Avoid a relaunch loop.
 - If settings cannot be verified or a required change conflicts with a fixed
   choice, explain what is missing and stop. Honor pinned settings. Never
   relaunch the client or change the picker.

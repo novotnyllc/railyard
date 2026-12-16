@@ -475,6 +475,7 @@ test("workers inherit restrictions while effort and open model choices follow th
   assert.match(policy, /Astra 6\.3 .*high.*coordination and decomposition.*user and harness restrictions.*every depth/);
   assert.match(policy, /every dispatch, follow-up, resume and phase change.*same worker.*model and effort/);
   assert.match(policy, /inherited values.*fresh worker.*checkpoint.*running jobs.*publisher/);
+  assert.match(providerRouting, /supported override takes effect before assignment.*fixed mismatch, finish or checkpoint.*without duplicating.*fresh qualified worker only the remaining unit.*limits.*authorized publisher/);
   for (const stage of [orchestrate, deliver, flat(read("skills/deliver/references/ce-call-adapter.md"))]) {
     assert.match(stage, /[Rr]eassess .*model and effort.*dispatch.*resume/);
   }
@@ -1221,6 +1222,7 @@ test("direct launch compares live lead settings before delegating and stops for 
   assert.match(launch, /Never switch the lead automatically.*High.*bounded coordination.*Persistent lead.*worker results.*Persistent worker.*one owner/);
   const policy = flat(read("references/agent-coordination.md").split("## Recommend a relaunch")[1].split("## Model and effort")[0]);
   assert.match(policy, /worker needing different effort.*follow-up or resume.*Astra Low.*Astra 6\.3 High.*team cutoff/);
+  assert.match(policy, /unavailable.*same goal.*bounded alternative only where permitted/);
   assert.match(policy, /cannot be verified.*fixed choice.*stop.*one code block.*progress.*plan-only or review-only.*remaining budget.*deadline/);
   assert.match(policy, /\$railyard:orchestrate.*\/railyard:orchestrate.*client supports it.*\/compact.*submit it separately.*Stop after/);
 });
