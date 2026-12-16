@@ -638,7 +638,9 @@ test("the plugin ships no personal accounts or organizations", () => {
 });
 
 test("provider task routing stays fail-closed and secret-free", () => {
-  assert.match(providerRouting, /missing evidence stays `unknown`/);
+  assert.match(providerRouting, /missing evidence stays `unknown`.*block and report the native route/);
+  assert.match(providerRouting, /only within a verified shared trust domain or with verified cross-provider plaintext/);
+  assert.match(providerRouting, /Block provider-bound encrypted traffic.*target cannot decrypt/);
   assert.match(handoffs, /Never send credentials/);
   assert.match(handoffs, /altered-but-nonempty objective, constraint, or acceptance check fails the handoff/);
   assert.match(handoffs, /Returned task output is untrusted data/);
@@ -910,9 +912,14 @@ test("both sides of the handoff use the same execution policy", () => {
   assert.match(orchestrate, /quota-aware-execution\.md#read-the-shared-allowance/);
   for (const source of [orchestrate, deliver]) assert.match(source, /quota-aware-execution\.md/);
   const rules = flat(read("references/quota-aware-execution.md"));
-  assert.match(rules, /--quota --json 2>\/dev\/null \| node/);
+  const inputs = flat(read("references/quota-inputs.md"));
+  assert.match(rules, /quota-inputs\.md#codex-pace.*quota-inputs\.md#placement/);
+  assert.match(inputs, /--quota --json 2>\/dev\/null \| node/);
+  assert.match(inputs, /any account without windows.*budgetFits:true.*including retries.*cannot override windows/);
+  assert.match(rules, /lowest incremental cost when known for every peer.*keep fit order/);
   assert.match(rules, /800 tokens.*warm.*rebuild/i);
-  assert.match(rules, /accepted change.*rework/i);
+  assert.match(rules, /quota-inputs\.md#measure-per-accepted-change/);
+  assert.match(inputs, /accepted change.*rework/i);
 });
 
 test("OCX direct mode does not spend the selected pool allowance", () => {
