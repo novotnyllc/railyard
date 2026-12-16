@@ -1224,9 +1224,10 @@ test("an in-flight effort change requests a checkpoint switch and withholds the 
   const rules = read("skills/orchestrate/references/persistent-examples.md");
   const deadline = Math.floor(Date.now() / 1000) + 600;
   const brief = { ...JSON.parse(rules.split("```json\n")[1].split("\n```")[0]), deadline };
-  const intake = { reasoningEffort: "high", atCheckpoint: true, allowEffortChange: true, fixedEffort: false };
+  const intake = { reasoningEffort: "high", verifiedActiveAstra: true, atCheckpoint: true, allowEffortChange: true, fixedEffort: false };
   const destination = { verifiedAstraPersistent: true, enforcesDeadline: true,
-    enforcesTreeDeadline: true, canChangeEffort: true };
+    enforcesTreeDeadline: true, canChangeEffort: true,
+    supportedEfforts: ["low", "medium", "high", "xhigh", "max", "ultra", "persistent"] };
   const fields = { role: "coordinator", workerFeedback: true, intake, destination, brief };
   const select = (override = {}) => persistent({ ...fields, ...override }, "select");
   const change = select();
@@ -1236,7 +1237,7 @@ test("an in-flight effort change requests a checkpoint switch and withholds the 
   assert.equal(change.prompt, undefined);
   assert.equal(persistent(fields).prompt, undefined);
   for (const key of Object.keys(intake)) {
-    assert.equal(select({ intake: { ...intake, [key]: undefined } }).effort, "high");
+    assert.equal(select({ intake: { ...intake, [key]: undefined } }).decision, "bounded");
   }
   for (const key of Object.keys(destination)) {
     assert.equal(select({ destination: { ...destination, [key]: false } }).decision, "bounded");
@@ -1247,12 +1248,23 @@ test("an in-flight effort change requests a checkpoint switch and withholds the 
   assert.equal(select({ brief: { ...brief, authorized: false } }).decision, "blocked");
   assert.match(change.preparation, /^Hold dispatch/);
   assert.equal(JSON.parse(change.preparation.split("\n")[1]).deadline, deadline);
-  const medium = { ...intake, reasoningEffort: "medium" };
-  assert.equal(select({ intake: medium }).decision, "change-effort");
-  const unsupported = select({ intake: medium, destination: { ...destination, canChangeEffort: false } });
-  assert.equal(unsupported.effort, "medium");
-  assert.equal(unsupported.prompt, undefined);
-  assert.equal(select({ intake: { ...medium, fixedEffort: true } }).effort, "medium");
+  for (const reasoningEffort of destination.supportedEfforts) {
+    const current = { ...intake, reasoningEffort };
+    if (reasoningEffort === "persistent") {
+      assert.equal(select({ intake: current }).decision, "persistent");
+      continue;
+    }
+    assert.equal(select({ intake: current }).decision, "change-effort");
+    const unsupported = select({ intake: current, destination: { ...destination, canChangeEffort: false } });
+    assert.equal(unsupported.effort, reasoningEffort);
+    assert.equal(unsupported.prompt, undefined);
+    assert.equal(select({ intake: { ...current, fixedEffort: true } }).effort, reasoningEffort);
+  }
+  for (const reasoningEffort of ["unknown", null, "obsolete", true, ""]) {
+    assert.equal(select({ intake: { ...intake, reasoningEffort } }).decision, "bounded");
+  }
+  assert.equal(select({ intake: { ...intake, verifiedActiveAstra: false } }).decision, "bounded");
+  assert.equal(select({ destination: { ...destination, supportedEfforts: ["high"] } }).decision, "bounded");
   const pending = { ...intake, changePending: true };
   for (const stale of [pending, { ...pending, reasoningEffort: "persistent" },
     { ...pending, activeStepEffort: "high" }]) {

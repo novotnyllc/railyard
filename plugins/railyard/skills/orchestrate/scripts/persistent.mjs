@@ -149,18 +149,25 @@ function select(input) {
   const intake = input?.intake;
   const switched = intake?.changePending !== undefined && intake.changePending !== false;
   const active = switched ? intake.activeStepEffort : intake?.reasoningEffort;
-  const ordinary = { decision: "bounded", effort: active === "medium" ? "medium" : "high", reason: "coordination" };
+  const supported = present(active) && active !== "unknown" &&
+    Array.isArray(destination?.supportedEfforts) && destination.supportedEfforts.includes(active);
+  const ordinary = { decision: "bounded", effort: supported && active !== "persistent" ? active : "high", reason: "coordination" };
   if (coordinator && input.brief === undefined) return ordinary;
   if ((!coordinator && role !== "owner") || !input.brief) return { decision: "blocked", reason: "assignment" };
 
-  const change = coordinator && !switched && ["medium", "high"].includes(active) &&
-    intake.atCheckpoint === true && intake.allowEffortChange === true &&
-    intake.fixedEffort === false && destination?.canChangeEffort === true;
+  const canSwitch = supported && intake.verifiedActiveAstra === true &&
+    destination.supportedEfforts.includes("persistent") && destination.canChangeEffort === true &&
+    intake.allowEffortChange === true && intake.fixedEffort === false;
+  const change = coordinator && !switched && canSwitch && active !== "persistent" &&
+    intake.atCheckpoint === true;
   const result = repair(input, change);
   if (coordinator) {
     if (result.decision === "stop" || result.decision === "blocked") return result;
-    if (switched && (intake.changePending !== true || active !== "persistent" ||
-        intake.allowEffortChange !== true || intake.fixedEffort !== false)) return { decision: "bounded", reason: "unconfirmed-switch" };
+    if (switched && (intake.changePending !== true || !canSwitch || active !== "persistent")) return { decision: "bounded", reason: "unconfirmed-switch" };
+    if ((intake?.verifiedActiveAstra !== undefined && intake.verifiedActiveAstra !== true) ||
+        (destination?.supportedEfforts !== undefined && !supported)) {
+      return { decision: "bounded", reason: "verify-selection" };
+    }
     if ((!change && active !== "persistent") || input.workerFeedback !== true ||
         result.reason === "task") return ordinary;
     if (result.decision === "measure-once") return { decision: "bounded", reason: "delegate-baseline" };

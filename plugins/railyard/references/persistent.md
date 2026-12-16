@@ -51,10 +51,13 @@ requires the same enforceable limits. Report unsupported requirements.
 
 ## Change effort
 
-For adaptive coordination at a safe checkpoint, use `select` with trusted
-`intake` fields. Require current `reasoningEffort` of `medium` or `high`, `atCheckpoint: true`,
-`fixedEffort: false`, `allowEffortChange: true` under existing authority and
-`destination.canChangeEffort: true` for a verified control on the active turn.
+For adaptive coordination, any current Astra effort in the live host's
+`destination.supportedEfforts` can qualify. Require Persistent in that list
+and `destination.canChangeEffort: true` for a verified active-turn control.
+In trusted `intake` supply current `reasoningEffort`, `verifiedActiveAstra: true`,
+`atCheckpoint: true`, `fixedEffort: false` and `allowEffortChange: true` only
+under existing authority. A lead switch does not update workers. Verify
+each separately at assignment and resume.
 
 For `change-effort`, bind `preparation` to the next step before switching.
 Hold dispatch and use the host control once. Recheck with unchanged limits
