@@ -423,6 +423,15 @@ test("Codex plan execution keeps one coordinator across native workers and deliv
   assert.match(policy, /one PR, assign one delivery worker.*verify the combined change.*own publication.*without routing implementation again/i);
 });
 
+test("Orchestrate checks only required access after launch fit and before delegation", () => {
+  assert.match(orchestrate, /Recommend.*and stop.*Assess fit.*references\/readiness\.md.*obtain available approvals together now.*## Delegate/);
+  const readiness = flat(read("skills/orchestrate/references/readiness.md"));
+  assert.match(readiness, /Skip unrelated services.*existing answers and grants.*non-mutating checks/);
+  assert.match(readiness, /Ask once up front.*Flag later prompts.*action-specific approvals at use.*continue independent authorized work/);
+  assert.match(readiness, /approved secret manager.*secure interface or protected stdin.*protected reference.*Never request or expose secrets.*command arguments/);
+  assert.match(readiness, /one private named tmux session unique to this task.*Verify ownership before reattaching.*including retries.*service-account access.*approval up front before desktop sign-in.*Honor locks and expiry.*Close only the task-owned session/);
+});
+
 test("orchestrate is a thin router with on-demand adapters", () => {
   assert.ok(words(read("skills/orchestrate/SKILL.md")) <= 550, "orchestrate router stays within 550 words");
   for (const relative of [
