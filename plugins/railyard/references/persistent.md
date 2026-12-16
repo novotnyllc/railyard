@@ -21,15 +21,23 @@ for other work. Report any required or fixed mode conflict before starting.
 
 ## Select the execution owner
 
-Accept `$railyard:orchestrate <outcome>`. Default coordination to Astra High.
-Delegate substantive work including baseline measurement. Reuse one qualified
-execution owner. [Repair the brief](#repair-the-prompt-automatically) first.
+[Repair the brief](#repair-the-prompt-automatically) first. Use Astra High
+for routine coordination. Keep human-selected Persistent on the coordinator
+when verified worker results determine successive assignments. Delegate
+all substantive work. Choose worker effort independently. If one worker
+owns the feedback loop, select for that owner instead.
 
 Before each Persistent launch, baseline measurement or continuation, pipe `brief`, `evidence` and these
 trusted fields to `node ../skills/orchestrate/scripts/persistent.mjs select`
 from this directory.
 
-- `role` is `owner` for execution or `coordinator` for the High recommendation.
+- Use `role: "owner"` for execution. For `role: "coordinator"` include
+  current `intake.reasoningEffort`. Set `workerFeedback: true` only for a
+  verified need to adapt assignments across rounds of worker results.
+  Only set `destination.enforcesTreeDeadline`
+  when the cutoff covers the coordinator and every descendant and tool.
+  For `delegate-baseline`, select an ordinary owner to measure once, then
+  recheck the coordinator with the verified baseline.
 - Set `destination.verifiedAstraPersistent` only for an approved destination
   with verified Astra Persistent support.
 - Set `destination.enforcesDeadline` only with an external cutoff for the
@@ -37,7 +45,7 @@ from this directory.
 
 For `persistent` and `measure-once`, arm the cutoff before dispatch.
 Use absolute `deadline` in Unix seconds or reduce `remainingMs` for setup
-and tighter limits. Verify actual worker model, effort and cutoff at launch
+and tighter limits. Verify actual model, effort and cutoff at launch
 independently of the parent picker. Stop on mismatch. Bounded fallback
 requires the same enforceable limits. Report unsupported requirements.
 

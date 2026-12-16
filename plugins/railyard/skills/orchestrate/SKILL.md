@@ -16,7 +16,8 @@ Reassess when scope changes. Preserve active assignments.
 
 On intake, follow-up and resume check host effort before routing. For
 human-selected Persistent or plausible long work [repair the brief](../../references/persistent.md#human-selected-effort).
-Default to Astra High for coordination. For sustained objectives use
+Use Astra High for coordination of bounded work. For sustained objectives check
+the coordinator and execution owner separately with
 [`persistent.mjs select`](../../references/persistent.md#select-the-execution-owner).
 Report actual model, effort, reason and limits per role.
 
