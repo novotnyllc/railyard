@@ -52,9 +52,14 @@ def verify_messages(data):
             call = calls[key]
             model = call["model"]
             effort = "medium" if call["account"] == "A" and phase == "w" else "high"
+            # A transport fault can occur before the first model receipt.
+            observed = call.get("observed", "")
+            no_response = (observed is None and call.get("fault")
+                           and call.get("state") in (None, "failed")
+                           and "output" not in call and key not in data["observations"])
             require(call["effort"] == effort and call.get("actualEffort") in (None, effort)
                     and call["limit"] == (data["settings"].get("flashOutputLimit", 4096) if call["account"] == "F" else p.limits[phase])
-                    and call["observed"] in (model, model.split("/")[-1]),
+                    and (observed in (model, model.split("/")[-1]) or no_response),
                     "incompatible model, effort or output limit")
             require(call.get("fault") or (call["state"] == "completed"
                     and "output" in call and (phase == "q" or key in data["observations"])),
@@ -174,7 +179,8 @@ class Delta:
         # Only an unchanged, dependency-closed history is valid at the first seal.
         # Scheduled descendants are reconsidered later against the actual messages.
         keep = {key for key, call in calls.items()
-                if key not in selected and call["account"] != self.account}
+                if key not in selected and call["account"] != self.account
+                and not call.get("fault") and arms[self.keys[key][0]]["status"] != "failed"}
         while True:
             closed = {key for key in keep if set(calls[key]["parents"]) <= keep}
             if closed == keep:
@@ -242,14 +248,15 @@ class Delta:
         for field in ("effort", "speed", "kernel", "image", "limits", "controlRequestsReserved"):
             require(settings[field] == parent["settings"][field], "settings drift: " + field)
         if "harnessSHA256" in parent["settings"]:
-            # The first completed 8K Flash run predates the fresh-run default
-            # and accepted-only selection. Pin both sides of this migration.
+            # The older four-file manifest only covers the complete 8K run.
+            # The transport-only revision also accepts partial parent runs.
             old = parent["settings"]["harnessSHA256"]
             current = settings["harnessSHA256"]
             if old != current:
                 migration = parse(Path(__file__).with_name("compatibility.json").read_bytes())
-                require(old == migration["from"] and current == migration["to"]
-                        and self.old_limit == 8192 and set(self.passing) == set("ACDEGIK"),
+                original = (old == migration["from"] and self.old_limit == 8192
+                            and set(self.passing) == set("ACDEGIK"))
+                require(current == migration["to"] and (original or old == migration["transportFrom"]),
                         "harness source changed")
         settings.update(models=self.models.copy(), flashOutputLimit=self.flash_limit,
                         reason="Flash output budget" if self.flash_limit != self.old_limit
