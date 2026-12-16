@@ -78,6 +78,19 @@ Only on a verified matching OpenAI route, map the returned settings to
 for review. Verify the applied program and settings before accepting results.
 Stop on mismatch or refusal. Omit the program flag for ordinary work.
 
+For Anthropic [Cyber Verification Program](https://support.claude.com/en/articles/14604842-cyber-verification-program)
+Defense Access, confirm the serving account and workspace. Approval applies
+automatically to paid individuals and Team. Check the assigned Enterprise
+role, enabled Console workspace or linked platform as applicable. Verify
+coverage for the actual model and route. A model listing or login alone
+cannot prove access. Use [`cvp_defense`](../../../references/worker-inputs.md#live-catalog)
+only as a Railyard constraint when required. Never send it as a Claude flag
+or header. Verify effective access in the runtime receipt before using results.
+
+For either provider, never auto-enroll or switch accounts. Stop on
+unknown required access, mismatch or refusal. Never retry a refusal on
+another route.
+
 ## Worker selection
 
 Use the [worker router](../../../references/provider-task-routing.md#bounded-workers).

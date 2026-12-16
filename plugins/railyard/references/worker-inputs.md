@@ -129,11 +129,19 @@ or `regulated`. Resolve unknown data permissions before dispatch.
 Ordinary tasks can share the same verified `runtime` binding as a pinned
 task. A model pin alone can also use a complete live host listing. Both pin types
 exclude caches. For [access programs](../skills/orchestrate/references/cli-workers-and-lanes.md#access-programs)
-pin `program` to `daybreak_blue` or `daybreak_red`. Include an exact `model`
-pin when required. Rotate the opaque `host.session` and `host.revision`
+include an exact `model` pin when required. Rotate the opaque `host.session` and `host.revision`
 on login, workspace, token, hardware key or entitlement changes. Never use
 credential material as an identifier.
 
+For Anthropic Defense Access pin `program:"cvp_defense"` with the required
+opaque `account` and `tenant`. In `host.defenseAccess` supply one record per
+independently verified binding with its ordinary [route hash](#verification)
+as `route`, matching `account`, `tenant`, `session`, `observedAt` in epoch seconds
+less than 60 seconds old and `active:true` only for confirmed effective access.
+Require `proof:"guarantee"` and a current model listing. The router binds the
+decision to that program and session without changing launch arguments.
+
+For OpenAI pin `program` to `daybreak_blue` or `daybreak_red` when required.
 Use the helper with a current ChatGPT account, without a static
 `model_catalog_json` override. Only direct OpenAI can supply a route.
 On a configured numeric loopback endpoint, `action:"display-only"` lists candidates
@@ -165,10 +173,12 @@ attested runtime identity to the saved host capability. The route key is
 SHA-256 in lowercase hex over UTF-8 JSON with no whitespace, an array of
 provider, account, host, tenant, audience, transport, model, tool, mode,
 sorted tool list, permission and engine (JSON null when absent). For
-`runtime` routes insert program (or null) and session just before permission.
+`runtime` routes and Defense Access decisions insert program (or null)
+and session just before permission.
 Supply the current `session` at the top level and verify `account`,
-`session` and any requested `program` independently in the receipt. Verify
-within the same 60 seconds or supply an independently attested
+`session` and any requested `program` independently in the receipt.
+Defense Access also requires explicit effective `provider` and `tenant`.
+Verify within the same 60 seconds or supply an independently attested
 `receipt.startedAt` in epoch seconds within that window. Hold on stale
 evidence or a missing receipt. Use the same effective identity for
 pins, prior attempts, retained owners and receipts.

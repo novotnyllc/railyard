@@ -9,6 +9,8 @@ import { isDeepStrictEqual } from "node:util";
 import { canonical, opaque, pool, snapshot, recover } from "./recovery.mjs";
 
 const version = 1;
+const daybreak = ["daybreak_blue", "daybreak_red"];
+const defense = "cvp_defense"; // Railyard constraint, never a launch argument.
 const astra = "gpt-6.3-astra";
 const levels = ["low", "medium", "high", "xhigh", "max", "persistent"];
 const mechanical = ["access", "check", "lookup", "merge", "integration", "publish"];
@@ -145,7 +147,8 @@ function discover(host) {
     // Prefer the same binding's caller-specific evidence, regardless of source order.
     const prior = routes.get(route.key);
     if (!runtime && prior && (prior.runtime || cached)) continue;
-    if (model.runtime) route.identity = identity;
+    route.catalogProvider = model.provider;
+    route.identity = identity;
     routes.set(route.key, route);
   }
   return { gaps: gaps + unbound.size + conflicts.size, routes: [...routes.values()].filter(r => !conflicts.has(r.physical)) };
@@ -222,28 +225,41 @@ function choose(t, host, inventory, cache, counts, committed) {
   if (pin.engine !== undefined && !opaque(pin.engine)) return blocked("invalid-pin");
   if (extra || duplicate || (owner && (!opaque(owner.worker) || owner.verified !== true || review || !levels.includes(owner.effort))) ||
       prior.some(a => a.outcome !== "not-started" || !opaque(a.route))) return blocked("reconcile-owner-or-attempt");
-  if (!only(pin, ["id", "model", "provider", "effort", "engine", "route", "program"]) ||
-      (pin.program !== undefined && !["daybreak_blue", "daybreak_red"].includes(pin.program)) ||
+  const cvp = pin.program === defense;
+  const fields = ["id", "model", "provider", "effort", "engine", "route", "program"];
+  if (cvp) fields.push("account", "tenant");
+  if (!only(pin, fields) ||
+      (cvp ? !opaque(pin.account) || !opaque(pin.tenant) :
+        pin.program !== undefined && !daybreak.includes(pin.program)) ||
       (pin.model !== undefined && !canonical(pin.model)) ||
       (pin.effort !== undefined && !levels.includes(pin.effort))) return blocked("invalid-pin");
   if (locked && ((pin.model && pin.model !== astra) || (pin.provider && pin.provider !== "openai"))) return blocked("role-conflict");
   const peers = [];
   const failures = new Set();
   function qualify(r) {
+    if (pin.program && r.catalogProvider !== r.provider) return "catalog-unconfirmed";
+    if (cvp) {
+      if (r.provider !== "anthropic" || r.account !== pin.account || r.tenant !== pin.tenant ||
+          r.cached || r.runtime || r.proof !== "guarantee") return "defense-access-unconfirmed";
+      // Match the full ordinary binding before deriving a session-specific route.
+      const [proof, duplicate] = (host.defenseAccess ?? []).filter(a => a.route === r.key);
+      if (!proof || duplicate || proof.active !== true || proof.tenant !== r.tenant) return "defense-access-unconfirmed";
+      r = { ...r, runtime: proof };
+    }
     if (pin.program && !r.runtime) return "catalog-unconfirmed";
     if (pin.model && r.cached) return "catalog-unconfirmed";
     if (r.runtime) {
       const { session, account, observedAt } = r.runtime;
       if (!opaque(session) || session !== host.session || r.account !== account || !current(observedAt)) return "catalog-unconfirmed";
-      if (r.provider !== "openai" || r.transport !== "cli" || r.tool !== "codex" ||
-          r.mode !== "explicit" || r.proof !== "guarantee") return "unsupported-launch";
+      if (!cvp && (r.provider !== "openai" || r.transport !== "cli" || r.tool !== "codex" ||
+          r.mode !== "explicit" || r.proof !== "guarantee")) return "unsupported-launch";
       r = { ...r, key: hash(...r.identity, pin.program ?? null, session, r.permission, r.engine ?? null) };
     }
     if (prior.some(a => a.route === r.key)) return "attempted";
     if (locked && (r.model !== astra || r.provider !== "openai")) return "role-conflict";
     if ((pin.model !== undefined && pin.model !== r.model) || (pin.provider !== undefined && pin.provider !== r.provider) ||
         (pin.engine !== undefined && pin.engine !== r.engine) || (pin.route !== undefined && pin.route !== r.key)) return "role-or-pin";
-    if (pin.program) {
+    if (pin.program && !cvp) {
       const failure = programFailure(r, pin.program);
       if (failure) return failure;
     }
@@ -266,7 +282,7 @@ function choose(t, host, inventory, cache, counts, committed) {
     if (same && owner.effort !== effort && owner.switchable !== true) return "switch-or-handoff";
     const args = direct ? {} : launch(r, effort, host);
     if (!args) return "launch-schema";
-    if (pin.program) args.program = pin.program;
+    if (pin.program && !cvp) args.program = pin.program;
     peers.push({ r, reserve, effort, mode, args, direct });
   }
   for (const route of inventory) {
@@ -305,14 +321,27 @@ function choose(t, host, inventory, cache, counts, committed) {
   };
 }
 
+function matchesProgram(d, r) {
+  if (r.program !== d.program) return false;
+  if (d.program === undefined) return true;
+  if (!d.session || d.binding?.provider !== d.provider || !opaque(d.binding?.tenant)) return false;
+  if (d.program === defense) {
+    return d.provider === "anthropic" && d.args?.program === undefined &&
+      r.provider === d.provider && r.tenant === d.binding.tenant;
+  }
+  return daybreak.includes(d.program) && d.provider === "openai" &&
+    (d.action === "retain" || d.args?.program === d.program) &&
+    (r.provider === undefined || r.provider === d.provider) &&
+    (r.tenant === undefined || r.tenant === d.binding.tenant);
+}
+
 function verify({ decision: d, revision, session, worker, receipt: r }) {
   if (!["assign", "retain"].includes(d?.action) || !opaque(worker) || !opaque(revision) || d.revision !== revision ||
       !opaque(d.id) || !canonical(d.model) || !levels.includes(d.effort) || !/^[a-f0-9]{64}$/.test(d.route) ||
       (d.action === "retain" && d.worker !== worker) || r?.origin !== "runtime" || r.worker !== worker ||
       (d.session !== undefined && (!opaque(session) || session !== d.session || r.session !== session ||
         !current(d.observedAt, r.startedAt) || !opaque(r.account) || r.account !== d.binding?.account)) ||
-      (d.program !== undefined && (!d.session || (d.action === "assign" && d.args?.program !== d.program))) ||
-      r.program !== d.program ||
+      !matchesProgram(d, r) ||
       !["id", "model", "effort", "route"].every(k => r[k] === d[k])) {
     return { action: "hold", reason: "reconnect-by-id" };
   }

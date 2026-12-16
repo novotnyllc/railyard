@@ -335,6 +335,12 @@ test("the earlier six launches and placement results remain separate observation
   }
 });
 
+function routeHash(surface, ...access) {
+  const identity = [surface.provider, surface.account, surface.host, surface.tenant, surface.audience,
+    surface.transport, surface.model, surface.tool, surface.mode, [...surface.tools].sort(), ...access, surface.permission, surface.engine ?? null];
+  return createHash("sha256").update(JSON.stringify(identity)).digest("hex");
+}
+
 function recordingHost(client, tasks, slugs = models) {
   const input = request(tasks, slugs);
   input.host.client = client;
@@ -358,9 +364,7 @@ function recordingHost(client, tasks, slugs = models) {
       (inherited || r.model === args.model));
     assert.equal(matches.length, 1);
     const [surface] = matches;
-    const identity = [surface.provider, surface.account, surface.host, surface.tenant, surface.audience,
-      surface.transport, surface.model, surface.tool, surface.mode, [...surface.tools].sort(), surface.permission, surface.engine ?? null];
-    const route = createHash("sha256").update(JSON.stringify(identity)).digest("hex");
+    const route = routeHash(surface);
     const applied = inherited ? surface.inherited : client === "codex" ? args.reasoning_effort : args.effort;
     const receipt = { origin: "runtime", worker, id, model: surface.model, effort: applied, route };
     assert.equal(invoke({ version: 1, decision, revision: "r1", worker, receipt }, "verify").action, "verified");
@@ -781,7 +785,8 @@ test("effective program, session, account and fresh evidence bind the dispatch a
     version: 1, decision, revision: "r1", worker: "w", session: current, receipt: { ...receipt, ...fields },
   }, "verify", { time });
   assert.equal(check({}).action, "verified");
-  for (const fields of [{ program: undefined }, { program: "daybreak_red" }, { account: "a1" }, { session: "s2" }]) {
+  for (const fields of [{ program: undefined }, { program: "daybreak_red" }, { account: "a1" },
+    { session: "s2" }, { provider: "anthropic" }, { tenant: "other" }]) {
     assert.equal(check(fields).action, "hold");
   }
   assert.equal(check({}, "s2").action, "hold");
@@ -794,6 +799,114 @@ test("effective program, session, account and fresh evidence bind the dispatch a
   assert.notEqual(red.route, route);
   input.host.session = input.host.sources[0].runtime.session = "s2";
   assert.notEqual(one(input).route, red.route);
+});
+
+function defenseRequest() {
+  const input = request([unit("one", "debug")], ["new-model"]);
+  const { host } = input;
+  host.checked = true;
+  host.client = "claude";
+  host.session = "s1";
+  host.sources[0].provider = "anthropic";
+  const route = Object.assign(host.routes[0], { provider: "anthropic", tool: "Agent" });
+  const { account, tenant } = route;
+  host.pins = [{ id: "one", program: "cvp_defense", account, tenant }];
+  host.defenseAccess = [{ route: routeHash(route), account, tenant, session: host.session, active: true, observedAt: now }];
+  return input;
+}
+
+test("programs require the catalog to identify the provider even for explicit model bindings", () => {
+  for (const input of [defenseRequest(), investigation()]) {
+    const [source] = input.host.sources;
+    source.models[0].provider = "";
+    assert.equal(one(input).action, "blocked");
+    delete source.models[0].provider;
+    delete source.provider;
+    assert.equal(one(input).action, "blocked");
+  }
+  const ordinary = defenseRequest();
+  delete ordinary.host.sources[0].provider;
+  delete ordinary.host.pins;
+  assert.equal(one(ordinary).action, "assign");
+});
+
+test("Defense Access binds only the requested task and never adds a Claude argument", () => {
+  const input = defenseRequest();
+  const { host } = input;
+  const [r] = host.routes;
+  input.tasks.push(unit("two", "debug"));
+  for (const [transport, tool] of [["native", "Agent"], ["cli", "claude"]]) {
+    Object.assign(r, { transport, tool });
+    host.defenseAccess[0].route = routeHash(r);
+    const [defense, ordinary] = invoke(input).decisions;
+    assert.equal(defense.tool, tool);
+    assert.deepEqual(defense.args, { model: r.model, effort: "medium" });
+    assert.deepEqual(ordinary.args, defense.args);
+    assert.equal(ordinary.program, undefined);
+    assert.equal(ordinary.route, routeHash(r));
+    assert.equal(defense.route, routeHash(r, "cvp_defense", "s1"));
+  }
+  input.tasks[0].operation = "review";
+  assert.equal(one(input).action, "blocked");
+  input.tasks[0].operation = "debug";
+  host.attempts = [{ id: "one", route: "other", outcome: "refusal" }];
+  assert.equal(one(input).action, "blocked");
+});
+
+test("neither a catalog, a different binding nor another provider's access qualifies", () => {
+  const input = defenseRequest();
+  const { host } = input;
+  const [proof] = host.defenseAccess;
+  for (const change of [{ active: false }, { active: undefined }, { observedAt: now - 60 },
+    { session: "s2" }, { account: "a1" }, { tenant: "t2" }, { route: "other" }]) {
+    host.defenseAccess = [{ ...proof, ...change }];
+    assert.equal(one(input).action, "blocked");
+  }
+  for (const records of [[], [proof, proof]]) {
+    host.defenseAccess = records;
+    assert.equal(one(input).action, "blocked");
+  }
+  host.defenseAccess = [proof];
+  const [pin] = host.pins;
+  for (const change of [{ account: undefined }, { tenant: undefined }, { account: "a1" }, { tenant: "t2" },
+    { program: "daybreak_blue", account: undefined, tenant: undefined }]) {
+    host.pins = [{ ...pin, ...change }];
+    assert.equal(one(input).action, "blocked");
+  }
+  host.pins = [pin];
+  const [r] = host.routes;
+  host.routes = [{ ...r, proof: "delegated" }];
+  assert.equal(one(input).action, "blocked");
+  host.routes = [{ ...r, tool: "claude", transport: "cli" }];
+  assert.equal(one(input).action, "blocked");
+  host.routes = [{ ...r, model: "another" }];
+  host.sources[0].models.push({ slug: "another", enabled: true, levels });
+  assert.equal(one(input).action, "blocked");
+  const openai = investigation();
+  openai.host.pins = [pin];
+  openai.host.defenseAccess = [{ ...proof, route: routeHash(openai.host.routes[0]) }];
+  assert.equal(one(openai).action, "blocked");
+});
+
+test("Defense Access requires independent matching runtime evidence on launch and retention", () => {
+  const input = defenseRequest();
+  const { host } = input;
+  const { id, model, effort, program, session, provider, route } = one(input);
+  const receipt = { origin: "runtime", worker: "w", id, model, effort, program, session, provider, route, account: "a0", tenant: "t" };
+  for (const action of ["assign", "retain"]) {
+    const decision = one(input);
+    assert.equal(decision.action, action);
+    const check = fields => invoke({ version: 1, decision, revision: "r1", session, worker: "w",
+      receipt: { ...receipt, ...fields } }, "verify").action;
+    assert.equal(check({}), "verified");
+    for (const mismatch of [{ provider: "openai" }, { tenant: undefined }, { tenant: "other" }, { account: "other" },
+      { model: "other" }, { program: undefined }, { program: "daybreak_blue" }, { session: "s2" }, { route: routeHash(host.routes[0]) }]) {
+      assert.equal(check(mismatch), "hold");
+    }
+    host.owners = [{ id, worker: "w", route, effort, verified: true }];
+  }
+  host.session = host.defenseAccess[0].session = "s2";
+  assert.equal(one(input).reason, "release-owner");
 });
 
 test("the opt-in catalog adapter pages one authenticated CLI and never returns raw identity", t => {
