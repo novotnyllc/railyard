@@ -3,7 +3,8 @@
 // change freely as long as the policy it carries stays present.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
@@ -431,7 +432,41 @@ test("Orchestrate checks only required access after launch fit and before delega
   assert.match(readiness, /approved secret manager.*secure interface or protected stdin.*protected reference.*Never request or expose secrets.*command arguments/);
   assert.match(readiness, /one private named tmux session per host and security context for this Orchestrate run.*worker handoffs, idle waits, retries, review, delivery and resume/);
   assert.match(readiness, /Verify ownership before reattaching.*same authorized owner and shell.*service-account access.*approval up front before desktop sign-in/);
-  assert.match(readiness, /Honor locks and expiry without synthetic keepalives.*only when the whole Orchestrate run finishes or is cancelled/);
+  assert.match(readiness, /Honor locks and expiry.*only when the whole Orchestrate run finishes or is cancelled/);
+  assert.match(readiness, /ongoing access.*initial approval.*Skip the timer.*service accounts.*original pane.*op-refresh\.mjs.*12-hour limit/);
+});
+
+test("desktop refresh is scoped, quiet and bounded", { skip: process.platform === "win32" }, t => {
+  const dir = mkdtempSync(path.join(tmpdir(), "op-refresh-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  writeFileSync(path.join(dir, "op"), `#!/bin/sh
+echo "$@" >> "$PATH/calls"
+echo hidden-output
+echo hidden-error >&2
+exit "$RESULT"
+`, { mode: 0o700 });
+  const script = path.join(pluginRoot, "skills/orchestrate/scripts/op-refresh.mjs");
+  const account = "a".repeat(26);
+  const vault = "v".repeat(26);
+  const now = Math.floor(Date.now() / 1000);
+  const run = (age, status, extra = {}) => {
+    const result = spawnSync(process.execPath, [script, account, vault, now - age, now + 30], {
+      env: { PATH: dir, TMUX: path.join(dir, "sock,1,0"), RESULT: "0", ...extra },
+      encoding: "utf8", timeout: 5000,
+    });
+    assert.equal(result.status, status, result.stderr);
+    assert.doesNotMatch(result.stdout + result.stderr, /hidden/);
+    assert.ok(!existsSync(path.join(dir, "sock.op-refresh")));
+  };
+  run(480, 2, { OP_SERVICE_ACCOUNT_TOKEN: "unused" });
+  run(480, 2, { OP_SESSION_example: "unused" });
+  run(600, 1);
+  run(12 * 3600, 2);
+  run(0, 0);
+  assert.ok(!existsSync(path.join(dir, "calls")));
+  run(480, 0);
+  run(480, 1, { RESULT: "1" });
+  assert.equal(readFileSync(path.join(dir, "calls"), "utf8"), `vault get ${vault} --account ${account}\n`.repeat(2));
 });
 
 test("orchestrate is a thin router with on-demand adapters", () => {

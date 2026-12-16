@@ -61,8 +61,10 @@ later. Independent work can proceed while you answer.
 Use the service or your approved secret manager to provide keys. Keep
 secrets out of chat. For 1Password CLI, the owner reuses one private tmux
 session across worker handoffs, waits, retries and delivery until the
-whole Orchestrate run finishes or you cancel it. A lock or expiry can
-still require another unlock.
+whole Orchestrate run finishes or you cancel it. With your approval, the same shell
+can check vault metadata every eight minutes on macOS and Linux to keep
+desktop access active between steps. A lock or the 12-hour authorization
+limit can still require another unlock.
 
 ## What gets delegated
 

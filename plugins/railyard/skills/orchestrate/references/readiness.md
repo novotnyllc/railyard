@@ -39,6 +39,28 @@ call through the same authorized owner and shell.
 Try scoped service-account access to the exact vault and item first with
 desktop prompts disabled. If unavailable, get approval up front before
 desktop sign-in. Keep credentials and session access with the owner.
-Honor locks and expiry without synthetic keepalives. Close the run's own
+Honor locks and expiry. Close the run's own
 session only when the whole Orchestrate run finishes or is cancelled.
 If secure handling is unavailable, ask for a safe access path.
+
+### Bridge an idle gap
+
+When later desktop access may outlast the [10-minute idle window](https://developer.1password.com/docs/cli/app-integration-security/),
+include ongoing access for this run in the initial approval. Reuse an existing
+grant. Explain that this extends terminal access to the account. Skip the timer
+for service accounts, one-off reads or missing consent.
+
+On macOS or Linux use a dedicated private tmux socket for the run. In the
+original pane with trusted Node and `op` on PATH, start [one timer](../scripts/op-refresh.mjs)
+after desktop authorization. Use the verified account and authorized vault IDs
+and Unix seconds for the original approval and agreed run cutoff.
+
+```sh
+node "$skill/scripts/op-refresh.mjs" "$account_id" "$vault_id" "$authorized_at" "$cutoff" &
+```
+
+The background job checks only vault metadata every eight minutes and discards
+the result. Keep the shell alive. On resume verify the same job. Stop it via
+shell job control when access is no longer needed or the run ends. A lock can
+prompt again. On failure, timeout or missed window, stop and recheck at next
+use. Never loop on a prompt or extend the 12-hour limit without fresh approval.
