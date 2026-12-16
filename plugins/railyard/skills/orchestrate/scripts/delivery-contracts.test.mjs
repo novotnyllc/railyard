@@ -429,7 +429,9 @@ test("Orchestrate checks only required access after launch fit and before delega
   assert.match(readiness, /Skip unrelated services.*existing answers and grants.*non-mutating checks/);
   assert.match(readiness, /Ask once up front.*Flag later prompts.*action-specific approvals at use.*continue independent authorized work/);
   assert.match(readiness, /approved secret manager.*secure interface or protected stdin.*protected reference.*Never request or expose secrets.*command arguments/);
-  assert.match(readiness, /one private named tmux session unique to this task.*Verify ownership before reattaching.*including retries.*service-account access.*approval up front before desktop sign-in.*Honor locks and expiry.*Close only the task-owned session/);
+  assert.match(readiness, /one private named tmux session per host and security context for this Orchestrate run.*worker handoffs, idle waits, retries, review, delivery and resume/);
+  assert.match(readiness, /Verify ownership before reattaching.*same authorized owner and shell.*service-account access.*approval up front before desktop sign-in/);
+  assert.match(readiness, /Honor locks and expiry without synthetic keepalives.*only when the whole Orchestrate run finishes or is cancelled/);
 });
 
 test("orchestrate is a thin router with on-demand adapters", () => {

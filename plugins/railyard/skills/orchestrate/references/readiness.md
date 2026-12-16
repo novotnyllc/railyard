@@ -31,12 +31,14 @@ out of durable storage. Never request or expose secrets in chat, worker briefs,
 command arguments, shell history, logs or files.
 
 For 1Password CLI, use only compatible guidance from
-`agent-utilities:one-password` if available. Create one private named tmux
-session unique to this task on the owning host. Verify ownership before
-reattaching. Reuse it for the entire secret task, including retries.
-Use the same owner and shell for every `op` call.
+`agent-utilities:one-password` if available. When first needed, create one
+private named tmux session per host and security context for this Orchestrate
+run. Keep it alive across worker handoffs, idle waits, retries, review,
+delivery and resume. Verify ownership before reattaching. Route every `op`
+call through the same authorized owner and shell.
 Try scoped service-account access to the exact vault and item first with
 desktop prompts disabled. If unavailable, get approval up front before
 desktop sign-in. Keep credentials and session access with the owner.
-Honor locks and expiry. Close only the task-owned session when finished
-or cancelled. If secure handling is unavailable, ask for a safe access path.
+Honor locks and expiry without synthetic keepalives. Close the run's own
+session only when the whole Orchestrate run finishes or is cancelled.
+If secure handling is unavailable, ask for a safe access path.
