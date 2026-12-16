@@ -57,7 +57,9 @@ Other authorized meters use the host relay below.
   another writer prevented a save. Carry the exact pending observations
   into every selection, including all holds, and retry persistence outside
   dispatch at the next active checkpoint until saved. Preserve original
-  timestamps. Never discard a known hold.
+  timestamps. If a background save fails, merge the normalized `pending`
+  readings into trusted host state and retry them via `due`. The reported
+  recovery count and deadline reflect committed data. Never discard a known hold.
 - Each exhausted window remains blocked until a newer usable reading.
   Verification is due at the earlier of a future reset and 12 hours.
   The atomic claim reserves the next attempt before reading, so failure

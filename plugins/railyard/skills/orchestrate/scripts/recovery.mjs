@@ -202,6 +202,10 @@ export function recover(host, now) {
   }
   if (!readings.length) return { ...info, due, failed, recovered: 0 };
   const updated = snapshot({ ...host, readings }, now());
+  if (!updated.info.cached) {
+    const durable = snapshot({ ...host, readings: [] }, now()).info;
+    return { ...durable, cached: false, retryReadings: true, pending: readings, due, failed, recovered: 0 };
+  }
   const recovered = readings.filter(row => !["exhausted", "unresolved-limit"].includes(updated.mode(row))).length;
   return { ...updated.info, due, failed, recovered };
 }

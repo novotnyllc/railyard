@@ -78,7 +78,14 @@ class DeltaTests(unittest.TestCase):
             call["observed"] = call["model"]
         self.seal()
         update = delta.Delta(self.path, self.sha, "A", "gpt-99.1-astra")
+        instructions = report.delta(self.path, self.sha, self.data)
+        for account, model in (("A", "gpt-99.1-astra"), ("C", "anthropic/claude-opus-99-1")):
+            candidate = delta.Delta(self.path, self.sha, account, model)
+            prompt = next(line for line in instructions.splitlines() if f"Compare {account}=" in line)
+            self.assertIn(f"{candidate.max_slots + 10} total requests", prompt)
+            self.assertEqual(candidate.max_slots, 2)
         child = self.run_delta(update)
+        self.assertEqual(sum(v[0] for v in child["actual"].values()), 2)
         self.assertEqual(set(report.replay(child)), {"A", "C"})
         self.assertEqual(child["strategies"]["K"]["status"], "untested")
         self.assertNotIn("decline", child["strategies"]["K"])

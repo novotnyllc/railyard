@@ -153,8 +153,8 @@ class Delta:
                     # No historic ask. Do not manufacture a worker comparison.
                     missing.append(a)
                     continue
-            elif prefix + "q" in calls:
-                selected.add(prefix + "q")
+                if lead == self.account:
+                    selected.add(self.ids[lead] + "q")
             for phase, prior in (("i", "w"), ("s", "i")):
                 key, upstream = prefix + phase, prefix + prior
                 if key in calls:

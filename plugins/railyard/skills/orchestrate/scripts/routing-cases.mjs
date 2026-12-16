@@ -1,8 +1,8 @@
 import { DatabaseSync } from "node:sqlite";
 import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
-import { cpSync, readFileSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
+import { spawnSync, spawn } from "node:child_process";
+import { existsSync, cpSync, readFileSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -589,4 +589,44 @@ test("a new grant and CE lock invalidate prior ownership and applied receipts", 
   assert.equal(choose("ce2").action, "blocked");
   const receipt = { worker: "w", origin: "runtime", id: "one", model: astra, effort: "medium", route: first.route };
   assert.equal(invoke({ version: 1, decision: second, worker: "w", revision: "r1", receipt }, "verify").action, "hold");
+});
+
+test("a refill blocked after meter execution stays pending until durably saved", { skip: process.platform === "win32" }, async t => {
+  const dir = home(t);
+  const input = request(undefined, [astra]);
+  const at = now + 3600;
+  Object.assign(input.host.readers[0], { adapter: "ocx", provider: "openai", until: at + 3600 });
+  input.host.readings = [reading({ weekly: window(0) })];
+  assert.equal(one(input, { dir }).action, "blocked");
+  delete input.host.readings;
+  const meter = join(dir, "meter");
+  const row = { id: "a0", provider: "openai", active: true, type: "codex", health: "Healthy",
+    email: "private@example", quota: { weeklyPercent: 5, weeklyResetAt: at + 600, updatedAt: at * 1000 } };
+  writeFileSync(meter, '#!/bin/sh\n: > ready\nwhile [ ! -f proceed ]; do /bin/sleep 0.02; done\necho \'' +
+    JSON.stringify({ accounts: [row], notes: [] }) + '\'\n', { mode: 0o700 });
+  const child = spawn(process.execPath, ["--import", "data:text/javascript,Date.now=()=>" + at * 1000, helper, "due"], {
+    env: { PATH: "", HOME: dir, RAILYARD_ROUTING_HOME: dir, RAILYARD_OCX_READER: meter }, timeout: 5000,
+  });
+  child.stdin.end(JSON.stringify(input));
+  let output = "";
+  child.stdout.on("data", chunk => output += chunk);
+  const done = new Promise(resolve => child.once("close", resolve));
+  const deadline = Date.now() + 3000;
+  while (!existsSync(join(dir, "ready")) && Date.now() < deadline) await new Promise(resolve => setTimeout(resolve, 20));
+  const db = new DatabaseSync(join(dir, "windows.db"));
+  try {
+    db.exec("BEGIN IMMEDIATE");
+    writeFileSync(join(dir, "proceed"), "");
+    assert.equal(await done, 0);
+  } finally { db.close(); }
+  assert.doesNotMatch(output, /private@example/);
+  const result = JSON.parse(output);
+  assert.equal(result.recovered, 0);
+  assert.equal(result.next, at + 43200);
+  assert.equal(result.retryReadings, true);
+  assert.equal(one(input, { dir, time: at }).action, "blocked");
+  input.host.readings = result.pending;
+  assert.equal(one(input, { dir, time: at }).action, "assign");
+  delete input.host.readings;
+  assert.equal(one(input, { dir, time: at }).action, "assign");
 });
