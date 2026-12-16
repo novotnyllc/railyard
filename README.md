@@ -5,7 +5,13 @@
 In Codex, use `$railyard:orchestrate <outcome>`. In Claude Code, use
 `/railyard:orchestrate <outcome>`. A plan file is optional.
 
-Choose **Astra Medium** for routine work and **High** for dependent tasks. Choose **Persistent** for
+To get a model, effort and copyable prompt without starting work, try
+`$railyard:recommend Brainstorm ways to recover dropped webhook retries.`
+In Claude Code, use `/railyard:recommend`. Recommend uses the same launch
+check as Orchestrate and stops even when your settings already fit.
+
+Choose **Astra Medium** for routine work, including a release followed by a
+marketplace repin. Choose **High** for complex coordination and **Persistent** for
 a supervised run when each worker's results determine what to assign next.
 If only one worker iterates, keep the lead bounded.
 [How effort changes work](https://railyard.express/skills/orchestrate/#when-to-use-persistent-effort)
@@ -111,7 +117,8 @@ local-only requests stay local.
 | Track | Skills |
 | --- | --- |
 | Setup & health | `setup` — inspect and configure relevant prerequisites; `doctor` — diagnose drift and verify authorized fixes; `config` — per-repository settings |
-| Entry point | `orchestrate` — coordinate workers and PR lanes, and arrange authorized fleet placement |
+| Advice | `recommend` — suggest a model, effort and prompt without starting work |
+| Coordination | `orchestrate` — coordinate workers and PR lanes, and arrange authorized fleet placement |
 | Delivery | `deliver` — complete the assigned shipping lane to the authorized endpoint |
 | Specialist review | `thermos`, `thermo-nuclear-review`, `thermo-nuclear-code-quality-review` — when their perspective is useful |
 

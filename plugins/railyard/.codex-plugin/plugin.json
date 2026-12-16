@@ -1,6 +1,6 @@
 {
   "name": "railyard",
-  "version": "0.28.0",
+  "version": "0.29.0",
   "description": "Coordinate long or complex work and deliver authorized repository changes.",
   "author": {
     "name": "Claire Novotny LLC",
@@ -27,7 +27,7 @@
     "termsOfServiceURL": "https://github.com/novotnyllc/railyard",
     "defaultPrompt": [
       "$railyard:orchestrate Implement this change and verify delivery.",
-      "$railyard:orchestrate Execute this plan.",
+      "$railyard:recommend How should I run this task?",
       "$railyard:orchestrate Diagnose this installation problem."
     ],
     "brandColor": "#B45309",

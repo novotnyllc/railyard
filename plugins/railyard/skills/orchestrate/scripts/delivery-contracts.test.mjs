@@ -400,14 +400,14 @@ test("task titles use the unified status prefixes", () => {
 });
 
 test("picker labels match the skills and launch an actionable prompt", () => {
-  for (const name of ["orchestrate", "deliver"]) {
+  for (const name of ["orchestrate", "deliver", "recommend"]) {
     const yaml = read(`skills/${name}/agents/openai.yaml`);
     const fields = Object.fromEntries(
       Array.from(yaml.matchAll(/^  (\w+): (".*")$/gm), ([, key, value]) => [key, JSON.parse(value)])
     );
     assert.equal(fields.display_name, name[0].toUpperCase() + name.slice(1));
     assert.ok(fields.short_description.length >= 25 && fields.short_description.length <= 64);
-    assert.equal(fields.default_prompt.split(" ")[0], "$railyard:orchestrate");
+    assert.equal(fields.default_prompt.split(" ")[0], name === "recommend" ? "$railyard:recommend" : "$railyard:orchestrate");
     assert.ok(!fields.default_prompt.includes("<plan-path>"));
   }
 });
@@ -704,12 +704,12 @@ test("Orchestrate scopes delegation across clients and guards worker handoffs ag
     assert.match(flat(read(relative)), /assigned stage|assigned worker stage/, relative);
   }
 
-  for (const name of skillNames.filter((name) => !["orchestrate", "deliver"].includes(name))) {
+  for (const name of skillNames.filter((name) => !["orchestrate", "deliver", "recommend"].includes(name))) {
     assert.match(frontmatter(read(`skills/${name}/SKILL.md`)).description, /Assigned.*Start new requests through Orchestrate/, name);
   }
 
   const { defaultPrompt } = JSON.parse(read(".codex-plugin/plugin.json")).interface;
-  assert.ok(defaultPrompt.every((prompt) => prompt.startsWith("$railyard:orchestrate ")));
+  assert.ok(defaultPrompt.every((prompt) => /^\$railyard:(orchestrate|recommend) /.test(prompt)));
 });
 
 test("standalone CE assignments preserve scope and model limits without a delivery handoff", () => {
@@ -1216,13 +1216,24 @@ test("Persistent coordination needs host selection, adaptive delegation and a te
   assert.equal(resume(...["a", "b", "c", "d"].map(key => trial(key, "progress"))).reason, "budget");
 });
 
+test("Recommend always advises using Orchestrate's shared effort and prompt rules", () => {
+  const recommend = flat(read("skills/recommend/SKILL.md"));
+  assert.ok(JSON.parse(read(".claude-plugin/plugin.json")).skills.includes("./skills/recommend"));
+  assert.match(recommend, /\$railyard:recommend.*\/railyard:recommend.*advice.*even if it says to execute/);
+  assert.match(recommend, /agent-coordination\.md#recommend-a-relaunch.*even when the current settings fit.*stop.*Do not invoke.*delegate/);
+  assert.match(orchestrate, /invocation advice only.*recommend\/SKILL.md.*stop/);
+  const policy = flat(read("references/agent-coordination.md"));
+  assert.match(policy, /Repository count and ordered steps alone do not raise effort.*marketplace repin stays Medium.*rollback tradeoffs warrants High/);
+  assert.match(policy, /For Recommend or a suggested relaunch.*exact model and effort.*one code block.*brainstorming, investigation.*direct prompt.*\$railyard:orchestrate/);
+});
+
 test("direct launch compares live lead settings before delegating and stops for a better choice", () => {
   const launch = orchestrate.split("## Delegate")[0];
   assert.match(launch, /\$railyard:orchestrate <outcome>.*Before dispatch or execution.*current lead model and effort.*live host metadata/);
   assert.match(launch, /agent-coordination\.md#recommend-a-relaunch.*any level.*Proceed if well matched.*better quality.*lower cost at equal quality.*exact model and effort.*one copyable prompt.*stop/);
-  assert.match(launch, /Never switch the lead automatically.*Low.*mechanical dispatch.*Medium.*routine work.*High.*dependent coordination.*Persistent lead.*worker results.*Persistent worker.*one owner/);
+  assert.match(launch, /Never switch the lead automatically/);
   const policy = flat(read("references/agent-coordination.md").split("## Recommend a relaunch")[1].split("## Model and effort")[0]);
-  assert.match(policy, /worker needing different effort.*follow-up or resume.*non-Astra lead cannot select models.*without dispatch.*both directions.*High from Low.*Max or Persistent.*High to Medium.*Low for mechanical dispatch.*team cutoff/);
+  assert.match(policy, /worker needing different effort.*follow-up or resume.*non-Astra lead cannot select models.*without dispatch.*both directions.*High from Low.*Max or Persistent.*High to Medium.*Low for mechanical dispatch.*team cutoff.*Persistent lead.*worker results.*Persistent worker.*one owner/);
   assert.match(policy, /unavailable.*same goal.*bounded alternative only where permitted/);
   assert.match(policy, /cannot be verified.*fixed choice.*stop.*one code block.*progress.*plan-only or review-only.*remaining budget.*deadline/);
   assert.match(policy, /\$railyard:orchestrate.*\/railyard:orchestrate.*client supports it.*\/compact.*submit it separately.*Stop after/);

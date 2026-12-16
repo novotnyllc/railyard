@@ -12,6 +12,7 @@ description: "Coordinate explicit Railyard requests, long or complex tasks, mult
 Already assigned? Execute your stage and return evidence. Never re-enter
 Orchestrate or redispatch the same assignment.
 
+For invocation advice only, use [Recommend](../recommend/SKILL.md) and stop.
 Coordinate explicit Railyard requests, authorized delivery and complex or
 long work here. Otherwise handle routine questions, short tasks and
 simple follow-ups without Orchestrate, Deliver or mandatory delegation.
@@ -25,11 +26,6 @@ from any level. Proceed if well matched. For materially better quality **or
 lower cost at equal quality**, recommend the exact model and effort, give
 one copyable prompt in the active harness syntax and **stop**. Never switch
 the lead automatically. Respect pins.
-
-- **Astra Low** for mechanical dispatch, **Medium** for routine work.
-- **High** for dependent coordination.
-- **Persistent lead** when worker results determine successive assignments.
-- **Persistent worker** when one owner iterates. Keep coordination bounded.
 
 On intake, follow-up and resume [repair](../../references/persistent.md#human-selected-effort)
 human-selected Persistent or plausible long work automatically. Check each

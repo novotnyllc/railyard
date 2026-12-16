@@ -11,6 +11,7 @@ For coordinated work or delivery, start with [Orchestrate](/skills/orchestrate/)
 
 ## Railyard
 
+- [Recommend](/skills/orchestrate/#get-a-prompt-before-starting) suggests a model, effort and prompt without starting work.
 - [Orchestrate](/skills/orchestrate/) assigns workers and reports the result.
 - [Deliver](/skills/deliver/) takes an authorized change through verification.
 - [Thermos](/skills/thermos/) combines a [correctness and security review](/skills/thermos/#use-one-lens-deliberately) with a maintainability review.

@@ -54,8 +54,8 @@ test("startup guide stays short and plain", (t) => {
 
 test("The startup guide keeps routine requests direct and guards orchestrated assignments", (t) => {
   const out = flat(run(fixture(t)).out);
-  assert.match(out, /Handle chat, questions and short standalone tasks directly/);
-  assert.match(out, /Use railyard:orchestrate for explicit Railyard requests, coordination, long\/complex work and authorized delivery/);
+  assert.match(out, /Handle questions and short tasks directly/);
+  assert.match(out, /railyard:recommend only advises.*Use railyard:orchestrate for explicit Railyard requests, coordination, long\/complex work and authorized delivery/);
   assert.doesNotMatch(out, /Start every request|Assign even one local task/);
   assert.match(out, /Coordinators delegate substantive work or report blockers/);
   assert.match(out, /Workers return evidence without re-entry or reassigning their task.*Preserve scope, approvals, provider and destination limits/);
@@ -100,7 +100,8 @@ test("startup preserves CE ownership, delivery gates, and required model policy"
   assert.match(policy, /including adversarial.*high.*bounded.*xhigh.*complex.*max.*exceptional/);
   assert.match(policy, /Low.*Mechanical edits.*Medium.*Routine implementation/);
   const orchestrate = read("skills/orchestrate/SKILL.md");
-  assert.match(orchestrate, /High for coordination|coordination.*High/i);
+  assert.match(orchestrate, /agent-coordination\.md#recommend-a-relaunch/);
+  assert.match(policy, /high.*for complex coordination/i);
   assert.match(orchestrate, /quota-aware-execution\.md/);
   assert.match(orchestrate, /checkpoint/);
   assert.match(orchestrate, /provider-task-routing\.md/);
