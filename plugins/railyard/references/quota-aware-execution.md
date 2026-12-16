@@ -50,59 +50,42 @@ Never lower required effort or substitute a provider to fit the pace.
 
 ## Place independent work
 
-Use the same offline decision in every harness. Before splitting an
-assignment, keep the owner for small, coupled or uncheckable work.
-For an independent unit, filter [eligible routes](provider-task-routing.md#bounded-workers)
-first. Exclude denied, unproven, paused, unsupported and wrong-account
-routes. Confirm permission, destination, model, effort, tools, data class
-and subscription billing without overage. Keep required roles, explicit
-model choices, engine locks and active assignments outside optional placement.
+Keep one owner for small, coupled or uncheckable work. Preserve required roles,
+explicit choices and engine locks. For independent units, include only
+[verified routes](provider-task-routing.md#bounded-workers) of comparable task fit.
+Confirm account, permissions, data, tools, effort and spending limits first.
 
-Pass one JSON object to `node ../skills/orchestrate/scripts/quota.mjs place`
-on stdin. This offline example exercises a test assignment
-with two already qualified workers and simulated readings.
+Pipe JSON to `node ../skills/orchestrate/scripts/quota.mjs place` from here.
+Use `implementation`, `tests` or `mechanical`. Set `independent:true` for
+disjoint scope and `checkable:true` for a concrete acceptance test.
+Mark small edits `small:true` and complex work `complex:true`.
+Use `review`, `adversarial` or `integration` for required role checks.
 
-```sh
-helper=../skills/orchestrate/scripts/quota.mjs
-now=$(date +%s)
-echo "{\"task\":\"tests\",\"independent\":true,\"checkable\":true,\"observedAt\":$now,
-\"eligible\":[\"openai\",\"anthropic\"],\"capacity\":[
-{\"provider\":\"openai\",\"weekly\":{\"remaining\":12,\"reset\":$((now+3600))}},
-{\"provider\":\"anthropic\",\"weekly\":{\"remaining\":85,\"reset\":$((now+3600))}}]}" | node "$helper" place
-```
+List `eligible` routes in stable fit order using `openai`, `gemini`, `anthropic`
+or `flash`. Supply `capacity` as an array of records keyed by `provider`,
+plus the oldest `observedAt` in Unix seconds at the top level.
+Use only balanced then prefer-alternates for optional work. Within a band pick lowest incremental
+cost if known for all peers, otherwise preserve fit order.
 
-Use `implementation`, `tests` or `mechanical`. Mark a small edit with
-`small:true`. Mark `independent:true` only for disjoint scope with no
-shared decisions or required context rebuild, and `checkable:true` only
-with a concrete acceptance test. Set `complex:true` for high effort.
-For required role checks use `review` (complex for xhigh), `adversarial`
-or `integration`. Keep stronger requirements in force.
+- `assign` resolves a family and effort. Verify and report the current model and settings.
+- `retain` skips optional handoffs only. Keep the initial owner and required review.
+- `blocked` stops that dispatch. Missing quota alone cannot block required work.
 
-Supply current host readings directly. Each `weekly` or `5h` window has
-percent remaining and Unix reset seconds. Pass the oldest observation in
-Unix seconds as `observedAt`. Reuse sanitized windows within the same
-dispatch group for up to five minutes or reset. Recheck on account or
-route changes. Never invent missing values. Include every applicable
-short window. Gemini requires both. For a different duration use
-`short` with `remaining`, `reset` and duration in `seconds`. Reject a candidate if another
-unrepresented limit might prevent its use.
+### Capacity records
 
-Apply the pacing table independently to each window using its own duration.
-The tightest band governs. Prefer balanced then prefer-alternates. Exclude
-reserve and finish from optional placement. Within a band prefer Neon,
-Opus, then Astra for implementation and tests, or Astra low, Opus, then
-Neon for mechanical work. Percentages across providers do not measure
-equivalent work. Add `flash` and `paidFlash:true` only for an approved,
-verified mechanical route with a confirmed budget. Use it only when
-every eligible subscription has confirmed pressure or exhaustion.
+Use fresh host readings or [optional readers](#optional-readers). Reuse for
+under five minutes, until reset or a route change, whichever comes first.
+A window contains percent `remaining` and Unix `reset` seconds. Include `weekly`,
+applicable `5h` (both required for the Gemini subscription) and any other
+`short` window with duration `seconds`. The tightest band governs.
+Exclude routes with unrepresented limits.
 
-- `assign` selects a family and effort. Resolve the current model on the
-  qualified route, confirm its settings and tell the user which will run.
-- `retain` keeps the assignment with one qualified owner. This includes
-  missing telemetry or an unavailable helper. Suppress only optional
-  additional handoffs. Still assign the initial owner and mandatory review.
-- `blocked` stops that dispatch. Required roles still need a verified
-  Astra route. Missing quota alone does not block required work.
+For accounts without windows, `budgetFits:true` means verified available
+funds cover this unit including retries within existing authority.
+It cannot override windows. Optional `incrementalCostUsd` estimates the
+extra charge for the same work. Use zero only for verified included usage
+without overage. Omit unknown prices. Never substitute list prices or compare
+quota percentages as equivalent units.
 
 ### Optional readers
 

@@ -15,7 +15,7 @@ const capacity = [openai, anthropic, gemini];
 function place(fields) {
   const request = {
     task: "implementation", independent: true, checkable: true,
-    observedAt: now, eligible: ["openai", "anthropic", "gemini"], capacity, ...fields,
+    observedAt: now, eligible: ["gemini", "anthropic", "openai"], capacity, ...fields,
   };
   // A native host can supply the windows without installing any provider CLI.
   const result = JSON.parse(execFileSync(process.execPath, [helper, "place"], {
@@ -83,14 +83,40 @@ test("a verified Astra review can proceed without telemetry but respects explici
   }
 });
 
-test("Flash requires explicit spend permission, route eligibility and confirmed pressure", () => {
-  const request = { task: "mechanical", eligible: ["openai", "flash"], capacity: [openai], paidFlash: true };
-  assert.deepEqual(place(request), ["assign", "flash", "flash", "high"]);
-  assert.deepEqual(place({ ...request, paidFlash: false }), retain);
-  assert.deepEqual(place({ ...request, eligible: ["openai"] }), retain);
-  assert.deepEqual(place({ ...request, capacity: [] }), retain);
-  assert.deepEqual(place({ ...request, eligible: ["openai", "anthropic", "flash"] }), retain);
-  assert.deepEqual(place({ ...request, task: "implementation" }), retain);
-  assert.deepEqual(place({ ...request, capacity: [{ ...openai, weekly: window(90) }] }),
-    ["assign", "openai", "astra", "low"]);
+const flash = { provider: "flash", budgetFits: true };
+const flashChoice = ["assign", "flash", "flash", "high"];
+
+test("verified accounts support the same independent tasks with or without windows", () => {
+  for (const task of ["implementation", "tests", "mechanical"]) {
+    const bid = { task, eligible: ["flash", "anthropic"], capacity: [anthropic, flash] };
+    assert.deepEqual(place(bid), flashChoice);
+    assert.deepEqual(place({ ...bid, capacity: [{ provider: "flash", weekly: window(80) }] }), flashChoice);
+    assert.deepEqual(place({ ...bid, capacity: [{ provider: "anthropic", budgetFits: true }] }), opus);
+    assert.deepEqual(place({ ...bid, eligible: ["anthropic"] }), opus);
+  }
+  assert.deepEqual(place({ task: "review", eligible: ["flash"], capacity: [flash] }), blocked);
+});
+
+test("a budget cannot replace route checks, freshness or applicable limits", () => {
+  const bid = { eligible: ["flash"], capacity: [flash] };
+  for (const fields of [{paused: true}, {unavailable: true}, {budgetFits: false},
+    {budgetFits: "yes"}, {weekly: null}, {weekly: window(0)}, {"5h": window(0)}]) {
+    assert.deepEqual(place({ ...bid, capacity: [{ ...flash, ...fields }] }), retain);
+  }
+  assert.deepEqual(place({ ...bid, capacity: [flash, flash] }), retain);
+  assert.deepEqual(place({ ...bid, observedAt: now - 301 }), retain);
+  assert.deepEqual(place({ ...bid, capacity: [] }), retain);
+  assert.deepEqual(place({ ...bid, small: true }), retain);
+});
+
+test("within a pressure band, prefer lower comparable incremental cost then stable fit order", () => {
+  const bid = (a, f, weekly = anthropic.weekly) => place({
+    eligible: ["anthropic", "flash"], capacity: [
+      { ...flash, incrementalCostUsd: f }, { ...anthropic, weekly, incrementalCostUsd: a },
+    ],
+  });
+  assert.deepEqual(bid(0.2, 0.01), flashChoice);
+  assert.deepEqual(bid(0, 0.01), opus);
+  assert.deepEqual(bid(0, 0.01, window(35)), flashChoice);
+  for (const price of [null, undefined, -1, "0", 0.2]) assert.deepEqual(bid(0.2, price), opus);
 });

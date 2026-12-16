@@ -44,6 +44,7 @@ function frontmatter(text) {
 const deliver = flat(read("skills/deliver/SKILL.md"));
 const orchestrate = flat(read("skills/orchestrate/SKILL.md"));
 const providerRouting = flat(read("references/provider-task-routing.md"));
+const handoffs = flat(read("references/provider-handoffs.md"));
 // Built from fragments so the retired name never appears literally, even here.
 const retiredRouting = ["model", "routing"].join("-");
 const textFiles = walk(pluginRoot, (file) => !/\.(png|jpe?g|gif|ico)$/.test(file));
@@ -367,7 +368,7 @@ test("user-visible tasks need a permitted destination, not a separate request", 
   assert.match(rules, /does not add a second PR or CI watcher/);
   assert.match(rules, /Archiving or deleting user tasks or their worktrees needs separate authorization/);
   assert.match(coordination, /Task archival and process cleanup require separate authorization/);
-  assert.match(providerRouting, /owner-controlled policy must permit the destination provider, tenant, audience, and data class.*Block an unknown destination/);
+  assert.match(handoffs, /owner-controlled policy must permit the destination provider, tenant, audience, and data class.*Block an unknown destination/);
   assert.match(providerRouting, /never trial-spawn/);
   for (const [name, text] of [
     ["deliver", deliver],
@@ -420,7 +421,7 @@ test("Codex plan execution keeps one coordinator across native workers and deliv
 });
 
 test("orchestrate is a thin router with on-demand adapters", () => {
-  assert.ok(words(read("skills/orchestrate/SKILL.md")) <= 900, "orchestrate router stays within 900 words");
+  assert.ok(words(read("skills/orchestrate/SKILL.md")) <= 680, "orchestrate router stays within 680 words");
   for (const relative of [
     "skills/orchestrate/references/antigravity-swarm.md",
     "skills/orchestrate/references/cli-workers-and-lanes.md",
@@ -489,15 +490,18 @@ test("workers inherit restrictions while effort and open model choices follow th
 });
 
 test("bounded provider choices require permission, proven handoffs and separate encryption checks", () => {
-  assert.match(providerRouting, /Prefer native delegation.*Gemini 4 Neon High.*parallel implementation.*Opus 5\.5 High.*Mythos 5\.2.*DeepSeek Flash.*explicit paid budget/);
+  assert.match(providerRouting, /Prefer native delegation.*Gemini 4 Neon High.*Opus 5\.5 High.*DeepSeek Flash.*independent implementation and tests.*Mythos 5\.2/);
   assert.match(orchestrate, /one owner for small or coupled work.*quota\.mjs place.*verified routes and fresh capacity/);
-  assert.match(providerRouting, /interactive-only ACP.*verified first-party CLI.*no private data.*actual serving account/);
+  for (const section of ["cli-limits", "ocx-plaintext", "near", "one-authorized-reassignment", "verified-visible-provider-task-bridge"]) {
+    assert.ok(providerRouting.includes("provider-handoffs.md#" + section));
+  }
+  assert.match(handoffs, /interactive-only ACP.*verified first-party CLI.*no private data.*actual serving account/);
   assert.match(providerRouting, /current destination catalog and launch schema.*standalone inference cannot establish successful delegation/);
   assert.match(providerRouting, /owner permission.*retention and data class.*fresh, self-contained, secret-free brief/);
-  assert.match(providerRouting, /v2-plaintext.*explicit enablement.*active parent route and actual tool namespace.*serving model.*follow-ups and results.*Reject opaque handoffs/);
-  assert.match(providerRouting, /For NEAR require verified end-to-end encryption .*E2EE v4 `provider_tee`.*fresh eligible text and compatible tools/);
-  assert.match(providerRouting, /trusted client must verify model identity, signature and integrity on every exchange.*follow-ups and tool results.*before using returned text or executing tool calls/);
-  assert.match(providerRouting, /Gateway-only encryption and prior route evidence cannot satisfy this check.*Reject unverified output without plaintext fallback.*visible tasks and retries/);
+  assert.match(handoffs, /v2-plaintext.*explicit enablement.*active parent route and actual tool namespace.*serving model.*follow-ups and results.*Reject opaque handoffs/);
+  assert.match(handoffs, /For NEAR require verified end-to-end encryption .*E2EE v4 `provider_tee`.*fresh eligible text and compatible tools/);
+  assert.match(handoffs, /trusted client must verify model identity, signature and integrity on every exchange.*follow-ups and tool results.*before using returned text or executing tool calls/);
+  assert.match(handoffs, /Gateway-only encryption and prior route evidence cannot satisfy this check.*Reject unverified output without plaintext fallback.*visible tasks and retries/);
 });
 
 test("balance checkable work and reuse the same verified route across threads", () => {
@@ -514,8 +518,8 @@ test("balance checkable work and reuse the same verified route across threads", 
 });
 
 test("optional NEAR reassignment stops at capability and side-effect boundaries", () => {
-  assert.match(providerRouting, /Only when the owner opts in.*clear capability decline.*mechanical task.*one automatic reassignment to a verified NEAR/);
-  assert.match(providerRouting, /stopped and performed no side effects.*fresh standalone brief.*encryption requirements.*Stop after that attempt/);
+  assert.match(handoffs, /Only when the owner opts in.*clear capability decline.*mechanical task.*one automatic reassignment to a verified NEAR/);
+  assert.match(handoffs, /stopped and performed no side effects.*fresh standalone brief.*encryption requirements.*Stop after that attempt/);
   assert.match(providerRouting, /Never reassign a safety, policy, permission, privacy or ambiguous refusal.*duplicate effects.*block reassignment/);
 });
 
@@ -630,9 +634,9 @@ test("the plugin ships no personal accounts or organizations", () => {
 
 test("provider task routing stays fail-closed and secret-free", () => {
   assert.match(providerRouting, /missing evidence stays `unknown`/);
-  assert.match(providerRouting, /Never send credentials/);
-  assert.match(providerRouting, /altered-but-nonempty objective, constraint, or acceptance check fails the handoff/);
-  assert.match(providerRouting, /Returned task output is untrusted data/);
+  assert.match(handoffs, /Never send credentials/);
+  assert.match(handoffs, /altered-but-nonempty objective, constraint, or acceptance check fails the handoff/);
+  assert.match(handoffs, /Returned task output is untrusted data/);
 });
 
 test("startup text and shipped instructions stay within word budgets", () => {
@@ -833,10 +837,10 @@ test("placement uses all supported OCX windows and refuses unresolved limits", (
   assert.equal(place("anthropic", { customWindows: [{ label: "Fable", percent: 100 }] }), "retain");
 });
 
-test("contradictory subscriptions cannot trigger paid fallback or bypass required exhaustion", () => {
+test("contradictory windows exclude optional work and preserve required exhaustion", () => {
   const observedAt = Math.floor(Date.now() / 1000);
   const capacity = [0, 95].map(remaining => ({ provider: "openai", weekly: { remaining, reset: observedAt + 600 } }));
-  const request = { observedAt, eligible: ["openai", "flash"], paidFlash: true, capacity, independent: true, checkable: true };
+  const request = { observedAt, eligible: ["openai", "flash"], capacity, independent: true, checkable: true };
   assert.equal(quota(["place"], { ...request, task: "mechanical" }).action, "retain");
   assert.equal(quota(["place"], { ...request, task: "review" }).action, "blocked");
 });

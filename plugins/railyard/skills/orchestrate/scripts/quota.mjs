@@ -101,7 +101,8 @@ function capacity(snapshot, provider) {
 // This function never probes a provider. The caller binds each window to a
 // verified eligible account and supplies the oldest observation in this group.
 function allowance(row, now) {
-  if (!row) return;
+  // A verified budget can stand alone only on accounts without quota windows.
+  if (row.budgetFits === true && !("weekly" in row || "5h" in row || "short" in row)) return "balanced";
   let index = 0;
   let unknown = false;
   const limits = [["weekly", week]];
@@ -143,15 +144,19 @@ function place(input) {
   const now = Math.floor(Date.now() / 1000);
   const fresh = Number.isSafeInteger(observedAt) && observedAt <= now && now - observedAt < 300;
   const status = new Map();
+  const costs = new Map();
   if (Array.isArray(rows)) {
     for (const provider of eligible) {
       const matches = rows.filter(row => row?.provider === provider);
-      if (matches.some(row => row.paused || row.unavailable)) {
+      if (matches.some(row => row.paused || row.unavailable || ("budgetFits" in row && row.budgetFits !== true))) {
         status.set(provider, "unavailable");
-      } else if (fresh && provider !== "flash" && matches.length > 0) {
+      } else if (fresh && matches.length > 0) {
         const windows = matches.map(row => allowance(row, now));
-        if (matches.length === 1) status.set(provider, windows[0]);
-        else if (required && windows.includes("empty")) status.set(provider, "empty");
+        if (matches.length === 1) {
+          status.set(provider, windows[0]);
+          const cost = matches[0].incrementalCostUsd;
+          if (Number.isFinite(cost) && cost >= 0) costs.set(provider, cost);
+        } else if (required && windows.includes("empty")) status.set(provider, "empty");
       }
     }
   }
@@ -164,19 +169,16 @@ function place(input) {
     return assign("openai", effort, "required role");
   }
 
-  const order = mechanical ? ["openai", "anthropic", "gemini"] : ["gemini", "anthropic", "openai"];
   for (const mode of ["balanced", "prefer-alternates"]) {
-    const provider = order.find(p => status.get(p) === mode);
-    if (provider) {
-      const effort = provider !== "openai" || input.complex === true ? "high" : mechanical ? "low" : "medium";
-      return assign(provider, effort, mode);
-    }
-  }
-
-  const subscriptions = eligible.filter(p => p !== "flash");
-  if (mechanical && input.paidFlash === true && eligible.includes("flash") && !status.has("flash") &&
-      subscriptions.length && subscriptions.every(p => ["reserve", "finish", "empty"].includes(status.get(p)))) {
-    return assign("flash", "high", "approved paid mechanical work");
+    const peers = eligible.filter(p => status.get(p) === mode);
+    if (!peers.length) continue;
+    // Preserve fit order on equal prices or incomplete evidence.
+    const priced = peers.length > 1 && peers.every(p => costs.has(p));
+    const provider = priced
+      ? peers.reduce((best, p) => costs.get(p) < costs.get(best) ? p : best)
+      : peers[0];
+    const effort = provider !== "openai" || input.complex === true ? "high" : mechanical ? "low" : "medium";
+    return assign(provider, effort, priced ? mode + ", lowest incremental cost" : mode);
   }
   return stop("retain", "no verified headroom");
 }
