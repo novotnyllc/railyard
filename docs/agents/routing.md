@@ -38,8 +38,9 @@ Report a missing authorized delegation route as a blocker.
   Fleet inventory or account configuration alone does not permit a
   destination.
 - Assign planning to a worker using `ce-brainstorm` or `ce-plan` when useful.
-  In Codex, offer `$railyard:orchestrate <plan-path>` for later execution. Use
-  `/swarm /orchestrate Execute <plan-path>` for an authorized Antigravity wave.
+  Offer the [active client command](../../plugins/railyard/skills/orchestrate/SKILL.md#where-to-start)
+  with the approved plan path. Every client follows the same
+  [plan execution contract](../../plugins/railyard/references/agent-coordination.md#plan-execution).
   Planning and reviews stop at the requested result until execution is authorized.
 - Orchestrate arranges authorized placement when it helps. Keep routine and
   local-only work with local workers. One worker can use the named CLI or

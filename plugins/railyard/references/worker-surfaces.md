@@ -1,0 +1,64 @@
+# Client tools
+
+Use only the relevant row of each table. Apply the shared
+[host protocol](provider-task-routing.md#host-protocol) on every client.
+
+## Launch
+
+| Client | Metadata request | Assignment |
+| --- | --- | --- |
+| Codex | `list_agent_models` and active launch schema | `spawn_agent` or active equivalent with returned `fork_turns`, `model` and `reasoning_effort` |
+| Claude Code | Current session catalog and `Agent` schema | `Agent` with returned `model` and `effort` when supported |
+| Authorized Antigravity Swarm | `swarm(action="models", all=True)` and board schema | `swarm(action="add", model=...)` only for a verified fixed effort encoded by the serving model, with the required board fields and [Swarm safeguards](../skills/orchestrate/references/antigravity-swarm.md) |
+
+Check the live schema. Fixed modes omit effort. If Codex forks inherit both settings,
+use `fork_turns="none"` with explicit model and effort for a different model or
+effort where permitted. Full-history forks omit overrides. Require the original
+user turn for publication. A fresh brief cannot confer it.
+
+For authorized [CLI workers](../skills/orchestrate/references/cli-workers-and-lanes.md)
+or [CE](../skills/deliver/references/ce-call-adapter.md#machine-local-stage-routing)
+map settings to verified launch parameters. Stop on unsupported fields.
+Keep wrappers and engines separate.
+
+## Tool behavior
+
+Use the active schema for the relevant surface. CE's existing watcher owns PR
+review and CI. The coordinator owns dependencies. Replacing the CE watcher with another watcher, timer, automation or visible task
+requires user authorization.
+
+| Surface | Coordination |
+| --- | --- |
+| Codex native | Consume pushed results. Use native waits where available. Resume idle agents with the host’s continuation tool. A message alone cannot wake them. |
+| Codex visible | Batch `wait_threads` within tool limits using task ID, host and latest `afterCursor` across waits. Zero timeout is a snapshot. Commentary cannot wake waits, so message blockers directly. Reserve `read_thread` for missing context or recovery. |
+| Claude Code | Top-level sessions can background children. Nested coordinators issue concurrent foreground `Agent` calls because background notices go to the top level. Use `Monitor` only with documented wake behavior. |
+| Antigravity | Follow [Swarm waiting](../skills/orchestrate/references/antigravity-swarm.md#waiting) on a board. |
+| Remote | Prefer streams, callbacks or native waits, then bounded log or result checks with backoff. |
+
+## User-visible tasks
+
+A coordinator can open a task when it serves the authorized work or a
+user-raised initiative. Report worker-discovered side issues instead.
+A visible task is never a way to get a different model. No separate request
+is needed within the following limits.
+
+- Check title, brief, attachments, and inherited history. By default a new
+  non-forked task must use the current provider, tenant, account, and audience
+  (shared no more widely), existing session data and a data class allowed by
+  owner policy. Every fork, even on the same account, copies retained context
+  and needs a destination and data-class check. For forks and any different
+  destination require owner-controlled policy permitting provider, tenant,
+  audience, and data class. Block an unknown or unpermitted destination.
+- Follow carrier creation and archive rules. While Roundhouse's Codex Desktop
+  remote-control carrier archives the tasks it completes, do not select it
+  even via a provider bridge unless the user requests that operation.
+- Verify creation, messaging and waits in the live schema. Bind messages
+  and waits to the returned task ID and provider metadata. Stop on missing
+  or mismatched identity under [provider routing](provider-task-routing.md).
+  Do not create a task as a probe or trial-spawn one.
+- Send only necessary context, never credentials, tokens, or recovery material.
+  A new task does not add a second PR or CI watcher or replace missing waits.
+  Archiving or deleting user tasks or their worktrees needs separate authorization.
+
+Report title and native link or ID. If creation is unavailable, return a
+short starter prompt.

@@ -16,3 +16,8 @@ Desktop.ini
 /site/node_modules/
 /site/dist/
 /site/.astro/
+
+# Private routing pilot inputs, binaries and recorded runs.
+/docs/plans/routing-pilot/
+/docs/plans/railyard-routing-baselines/
+/docs/plans/*-test-railyard-routing-bakeoff-plan.md

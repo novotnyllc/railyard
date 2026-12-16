@@ -7,13 +7,17 @@ nav_order: 1
 
 # Orchestrate
 
-```text
-$railyard:orchestrate Fix dropped retries and verify recovery. Local only.
-```
+Give Orchestrate your goal or an approved plan path. Every client uses
+one coordinator to assign workers, order dependencies and verify results.
+Use the command for your client and include limits such as “local only.”
 
-In Codex, give `$railyard:orchestrate` an outcome or an approved plan path.
-In Claude Code, use `/railyard:orchestrate`. Include any limits in plain
-language. Native workers can run without OpenCodex.
+| Client | Example |
+| --- | --- |
+| Codex | `$railyard:orchestrate docs/plans/my-plan.md` |
+| Claude Code | `/railyard:orchestrate docs/plans/my-plan.md` |
+| Authorized Antigravity Swarm | `/swarm /orchestrate Execute docs/plans/my-plan.md` |
+
+Native workers can run without OpenCodex.
 
 ## Get a prompt before starting
 
@@ -81,8 +85,7 @@ current chat. If no authorized worker is available, it reports the blocker.
 | Brainstorm or plan | A planning worker, using CE when useful |
 | Review | The requested reviewer, who returns findings |
 | Change, fix, or PR | A Deliver worker who owns the authorized shipping endpoint |
-| Execute an agreed plan in Codex | Give Orchestrate the plan path, as in `$railyard:orchestrate docs/plans/my-plan.md` |
-| Execute a wave in Antigravity | Use `/swarm /orchestrate Execute <plan-path>` to coordinate the agreed plan |
+| Execute an agreed plan | Workers with separate assignments and one integration worker |
 
 Plans and reviews stop at the requested artifact. Later execution needs
 its own authorization. Workers carry out the assigned stage without
@@ -100,20 +103,24 @@ require Astra 6.3. Use High for bounded decisions and independent reviews,
 xHigh for architecture, substantial plans and complex or adversarial reviews,
 and Max for exceptional difficulty. Report unavailable required settings.
 
-Keep small edits with one owner. For independent, checkable work,
-Orchestrate uses `quota.mjs place` to select among authorized workers
-using current capacity. It works without OpenCodex. For comparable fits
-in the same capacity band, prefer lower known incremental cost. Keep
-stable fit order when prices are equal or incomplete. Prefer native workers.
-A quota reading cannot establish route eligibility.
+Orchestrate sends task facts and the full available host inventory to
+`route.mjs`. It chooses among verified routes, including Astra at Low and
+Medium. A prescribed merge, access check or publication can use Low.
+A semantic conflict can justify High. Acceptance decisions require Astra.
+The host applies the returned settings and checks the actual launch before
+mutable work. A publication worker must retain the original user request.
 
-Gemini 4 Neon High, Claude Opus 5.5 High, DeepSeek Flash and Astra
-can handle independent implementation and tests. Claude Mythos 5.2
-suits specialist investigations.
+Recent quota pressure can change a placement. Missing telemetry is neutral.
+Among equally suitable routes in the same pressure band the router compares
+incremental cost only when every price is known. Verified exhaustion stays
+binding until a fresh reading confirms recovery. An active host schedules
+a check at reset or within 12 hours and catches up after sleep. Dispatch
+does not wait for a provider. OpenCodex is optional.
+
 On every approved NEAR exchange, the client must verify E2EE v4
 `provider_tee`, model identity, signature and integrity
 before using any response or executing tool calls.
-Keep coupled work and integration on Astra. Compare accepted work using
+Keep coupled work with one owner. Compare accepted work using
 the same checks, including the time and cost of corrections.
 
 Reuse verified routes across threads on the same host. Check only missing

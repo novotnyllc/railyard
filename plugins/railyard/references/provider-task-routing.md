@@ -2,85 +2,63 @@
 
 ## Bounded workers
 
-Prefer native delegation. Apply [model and effort](agent-coordination.md#model-and-effort),
-explicit choices and role limits before ranking eligible workers by fit.
-Use Astra for coupled work or when no authorized alternative qualifies.
-Keep small or shared-context work with its owner. Use tools for deterministic steps.
-
-Consider Gemini 4 Neon High, Claude Opus 5.5 High, DeepSeek Flash and Astra
-for independent implementation and tests. Use Mythos 5.2 for specialist
-investigations. Check [routes](#reuse-verified-routes) before [placement](quota-aware-execution.md#place-independent-work).
-For CLI dispatch apply [CLI limits](provider-handoffs.md#cli-limits).
+Consider every compatible route, including unfamiliar models. Prefer native
+transport within an allowance after fit, pressure and cost. Use the lowest
+sufficient effort. Split deterministic integration from acceptance decisions.
+Keep coupled work with one owner. Apply [CLI limits](provider-handoffs.md#cli-limits).
 
 Give each unit one owner, an acceptance check and a stop condition.
-The Astra integration worker applies the same criteria to all providers.
+The integration worker applies the same criteria to all providers.
 Allow one focused correction within scope, then return unresolved work to
-Astra. Preserve the independent review gate. Compare observed cost, elapsed
-time and accepted units per hour including retries and integration time.
-Skip speculative benchmarks.
+the coordinator. Preserve the independent review gate. Compare observed
+cost, elapsed time and accepted units per hour including retries and integration time.
+
+## Host protocol
+
+Use the same checks on every client and at every depth. The host calls tools.
+Node selects and verifies. Reuse trusted projections across assignments.
+Never trial-spawn or switch the lead automatically.
+
+1. Resolve `scripts/route.mjs` from the active Orchestrate skill. From Deliver
+   use `../orchestrate/scripts/route.mjs`. Send ready task facts and complete
+   trusted host evidence as version 1 JSON on stdin to `node "$router" select`.
+   For a new projection use the [input schema](worker-inputs.md#selection).
+   Keep prompts and account lists out. On missing modules, empty output or
+   version mismatch resolve that skill once more, then stop and report the
+   missing component for reload. Never search other versions.
+2. On `metadata`, relay all available rows and live launch capabilities
+   [for this client](worker-surfaces.md#launch) once. Include authorized
+   CLI and CE adapters. Retry with `checked:true` and report remaining gaps.
+3. Before sharing context, match `binding`, `tool` and `model` to one
+   authorized launcher enforcing every returned restriction. Stop on any
+   ambiguity. For `assign`, invoke it once with `args` and the authorized
+   brief. Never add binding fields to the tool arguments. For `prepareOnly`,
+   allow only read-only preparation until verification. Immediate mutation
+   requires a binding host guarantee.
+4. For `retain`, reconnect by ID. Use direct tools for `direct`. Confirm
+   settings for `continue` or verify an effective override for `switch`.
+   Never spawn on retain. Report `blocked` for that unit and continue
+   independent work.
+5. Send the decision, current revision, native ID and independent
+   [runtime receipt](worker-inputs.md#verification) to `node "$router" verify`.
+   Proceed only on `verified`. On `hold` or possible launch reconnect by ID.
+   Never retry a refusal, uncertain effect or missing permission.
+   For failure, refusal or change use [handoff rules](provider-handoffs.md#changing-settings).
+6. Share one snapshot. On exhaustion or overdue checks maintain the
+   [recovery timer](quota-inputs.md#recovery) outside dispatch.
 
 ## Reuse verified routes
 
-[Classify transport](#classify-before-dispatch) on every dispatch. Reuse
-trusted host or fleet evidence across threads. With the current destination
-catalog and launch schema a new thread needs no probe, history search or
-separate inventory. A listing, selection or standalone inference cannot
-establish successful delegation.
+Check host, provider, serving account, model, parent transport, mode,
+tool namespace and scope before every dispatch. Reuse matching trusted
+evidence across threads. Recheck missing, failed or changed capabilities.
+Live evidence overrides stale records. A listing or standalone call
+cannot verify delegation.
 
-Match the verified host, provider and account, model, parent transport,
-mode, tool namespace and tool scope. Recheck only a missing, failed or
-materially changed capability. Unrelated effort or version changes preserve
-verification. Current runtime evidence overrides stale records. A verified
-standalone call covers that path only.
-
-Check role, tools, budget and owner permission for provider, tenant, account,
-audience, retention and data class including tool inputs and results.
-Cross providers only with a fresh, self-contained, secret-free brief.
-Prior success grants no new authority and cannot replace request encryption,
-task identity or acceptance checks.
-
-## Classify before dispatch
-
-Identify the collaboration transport, who can decrypt its payload on
-each side (trust domains), both model-serving providers and destination
-capabilities. Use declared transport or tool metadata first, then the
-current task's configured provider. Matching gateway, model or provider
-labels cannot prove shared trust.
-
-Make one metadata-only discovery pass for gaps. Never probe with a child
-or follow-up and never trial-spawn. After that pass,
-missing evidence stays `unknown`. If any gap remains, block and report the native route.
-Apply [OCX plaintext](provider-handoffs.md#ocx-plaintext)
-and [NEAR](provider-handoffs.md#near) checks to every applicable handoff.
-
-- Permit native children only within a verified shared trust domain or
-  with verified cross-provider plaintext.
-- Block provider-bound encrypted traffic including Codex Multi-Agent v2
-  when the target cannot decrypt. Use a [visible provider task](provider-handoffs.md#verified-visible-provider-task-bridge)
-  only with a permitted destination and verified returned provider, model
-  and task ID. If a required route is unavailable, report the blocker.
-  Never silently substitute providers or models.
-
-Never reassign a safety, policy, permission, privacy or ambiguous refusal.
-Unknown execution state, possible duplicate effects or missing authority
-also block reassignment. Report blockers. Only a clear capability decline
-can qualify for [one authorized reassignment](provider-handoffs.md#one-authorized-reassignment).
-
-## Changing settings
-
-At each checkpoint reassess provider, model and effort in both directions.
-Check authorization and availability. For equal fit compare quota and
-known incremental cost. Switch when the benefit justifies the handoff.
-Reuse the worker only if provider, model and effort match or
-a supported override takes effect before assignment. A message cannot
-change model or effort.
-
-To replace a worker, finish or checkpoint the unit. Confirm the prior
-worker released ownership before reassigning. Proceed within existing
-authority without another approval. Reconnect to running
-jobs by ID without duplicating jobs, writers, experiments or watchers.
-Give a fresh qualified worker only the remaining unit, chosen settings,
-limits, evidence and checkpoint. Preserve refusal rules, CE engine locks
-and required settings. Keep the CE watch owner and authorized publisher.
-Return local results to them. Any replacement publisher must independently
-verify [authority](publication-authority.md).
+Confirm role, tools, budget and owner permission for provider, tenant,
+account, audience, retention and data class including tools and results.
+Require a verified shared trust domain for original context. For any
+cross-provider, encrypted or uncertain route apply
+[transport checks](provider-handoffs.md#classify-before-dispatch) before sharing.
+Prior success grants no authority or exemption from identity, encryption
+and acceptance checks.

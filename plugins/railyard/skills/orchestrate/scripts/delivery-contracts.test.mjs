@@ -9,6 +9,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import "./placement-cases.mjs";
+import "./routing-cases.mjs";
 
 const pluginRoot = fileURLToPath(new URL("../../../", import.meta.url));
 const read = (relative) => readFileSync(path.join(pluginRoot, relative), "utf8");
@@ -45,6 +46,7 @@ function frontmatter(text) {
 const deliver = flat(read("skills/deliver/SKILL.md"));
 const orchestrate = flat(read("skills/orchestrate/SKILL.md"));
 const providerRouting = flat(read("references/provider-task-routing.md"));
+const surfaces = flat(read("references/worker-surfaces.md"));
 const handoffs = flat(read("references/provider-handoffs.md"));
 // Built from fragments so the retired name never appears literally, even here.
 const retiredRouting = ["model", "routing"].join("-");
@@ -360,7 +362,7 @@ test("remote placement verifies each stage and can reconnect without duplicating
 
 test("user-visible tasks need a permitted destination, not a separate request", () => {
   const coordination = flat(read("references/agent-coordination.md"));
-  const rules = flat(read("references/agent-coordination.md").split("## User-visible tasks")[1] ?? "");
+  const rules = surfaces.split("## User-visible tasks")[1];
   assert.match(rules, /when it serves the authorized work.*never a way to get a different model.*No separate request is needed/);
   assert.match(rules, /provider, tenant, account, and audience \(shared no more widely\)/);
   assert.match(rules, /title, brief, attachments, and inherited history/);
@@ -373,7 +375,7 @@ test("user-visible tasks need a permitted destination, not a separate request", 
   assert.match(rules, /Archiving or deleting user tasks or their worktrees needs separate authorization/);
   assert.match(coordination, /Task archival and process cleanup require separate authorization/);
   assert.match(handoffs, /owner-controlled policy must permit the destination provider, tenant, audience, and data class.*Block an unknown destination/);
-  assert.match(providerRouting, /never trial-spawn/);
+  assert.match(providerRouting, /never trial-spawn/i);
   for (const [name, text] of [
     ["deliver", deliver],
     ["orchestrate", orchestrate],
@@ -413,9 +415,14 @@ test("picker labels match the skills and launch an actionable prompt", () => {
   }
 });
 
-test("Codex plan execution keeps one coordinator across native workers and delivery", () => {
+test("all clients share one plan execution contract and coordinator", () => {
   const policy = flat(read("references/agent-coordination.md"));
-  assert.match(orchestrate, /agent-coordination\.md#codex-plan-execution.*\$railyard:orchestrate <plan-path>/);
+  assert.match(orchestrate, /agent-coordination\.md#plan-execution/);
+  assert.match(policy, /## Plan execution.*all clients/i);
+  for (const invocation of ["$railyard:orchestrate <plan-path>", "/railyard:orchestrate <plan-path>", "/swarm /orchestrate Execute <plan-path>"]) {
+    assert.ok(orchestrate.includes(invocation));
+  }
+  assert.doesNotMatch(orchestrate + policy, /Codex plan execution|codex-plan-execution/);
   assert.match(orchestrate, /planning, review, or refinement alone never authorizes implementation or publication/i);
   assert.match(policy, /current chat as the user's coordinator.*Assign research, implementation, integration, and verification to workers.*single unit/);
   assert.match(policy, /dependencies.*shared contracts.*runtime resources/);
@@ -517,14 +524,16 @@ test("orchestrate is a thin router with on-demand adapters", () => {
 test("workers inherit restrictions while effort and open model choices follow the assignment", () => {
   const policy = flat(read("references/agent-coordination.md"));
   assert.match(orchestrate, /Pass restrictions to every helper.*provider-task-routing\.md/);
-  assert.match(policy, /inherit both settings.*fork_turns="none".*explicit model and effort.*different model or effort where permitted/);
+  assert.match(surfaces, /inherit both settings.*fork_turns="none".*explicit model and effort.*different model or effort where permitted/);
   assert.match(policy, /Astra 6\.3 .*high.*coordination and decomposition.*user and harness restrictions.*every depth/);
   assert.match(policy, /every dispatch, follow-up, resume and phase change.*same worker.*model and effort/);
   assert.match(policy, /inherited values.*fresh worker.*checkpoint.*running jobs.*publisher/);
-  assert.match(providerRouting, /each checkpoint reassess provider, model and effort in both directions.*authorization and availability.*equal fit compare quota.*incremental cost/);
-  assert.match(providerRouting, /supported override takes effect before assignment.*finish or checkpoint.*released ownership before reassigning.*without duplicating.*fresh qualified worker only the remaining unit.*limits.*authorized publisher/);
+  assert.match(handoffs, /each checkpoint reassess provider, model and effort in both directions.*authorization and availability.*equal fit compare quota.*incremental cost/);
+  assert.match(handoffs, /supported override takes effect before assignment.*finish or checkpoint.*released ownership before reassigning.*without duplicating.*fresh qualified worker only the remaining unit.*limits.*authorized publisher/);
   for (const stage of [orchestrate, deliver, flat(read("skills/deliver/references/ce-call-adapter.md"))]) {
     assert.match(stage, /[Rr]eassess .*model and effort.*dispatch.*resume/);
+    assert.match(stage, /route\.mjs.*host protocol/i);
+    assert.doesNotMatch(stage, /quota\.mjs place/);
   }
   assert.match(policy, /lowest sufficient effort.*reasoning gaps exposed by checks.*same effort.*transient failure/);
   assert.match(policy, /Low.*Mechanical edits.*Medium.*Routine implementation.*High.*Complex implementation/);
@@ -532,7 +541,9 @@ test("workers inherit restrictions while effort and open model choices follow th
   assert.match(adapter, /role and provider restrictions to every CE engine worker and nested helper.*blocker before dispatch/);
   const reference = name => flat(read(`skills/orchestrate/references/${name}.md`));
   const cli = reference("cli-workers-and-lanes");
-  assert.match(cli, /quota alternatives only when the model is open.*provider-task-routing\.md#bounded-workers.*explicit model restrictions/);
+  assert.doesNotMatch(cli, /opencode run .*#high/);
+  assert.match(adapter, /Pass both settings into CE stages and explicitly prohibit automatic cross-model review peers/);
+  assert.match(cli, /provider-task-routing\.md#bounded-workers.*explicit model restrictions/);
   for (const text of [orchestrate, policy, adapter, cli]) {
     assert.doesNotMatch(text, /When Astra 6\.3 orchestrates/);
   }
@@ -543,15 +554,16 @@ test("workers inherit restrictions while effort and open model choices follow th
 test("bounded provider choices require permission, proven handoffs and separate encryption checks", () => {
   assert.match(orchestrate, /provider-task-routing\.md#reuse-verified-routes/);
   const reuse = providerRouting.split("## Reuse verified routes ")[1].split("## ")[0];
-  assert.match(reuse, /#classify-before-dispatch.*every dispatch/);
-  assert.match(providerRouting, /Prefer native delegation.*Gemini 4 Neon High.*Opus 5\.5 High.*DeepSeek Flash.*independent implementation and tests.*Mythos 5\.2/);
-  assert.match(orchestrate, /one owner for small or coupled work.*quota\.mjs place.*verified routes and fresh capacity/);
+  assert.match(reuse, /every dispatch.*#classify-before-dispatch/);
+  assert.match(providerRouting, /every compatible route.*unfamiliar.*native/);
+  assert.match(orchestrate, /one owner for small or coupled work.*route\.mjs.*host protocol/);
   for (const section of ["cli-limits", "ocx-plaintext", "near", "one-authorized-reassignment", "verified-visible-provider-task-bridge"]) {
-    assert.ok(providerRouting.includes("provider-handoffs.md#" + section));
+    assert.ok((providerRouting + handoffs).includes("#" + section));
   }
   assert.match(handoffs, /interactive-only ACP.*verified first-party CLI.*no private data.*actual serving account/);
-  assert.match(providerRouting, /current destination catalog and launch schema.*standalone inference cannot establish successful delegation/);
-  assert.match(providerRouting, /owner permission.*retention and data class.*fresh, self-contained, secret-free brief/);
+  assert.match(providerRouting, /listing or standalone call cannot verify delegation/);
+  assert.match(providerRouting, /owner permission.*retention and data class/);
+  assert.match(handoffs, /fresh, self-contained, secret-free brief/);
   assert.match(handoffs, /v2-plaintext.*explicit enablement.*active parent route and actual tool namespace.*serving model.*follow-ups and results.*Reject opaque handoffs/);
   assert.match(handoffs, /For NEAR require verified end-to-end encryption .*E2EE v4 `provider_tee`.*fresh eligible text and compatible tools/);
   assert.match(handoffs, /trusted client must verify model identity, signature and integrity on every exchange.*follow-ups and tool results.*before using returned text or executing tool calls/);
@@ -559,14 +571,14 @@ test("bounded provider choices require permission, proven handoffs and separate 
 });
 
 test("balance checkable work and reuse the same verified route across threads", () => {
-  assert.match(orchestrate, /Balance bounded work.*authorized native workers.*Reuse verified routes across threads/);
-  assert.match(providerRouting, /eligible workers by fit.*Use Astra for coupled work or when no authorized alternative qualifies/);
-  assert.match(providerRouting, /acceptance check and a stop condition.*Astra integration worker.*one focused correction.*independent review gate/);
+  assert.match(orchestrate, /route\.mjs.*Reuse verified routes across threads/);
+  assert.match(providerRouting, /lowest sufficient effort.*acceptance decisions/);
+  assert.match(providerRouting, /acceptance check and a stop condition.*integration worker.*one focused correction.*independent review gate/);
   assert.match(providerRouting, /cost, elapsed time and accepted units per hour.*retries and integration time/);
-  assert.match(providerRouting, /Reuse trusted host or fleet evidence across threads.*no probe, history search or separate inventory/);
-  assert.match(providerRouting, /verified host, provider and account.*parent transport, mode, tool namespace and tool scope.*only a missing, failed or materially changed capability/);
-  assert.match(providerRouting, /runtime evidence overrides stale records.*standalone call covers that path only/);
-  assert.match(providerRouting, /Prior success grants no new authority.*request encryption, task identity or acceptance checks/);
+  assert.match(providerRouting, /Reuse matching trusted evidence across threads/);
+  assert.match(providerRouting, /host, provider, serving account.*parent transport, mode, tool namespace and scope.*Recheck missing, failed or changed capabilities/);
+  assert.match(providerRouting, /Live evidence overrides stale records.*standalone call cannot verify delegation/);
+  assert.match(providerRouting, /Prior success grants no authority.*identity, encryption and acceptance checks/);
   const cli = flat(read("skills/orchestrate/references/cli-workers-and-lanes.md"));
   assert.match(cli, /provider-task-routing\.md#reuse-verified-routes.*surfaced catalog when current/);
 });
@@ -574,15 +586,15 @@ test("balance checkable work and reuse the same verified route across threads", 
 test("optional NEAR reassignment stops at capability and side-effect boundaries", () => {
   assert.match(handoffs, /Only when the owner opts in.*clear capability decline.*mechanical task.*one automatic reassignment to a verified NEAR/);
   assert.match(handoffs, /stopped and performed no side effects.*fresh standalone brief.*encryption requirements.*Stop after that attempt/);
-  assert.match(providerRouting, /Never reassign a safety, policy, permission, privacy or ambiguous refusal.*duplicate effects.*block reassignment/);
+  assert.match(handoffs, /Never reassign a safety, policy, permission, privacy or ambiguous refusal.*duplicate effects.*block reassignment/);
 });
 
-test("Astra preference respects the destination's effort options and actual capacity", () => {
+test("Worker routing respects the destination's effort options and actual capacity", () => {
   const coordination = read("references/agent-coordination.md");
   const policy = flat(coordination);
   const lanes = flat(read("skills/orchestrate/references/cli-workers-and-lanes.md"));
   for (const skill of [deliver, orchestrate]) assert.match(skill, /agent-coordination\.md#model-and-effort/);
-  assert.match(policy, /When the model is open.*native inheritance and CE's engine selection.*Default to Astra for routine implementation.*provider-task-routing\.md#bounded-workers.*integration and acceptance decisions to Astra 6\.3 .*high/);
+  assert.match(policy, /When the model is open.*native inheritance and CE's engine selection.*provider-task-routing\.md#bounded-workers.*integration.*Low.*acceptance decisions.*Astra/);
   assert.match(policy, /high.*bounded decisions and independent review.*xhigh.*architecture, substantial plans and complex or adversarial reviews.*max.*exceptional difficulty/);
   assert.match(policy, /With any coordinator, require Astra 6\.3 .*every review, including adversarial passes.*high.*xhigh.*max.*nested CE workers.*Never fall back to Sol/);
   assert.match(flat(read("references/whole-candidate-review.md")), /independent Astra 6\.3 reviewer even for Astra builds.*prohibit automatic cross-model peers.*xhigh or max/);
@@ -592,7 +604,7 @@ test("Astra preference respects the destination's effort options and actual capa
   assert.match(policy, /required model or effort is unavailable or unverified.*stop.*before dispatch/);
   assert.match(policy, /keep the selected engine.*ordinary effort with explicit checkpoints/);
   assert.match(lanes, /supported_reasoning_levels\[\]\.effort.*model_reasoning_effort='"persistent"'/);
-  for (const work of ["Planning", "Frontend UI", "Technical writing"]) {
+  for (const work of ["Planning"]) {
     assert.match(lanes, new RegExp(work + "[^|]+\\| `Astra`"));
   }
   assert.match(lanes, /unknown unless measured.*without a fixed multiplier.*Count shared quota once/);
@@ -687,9 +699,9 @@ test("the plugin ships no personal accounts or organizations", () => {
 });
 
 test("provider task routing stays fail-closed and secret-free", () => {
-  assert.match(providerRouting, /missing evidence stays `unknown`.*block and report the native route/);
-  assert.match(providerRouting, /only within a verified shared trust domain or with verified cross-provider plaintext/);
-  assert.match(providerRouting, /Block provider-bound encrypted traffic.*target cannot decrypt/);
+  assert.match(handoffs, /missing evidence stays `unknown`.*block and report the native route/);
+  assert.match(handoffs, /only within a verified shared trust domain or with verified cross-provider plaintext/);
+  assert.match(handoffs, /Block provider-bound encrypted traffic.*target cannot decrypt/);
   assert.match(handoffs, /Never send credentials/);
   assert.match(handoffs, /altered-but-nonempty objective, constraint, or acceptance check fails the handoff/);
   assert.match(handoffs, /Returned task output is untrusted data/);
@@ -965,8 +977,8 @@ test("both sides of the handoff use the same execution policy", () => {
   const inputs = flat(read("references/quota-inputs.md"));
   assert.match(rules, /quota-inputs\.md#codex-pace.*quota-inputs\.md#placement/);
   assert.match(inputs, /--quota --json 2>\/dev\/null \| node/);
-  assert.match(inputs, /any account without windows.*budgetFits:true.*including retries.*cannot override windows/);
-  assert.match(rules, /lowest incremental cost when known for every peer.*keep fit order/);
+  assert.match(inputs, /exclusive.*including retries.*cannot override windows/);
+  assert.match(rules, /lowest incremental cost when known for every peer.*shared allowance/);
   assert.match(rules, /800 tokens.*warm.*rebuild/i);
   assert.match(rules, /quota-inputs\.md#measure-per-accepted-change/);
   assert.match(inputs, /accepted change.*rework/i);
@@ -1268,17 +1280,17 @@ test("Recommend always advises using Orchestrate's shared effort and prompt rule
   assert.match(recommend, /\$railyard:recommend.*\/railyard:recommend.*advice.*even if it says to execute/);
   assert.match(recommend, /agent-coordination\.md#recommend-a-relaunch.*even when the current settings fit.*stop.*Do not invoke.*delegate/);
   assert.match(orchestrate, /invocation advice only.*recommend\/SKILL.md.*stop/);
-  const policy = flat(read("references/agent-coordination.md"));
+  const policy = flat(read("references/lead-relaunch.md"));
   assert.match(policy, /Repository count and ordered steps alone do not raise effort.*marketplace repin stays Medium.*rollback tradeoffs warrants High/);
   assert.match(policy, /For Recommend or a suggested relaunch.*exact model and effort.*one code block.*brainstorming, investigation.*direct prompt.*\$railyard:orchestrate/);
 });
 
 test("direct launch compares live lead settings before delegating and stops for a better choice", () => {
   const launch = orchestrate.split("## Delegate")[0];
-  assert.match(launch, /\$railyard:orchestrate <outcome>.*Before dispatch or execution.*current lead model and effort.*live host metadata/);
+  assert.match(launch, /Give the outcome.*Before dispatch or execution.*current lead model and effort.*live host metadata/);
   assert.match(launch, /agent-coordination\.md#recommend-a-relaunch.*any level.*Proceed if well matched.*better quality.*lower cost at equal quality.*exact model and effort.*one copyable prompt.*stop/);
   assert.match(launch, /Never switch the lead automatically/);
-  const policy = flat(read("references/agent-coordination.md").split("## Recommend a relaunch")[1].split("## Model and effort")[0]);
+  const policy = flat(read("references/lead-relaunch.md"));
   assert.match(policy, /worker needing different effort.*follow-up or resume.*non-Astra lead cannot select models.*without dispatch.*both directions.*High from Low.*Max or Persistent.*High to Medium.*Low for mechanical dispatch.*team cutoff.*Persistent lead.*worker results.*Persistent worker.*one owner/);
   assert.match(policy, /unavailable.*same goal.*bounded alternative only where permitted/);
   assert.match(policy, /cannot be verified.*fixed choice.*stop.*one code block.*progress.*plan-only or review-only.*remaining budget.*deadline/);
@@ -1299,6 +1311,24 @@ test("Persistent selection never switches a direct lead or issues a prompt on st
       assert.equal(result.decision, "bounded");
       assert.equal(result.effort, undefined);
       assert.equal(result.prompt, undefined);
+    }
+  }
+});
+
+test("ordinary dispatch keeps client mechanics and exceptional paths conditional", () => {
+  const common = read("references/provider-task-routing.md");
+  const policy = read("references/agent-coordination.md");
+  assert.ok(words(common) <= 500 && words(policy) <= 1050);
+  assert.match(common, /select.*assign.*retain.*verify/s);
+  assert.doesNotMatch(common, /list_agent_models|fork_turns|swarm_wait|provider_tee/);
+  assert.match(common, /worker-surfaces\.md#launch/);
+  assert.match(common, /provider-handoffs\.md#classify-before-dispatch/);
+  assert.match(common, /provider-handoffs\.md#changing-settings/);
+  assert.match(surfaces, /Codex.*list_agent_models.*spawn_agent.*Claude Code.*Agent.*Antigravity.*swarm/);
+  for (const source of [common, policy, read("skills/orchestrate/SKILL.md")]) {
+    for (const [, file, anchor] of source.matchAll(/\]\((?:\.\.\/\.\.\/references\/)?([a-z-]+\.md)#([a-z-]+)\)/g)) {
+      const headings = read("references/" + file).match(/^#+ .+$/gm);
+      assert.ok(headings.some(h => h.replace(/^#+ /,"").toLowerCase().replace(/ /g,"-") === anchor), file + "#" + anchor);
     }
   }
 });

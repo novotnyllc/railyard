@@ -1,0 +1,651 @@
+import { DatabaseSync } from "node:sqlite";
+import { createHash } from "node:crypto";
+import assert from "node:assert/strict";
+import { spawnSync, spawn } from "node:child_process";
+import { existsSync, cpSync, readFileSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test from "node:test";
+
+const helper = join(import.meta.dirname, "route.mjs");
+const now = 1800000000;
+const astra = "gpt-6.3-astra";
+const models = [astra, "opus", "neon", "flash", "future"];
+const levels = ["low", "medium", "high", "xhigh"];
+const unit = (id, operation = "implementation") => ({
+  id, operation, tools: ["repo"], data: "private", endpoint: "local", scope: "project",
+});
+function request(tasks = [unit("one")], slugs = models) {
+  return {
+    version: 1, tasks,
+    host: {
+      revision: "r1", client: "codex", readers: [{ account: "a0", allowance: "pool" }],
+      sources: [{ name: "native", complete: true, revision: "r1",
+        models: slugs.map(slug => ({ slug, enabled: true, levels })) }],
+      routes: slugs.map((model, i) => ({
+        model, source: "native", provider: i ? model : "openai", account: "a" + i, allowance: "pool",
+        host: "local", tenant: "t", audience: "team", transport: "native", tool: "spawn_agent",
+        mode: "explicit", proof: "guarantee", trust: "shared", tools: ["repo"],
+        permission: "p", billing: "included", levels,
+      })),
+      grants: [{ permission: "p", tenant: "t", audience: "team", data: ["private", "public"],
+        endpoints: ["local"], scope: "project", tools: ["repo"] }],
+    },
+  };
+}
+
+function home(t) {
+  const dir = mkdtempSync(join(tmpdir(), "router-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  return dir;
+}
+
+function invoke(input, command = "select", { dir, time = now, file = helper, meter } = {}) {
+  const run = spawnSync(process.execPath, ["--import", "data:text/javascript,Date.now=()=>" + time * 1000, file, command], {
+    input: JSON.stringify(input), encoding: "utf8", timeout: 5000, cwd: dir,
+    env: { PATH: "", HOME: dir ?? tmpdir(), RAILYARD_ROUTING_HOME: dir ?? "", RAILYARD_OCX_READER: meter },
+  });
+  assert.equal(run.status, 0, run.stderr);
+  assert.doesNotMatch(run.stdout + run.stderr, /private@example/);
+  return JSON.parse(run.stdout);
+}
+
+test("local discovery joins host and cache rows without a CLI or alias votes", t => {
+  const dir = home(t);
+  mkdirSync(join(dir, ".codex"));
+  const input = request();
+  for (const [name, file] of [["codex", "models_cache.json"], ["ocx", "opencodex-catalog.json"]]) {
+    const { slug } = input.host.sources[0].models.shift();
+    const row = input.host.routes.find(r => r.model === slug);
+    row.source = name;
+    input.host.sources.push({ name, complete: true, revision: "r1", cache: name });
+    writeFileSync(join(dir, ".codex", file), JSON.stringify({ models: [
+      { slug, visibility: "list", supported_reasoning_levels: levels.map(effort => ({ effort })) },
+    ] }));
+  }
+  input.host.routes.push({ ...input.host.routes[0], label: "private@example" });
+  const result = invoke(input, "select", { dir });
+  assert.equal(result.decisions[0].qualified, 5);
+});
+
+test("no task can name candidates or supply permissions, and gaps require one metadata pass", () => {
+  const input = request();
+  for (const field of ["eligible", "grants", "effort", "capacity", "routes"]) {
+    assert.equal(invoke({ ...input, tasks: [{ ...unit("one"), [field]: [] }] }).reason, "invalid-request");
+  }
+  input.host.sources[0].complete = false;
+  assert.equal(invoke(input).action, "metadata");
+  input.host.checked = true;
+  assert.equal(invoke(input).decisions[0].action, "blocked");
+  input.host.sources[0].complete = true;
+  input.host.sources[0].models.push({ slug: astra, enabled: false, levels });
+  assert.equal(invoke(input).decisions[0].qualified, 4);
+});
+
+test("permission, trust, destination, tools and public-only limits are per route", () => {
+  const input = request();
+  const [a,b,c,d] = input.host.routes;
+  a.tenant = "other";
+  b.tools = [];
+  c.trust = "opaque";
+  Object.assign(d, { transport: "cli", tool: "opencode", publicOnly: true });
+  assert.equal(invoke(input).decisions[0].qualified, 1);
+  input.tasks[0].data = "public";
+  assert.equal(invoke(input).decisions[0].qualified, 2);
+});
+
+const one = (input, options) => invoke(input, "select", options).decisions[0];
+const window = (remaining, hours = 1) => ({ remaining, reset: now + hours * 3600 });
+const reading = (windows, account = "a0", observedAt = now) => ({
+  account, allowance: "pool", observedAt, source: "meter", windows,
+});
+
+test("the unit hash spreads equivalent allowances independently of ordering or native aliases", () => {
+  const input = request(Array.from({ length: 50 }, (_, i) => unit("item" + i, "integration")));
+  for (const r of input.host.routes.slice(1)) Object.assign(r, { tool: "codex", transport: "cli" });
+  const first = invoke(input).decisions;
+  input.host.routes.push(...Array(20).fill(input.host.routes[0]));
+  input.host.routes.reverse();
+  input.tasks.reverse();
+  assert.deepEqual(invoke(input).decisions, first);
+  for (const model of models) assert.equal(first.filter(d => d.model === model && d.effort === "low").length, 10);
+});
+
+test("binding exclusions outlast ordinary pressure and missing telemetry stays neutral", () => {
+  const input = request(undefined, [astra]);
+  for (const snapshot of [reading({ weekly: window(2) }), reading({ weekly: window(95), short: { remaining: 0 } }),
+    reading({ weekly: window(0, 0) }, "a0", now - 301), reading({ unavailable: true }),
+    reading({ monthly: {} }), reading({ paused: true })]) {
+    input.host.readings = [snapshot];
+    assert.equal(one(input).action, "blocked");
+  }
+  for (const snapshot of [reading({ weekly: window(2) }, "a0", now - 300), reading({ weekly: null }),
+    reading({ weekly: window(0) }, "a1"), reading({ weekly: window(2, 0) })]) {
+    input.host.readings = [snapshot];
+    assert.equal(one(input).action, "assign");
+  }
+  input.host.routes[0].provider = "gemini";
+  input.host.readings = [reading({ weekly: window(90), "5h": window(0) })];
+  assert.equal(one(input).action, "blocked");
+});
+
+test("a metered grant is an exclusive shared retry-inclusive envelope", () => {
+  const input = request([unit("a"), unit("b")], [astra]);
+  Object.assign(input.host.routes[0], { billing: "metered", budget: "wallet", maximum: 6 });
+  const budget = { id: "wallet", exclusive: true, limit: 10, committed: 2, reserved: 2 };
+  for (const limits of [undefined, { ...budget, exclusive: false }, { ...budget, limit: 9 }, { ...budget, reserved: null }]) {
+    input.host.budgets = limits ? [limits] : [];
+    assert.equal(one(input).action, "blocked");
+  }
+  input.host.budgets = [budget];
+  assert.deepEqual(invoke(input).decisions.map(d => d.action), ["assign", "blocked"]);
+});
+
+test("a verified snapshot is private and reused locally without polling", t => {
+  const dir = home(t);
+  const input = request(undefined, [astra]);
+  input.host.readings = [reading({ weekly: window(15) })];
+  assert.equal(one(input, { dir }).action, "blocked");
+  delete input.host.readings;
+  assert.equal(one(input, { dir, time: now + 299 }).action, "blocked");
+  assert.equal(one(input, { dir, time: now + 300 }).action, "assign");
+});
+
+test("resets trigger leased checks, not permission, and only newer refills clear each window", t => {
+  const dir = home(t);
+  const input = request(undefined, [astra]);
+  const at = (seconds, windows) => {
+    input.host.readings = windows ? [reading(windows, "a0", now + seconds)] : [];
+    return invoke(input, "select", { dir, time: now + seconds });
+  };
+  const check = seconds => invoke(input, "due", { dir, time: now + seconds });
+  const weekly = window(0, 96);
+  assert.equal(at(0, { weekly, "5h": window(0, 2) }).next, now + 7200);
+  input.host.readings = [];
+  assert.equal(check(7199).due.length, 0);
+  assert.equal(check(7201).due.length, 1);
+  assert.equal(check(7201).due.length, 0);
+  assert.equal(at(7202).decisions[0].action, "blocked");
+  assert.equal(at(7203, { "5h": window(95, 4) }).next, now + 43200);
+  assert.equal(at(7204, { weekly: window(70, 96) }).decisions[0].action, "assign");
+  input.host.readings = [reading({ weekly })];
+  assert.equal(one(input, { dir, time: now + 7205 }).action, "assign");
+  assert.equal(at(7300, { weekly: { remaining: 0 } }).next, now + 50500);
+  assert.equal(at(7400, { weekly: window(0, 3) }).next, now + 10800);
+  assert.equal(check(10900).due.length, 1);
+  assert.equal(at(10901, { weekly: window(0, 3) }).next, now + 10901 + 43200);
+});
+
+function publication() {
+  const input = request([unit("p", "publish")], [astra]);
+  input.tasks[0].endpoint = "external";
+  input.host.grants[0].endpoints.push("external");
+  input.host.grants[0].publication = true;
+  return input;
+}
+
+test("publication cannot inherit higher effort or lose its source", () => {
+  const input = publication();
+  const r = input.host.routes[0];
+  assert.equal(one(input).action, "blocked");
+  Object.assign(r, { mode: "inherit", original: true, inherited: "high" });
+  assert.equal(one(input).action, "blocked");
+  r.inherited = "low";
+  const action = one(input);
+  assert.deepEqual(action.args, { fork_turns: "all" });
+  assert.equal(action.effort, "low");
+  input.tasks[0].conflict = "semantic";
+  assert.equal(one(input).action, "blocked");
+  r.inherited = "high";
+  assert.equal(one(input).effort, "high");
+  delete input.tasks[0].conflict;
+  input.host.owners = [{ id: "p", worker: "w", route: action.route, effort: "high", verified: true }];
+  const retained = one(input);
+  assert.equal(retained.action, "retain");
+  assert.equal(retained.step, "direct");
+  input.host.pins = [{ id: "p", effort: "low" }];
+  assert.equal(one(input).action, "blocked");
+});
+
+test("receipt verification binds the native ID, assignment, revision and applied settings", () => {
+  const input = request(undefined, [astra]);
+  const decision = one(input);
+  assert.deepEqual(decision.args, { model: astra, reasoning_effort: "medium", fork_turns: "none" });
+  const receipt = { origin: "runtime", worker: "w", id: "one", model: astra, effort: "medium", route: decision.route };
+  const check = fields => invoke({ version: 1, decision, revision: "r1", worker: "w", receipt: { ...receipt, ...fields } }, "verify");
+  assert.equal(check({}).action, "verified");
+  for (const fields of [{ origin: "echo" }, { worker: "x" }, { model: "other" }, { effort: "high" }, { id: "x" }]) {
+    assert.equal(check(fields).action, "hold");
+  }
+});
+
+test("fallback needs proof of no start and respects locks", () => {
+  const input = request();
+  const prior = one(input);
+  input.host.attempts = [{ id: "one", route: prior.route, outcome: "not-started" }];
+  const after = one(input);
+  assert.notEqual(after.route, prior.route);
+  assert.equal(after.fallback, true);
+  input.host.pins = [{ id: "one", model: prior.model }];
+  assert.equal(one(input).action, "blocked");
+  for (const outcome of ["unknown", "refusal", "withdrawn", "possible-effects"]) {
+    input.host.attempts[0].outcome = outcome;
+    assert.equal(one(input).action, "blocked");
+  }
+});
+
+test("rank exact fit before pressure, then compare known costs without penalizing missing meters", () => {
+  const input = request([unit("one", "check")], [astra, "other"]);
+  const [a, b] = input.host.routes;
+  b.mode = "fixed";
+  b.levels = ["medium"];
+  input.host.readings = [reading({ weekly: window(40) })];
+  assert.equal(one(input).model, astra);
+  a.levels = [];
+  assert.equal(invoke(input).action, "metadata");
+  input.host.checked = true;
+  assert.equal(one(input).effort, "medium");
+  a.levels = levels;
+  b.levels = ["low"];
+  assert.equal(one(input).model, "other");
+  input.host.readings = [];
+  const winner = one(input).model;
+  input.host.readings = [reading({ weekly: window(90) }, winner === astra ? "a1" : "a0")];
+  assert.equal(one(input).model, winner);
+  a.costMicros = 2;
+  b.costMicros = 1;
+  assert.equal(one(input).model, "other");
+  a.costMicros = 0;
+  assert.equal(one(input).model, astra);
+});
+
+test("requires original context, verifies fixed modes and never treats explicit brief as publication", () => {
+  const input = publication();
+  input.host.routes[0].original = true;
+  assert.equal(one(input).action, "blocked");
+  const invalid = { version: 1, decision: { action: "assign" }, worker: "w", receipt: { origin: "runtime", worker: "w" } };
+  assert.equal(invoke(invalid, "verify").action, "hold");
+});
+
+test("the leased timer leaves an unavailable reader due and releases its claim on a failed reading", t => {
+  const dir = home(t);
+  const input = request(undefined, [astra]);
+  input.host.readings = [reading({ weekly: window(0) })];
+  one(input, { dir });
+  input.host.readings = [];
+  input.host.readers = [];
+  const at = now + 3600;
+  assert.equal(invoke(input, "due", { dir, time: at }).missing, 1);
+  input.host.readers.push({ account: "a0", allowance: "pool" });
+  assert.equal(invoke(input, "due", { dir, time: at }).due.length, 1);
+  assert.equal(invoke(input, "due", { dir, time: at + 1 }).next, at + 43200);
+  assert.equal(one(input, { dir, time: at + 1 }).reason, "exhausted");
+});
+
+test("a fresh meter cannot erase a manual pause or an unresolved limit", t => {
+  const dir = home(t);
+  const input = request(undefined, [astra]);
+  input.host.readings = [reading({ paused: true, weekly: window(0) })];
+  one(input, { dir });
+  input.host.readings = [reading({ weekly: window(80) }, "a0", now + 1)];
+  assert.equal(one(input, { dir, time: now + 1 }).action, "blocked");
+});
+
+test("role locks, independent review, engine constraints and safe owner switches survive every phase", () => {
+  const input = request(["planning", "architecture", "review", "adversarial"].map(op => unit(op, op)));
+  input.host.routes[0].independent = true;
+  input.host.routes[0].costMicros = 10;
+  for (const r of input.host.routes.slice(1)) r.costMicros = 0;
+  assert.deepEqual(invoke(input).decisions.map(d => [d.model, d.effort]), [
+    [astra, "xhigh"], [astra, "xhigh"], [astra, "high"], [astra, "high"],
+  ]);
+  input.host.routes[0].independent = false;
+  assert.equal(one(input).action, "blocked");
+  input.tasks = [unit("one")];
+  input.host.pins = [{ id: "one", engine: "bound" }];
+  assert.equal(one(input).action, "blocked");
+  input.host.routes[0].engine = "bound";
+  const selection = one(input);
+  const owner = { id: "one", worker: "w", route: selection.route, effort: "high", verified: true };
+  input.host.owners = [owner];
+  assert.equal(one(input).action, "blocked");
+  owner.switchable = true;
+  assert.equal(one(input).step, "switch");
+  owner.effort = "medium";
+  assert.equal(one(input).step, "continue");
+});
+
+test("the earlier six launches and placement results remain separate observations", () => {
+  const requests = Array.from({ length: 6 }, () => ({
+    task: "implementation", independent: true, checkable: true, complex: true,
+    eligible: ["openai"], capacity: [], observedAt: now,
+  }));
+  const legacy = { file: join(import.meta.dirname, "quota.mjs") };
+  for (const req of requests) assert.equal(invoke(req, "place", legacy).action, "retain");
+  const observed = { retain: 4, missingModule: 2 };
+  const modes = ["explicit", "explicit", "explicit", "inherit", "inherit", "inherit"];
+  assert.equal(modes.length, observed.retain + observed.missingModule);
+  for (const mode of modes) {
+    const input = request([{ ...unit("one"), conflict: "dependency" }], [astra]);
+    Object.assign(input.host.routes[0], { mode, inherited: "high" });
+    const args = one(input).args;
+    assert.equal(args.fork_turns === "all" ? input.host.routes[0].inherited : args.reasoning_effort, "high");
+  }
+});
+
+function recordingHost(client, tasks, slugs = models) {
+  const input = request(tasks, slugs);
+  input.host.client = client;
+  for (const r of input.host.routes) {
+    if (client === "claude") r.tool = "Agent";
+    r.independent = true;
+  }
+  const calls = [];
+  function dispatch(decision) {
+    assert.equal(decision.action, "assign");
+    const { tool, args, id } = decision;
+    const worker = "w" + calls.length;
+    calls.push({ tool, args, id });
+    const inherited = args.fork_turns === "all";
+    const binding = decision.binding;
+    const matches = input.host.routes.filter(r => r.host === binding.host && r.account === binding.account &&
+      r.provider === binding.provider && r.tenant === binding.tenant && r.audience === binding.audience &&
+      r.permission === binding.permission && r.engine === binding.engine && r.transport === binding.transport &&
+      r.mode === binding.mode && r.tool === tool && r.model === decision.model &&
+      r.tools.length === binding.tools.length && r.tools.every(t => binding.tools.includes(t)) &&
+      (inherited || r.model === args.model));
+    assert.equal(matches.length, 1);
+    const [surface] = matches;
+    const identity = [surface.provider, surface.account, surface.host, surface.tenant, surface.audience,
+      surface.transport, surface.model, surface.tool, surface.mode, [...surface.tools].sort(), surface.permission, surface.engine ?? null];
+    const route = createHash("sha256").update(JSON.stringify(identity)).digest("hex");
+    const applied = inherited ? surface.inherited : client === "codex" ? args.reasoning_effort : args.effort;
+    const receipt = { origin: "runtime", worker, id, model: surface.model, effort: applied, route };
+    assert.equal(invoke({ version: 1, decision, revision: "r1", worker, receipt }, "verify").action, "verified");
+    assert.equal(tool, client === "codex" ? "spawn_agent" : "Agent");
+    return [surface.model, applied];
+  }
+  return { input, calls, dispatch };
+}
+
+test("six delivery roles use separate task facts at the host boundary", () => {
+  const tasks = [
+    { ...unit("a"), conflict: "semantic" }, unit("b"), unit("c"), unit("d", "integration"),
+    unit("e", "access"), publication().tasks[0],
+  ];
+  const recorder = recordingHost("codex", tasks, [astra]);
+  const { host } = recorder.input;
+  host.routes.push({ ...host.routes[0], mode: "inherit", inherited: "low", original: true, permission: "external" });
+  host.grants.push({ ...host.grants[0], endpoints: ["external"], permission: "external", publication: true });
+  const calls = invoke(recorder.input).decisions.map(recorder.dispatch);
+  assert.deepEqual(calls.map(([,effort]) => effort), ["high", "medium", "medium", "low", "low", "low"]);
+  assert.equal(recorder.calls.length, 6);
+});
+
+test("workload matrix records verified host calls separately for open and pinned tasks", t => {
+  const rows = [
+    ["documentation", "medium"], ["lookup", "low"], ["check", "low"], ["tests", "medium"],
+    ["implementation", "medium"], ["repair", "high", "semantic"], ["integration", "low"],
+    ["debug", "high", "reasoning"], ["repair", "medium"], ["review", "high"], ["planning", "high"],
+  ];
+  const tasks = rows.map(([op,, conflict], i) => ({ ...unit("u" + String(i).padStart(2, "0"), op), conflict }));
+  const counts = {};
+  for (const client of ["codex", "claude"]) {
+    const recorder = recordingHost(client, tasks);
+    recorder.input.host.pins = [{ id: "u04", model: astra }];
+    const { decisions } = invoke(recorder.input);
+    assert.equal(decisions.length, rows.length);
+    for (const [i, decision] of decisions.entries()) {
+      const [model, effort] = recorder.dispatch(decision);
+      assert.equal(effort, rows[i][1]);
+      const locked = [4, 9, 10].includes(i);
+      if (locked) assert.equal(model, astra);
+      const key = [locked ? "pinned" : "open", rows[i][0], model, effort].join("/");
+      counts[key] = (counts[key] ?? 0) + 1;
+    }
+  }
+  assert.ok(Object.keys(counts).some(k => k.startsWith("open/") && !k.includes(astra)));
+  t.diagnostic(JSON.stringify(counts));
+});
+
+test("clean and upgraded packages resolve only their active helper, with bounded reload on gaps", t => {
+  for (const client of ["codex", "claude"]) {
+    const dir = home(t);
+    const input = request(undefined, [astra]);
+    input.host.client = client;
+    if (client === "claude") input.host.routes[0].tool = "Agent";
+    const root = join(import.meta.dirname, "../../..");
+    const { version } = JSON.parse(readFileSync(join(root, "." + client + "-plugin", "plugin.json")));
+    const active = join(dir, version);
+    const file = join(active, "skills/orchestrate/scripts/route.mjs");
+    const before = join(dir, "0.31.0");
+    for (const upgrade of [false, true]) {
+      if (upgrade) {
+        mkdirSync(before);
+        rmSync(active, { recursive: true });
+        rmSync(before, { recursive: true });
+      }
+      cpSync(root, active, { recursive: true });
+      assert.equal(one(input, { dir, file }).action, "assign");
+    }
+    assert.equal(invoke({ ...input, version: 0 }, "select", { dir, file }).reason, "reload-plugin");
+    input.host.readings = [reading({ weekly: { ...window(20), email: "private@example" } })];
+    one(input, { dir, file });
+    assert.ok(!readFileSync(join(dir, "windows.db")).includes("private@example"));
+    rmSync(join(active, "skills/orchestrate/scripts/recovery.mjs"));
+    const missing = spawnSync(process.execPath, [file], { input: JSON.stringify(input), cwd: dir });
+    assert.notEqual(missing.status, 0);
+    assert.equal(missing.stdout.length, 0);
+  }
+});
+
+test("a verified service binding expands a complete host catalog without hand-picked routes", () => {
+  const input = request();
+  const binding = input.host.routes[0];
+  delete binding.model;
+  input.host.routes = [binding];
+  input.host.sources[0].models = models.map(model => ({
+    model, enabled: true, provider: "openai", supported_reasoning_levels: levels.map(effort => ({ effort })),
+  }));
+  input.host.sources[0].models.push({ model: "wrong-provider", provider: "another", enabled: true, levels });
+  assert.equal(invoke(input).action, "metadata");
+  input.host.checked = true;
+  assert.equal(invoke(input).gaps, 1);
+  assert.equal(one(input).qualified, 5);
+  delete input.host.checked;
+  binding.proof = "delegated";
+  assert.equal(invoke(input).action, "metadata");
+});
+
+test("a due background timer runs an authorized OCX reader once, off the selection path", t => {
+  const dir = home(t);
+  const input = request(undefined, [astra]);
+  const reader = input.host.readers[0];
+  Object.assign(reader, { adapter: "ocx", provider: "openai", until: now + 7200 });
+  input.host.readings = [reading({ weekly: window(0) })];
+  const meter = join(dir, "meter");
+  const row = {
+    id: "a0", provider: "openai", active: true, type: "codex", health: "Healthy",
+    quota: { weeklyPercent: 20, weeklyResetAt: now + 60000, updatedAt: (now + 3600) * 1000 },
+    email: "private@example",
+  };
+  writeFileSync(meter, '#!/bin/sh\necho read >> counter\necho \'' + JSON.stringify({ accounts: [row], notes: [] }) + '\'\n', { mode: 0o700 });
+  const options = { dir, meter, time: now + 3600 };
+  const selection = invoke(input, "select", { dir, time: now });
+  assert.equal(selection.decisions[0].action, "blocked");
+  assert.equal(selection.next, now + 3600);
+  assert.equal(selection.missing, 0);
+  delete input.host.readings;
+  assert.equal(invoke(input, "watch", options).recovered, 1);
+  assert.equal(one(input, options).action, "assign");
+  assert.equal(readFileSync(join(dir, "counter"), "utf8"), "read\n");
+});
+
+test("one surface can have scoped grants, while conflicting proofs fail closed", () => {
+  const recorder = recordingHost("codex", [unit("first"), { ...unit("second"), scope: "other" }], [astra]);
+  const { input } = recorder;
+  const { host } = input;
+  const [surface] = host.routes;
+  host.grants.push({ ...host.grants[0], scope: "other", permission: "other" });
+  host.routes.push({ ...surface, permission: "other", engine: "second" });
+  host.pins = [{ id: "second", engine: "second" }];
+  const { decisions } = invoke(input);
+  assert.deepEqual(decisions.map(d => d.binding.permission), ["p", "other"]);
+  decisions.forEach(recorder.dispatch);
+  host.routes.push({ ...surface, trust: "opaque" });
+  host.checked = true;
+  assert.equal(one(input).action, "blocked");
+});
+
+test("unbound models stay visible after one discovery pass", () => {
+  const input = request(undefined, [astra, "unbound"]);
+  input.host.routes.pop();
+  assert.equal(invoke(input).action, "metadata");
+  input.host.checked = true;
+  const result = invoke(input);
+  assert.equal(result.gaps, 1);
+  assert.equal(result.decisions[0].model, astra);
+});
+
+test("same slug on two different hosts dispatches to the chosen binding", () => {
+  const recorder = recordingHost("codex", [unit("one")], [astra]);
+  const [a] = recorder.input.host.routes;
+  a.costMicros = 10;
+  recorder.input.host.routes.push({ ...a, account: "a2", host: "two", costMicros: 1 });
+  const decision = one(recorder.input);
+  assert.equal(decision.binding.host, "two");
+  assert.equal(decision.binding.account, "a2");
+  recorder.dispatch(decision);
+});
+
+test("a concurrent writer cannot stall the group or erase a newly observed hold", t => {
+  const dir = home(t);
+  const input = request(undefined, [astra, "other"]);
+  input.host.readings = [reading({ weekly: window(0) })];
+  assert.equal(one(input, { dir }).model, "other");
+  const db = new DatabaseSync(join(dir, "windows.db"));
+  try {
+    db.exec("BEGIN IMMEDIATE");
+    input.host.readings = [reading({ weekly: window(0) }, "a1")];
+    const result = invoke(input, "select", { dir });
+    assert.equal(result.decisions[0].action, "blocked");
+    assert.equal(result.retryReadings, true);
+  } finally {
+    db.close();
+  }
+  assert.equal(invoke(input, "select", { dir }).cached, true);
+  delete input.host.readings;
+  assert.equal(one(input, { dir }).action, "blocked");
+});
+
+test("confirmed zero survives malformed meter dates and missing short-window duration", t => {
+  const openai = { accounts: [{ provider: "openai", type: "codex", active: true, health: "Healthy",
+    quota: { weeklyPercent: 10, weeklyResetAt: now + 3600, shortPercent: 100 } }], notes: [] };
+  const gemini = { status: "SUCCESS", command: { name: "usage", data: { groups: [
+    { name: "Gemini Models", buckets: [{ window: "5h", remaining_fraction: 0, reset_time: "2030-01-01T00:00:00+01:00" }] },
+  ] } } };
+  for (const [provider, value, key] of [["openai", openai, "short"], ["gemini", gemini, "5h"]]) {
+    const meter = spawnSync(process.execPath, ["--import", "data:text/javascript,Date.now=()=>" + now * 1000,
+      join(import.meta.dirname, "quota.mjs"), "reading", provider], { input: JSON.stringify(value), encoding: "utf8" });
+    const windows = JSON.parse(meter.stdout);
+    assert.deepEqual(windows[key], { remaining: 0, reset: null });
+    const input = request(undefined, [astra]);
+    input.host.routes[0].provider = provider;
+    input.host.readings = [reading(windows)];
+    const result = invoke(input, "select", { dir: home(t) });
+    assert.equal(result.decisions[0].reason, "exhausted");
+    assert.equal(result.next, now + 43200);
+  }
+});
+
+test("original context never crosses trust domains, including Claude preserved mode", () => {
+  for (const trust of ["plaintext", "near"]) {
+    const { input } = recordingHost("claude", [unit("one")], ["example"]);
+    const [r] = input.host.routes;
+    Object.assign(input.host.grants[0], { crossProvider: true, near: true });
+    Object.assign(r, { trust, tee: true, transportVerified: true, original: true, mode: "preserved" });
+    assert.equal(one(input).action, "blocked");
+    Object.assign(r, { original: false, mode: "explicit" });
+    assert.equal(one(input).action, "assign");
+  }
+});
+
+test("a new grant and CE lock invalidate prior ownership and applied receipts", () => {
+  const recorder = recordingHost("codex", [unit("one")], [astra]);
+  const { host } = recorder.input;
+  const [r] = host.routes;
+  r.engine = "ce1";
+  host.grants.push({ ...host.grants[0], permission: "p2" });
+  host.routes.push({ ...r, engine: "ce2", permission: "p2" });
+  function choose(engine) {
+    host.pins = [{ id: "one", engine }];
+    return one(recorder.input);
+  }
+  const first = choose("ce1");
+  const second = choose("ce2");
+  assert.notEqual(first.route, second.route);
+  recorder.dispatch(second);
+  host.owners = [{ id: "one", worker: "w", route: first.route, effort: "medium", verified: true }];
+  assert.equal(choose("ce2").action, "blocked");
+  const receipt = { worker: "w", origin: "runtime", id: "one", model: astra, effort: "medium", route: first.route };
+  assert.equal(invoke({ version: 1, decision: second, worker: "w", revision: "r1", receipt }, "verify").action, "hold");
+});
+
+test("a refill blocked after meter execution stays pending until durably saved", { skip: process.platform === "win32" }, async t => {
+  const dir = home(t);
+  const input = request(undefined, [astra]);
+  const at = now + 3600;
+  Object.assign(input.host.readers[0], { adapter: "ocx", provider: "openai", until: at + 3600 });
+  input.host.readings = [reading({ weekly: window(0) })];
+  assert.equal(one(input, { dir }).action, "blocked");
+  delete input.host.readings;
+  const meter = join(dir, "meter");
+  const row = { id: "a0", provider: "openai", active: true, type: "codex", health: "Healthy",
+    email: "private@example", quota: { weeklyPercent: 5, weeklyResetAt: at + 600, updatedAt: at * 1000 } };
+  writeFileSync(meter, '#!/bin/sh\n: > ready\nwhile [ ! -f proceed ]; do /bin/sleep 0.02; done\necho \'' +
+    JSON.stringify({ accounts: [row], notes: [] }) + '\'\n', { mode: 0o700 });
+  const child = spawn(process.execPath, ["--import", "data:text/javascript,Date.now=()=>" + at * 1000, helper, "due"], {
+    env: { PATH: "", HOME: dir, RAILYARD_ROUTING_HOME: dir, RAILYARD_OCX_READER: meter }, timeout: 5000,
+  });
+  child.stdin.end(JSON.stringify(input));
+  let output = "";
+  child.stdout.on("data", chunk => output += chunk);
+  const done = new Promise(resolve => child.once("close", resolve));
+  const deadline = Date.now() + 3000;
+  while (!existsSync(join(dir, "ready")) && Date.now() < deadline) await new Promise(resolve => setTimeout(resolve, 20));
+  const db = new DatabaseSync(join(dir, "windows.db"));
+  try {
+    db.exec("BEGIN IMMEDIATE");
+    writeFileSync(join(dir, "proceed"), "");
+    assert.equal(await done, 0);
+  } finally { db.close(); }
+  assert.doesNotMatch(output, /private@example/);
+  const result = JSON.parse(output);
+  assert.equal(result.recovered, 0);
+  assert.equal(result.next, at + 43200);
+  assert.equal(result.retryReadings, true);
+  assert.equal(one(input, { dir, time: at }).action, "blocked");
+  input.host.readings = result.pending;
+  assert.equal(one(input, { dir, time: at }).action, "assign");
+  delete input.host.readings;
+  assert.equal(one(input, { dir, time: at }).action, "assign");
+});
+test("an authorized Swarm shares task selection and verifies the fixed serving mode", () => {
+  const input = request(undefined, ["example-medium"]);
+  input.host.client = "antigravity";
+  const [r] = input.host.routes;
+  Object.assign(r, { tool: "swarm", mode: "fixed", levels: ["medium"] });
+  input.host.checked = true;
+  assert.equal(one(input).action, "blocked");
+  input.host.authorizedSwarm = true;
+  const d = one(input);
+  assert.equal(d.tool, "swarm");
+  assert.deepEqual(d.args, { action: "add", model: "example-medium" });
+  assert.equal(d.effort, "medium");
+  const decision = { ...d, revision: input.host.revision };
+  const receipt = { worker: "s1", origin: "runtime", id: "one", model: "example-medium", effort: "high", route: d.route };
+  const evidence = { version: 1, revision: input.host.revision, decision, receipt, worker: "s1" };
+  assert.equal(invoke(evidence, "verify").action, "hold");
+  receipt.effort = "medium";
+  assert.equal(invoke(evidence, "verify").action, "verified");
+});

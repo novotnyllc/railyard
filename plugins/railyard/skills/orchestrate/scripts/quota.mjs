@@ -41,9 +41,11 @@ function pace(snapshot) {
 }
 
 // Report independent windows only. A percentage cannot rank subscriptions.
-function capacity(snapshot, provider) {
+export function capacity(snapshot, provider, recovery = false) {
   const now = Date.now();
   function window(remaining, resetMs, duration) {
+    if (recovery && remaining === 0 && (!Number.isSafeInteger(resetMs) || resetMs <= now ||
+        resetMs > now + duration * 1000)) return { remaining, reset: null };
     if (!Number.isFinite(remaining) || remaining < 0 || remaining > 100 ||
         !Number.isSafeInteger(resetMs) || resetMs <= now || resetMs > now + duration * 1000) return null;
     return { remaining, reset: Math.floor(resetMs / 1000) };
@@ -59,11 +61,12 @@ function capacity(snapshot, provider) {
       const rows = Array.isArray(buckets) ? buckets.filter(row => row?.window === name) : [];
       if (rows.length !== 1) return null;
       const { remaining_fraction: fraction, reset_time: reset } = rows[0];
+      const unknownReset = recovery && fraction === 0 ? { remaining: 0, reset: null } : null;
       if (!Number.isFinite(fraction) || typeof reset !== "string" ||
-          !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/.test(reset)) return null;
+          !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/.test(reset)) return unknownReset;
       // Date.parse rolls impossible dates and 24:00 into the next day.
       const resetMs = Date.parse(reset);
-      if (!Number.isFinite(resetMs) || new Date(resetMs).toISOString().slice(0, 19) !== reset.slice(0, 19)) return null;
+      if (!Number.isFinite(resetMs) || new Date(resetMs).toISOString().slice(0, 19) !== reset.slice(0, 19)) return unknownReset;
       return window(fraction * 100, resetMs, duration);
     }
     const result = { provider, weekly: bucket("weekly", week), "5h": bucket("5h", 5 * 3600) };
@@ -81,6 +84,7 @@ function capacity(snapshot, provider) {
   function read(prefix, seconds) {
     const used = quota[prefix + "Percent"];
     const reset = quota[prefix + "ResetAt"];
+    if (recovery && fresh && used === 100 && !Number.isSafeInteger(reset)) return { remaining: 0, reset: null };
     if (!fresh || !Number.isFinite(used) || !Number.isSafeInteger(reset)) return null;
     return window(100 - used, codex ? reset * 1000 : reset, seconds);
   }
@@ -89,7 +93,8 @@ function capacity(snapshot, provider) {
   if ("shortPercent" in quota || "shortResetAt" in quota || "shortWindowSeconds" in quota) {
     const seconds = quota.shortWindowSeconds;
     const short = Number.isSafeInteger(seconds) && seconds > 0 && seconds <= week && read("short", seconds);
-    result.short = short ? { ...short, seconds } : null;
+    if (recovery && fresh && quota.shortPercent === 100 && !short) result.short = { remaining: 0, reset: null };
+    else result.short = short ? { ...short, seconds } : null;
   }
   // A label alone does not narrow a provider-wide restriction to another model.
   if (!Array.isArray(unknownBudgetWindows) || unknownBudgetWindows.length ||
@@ -104,7 +109,7 @@ function capacity(snapshot, provider) {
 // Callers provide normalized capacity for each verified eligible account.
 const capacityFields = new Set(["provider", "paused", "unavailable", "budgetFits", "incrementalCostUsd", "weekly", "5h", "short"]);
 
-function allowance(row, now) {
+export function allowance(row, now, partial = false) {
   // A verified budget can stand alone only on accounts without quota windows.
   if (row.budgetFits === true && !("weekly" in row || "5h" in row || "short" in row)) return "balanced";
   let index = 0;
@@ -123,7 +128,7 @@ function allowance(row, now) {
     if (remaining === 0) return "empty";
     index = Math.max(index, pressure(remaining, reset - now, duration).index);
   }
-  return unknown ? undefined : modes[index];
+  return unknown && (!partial || !index) ? undefined : modes[index];
 }
 
 const families = new Map([
@@ -210,24 +215,26 @@ function compare(data) {
   };
 }
 
-const [work, count] = process.argv.slice(2);
-let data;
-try {
-  data = JSON.parse(readFileSync(0, "utf8"));
-} catch {
-  // A failed producer or malformed snapshot carries no evidence.
-}
-if (work === "place" && count === undefined) {
-  console.log(JSON.stringify(place(data)));
-} else if (work === "capacity" && ["openai", "anthropic", "gemini"].includes(count)) {
-  console.log(JSON.stringify(capacity(data, count)));
-} else if (work === "compare") {
-  console.log(JSON.stringify(compare(data)));
-} else if (checkpoints.has(work) && (count === undefined || /^\d+$/.test(count))) {
-  const checkpoint = checkpoints.get(work);
-  const reassess = count === undefined ? null : Number(count) >= checkpoint;
-  console.log(JSON.stringify({ ...pace(data), checkpoint, reassess }));
-} else {
-  console.error("Expected inquiry|mechanical|routine|complex|review [requests], place, compare or capacity openai|anthropic|gemini");
-  process.exitCode = 2;
+if (import.meta.main) {
+  const [work, count] = process.argv.slice(2);
+  let data;
+  try {
+    data = JSON.parse(readFileSync(0, "utf8"));
+  } catch {
+    // A failed producer or malformed snapshot carries no evidence.
+  }
+  if (work === "place" && count === undefined) {
+    console.log(JSON.stringify(place(data)));
+  } else if (["capacity", "reading"].includes(work) && ["openai", "anthropic", "gemini"].includes(count)) {
+    console.log(JSON.stringify(capacity(data, count, work === "reading")));
+  } else if (work === "compare") {
+    console.log(JSON.stringify(compare(data)));
+  } else if (checkpoints.has(work) && (count === undefined || /^\d+$/.test(count))) {
+    const checkpoint = checkpoints.get(work);
+    const reassess = count === undefined ? null : Number(count) >= checkpoint;
+    console.log(JSON.stringify({ ...pace(data), checkpoint, reassess }));
+  } else {
+    console.error("Expected inquiry|mechanical|routine|complex|review [requests], place, compare or capacity|reading openai|anthropic|gemini");
+    process.exitCode = 2;
+  }
 }
