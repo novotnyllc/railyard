@@ -10,13 +10,12 @@ A worker needing different effort does not require a lead change. Check
 workers [separately](provider-handoffs.md#changing-settings).
 Reassess on a follow-up or resume without relaunching for ordinary steering.
 
-- Honor pins and role requirements. A non-Astra lead cannot select models.
-  Apply the fixed Astra 6.3 High handoff for that decision when permitted
-  and available. Return the original request for reassessment without dispatch.
-- Compare both directions. Choose the lowest supported effort preserving
-  quality. For complex coordination recommend Astra 6.3 High from Low or
-  from unnecessary Max or Persistent. Drop High to Medium for routine
-  assignments or Low for mechanical dispatch. Keep a close fit to avoid churn.
+- Honor pins. Compare both directions using evidence about the lead's work. A different
+  model family or effort label alone establishes no quality or cost advantage.
+  For complex coordination recommend Astra 6.3 High from Low or from
+  unnecessary Max or Persistent. Consider High to Medium for routine
+  assignments or Low for mechanical dispatch only with verified savings
+  at equal quality. Keep a close fit to avoid churn.
 - For adaptive work [check Persistent](persistent.md#select-the-execution-owner)
   including verified support and a team cutoff. Use a Persistent lead when
   worker results determine successive assignments. Use a Persistent worker

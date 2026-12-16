@@ -10,8 +10,9 @@ To get a model, effort and copyable prompt without starting work, try
 In Claude Code, use `/railyard:recommend`. Recommend uses the same launch
 check as Orchestrate and stops even when your settings already fit.
 
-Choose **Astra Medium** for routine work, including a release followed by a
-marketplace repin. Choose **High** for complex coordination and **Persistent** for
+Keep a suitable lead for routine work. For example, **Gemini 4 Neon High**
+can coordinate a rebase through delivery in Antigravity. When choosing Astra,
+use **Medium** for routine work, **High** for complex coordination and **Persistent** for
 a supervised run when each worker's results determine what to assign next.
 If only one worker iterates, keep the lead bounded.
 [How effort changes work](https://railyard.express/skills/orchestrate/#when-to-use-persistent-effort)

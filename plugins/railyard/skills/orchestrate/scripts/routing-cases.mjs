@@ -630,6 +630,21 @@ test("a refill blocked after meter execution stays pending until durably saved",
   delete input.host.readings;
   assert.equal(one(input, { dir, time: at }).action, "assign");
 });
+test("Antigravity can route a rebase separately from model selection, acceptance and review", () => {
+  const input = request([unit("rebase", "integration")], [astra, "neon-medium"]);
+  Object.assign(input.host, { client: "antigravity", authorizedSwarm: true });
+  const [worker, swarm] = input.host.routes;
+  Object.assign(worker, { tool: "codex", transport: "cli", independent: true, levels: ["high"] });
+  Object.assign(swarm, { tool: "swarm", mode: "fixed", levels: ["medium"] });
+  assert.equal(one(input).model, "neon-medium");
+  for (const op of ["selection", "planning", "acceptance", "review"]) {
+    input.tasks = [unit(op, op)];
+    assert.equal(one(input).model, astra);
+  }
+  worker.independent = false;
+  assert.equal(one(input).action, "blocked");
+});
+
 test("an authorized Swarm shares task selection and verifies the fixed serving mode", () => {
   const input = request(undefined, ["example-medium"]);
   input.host.client = "antigravity";

@@ -1274,15 +1274,25 @@ test("Persistent coordination needs host selection, adaptive delegation and a te
   assert.equal(resume(...["a", "b", "c", "d"].map(key => trial(key, "progress"))).reason, "budget");
 });
 
-test("Recommend always advises using Orchestrate's shared effort and prompt rules", () => {
+test("Recommend checks fit without delegating discretionary model selection", () => {
   const recommend = flat(read("skills/recommend/SKILL.md"));
   assert.ok(JSON.parse(read(".claude-plugin/plugin.json")).skills.includes("./skills/recommend"));
   assert.match(recommend, /\$railyard:recommend.*\/railyard:recommend.*advice.*even if it says to execute/);
   assert.match(recommend, /agent-coordination\.md#recommend-a-relaunch.*even when the current settings fit.*stop.*Do not invoke.*delegate/);
+  assert.match(recommend, /Any lead can check fit and apply prescribed routing.*discretionary model selection and the lead is not Astra 6\.3.*specific blocker and stop without delegating/);
   assert.match(orchestrate, /invocation advice only.*recommend\/SKILL.md.*stop/);
   const policy = flat(read("references/lead-relaunch.md"));
   assert.match(policy, /Repository count and ordered steps alone do not raise effort.*marketplace repin stays Medium.*rollback tradeoffs warrants High/);
   assert.match(policy, /For Recommend or a suggested relaunch.*exact model and effort.*one code block.*brainstorming, investigation.*direct prompt.*\$railyard:orchestrate/);
+});
+
+test("a suitable Neon High lead can route a rebase through delivery without taking on Astra judgments", () => {
+  const policy = flat(read("references/agent-coordination.md"));
+  assert.match(orchestrate, /Any suitable lead can apply prescribed worker routing and coordinate delivery/);
+  assert.match(policy, /Any lead can assess its own fit.*keep Gemini 4 Neon High for a routine rebase through authorized delivery/);
+  assert.match(policy, /Astra 6\.3 for discretionary model selection.*planning, design decisions and every review.*Delegate those judgments to Astra workers/);
+  assert.match(policy, /route\.mjs.*verified result are routine coordination.*blocker for that unit.*continue independent work/);
+  assert.doesNotMatch(policy + read("references/lead-relaunch.md"), /non-Astra lead|fixed Astra 6\.3 High handoff|Drop High to Medium/i);
 });
 
 test("direct launch compares live lead settings before delegating and stops for a better choice", () => {
@@ -1291,7 +1301,8 @@ test("direct launch compares live lead settings before delegating and stops for 
   assert.match(launch, /agent-coordination\.md#recommend-a-relaunch.*any level.*Proceed if well matched.*better quality.*lower cost at equal quality.*exact model and effort.*one copyable prompt.*stop/);
   assert.match(launch, /Never switch the lead automatically/);
   const policy = flat(read("references/lead-relaunch.md"));
-  assert.match(policy, /worker needing different effort.*follow-up or resume.*non-Astra lead cannot select models.*without dispatch.*both directions.*High from Low.*Max or Persistent.*High to Medium.*Low for mechanical dispatch.*team cutoff.*Persistent lead.*worker results.*Persistent worker.*one owner/);
+  assert.match(policy, /worker needing different effort.*follow-up or resume.*both directions.*model family or effort label alone.*High from Low.*Max or Persistent.*High to Medium.*Low for mechanical dispatch.*verified savings at equal quality/);
+  assert.match(policy, /team cutoff.*Persistent lead.*worker results.*Persistent worker.*one owner/);
   assert.match(policy, /unavailable.*same goal.*bounded alternative only where permitted/);
   assert.match(policy, /cannot be verified.*fixed choice.*stop.*one code block.*progress.*plan-only or review-only.*remaining budget.*deadline/);
   assert.match(policy, /\$railyard:orchestrate.*\/railyard:orchestrate.*client supports it.*\/compact.*submit it separately.*Stop after/);

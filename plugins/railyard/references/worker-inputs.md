@@ -52,6 +52,8 @@ or `regulated`. Resolve unknown data permissions before dispatch.
   not qualify. A parent setting never determines the task target.
 - Use `selection`, `brainstorm`, `planning`, `architecture`, `design`,
   `acceptance`, `review` or `adversarial` for required roles.
+  Reserve `selection` for discretionary model choice. For a prescribed
+  rebase use `integration` even when the lead runs the router.
   Mark additional `judgment` of `design`, `acceptance`, `substantial`
   or `exceptional` only with [justification](agent-coordination.md#model-and-effort).
   Use `adaptive` only after [Persistent preflight](persistent.md).

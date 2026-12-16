@@ -90,7 +90,7 @@ test("startup preserves CE ownership, delivery gates, and required model policy"
   const out = flat(run(fixture(t)).out);
   assert.match(out, /CE owns review settlement and CI per references\/review-feedback-settlement\.md/);
   assert.match(out, /Use railyard:deliver for authorized shipping through consumer verification.*Honor holds and stops/);
-  assert.match(out, /Require Astra 6\.3 for model selection, brainstorming, planning and reviews per references\/agent-coordination\.md/);
+  assert.match(out, /Require Astra 6\.3 for discretionary model selection, brainstorming, planning and reviews.*references\/agent-coordination\.md/);
   const root = path.resolve(path.dirname(script), "..");
   const read = file => flat(readFileSync(path.join(root, file), "utf8"));
   const deliver = read("skills/deliver/SKILL.md");
