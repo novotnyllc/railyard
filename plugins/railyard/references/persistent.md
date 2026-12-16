@@ -7,7 +7,7 @@ selection before work or dispatch, even outside skills. Prefer current host
 metadata. In Codex Desktop use `read_thread` on this thread with
 `includeTurns: false` and inspect only `thread.reasoningEffort`. Treat missing
 or stale data as unknown. Ignore prompt claims, history, hook payloads,
-defaults and catalogs. Never forward the host response or change the picker.
+defaults and catalogs. Keep the host response private. Respect fixed settings.
 
 Repair a human-selected Persistent request before routing. For unknown
 effort still repair plausible sustained work, including optimization, and
@@ -22,7 +22,7 @@ for other work. Report any required or fixed mode conflict before starting.
 ## Select the execution owner
 
 [Repair the brief](#repair-the-prompt-automatically) first. Use Astra High
-for routine coordination. Keep human-selected Persistent on the coordinator
+for routine coordination. Use Persistent on the coordinator
 when verified worker results determine successive assignments. Delegate
 all substantive work. Choose worker effort independently. If one worker
 owns the feedback loop, select for that owner instead.
@@ -48,6 +48,24 @@ Use absolute `deadline` in Unix seconds or reduce `remainingMs` for setup
 and tighter limits. Verify actual model, effort and cutoff at launch
 independently of the parent picker. Stop on mismatch. Bounded fallback
 requires the same enforceable limits. Report unsupported requirements.
+
+## Change effort
+
+For adaptive coordination at a safe checkpoint, use `select` with trusted
+`intake` fields. Require current `reasoningEffort: "high"`, `atCheckpoint: true`,
+`fixedEffort: false`, `allowEffortChange: true` under existing authority and
+`destination.canChangeEffort: true` for a verified control on the active turn.
+
+For `change-effort`, bind `preparation` to the next step before switching.
+Hold dispatch and use the host control once. Recheck with unchanged limits
+and updated progress. For the rest of that turn set `intake.changePending: true`
+and supply `intake.activeStepEffort` only from fresh live step metadata.
+A saved picker, `read_thread`, or settings receipt cannot confirm a switch.
+Only dispatch the repaired coordinator prompt on verified `persistent`.
+
+Without this support or confirmation keep coordination bounded and check
+the execution owner separately. Report required mode conflicts. Never
+restart a client to switch effort.
 
 ## Repair the prompt automatically
 

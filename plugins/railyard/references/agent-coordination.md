@@ -21,7 +21,9 @@ Apply [CE implementation routing](../skills/deliver/references/ce-call-adapter.m
 Split each assignment once. For one PR, assign one delivery worker to verify
 the combined change and own publication. Resume [Deliver](../skills/deliver/SKILL.md#before-every-push)
 at review and publication without routing implementation again. Sequence
-PRs by dependency and honor local-only and other stops.
+PRs by dependency and honor local-only and other stops. For one PR, commit
+prerequisites to the integration branch before dependent units branch.
+For multiple PRs, land prerequisite changes first.
 
 ## Model and effort
 
@@ -32,7 +34,9 @@ Apply user and harness restrictions at every depth.
 Before every dispatch, follow-up, resume and phase change, even with the
 same worker, reassess model and effort. Set both explicitly for retries,
 repairs, wrappers and helpers too. Use [safe handoffs](provider-task-routing.md#changing-settings)
-when inherited values differ. Before assigning a fresh worker check the
+when inherited values differ. If Codex forks inherit both settings, use
+`fork_turns="none"` with explicit model and effort for a different model or
+effort where permitted. Brief-only workers cannot publish. Before assigning a fresh worker check the
 checkpoint, running jobs and publisher authority.
 
 With any coordinator, require Astra 6.3 for model selection, brainstorming,

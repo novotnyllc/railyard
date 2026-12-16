@@ -1,6 +1,7 @@
 # Remote execution
 
-Place an authorized stage remotely only on a suitable configured host.
+Place work remotely only when authorized and useful. Assign fleet
+propagation to one worker.
 
 ## Readiness and placement
 

@@ -78,7 +78,7 @@ function assess(brief) {
 
 
 // Only the caller can attest to authority and the actual execution history.
-function repair({ brief, evidence, role }) {
+function repair({ brief, evidence, role }, change = false) {
   const execution = brief?.longExecution === true;
   if (brief?.authorized !== true || brief.unblocked !== true || (!execution && brief.longOptimization !== true)) {
     return assess(brief);
@@ -115,7 +115,8 @@ function repair({ brief, evidence, role }) {
     execution ? { change, outcome, passed } : { change, value, passed });
   const instruction = role === "coordinator"
     ? "Delegate the next step within the shared limits. Choose worker effort independently. " +
-      "Use verified results to redirect or stop. Recheck before every dispatch. Do not implement."
+      "Recheck before every dispatch. Stop on completion, stalls, failed checks, blockers or limits. " +
+      "Reserve time for handoff. Report verified results and gaps. Do not implement."
     : execution
     ? "Perform only the next step within the original scope and limits. Verify progress and quality. " +
       "Stop on completion, deadline, budget, stalls, failed checks or blockers. Return evidence and recheck before continuing."
@@ -125,12 +126,14 @@ function repair({ brief, evidence, role }) {
       "Stop on target, failed checks, limits, stalled progress or blockers. Never repeat completed proof. " +
       "Return evidence and recheck before continuing.";
   const { best, attemptsLeft, stalled } = result;
-  const prompt = instruction + "\n" + JSON.stringify({ ...plan, best, attemptsLeft, stalled });
+  const directive = change ? "Hold dispatch until effective Persistent effort and remaining limits are verified." : instruction;
+  const prompt = directive + "\n" + JSON.stringify({ ...plan, best, attemptsLeft, stalled });
   return { ...result, repaired, prompt };
 }
 
 // Use only the host selection projected by the caller. Prompt text is never a selector.
 function preflight(input) {
+  if (input?.role === "coordinator") return select(input);
   if (input?.intake === undefined && !input?.brief) return assess(input);
   const result = repair(input);
   if (input.intake === undefined || input.intake?.reasoningEffort === "persistent" ||
@@ -147,10 +150,17 @@ function select(input) {
   if (coordinator && input.brief === undefined) return ordinary;
   if ((!coordinator && role !== "owner") || !input.brief) return { decision: "blocked", reason: "assignment" };
 
-  const result = repair(input);
+  const intake = input.intake;
+  const switched = intake?.changePending === true;
+  const active = switched ? intake.activeStepEffort : intake?.reasoningEffort;
+  const change = coordinator && !switched && active === "high" &&
+    intake.atCheckpoint === true && intake.allowEffortChange === true &&
+    intake.fixedEffort === false && destination?.canChangeEffort === true;
+  const result = repair(input, change);
   if (coordinator) {
     if (result.decision === "stop" || result.decision === "blocked") return result;
-    if (input.intake?.reasoningEffort !== "persistent" || input.workerFeedback !== true ||
+    if (switched && active !== "persistent") return { decision: "bounded", reason: "unconfirmed-switch" };
+    if ((!change && active !== "persistent") || input.workerFeedback !== true ||
         result.reason === "task") return ordinary;
     if (result.decision === "measure-once") return { decision: "bounded", reason: "delegate-baseline" };
     if (result.decision === "persistent" && destination?.enforcesTreeDeadline !== true) {
@@ -166,6 +176,10 @@ function select(input) {
   }
   const remainingMs = deadline * 1000 - Date.now();
   if (remainingMs <= 0) return { decision: "stop", reason: "deadline" };
+  // An authorized host must apply the change and supply fresh metadata before dispatch.
+  if (change) {
+    return { decision: "change-effort", requestedEffort: "persistent", deadline, remainingMs, preparation: result.prompt };
+  }
   return { ...result, effort: baseline ? "ordinary" : "persistent", deadline, remainingMs };
 }
 

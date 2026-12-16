@@ -2,7 +2,15 @@
 
 # Railyard
 
-Railyard coordinates workers in Codex and Claude Code. Everyday
+In Codex, use `$railyard:orchestrate <outcome>`. In Claude Code, use
+`/railyard:orchestrate <outcome>`. A plan file is optional.
+
+Choose **Astra High** for known assignments. Choose **Persistent** for
+a supervised run when each worker's results determine what to assign next.
+If only one worker iterates, keep the lead at High.
+[How effort changes work](https://railyard.express/skills/orchestrate/#when-to-use-persistent-effort)
+
+Everyday
 questions and quick standalone tasks stay in chat. Use **Orchestrate** for
 long or complex work, coordination, and repository delivery. You can also
 request it explicitly for a small task. The current chat reports what the
@@ -34,7 +42,7 @@ Confirm Railyard is enabled. In a fresh chat in your repository, try a
 read-only request. To test delegation, ask Orchestrate explicitly.
 
 ```text
-Show me which checks run on a pull request and how to run them locally.
+$railyard:orchestrate Show me which checks run on a pull request and how to run them locally.
 Cite the files you used. Don’t change anything.
 ```
 

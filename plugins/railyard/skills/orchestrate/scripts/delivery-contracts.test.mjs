@@ -107,7 +107,7 @@ test("publishers retain original user context through assignment, CE and deliver
   ]) {
     assert.match(read(file), /\]\((?:\.\.\/)*(?:references\/)?publication-authority\.md\)/, file);
   }
-  assert.match(orchestrate, /Before choosing a publisher.*publication-authority\.md.*fork_turns="all".*fork_turns="none".*Limit workers with just a brief to preparation and review/);
+  assert.match(orchestrate, /Before choosing a publisher.*publication-authority\.md.*Require the original request.*Limit workers with just a brief to preparation and review/);
   assert.match(deliver, /publication-authority\.md.*before each external write, including merge, release and deployment/);
   const adapter = flat(read("skills/deliver/references/ce-call-adapter.md"));
   assert.match(adapter, /CE and LFG in the assigned publisher's session.*before any external write, including PR replies, holds and repair pushes/);
@@ -148,7 +148,7 @@ test("ordinary implementation and PR requests reach merge and required release u
   assert.match(deliver, /For authorized repository work, a plain implementation, fix, or open-PR request includes review, CI, and confirmed merge through the repository's normal process/);
   assert.match(deliver, /without a separate merge or shipping request.*Complete required release or deployment and verify the actual consumer/);
   assert.match(deliver, /Installing or updating Railyard grants no privileges or approval/);
-  assert.match(orchestrate, /Apply the `railyard:deliver` endpoint to each authorized shipping lane.*open-PR requests for authorized repository work.*confirmed merge.*required release or deployment and consumer verification/);
+  assert.match(orchestrate, /Assign one .*Deliver.*deliver\/SKILL\.md.*authorized PR through consumer verification.*Respect stops and holds/);
   for (const stop of ["plan-only", "diagnosis-only", "review-only", "local-only", "PR-only", "no-merge"]) {
     assert.ok(deliver.includes(stop), `Deliver honors the ${stop} stop`);
   }
@@ -176,7 +176,8 @@ test("ordinary implementation and PR requests reach merge and required release u
 test("CE alone owns review settlement and CI, and PRs use ce-commit-push-pr", () => {
   for (const [name, text] of [["deliver", deliver], ["orchestrate", orchestrate]]) {
     assert.match(text, /CE alone owns review settlement and CI/, name);
-    assert.match(text, /compound-engineering:ce-commit-push-pr/, name);
+    if (name === "deliver") assert.match(text, /compound-engineering:ce-commit-push-pr/);
+    else assert.match(text, /deliver\/SKILL\.md/);
   }
 });
 
@@ -340,7 +341,7 @@ test("authorized fleet placement uses an assigned worker even for a command", ()
   const remote = flat(read("skills/orchestrate/references/remote-execution.md"));
   assert.match(deliver, /Report new dependencies or useful fleet placement to the coordinator/);
   assert.match(orchestrate, /Keep work local when required/);
-  assert.match(orchestrate, /Place work on another host only when authorized and useful.*only for plausible hosts.*Assign bounded SSH commands and fleet propagation to one worker/);
+  assert.match(remote, /Place work remotely only when authorized and useful.*Assign fleet propagation to one worker.*Check only plausible hosts/);
   assert.match(remote, /bounded command, assign a worker to run it over approved SSH and return the result/);
 });
 
@@ -417,12 +418,12 @@ test("Codex plan execution keeps one coordinator across native workers and deliv
   assert.match(policy, /current chat as the user's coordinator.*Assign research, implementation, integration, and verification to workers.*single unit/);
   assert.match(policy, /dependencies.*shared contracts.*runtime resources/);
   assert.match(policy, /worktree.*branch.*base commit.*before edits/);
-  assert.match(orchestrate, /one PR, have its integration worker commit prerequisites.*integration branch.*multiple PRs, have prerequisite lanes land first/i);
+  assert.match(policy, /one PR, commit prerequisites.*integration branch.*multiple PRs, land prerequisite changes first/i);
   assert.match(policy, /one PR, assign one delivery worker.*verify the combined change.*own publication.*without routing implementation again/i);
 });
 
 test("orchestrate is a thin router with on-demand adapters", () => {
-  assert.ok(words(read("skills/orchestrate/SKILL.md")) <= 680, "orchestrate router stays within 680 words");
+  assert.ok(words(read("skills/orchestrate/SKILL.md")) <= 520, "orchestrate router stays within 520 words");
   for (const relative of [
     "skills/orchestrate/references/antigravity-swarm.md",
     "skills/orchestrate/references/cli-workers-and-lanes.md",
@@ -469,7 +470,7 @@ test("orchestrate is a thin router with on-demand adapters", () => {
 test("workers inherit restrictions while effort and open model choices follow the assignment", () => {
   const policy = flat(read("references/agent-coordination.md"));
   assert.match(orchestrate, /Pass restrictions to every helper.*provider-task-routing\.md/);
-  assert.match(orchestrate, /inherit both settings.*fork_turns="none".*explicit model and effort.*different model or effort, where permitted/);
+  assert.match(policy, /inherit both settings.*fork_turns="none".*explicit model and effort.*different model or effort where permitted/);
   assert.match(policy, /Astra 6\.3 .*high.*coordination and decomposition.*user and harness restrictions.*every depth/);
   assert.match(policy, /every dispatch, follow-up, resume and phase change.*same worker.*model and effort/);
   assert.match(policy, /inherited values.*fresh worker.*checkpoint.*running jobs.*publisher/);
@@ -563,7 +564,7 @@ test("worker briefs allow recovery within scope and keep recordings supplemental
 
 test("Antigravity CLI workers use live models and verified headless results outside Swarm", () => {
   const cli = flat(read("skills/orchestrate/references/cli-workers-and-lanes.md"));
-  assert.match(orchestrate, /Workers launched through .*agy -p.*cli-workers-and-lanes\.md/);
+  assert.match(orchestrate, /CLI workers.*cli-workers-and-lanes\.md/);
   assert.match(cli, /agy models.*agy usage --json/);
   assert.match(cli, /cd "\$worktree" && agy -p "\$brief" --model "\$slug" --output-format json/);
   assert.match(cli, /exit code zero.*status.*SUCCESS.*stderr.*conversation_id.*--conversation/);
@@ -673,7 +674,7 @@ test("ships paired source manifest versions", () => {
 test("Orchestrate scopes delegation across clients and guards worker handoffs against reentry", () => {
   const { description } = frontmatter(read("skills/orchestrate/SKILL.md"));
   assert.match(description, /explicit Railyard requests.*long or complex tasks.*multi-agent work.*authorized repository delivery/);
-  assert.match(description, /Handle routine questions and short standalone tasks directly/);
+  assert.match(orchestrate, /handle routine questions, short tasks and simple follow-ups without Orchestrate/i);
   assert.match(orchestrate, /simple follow-ups.*without Orchestrate, Deliver or mandatory delegation.*Reassess when scope changes/);
   assert.match(orchestrate, /Delegate every substantive task within the assignment/);
   assert.doesNotMatch(orchestrate, /every request|In Codex, handle routine/i);
@@ -990,7 +991,7 @@ test("human-selected Persistent repairs a weak first prompt and rechecks the nex
   const rules = flat(read("references/persistent.md"));
   assert.match(rules, /first user prompt.*follow-up.*resume.*before.*dispatch/i);
   assert.match(rules, /includeTurns: false.*thread.reasoningEffort.*unknown.*optimization/i);
-  assert.match(orchestrate.split("## Assign and coordinate")[0], /human-selected Persistent.*persistent\.md/i);
+  assert.match(orchestrate.split("## Delegate")[0], /human-selected Persistent.*persistent\.md/i);
   const intake = { reasoningEffort: "persistent" };
   const brief = { authorized: true, unblocked: true, longOptimization: true, scope: "decode", trials: [] };
   const evidence = { metric: "median ms", direction: "decrease", measure: "fixed fixture", target: 16,
@@ -1202,4 +1203,49 @@ test("Persistent coordination needs host selection, adaptive delegation and a te
   assert.equal(resume({ ...trial("a"), passed: false }).reason, "quality");
   assert.equal(resume(trial("a", "done")).reason, "done");
   assert.equal(resume(...["a", "b", "c", "d"].map(key => trial(key, "progress"))).reason, "budget");
+});
+
+test("launch starts with the outcome and distinguishes the lead from a single iterating worker", () => {
+  const launch = orchestrate.split("## Delegate")[0];
+  assert.match(launch, /\$railyard:orchestrate <outcome>.*High.*bounded coordination.*Persistent lead.*worker results.*deadline.*Persistent worker.*one owner/);
+  assert.match(launch, /change-effort.*verify before dispatch/);
+});
+
+test("an in-flight effort change requests a checkpoint switch and withholds the prompt until readback", () => {
+  const rules = read("skills/orchestrate/references/persistent-examples.md");
+  const deadline = Math.floor(Date.now() / 1000) + 600;
+  const brief = { ...JSON.parse(rules.split("```json\n")[1].split("\n```")[0]), deadline };
+  const intake = { reasoningEffort: "high", atCheckpoint: true, allowEffortChange: true, fixedEffort: false };
+  const destination = { verifiedAstraPersistent: true, enforcesDeadline: true,
+    enforcesTreeDeadline: true, canChangeEffort: true };
+  const fields = { role: "coordinator", workerFeedback: true, intake, destination, brief };
+  const select = (override = {}) => persistent({ ...fields, ...override }, "select");
+  const change = select();
+  assert.equal(change.decision, "change-effort");
+  assert.equal(change.requestedEffort, "persistent");
+  assert.equal(change.deadline, deadline);
+  assert.equal(change.prompt, undefined);
+  assert.equal(persistent(fields).prompt, undefined);
+  for (const key of Object.keys(intake)) {
+    assert.equal(select({ intake: { ...intake, [key]: undefined } }).effort, "high");
+  }
+  for (const key of Object.keys(destination)) {
+    assert.equal(select({ destination: { ...destination, [key]: false } }).decision, "bounded");
+  }
+  assert.equal(select({ intake: { ...intake, fixedEffort: true } }).decision, "bounded");
+  assert.equal(select({ workerFeedback: false }).decision, "bounded");
+  assert.equal(select({ brief: { ...brief, deadline: 1 } }).decision, "stop");
+  assert.equal(select({ brief: { ...brief, authorized: false } }).decision, "blocked");
+  assert.match(change.preparation, /^Hold dispatch/);
+  assert.equal(JSON.parse(change.preparation.split("\n")[1]).deadline, deadline);
+  const pending = { ...intake, changePending: true };
+  for (const stale of [pending, { ...pending, reasoningEffort: "persistent" },
+    { ...pending, activeStepEffort: "high" }]) {
+    const waiting = select({ intake: stale });
+    assert.equal(waiting.reason, "unconfirmed-switch");
+    assert.equal(waiting.prompt, undefined);
+  }
+  const verified = select({ intake: { ...pending, activeStepEffort: "persistent" } });
+  assert.equal(verified.deadline, deadline);
+  assert.match(verified.prompt, /^Delegate .*Reserve time for handoff/);
 });
