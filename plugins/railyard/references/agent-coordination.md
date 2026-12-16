@@ -1,15 +1,13 @@
 # Agent coordination
 
-After dispatch, continue independent coordination only. Workers and descendants
-report completion, blockers and dependencies. Avoid duplicate assignments,
-polling for work or repeated status requests.
+After dispatch, continue independent coordination only. Workers and descendants report
+completion, blockers and dependencies. Avoid duplicate assignments,
+polling and repeated status requests.
 
 ## Plan execution
 
-Use the same execution contract on all clients. Follow the
-[invocation syntax](../skills/orchestrate/SKILL.md#where-to-start) of the active
-client. Confirm execution intent, resolve the plan and read its prerequisites
-and limits. Resolve ambiguity [before asking](../skills/orchestrate/references/readiness.md#before-asking-the-user).
+On all clients follow the [invocation syntax](../skills/orchestrate/SKILL.md#where-to-start).
+Confirm execution intent, plan, prerequisites and limits. Resolve ambiguity [before asking](../skills/orchestrate/references/readiness.md#before-asking-the-user).
 A planning or review request alone
 authorizes neither execution nor publication.
 
@@ -48,20 +46,23 @@ Before every dispatch, follow-up, resume and phase change, even with the
 same worker, reassess model and effort. Set both explicitly for retries,
 repairs, wrappers and helpers too. Use [safe handoffs](provider-handoffs.md#changing-settings)
 when inherited values differ. Brief-only workers cannot publish.
-Before assigning a fresh worker check the
-checkpoint, running jobs and publisher authority.
+Before assigning a fresh worker check the checkpoint, running jobs and publisher authority.
 
 With any coordinator, require Astra 6.3 for discretionary model selection,
-brainstorming, planning, design decisions and every review, including adversarial passes.
-Delegate those judgments to Astra workers. Running `route.mjs` and following
-its verified result are routine coordination. If a required route is missing,
+brainstorming, planning and design decisions. Delegate those judgments to Astra workers.
+Default every review, including adversarial passes, to Astra 6.3. Only an
+explicit model named by the original user for a specific review
+[overrides](worker-inputs.md#host-projection) that default for that pass.
+Preserve independence, effort, access and separate gates.
+
+Running `route.mjs` and following
+its verified result are routine coordination. For missing routes,
 report the specific blocker for that unit and continue independent work.
 Use **high** for bounded decisions and independent review, **xhigh** for
 architecture, substantial plans and complex or adversarial reviews,
 **max** for exceptional difficulty with justification over high or xhigh.
 Apply [review policy](whole-candidate-review.md) and verify settings even
-for nested CE workers. Never fall back to Sol, another model or lower
-effort under quota pressure.
+for nested CE workers. Never substitute a model or lower effort under quota pressure.
 
 When the model is open, honor explicit choices, native inheritance and
 CE's engine selection. Run the [worker router](provider-task-routing.md#bounded-workers)

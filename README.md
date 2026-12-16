@@ -13,7 +13,9 @@ check as Orchestrate and stops even when your settings already fit.
 Ask “Which models and efforts can I use here?” in any supported client.
 [Model discovery](plugins/railyard/references/worker-surfaces.md#model-discovery)
 uses the current client and provider catalogs without a personal model list
-or an extra setup step. Ask about a specific access program separately.
+or an extra setup step. Name a specific model and any required access
+program for an individual review. Other reviews still default to Astra 6.3.
+The same independence, authorization and verification gates apply.
 
 Keep a suitable lead for routine work. For example, **Gemini 4 Neon High**
 can coordinate a rebase through delivery in Antigravity. When choosing Astra,

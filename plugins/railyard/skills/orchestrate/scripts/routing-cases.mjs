@@ -40,8 +40,8 @@ function home(t) {
   return dir;
 }
 
-function invoke(input, command = "select", { dir, time = now, file = helper, meter, path = "" } = {}) {
-  const run = spawnSync(process.execPath, ["--import", "data:text/javascript,Date.now=()=>" + time * 1000, file, command], {
+function invoke(input, command = "select", { dir, time = now, file = helper, meter, path = "", args = [] } = {}) {
+  const run = spawnSync(process.execPath, ["--import", "data:text/javascript,Date.now=()=>" + time * 1000, file, command, ...args], {
     input: JSON.stringify(input), encoding: "utf8", timeout: 5000, cwd: dir,
     env: { PATH: path, HOME: dir ?? tmpdir(), RAILYARD_ROUTING_HOME: dir ?? "", RAILYARD_OCX_READER: meter },
   });
@@ -58,9 +58,16 @@ test("local discovery joins host and cache rows without a CLI or alias votes", t
     const { slug } = input.host.sources[0].models.shift();
     const row = input.host.routes.find(r => r.model === slug);
     row.source = name;
-    input.host.sources.push({ name, complete: true, revision: "r1", cache: name });
+    const source = { name, complete: true, revision: "r1", cache: name };
+    if (name === "ocx") {
+      const provider = "anthropic", ocxPool = "gateway";
+      Object.assign(source, { provider, ocxPool });
+      Object.assign(row, { model: provider + "/" + slug, provider, ocxPool, account: undefined, tenant: undefined, permission: "pool" });
+      input.host.grants.push({ ...input.host.grants[0], tenant: undefined, provider, ocxPool, permission: "pool" });
+    }
+    input.host.sources.push(source);
     writeFileSync(join(dir, ".codex", file), JSON.stringify({ models: [
-      { slug, visibility: "list", supported_reasoning_levels: levels.map(effort => ({ effort })) },
+      { slug: row.model, visibility: "list", supported_reasoning_levels: levels.map(effort => ({ effort })) },
     ] }));
   }
   input.host.routes.push({ ...input.host.routes[0], label: "private@example" });
@@ -336,7 +343,7 @@ test("the earlier six launches and placement results remain separate observation
 });
 
 function routeHash(surface, ...access) {
-  const identity = [surface.provider, surface.account, surface.host, surface.tenant, surface.audience,
+  const identity = [surface.provider, surface.account, surface.host, surface.ocxPool ?? surface.tenant, surface.audience,
     surface.transport, surface.model, surface.tool, surface.mode, [...surface.tools].sort(), ...access, surface.permission, surface.engine ?? null];
   return createHash("sha256").update(JSON.stringify(identity)).digest("hex");
 }
@@ -463,19 +470,142 @@ test("a verified service binding expands a complete host catalog without hand-pi
   assert.equal(invoke(input).action, "metadata");
 });
 
-test("a due background timer runs an authorized OCX reader once, off the selection path", t => {
+const gateway = { ocxPool: "gateway", provider: "openai", allowance: "pool" };
+function pooled(input) {
+  const { host } = input;
+  const [source] = host.sources;
+  const [route] = host.routes;
+  const [grant] = host.grants;
+  const { provider, ocxPool } = gateway;
+  source.provider = provider;
+  if (source.runtime) Object.assign(source.runtime, { account: undefined, ocxPool });
+  Object.assign(route, { account: undefined, tenant: undefined, ocxPool });
+  Object.assign(grant, { tenant: undefined, ocxPool, provider });
+  host.readers = [{ ...gateway, adapter: "ocx", until: now + 7200 }];
+  return input;
+}
+
+const iso = seconds => new Date(seconds * 1000).toISOString();
+const aggregate = (...windows) => ({
+  schema: "ocx.quota-pool/1", providers: [{ provider: "openai", pooled: { windows } }],
+});
+const refill = at => aggregate({ id: "weekly", kind: "weekly", usedPercent: 20,
+  observedAt: iso(at), resetsAt: iso(at + 60000) });
+const exhausted = { ...gateway, source: "ocx", observedAt: now, windows: { weekly: window(0) } };
+
+test("OCX cache entries cannot restore legacy direct account routes or subscription selectors", t => {
   const dir = home(t);
-  const input = request(undefined, [astra]);
-  const reader = input.host.readers[0];
-  Object.assign(reader, { adapter: "ocx", provider: "openai", until: now + 7200 });
-  input.host.readings = [reading({ weekly: window(0) })];
+  mkdirSync(join(dir, ".codex"));
+  const input = pooled(request(undefined, [astra]));
+  const { host } = input;
+  host.checked = true;
+  const source = { name: "native", revision: "r1", complete: true, cache: "ocx", provider: "openai", ocxPool: gateway.ocxPool };
+  host.sources = [source];
+  const rows = [astra, "selector/" + astra].map(slug => ({
+    slug, visibility: "list", supported_reasoning_levels: levels.map(effort => ({ effort })),
+  }));
+  writeFileSync(join(dir, ".codex", "opencodex-catalog.json"), JSON.stringify({ models: rows }));
+  delete host.routes[0].model;
+  assert.equal(one(input, { dir }).qualified, 1);
+  assert.equal(one(input, { dir }).model, astra);
+  for (const ocxPool of [undefined, "wrong"]) {
+    host.sources = [{ ...source, ocxPool }];
+    assert.equal(one(input, { dir }).action, "blocked");
+  }
+  host.sources = [source];
+  const legacy = request(undefined, [astra]).host;
+  host.routes = legacy.routes;
+  host.grants = legacy.grants;
+  assert.equal(one(input, { dir }).action, "blocked");
+});
+
+test("OCX filters the live listing before display and binds each routed slug to its provider", () => {
+  const file = join(import.meta.dirname, "catalog.mjs");
+  const live = provider => invoke([
+    { provider: "openai", native: true, id: "member/model", namespaced: "member/model", disabled: false },
+    { provider: "openai", native: true, id: "hidden", namespaced: "hidden", disabled: true },
+    { provider: "openai", native: false, id: "alias", namespaced: "alias", disabled: false },
+    { provider: "openai", native: true, id: "model", namespaced: "model", disabled: false, reasoningEfforts: levels },
+    { provider: "future", id: "raw/name", namespaced: "future/raw-name", disabled: false, reasoningEfforts: levels },
+    { provider: "future", id: "wrong", namespaced: "member/wrong", disabled: false },
+    { provider: "future", id: "off", namespaced: "future/off", disabled: true },
+    { provider: "future", id: "nested", namespaced: "future/member/nested", disabled: false },
+  ], "ocx", { file, args: [provider] }).models;
+  assert.deepEqual(live("openai"), [{ provider: "openai", slug: "model", enabled: true, levels }]);
+  assert.deepEqual(live("future"), [{ provider: "future", slug: "future/raw-name", enabled: true, levels }]);
+  for (const [provider, model] of [["openai", "member/model"], ["openai", "openai/model"],
+    ["future", "raw"], ["future", "member/raw"], ["future", "future/member/raw"]]) {
+    const input = pooled(request(undefined, [model]));
+    input.host.checked = true;
+    input.host.grants[0].provider = input.host.routes[0].provider = input.host.sources[0].provider = provider;
+    assert.equal(one(input).action, "blocked");
+  }
+});
+
+test("one logical allowance per provider survives repeated model names and aliases", () => {
+  const input = pooled(request(undefined, ["same"]));
+  const { host } = input;
+  const [source] = host.sources;
+  const [row] = source.models;
+  const [route] = host.routes;
+  const [grant] = host.grants;
+  for (const provider of ["anthropic", "cursor", "antigravity", "future"]) {
+    const model = provider + "/same";
+    source.models.push({ ...row, provider, slug: model });
+    host.routes.push({ ...route, provider, model, permission: provider });
+    host.grants.push({ ...grant, provider, permission: provider });
+  }
+  host.routes.push({ ...route, label: "alias" });
+  assert.equal(one(input).qualified, 5);
+  host.readings = [exhausted];
+  assert.equal(one(input).qualified, 4);
+  host.pins = [{ id: "one", provider: "openai" }];
+  assert.equal(one(input).action, "blocked");
+  host.pins[0].provider = "cursor";
+  assert.equal(one(input).action, "assign");
+});
+
+test("a fresh burst exhaustion supersedes prior headroom despite an older weekly window", t => {
+  const input = pooled(request(undefined, [astra]));
+  const dir = home(t);
+  input.host.readings = [{ ...exhausted, observedAt: now - 20, windows: { "5h": window(90) } }];
+  assert.equal(one(input, { dir }).action, "assign");
+  const meter = refill(now - 60);
+  meter.providers[0].pooled.windows.push({ id: "5h", kind: "burst_5h", exhausted: true, observedAt: iso(now - 1) });
+  const result = spawnSync(process.execPath, ["--import", "data:text/javascript,Date.now=()=>" + now * 1000,
+    join(import.meta.dirname, "quota.mjs"), "reading", "openai"], { input: JSON.stringify(meter), encoding: "utf8" });
+  input.host.readings = [{ ...exhausted, observedAt: now - 60, windows: JSON.parse(result.stdout) }];
+  assert.equal(one(input, { dir }).reason, "exhausted");
+});
+
+test("pool-wide holds survive missing evidence and clear only after aggregate recovery", t => {
+  const dir = home(t);
+  const input = pooled(request(undefined, [astra]));
+  const { host } = input;
+  host.readings = [{ ...exhausted, windows: { availability: window(0) } }];
+  assert.equal(invoke(input, "select", { dir }).next, now + 3600);
+  const [reader] = host.readers;
+  host.readers.push({ ...reader, ocxPool: "different" });
+  assert.equal(invoke(input, "select", { dir }).missing, 1);
+  host.readers = [gateway];
+  delete host.readings;
+  assert.deepEqual(invoke(input, "due", { dir, time: now + 3600 }).due, [["gateway", "openai", "pool"]]);
+  host.readings = [{ ...exhausted, observedAt: now + 3600, windows: { weekly: window(95, 2) } }];
+  assert.equal(one(input, { dir, time: now + 3600 }).action, "blocked");
+  host.readings[0].windows.availability = { remaining: 1, reset: null };
+  assert.equal(one(input, { dir, time: now + 3600 }).mode, "balanced");
+});
+
+test("a due background timer runs an authorized aggregate reader once, off the selection path", t => {
+  const dir = home(t);
+  const input = pooled(request(undefined, [astra]));
+  input.host.readings = [exhausted];
   const meter = join(dir, "meter");
-  const row = {
-    id: "a0", provider: "openai", active: true, type: "codex", health: "Healthy",
-    quota: { weeklyPercent: 20, weeklyResetAt: now + 60000, updatedAt: (now + 3600) * 1000 },
-    email: "private@example",
-  };
-  writeFileSync(meter, '#!/bin/sh\necho read >> counter\necho \'' + JSON.stringify({ accounts: [row], notes: [] }) + '\'\n', { mode: 0o700 });
+  writeFileSync(meter, `#!/bin/sh
+[ "$#" = 0 ] || exit 1
+echo read >> counter
+echo '${JSON.stringify(refill(now + 3600))}'
+`, { mode: 0o700 });
   const options = { dir, meter, time: now + 3600 };
   const selection = invoke(input, "select", { dir, time: now });
   assert.equal(selection.decisions[0].action, "blocked");
@@ -545,8 +675,7 @@ test("a concurrent writer cannot stall the group or erase a newly observed hold"
 });
 
 test("confirmed zero survives malformed meter dates and missing short-window duration", t => {
-  const openai = { accounts: [{ provider: "openai", type: "codex", active: true, health: "Healthy",
-    quota: { weeklyPercent: 10, weeklyResetAt: now + 3600, shortPercent: 100 } }], notes: [] };
+  const openai = aggregate({ id: "short", kind: "custom", usedPercent: 100, observedAt: iso(now) });
   const gemini = { status: "SUCCESS", command: { name: "usage", data: { groups: [
     { name: "Gemini Models", buckets: [{ window: "5h", remaining_fraction: 0, reset_time: "2030-01-01T00:00:00+01:00" }] },
   ] } } };
@@ -554,7 +683,7 @@ test("confirmed zero survives malformed meter dates and missing short-window dur
     const meter = spawnSync(process.execPath, ["--import", "data:text/javascript,Date.now=()=>" + now * 1000,
       join(import.meta.dirname, "quota.mjs"), "reading", provider], { input: JSON.stringify(value), encoding: "utf8" });
     const windows = JSON.parse(meter.stdout);
-    assert.deepEqual(windows[key], { remaining: 0, reset: null });
+    assert.deepEqual(windows[key], { remaining: 0, reset: null, ...(provider === "openai" && { observedAt: now }) });
     const input = request(undefined, [astra]);
     input.host.routes[0].provider = provider;
     input.host.readings = [reading(windows)];
@@ -599,17 +728,14 @@ test("a new grant and CE lock invalidate prior ownership and applied receipts", 
 
 test("a refill blocked after meter execution stays pending until durably saved", { skip: process.platform === "win32" }, async t => {
   const dir = home(t);
-  const input = request(undefined, [astra]);
+  const input = pooled(request(undefined, [astra]));
   const at = now + 3600;
-  Object.assign(input.host.readers[0], { adapter: "ocx", provider: "openai", until: at + 3600 });
-  input.host.readings = [reading({ weekly: window(0) })];
+  input.host.readings = [exhausted];
   assert.equal(one(input, { dir }).action, "blocked");
   delete input.host.readings;
   const meter = join(dir, "meter");
-  const row = { id: "a0", provider: "openai", active: true, type: "codex", health: "Healthy",
-    email: "private@example", quota: { weeklyPercent: 5, weeklyResetAt: at + 600, updatedAt: at * 1000 } };
   writeFileSync(meter, '#!/bin/sh\n: > ready\nwhile [ ! -f proceed ]; do /bin/sleep 0.02; done\necho \'' +
-    JSON.stringify({ accounts: [row], notes: [] }) + '\'\n', { mode: 0o700 });
+    JSON.stringify(refill(at)) + '\'\n', { mode: 0o700 });
   const child = spawn(process.execPath, ["--import", "data:text/javascript,Date.now=()=>" + at * 1000, helper, "due"], {
     env: { PATH: "", HOME: dir, RAILYARD_ROUTING_HOME: dir, RAILYARD_OCX_READER: meter }, timeout: 5000,
   });
@@ -686,7 +812,7 @@ function investigation(program = "daybreak_blue") {
   return input;
 }
 
-test("a program is an explicit CLI restriction, never a model alias or a review exception", () => {
+test("a program pin alone cannot replace the required reviewer or act as a model alias", () => {
   const input = investigation();
   const { host } = input;
   const [source] = host.sources;
@@ -721,6 +847,128 @@ test("a program is an explicit CLI restriction, never a model alias or a review 
   assert.equal(one(input).action, "assign");
   pin.program = "daybreak_blue";
   assert.equal(one(input).reason, "catalog-unconfirmed");
+});
+
+function namedReview() {
+  const input = pooled(investigation());
+  const { host } = input;
+  input.tasks[0].operation = "review";
+  const [route] = host.routes;
+  route.independent = true;
+  Object.assign(host.pins[0], { originalUser: true, provider: "openai", model: route.model });
+  host.sources[0].models[0].available_access_programs.daybreak_availability = "unknown";
+  return input;
+}
+
+test("only a trusted named reviewer can replace Astra for its own review, with no implicit Defense Access", () => {
+  const input = namedReview();
+  const { host } = input;
+  const [blueRoute] = host.routes;
+  const [grant] = host.grants;
+  // A second independent reviewer uses an ordinary Anthropic model on the same gateway.
+  const model = "anthropic/example-mythos", provider = "anthropic";
+  host.sources.push({ name: "other", revision: host.revision, complete: true, provider, models: [
+    { slug: model, enabled: true, levels },
+  ] });
+  const other = { ...blueRoute, source: "other", provider, model, tool: "claude", permission: "other" };
+  host.routes.push(other);
+  host.grants.push({ ...grant, permission: "other", provider });
+  host.pins.push({ id: "two", originalUser: true, provider, model });
+  input.tasks.push(unit("two", "adversarial"), unit("three", "review"));
+  const ordinary = request(undefined, [astra]).host;
+  host.routes.push({ ...ordinary.routes[0], permission: "regular", independent: true, source: "direct" });
+  host.grants.push({ ...ordinary.grants[0], permission: "regular" });
+  host.sources.push({ ...ordinary.sources[0], name: "direct" });
+  const [blue, regular, anthropic] = invoke(input).decisions;
+  assert.deepEqual(blue.args, { model: blueRoute.model, effort: "high", program: "daybreak_blue" });
+  assert.equal(blue.route, routeHash(blueRoute, "daybreak_blue", host.session));
+  assert.deepEqual(anthropic.args, { model, effort: "xhigh" });
+  assert.equal(anthropic.program, undefined);
+  assert.equal(regular.model, astra);
+  assert.equal(regular.namedReview, undefined);
+  assert.ok([blue, anthropic].every(d => d.namedReview === true && d.qualified === 1));
+  host.readings = [exhausted];
+  const limited = invoke(input).decisions;
+  assert.deepEqual(limited.map(d => d.action), ["blocked", "assign", "assign"]);
+  assert.equal(limited[2].route, anthropic.route);
+  host.attempts = [{ id: "two", route: anthropic.route, outcome: "refusal" }];
+  assert.equal(invoke(input).decisions[2].action, "blocked");
+});
+
+test("named reviewers cannot take over design or acceptance decisions", () => {
+  const input = namedReview();
+  for (const judgment of ["design", "acceptance"]) {
+    input.tasks[0].judgment = judgment;
+    assert.equal(one(input).reason, "role-conflict");
+  }
+  input.tasks[0].judgment = "substantial";
+  assert.equal(one(input).effort, "xhigh");
+});
+
+test("named reviews preserve authorization, independence, effort and program checks", () => {
+  const input = namedReview();
+  const { host } = input;
+  const [route] = host.routes, [pin] = host.pins, [grant] = host.grants;
+  assert.equal(one(input).action, "assign");
+  for (const changes of [{ originalUser: undefined }, { originalUser: "true" }, { model: undefined },
+    { provider: undefined }, { provider: "anthropic" }, { model: "other" }, { effort: "medium" }, { program: "daybreak_red" }]) {
+    host.pins = [{ ...pin, ...changes }];
+    assert.equal(one(input).action, "blocked");
+  }
+  host.pins = [pin];
+  for (const operation of ["planning", "design", "selection", "acceptance", "implementation"]) {
+    input.tasks = [unit("one", operation)];
+    assert.equal(one(input).action, "blocked");
+  }
+  input.tasks = [{ ...unit("one", "review"), originalUser: true }];
+  assert.equal(invoke(input).reason, "invalid-request");
+  input.tasks = [unit("one", "review")];
+  for (const changes of [{ independent: false }, { mode: "inherit" }, { proof: "delegated" }, { ocxPool: "other" },
+    { account: "other" }, { tenant: "other" }, { tool: "claude" }, { levels: ["medium"] }, { paused: true }]) {
+    host.routes = [{ ...route, ...changes }];
+    assert.equal(one(input).action, "blocked");
+  }
+  host.routes = [route];
+  for (const changes of [{ provider: undefined }, { provider: "other" }, { ocxPool: undefined }, { ocxPool: "other" },
+    { tenant: "other" }, { account: "other" }, { data: ["public"] }, { scope: "other" }]) {
+    host.grants = [{ ...grant, ...changes }];
+    assert.equal(one(input).action, "blocked");
+  }
+  host.grants = [grant];
+  const [source] = host.sources;
+  const access = source.models[0].available_access_programs;
+  source.runtime.blueModels = [pin.model];
+  access.daybreak_availability = "unavailableForModel";
+  access.cyber = [];
+  assert.equal(one(input).action, "assign");
+  delete source.models[0].available_access_programs;
+  assert.equal(one(input).action, "assign");
+  source.runtime.blueModels = ["other"];
+  assert.equal(one(input).reason, "program-mismatch");
+  delete source.runtime.blueModels;
+  assert.equal(one(input).action, "assign");
+  const unpinned = pooled(investigation());
+  assert.equal(one(unpinned).reason, "catalog-unconfirmed");
+  source.runtime.programs = [];
+  assert.equal(one(input).reason, "unsupported-program");
+});
+
+test("pooled requests need independent runtime evidence for every effective setting", () => {
+  const input = namedReview();
+  const decision = one(input);
+  const { id, model, program, effort, route, provider, session, revision, binding } = decision;
+  assert.ok(!("account" in binding) && !("tenant" in binding));
+  const receipt = { origin: "runtime", worker: "w", id, model, program, effort, route, provider, session, ocxPool: binding.ocxPool };
+  const check = (changes, time = now) => invoke({ version: 1, worker: "w", decision, revision, session,
+    receipt: { ...receipt, ...changes } }, "verify", { time }).action;
+  assert.equal(check({}), "verified");
+  for (const changes of [{ origin: "worker" }, { worker: "other" }, { provider: undefined }, { provider: "anthropic" },
+    { program: undefined }, { program: "daybreak_red" }, { model: astra }, { effort: "medium" }, { session: "s2" },
+    { route: "other" }, { ocxPool: undefined }, { ocxPool: "other" }, { account: "other" }, { tenant: "other" }]) {
+    assert.equal(check(changes), "hold");
+  }
+  assert.equal(check({}, now + 60), "hold");
+  assert.equal(check({ startedAt: now + 10 }, now + 300), "verified");
 });
 
 test("mixed ordinary and program tasks share one live CLI binding without suppressing conflicts", () => {
@@ -913,7 +1161,7 @@ test("the opt-in catalog adapter pages one authenticated CLI and never returns r
   const dir = home(t);
   const cli = join(dir, "codex");
   const options = { dir, path: dir, file: join(import.meta.dirname, "catalog.mjs") };
-  const probe = mode => {
+  const probe = (mode, config = {}) => {
     writeFileSync(cli, `#!${process.execPath}
 const mode = "${mode}";
 if (process.argv.slice(2).join(" ") === "exec --help") {
@@ -926,20 +1174,25 @@ require("node:readline").createInterface({input:process.stdin}).on("line", line 
   const {method, id, params} = JSON.parse(line);
   let result = {};
   if (method === "initialized") console.log(JSON.stringify({method:"account/updated"}));
+  if (method === "account/read" && mode === "loopback") process.exit(1);
   if (method === "account/read") result = { userId: mode === "switch" ? String(++reads) : "u",
     account: { type:"chatgpt", email:"private@example" } };
   if (method === "modelProvider/list") result = { defaultProviderId:"openai",
     data: [{id:"openai", settings:{type:"openai"}, baseUrl:mode === "proxy" ? "http://example" :
       mode === "spoof" ? "http://127.0.0.1:43210@example/v1" :
       mode === "loopback" ? "http://127.0.0.1:43210/v1" : null}] };
-  if (method === "model/list") result = { data: mode === "bad" ? null : [{ model:mode === "loopback" ? "provider/new-model" : "new-model", hidden:!params.cursor,
+  if (method === "model/list") result = { data: mode === "bad" ? null : [{ model:"new-model", hidden:!params.cursor,
     supportedReasoningEfforts:[{reasoningEffort:"medium"}],
     availableAccessPrograms:{cyber:["daybreakBlue", "daybreakRed"], daybreakAvailability:"available"} }],
     nextCursor:params.cursor ? null : "second" };
+  if (method === "model/list" && mode === "loopback") {
+    delete result.data[0].availableAccessPrograms;
+    result.data.push({ ...result.data[0], model:"member/selector" });
+  }
   if (id) console.log(JSON.stringify({id, result}));
 });
 `, { mode: 0o700 });
-    return invoke({ revision: "r1", session: "s1" }, "select", options);
+    return invoke({ revision: "r1", session: "s1", ...config }, "select", options);
   };
   assert.equal(probe("switch").reason, "catalog-unconfirmed");
   assert.equal(probe("bad").reason, "catalog-unconfirmed");
@@ -947,8 +1200,29 @@ require("node:readline").createInterface({input:process.stdin}).on("line", line 
   assert.equal(probe("spoof").reason, "provider-unconfirmed");
   assert.deepEqual(probe("loopback"), {
     action: "display-only", callerAccess: "unknown",
-    candidates: [{ model: "provider/new-model", levels: ["medium"], programs: ["daybreak_blue", "daybreak_red"] }],
+    candidates: [{ model: "new-model", levels: ["medium"] }],
   });
+  const config = { ocxPool: gateway.ocxPool, ocxBaseUrl: "http://127.0.0.1:43210/v1", ocxModels: ["new-model"],
+    ocxDaybreak: { models: ["new-model", "other"] } };
+  assert.equal(probe("loopback", { ...config, ocxModels: ["member/selector"] }).reason, "invalid-request");
+  assert.equal(probe("ok", config).reason, "provider-unconfirmed");
+  assert.equal(probe("loopback", { ...config, ocxBaseUrl: "http://127.0.0.1:123/v1" }).reason, "provider-unconfirmed");
+  assert.equal(probe("loopback", { ...config, ocxModels: ["another"] }).reason, "catalog-unconfirmed");
+  const live = probe("loopback", config);
+  assert.equal(live.action, "catalog");
+  assert.equal(live.callerAccess, "unknown");
+  assert.equal(live.source.runtime.account, undefined);
+  assert.deepEqual(live.source.runtime.blueModels, ["new-model"]);
+  assert.equal(live.source.models[0].available_access_programs, undefined);
+  assert.equal(live.source.models.length, 1);
+  const poolInput = pooled(investigation());
+  poolInput.host.sources = [live.source];
+  Object.assign(poolInput.host.routes[0], { source: live.source.name, model: config.ocxModels[0] });
+  assert.deepEqual(one(poolInput).args, { model: config.ocxModels[0], program: "daybreak_blue", effort: "medium" });
+  poolInput.host.pins[0].program = "daybreak_red";
+  poolInput.host.pins[0].model = config.ocxModels[0];
+  live.source.models[0].available_access_programs = { cyber: ["daybreak_red"], daybreak_availability: "available" };
+  assert.equal(one(poolInput).reason, "catalog-unconfirmed");
   const { source } = probe("ok");
   assert.equal(source.models.length, 1);
   const input = investigation("daybreak_red");

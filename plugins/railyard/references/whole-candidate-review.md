@@ -11,11 +11,12 @@ Use the user's explicit choice for this push or the repository's
 `railyard.review` setting (`railyard:config`). `light` is the default.
 `checks` runs the repository's checks only.
 
-For review passes require a fresh, independent Astra 6.3 reviewer even
-for Astra builds. Apply [model and effort](agent-coordination.md#model-and-effort)
-to CE, Thermos and read-only CLI reviews. Override incompatible defaults,
-prohibit automatic cross-model peers in the CE brief and use fresh Astra 6.3
-at xhigh or max for the adversarial pass. Preserve CE provider disclosure
+Require a fresh, independent reviewer even for Astra builds. Default to
+Astra 6.3 unless the original user explicitly names a model for that pass.
+Apply [model and effort](agent-coordination.md#model-and-effort) to CE,
+Thermos and read-only CLI reviews. Override incompatible defaults and
+prohibit automatic cross-model peers in the CE brief. Require xhigh or max
+for the adversarial pass. Preserve CE provider disclosure
 and [machine routing](../skills/deliver/references/ce-call-adapter.md#machine-local-stage-routing).
 
 ## Light review

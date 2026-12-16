@@ -8,13 +8,15 @@ Use only the relevant row of each table. Apply the shared
 For a listing or availability question, answer directly from current metadata.
 Give exact model IDs, supported efforts and any requested program status by
 surface. State gaps. Never launch a worker to test access.
+For [OpenCodex](provider-task-routing.md#reuse-verified-routes) check the
+provider pool only. Never consult individual logins or organizations.
 
 - Check the destination's [native worker catalog](#launch) or
   [CLI and provider catalog](../skills/orchestrate/references/cli-workers-and-lanes.md#resolve-current-slugs).
   The lead picker, native agents and CLI can expose different models.
   Keep provider prefixes and resolve aliases only with a verified mapping.
 - Check [access programs](../skills/orchestrate/references/cli-workers-and-lanes.md#access-programs)
-  separately. On a provider, account, workspace, session or hardware token
+  separately. On a provider, pool, direct account, workspace, session or hardware token
   change, discard both positive and negative results and refresh the affected
   listing. Treat stale, partial or conflicting evidence as unknown.
 - Before dispatch, intersect verified launch settings with user pins and
