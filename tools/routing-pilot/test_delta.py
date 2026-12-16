@@ -42,19 +42,28 @@ class DeltaTests(unittest.TestCase):
                 self.assertEqual(report.sha(self.path.read_bytes()), self.sha)
                 self.assertIsNotNone(report.verify_parent(self.path.parent.parent / "child" / self.path.name, child))
 
-    def test_incomplete_worker_is_never_a_result(self):
+    def fail_flash_worker(self, *, timeout=False):
         arm = self.data["strategies"]["E"]
         prefix = arm["id"]
         req = self.data["requests"]
         key = prefix + "w"
         self.assertEqual(req[key]["limit"], 8192)
-        req[key].update(state="incomplete", fault=["AssertionError", 1])
+        if timeout:
+            req[key].pop("state")
+            req[key].update(observed=None, fault=["TimeoutError", 1])
+        else:
+            req[key].update(state="incomplete", fault=["AssertionError", 1])
+        self.data["faults"].append([key, *req[key]["fault"]])
         req[key].pop("output")
         for phase in "wis":
             self.data["observations"].pop(prefix + phase)
             if phase != "w":
                 req.pop(prefix + phase)
         arm.update(status="failed", accepted=False)
+        return key
+
+    def test_incomplete_worker_is_never_a_result(self):
+        key = self.fail_flash_worker()
         self.seal()
         paths = report.replay(self.data)
         self.assertNotIn("E", paths)
@@ -65,6 +74,46 @@ class DeltaTests(unittest.TestCase):
         child = self.run_delta(update)
         self.assertNotIn(key, child["requests"])
         self.assertEqual(set(report.replay(child)), set("ACDGIK"))
+
+    def test_timeout_excludes_failed_flash_path_without_blocking_opus_delta(self):
+        key = self.fail_flash_worker(timeout=True)
+        self.seal()
+        model = "anthropic/claude-opus-99-1"
+        update = delta.Delta(self.path, self.sha, "C", model)
+        self.assertEqual(update.arms, list("CGIK"))
+        self.assertNotIn(key, update.keep)
+        child = self.run_delta(update)
+        self.assertNotIn(key, child["requests"])
+        self.assertEqual(child["strategies"]["E"]["status"], "untested")
+        paths = report.replay(child)
+        self.assertEqual(set(paths), set("ACDGIK"))
+        self.assertNotIn("|E|", report.scorecard(child, paths, {}, report.sha(pilot.enc(child))))
+        self.assertIn(key, self.data["requests"])
+        self.assertNotIn("E", report.replay(self.data))
+
+        migration = json.loads(Path(__file__).with_name("compatibility.json").read_text())
+        self.data["settings"]["harnessSHA256"] = migration["transportFrom"]
+        self.seal()
+        migrated = self.run_delta(delta.Delta(self.path, self.sha, "C", model))
+        self.assertEqual(set(report.replay(migrated)), set(paths))
+        self.data["settings"]["harnessSHA256"]["runner.py"] = "0" * 64
+        self.seal()
+        with self.assertRaisesRegex(ValueError, "harness source changed"):
+            self.run_delta(delta.Delta(self.path, self.sha, "C", model))
+
+    def test_transport_exception_never_excuses_conflicting_or_missing_success_evidence(self):
+        key = self.fail_flash_worker(timeout=True)
+        worker = self.data["requests"][key]
+        worker["observed"] = "wrong-model"
+        self.seal()
+        with self.assertRaisesRegex(ValueError, "incompatible model"):
+            delta.Delta(self.path, self.sha, "C", "anthropic/claude-opus-99-1")
+        worker["observed"] = None
+        successful = self.data["requests"][self.data["strategies"]["G"]["id"] + "w"]
+        successful["observed"] = None
+        self.seal()
+        with self.assertRaisesRegex(ValueError, "incompatible model"):
+            delta.Delta(self.path, self.sha, "C", "anthropic/claude-opus-99-1")
 
     def run_delta(self, update):
         child = pilot.execute(pilot.clock(), pre=self.controls, update=update)
@@ -92,7 +141,6 @@ class DeltaTests(unittest.TestCase):
         self.assertEqual(child["strategies"]["K"]["status"], "untested")
         self.assertNotIn("decline", child["strategies"]["K"])
         self.assertEqual(child["strategies"]["I"]["status"], "declined")
-
 
     def test_reject_tampering_and_aliases(self):
         for digest, model in (("0" * 64, "anthropic/claude-opus-99-1"),
