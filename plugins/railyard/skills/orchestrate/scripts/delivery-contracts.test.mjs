@@ -221,6 +221,7 @@ test("local Codex reviews run through codex exec, never the codex review subcomm
 
 test("default light review covers first publication and focuses subsequent repairs", () => {
   const gate = flat(read("references/whole-candidate-review.md"));
+  assert.match(gate, /full-review\.md/);
   const light = flat(read("references/whole-candidate-review.md").match(/## Light review\n([\s\S]*?)\n## /)?.[1] ?? "");
   assert.match(gate, /`light` is the default/);
   assert.match(gate, /`checks` runs the repository's checks only/);
@@ -249,7 +250,7 @@ test("default light review covers first publication and focuses subsequent repai
 });
 
 test("full review continues to investigate the complete candidate across lifecycles", () => {
-  const gate = flat(read("references/whole-candidate-review.md").split("## Full review")[1] ?? "");
+  const gate = flat(read("references/full-review.md"));
   assert.match(gate, /complete cumulative change-set/);
   assert.match(gate, /never only the latest commit or last few changed lines/);
   assert.match(gate, /unchanged dependencies and real entrypoints/);
@@ -262,7 +263,7 @@ test("full review continues to investigate the complete candidate across lifecyc
 });
 
 test("publication receipts bind identity, coverage, reuse, and dispositions", () => {
-  const gate = flat(read("references/whole-candidate-review.md"));
+  const gate = flat(read("references/full-review.md"));
   for (const field of ["base SHA", "candidate SHA/tree", "cumulative diff SHA-256",
     "applicable test references", "completed review report", "Known unverified boundaries",
     "fixed with proof", "rejected with rationale", "explicitly accepted", "reused proof"]) {
@@ -281,7 +282,7 @@ test("publication receipts bind identity, coverage, reuse, and dispositions", ()
 });
 
 test("delivery ledger separates unique defects, publication, and external revision rounds", () => {
-  const gate = flat(read("references/whole-candidate-review.md"));
+  const gate = flat(read("references/full-review.md"));
   for (const field of ["Initial review findings", "Local catches", "Escaped actionable external findings",
     "Pushes", "External revision rounds", "Settlement elapsed"]) {
     assert.ok(gate.includes(field), `ledger measures ${field}`);
@@ -331,7 +332,7 @@ test("automated feedback budget spans providers and preserves merge requirements
   assert.match(policy, /Actual blockers, decisions requiring the user, and repository-required reviews and checks still govern readiness/);
   assert.match(policy, /Once CE settles the current head.*continue promptly to the authorized merge or enqueue/);
   assert.match(policy, /A new optional review round is never a prerequisite/);
-  const gate = flat(read("references/whole-candidate-review.md"));
+  const gate = flat(read("references/full-review.md"));
   assert.match(gate, /P2-or-lower follow-up under the \[review feedback settlement policy\]\(review-feedback-settlement\.md\) is accepted/);
 });
 
@@ -650,8 +651,7 @@ test("startup text and shipped instructions stay within word budgets", () => {
   assert.doesNotMatch(run.stdout, new RegExp(["Allocation:", retiredRouting, "railyard:jev"].join("|")));
   for (const file of shippedInstructionFiles) {
     const count = words(readFileSync(file, "utf8"));
-    // Thermos rubrics track Cursor's upstream text verbatim, so they get room
-    // for that substance instead of the general skill cap.
+    // Keep room for both upstream review criteria and the local failure-memory lens.
     const relative = path.relative(pluginRoot, file).split(path.sep).join("/");
     const upstreamRubric = /^skills\/thermo(?:s|-nuclear-review|-nuclear-code-quality-review)\/SKILL\.md$/.test(relative);
     const cap = upstreamRubric ? 2000 : file.endsWith("SKILL.md") ? 1400 : 1800;
@@ -914,7 +914,7 @@ function persistent(brief, ...args) {
 }
 
 test("Persistent requires a measurable, authorized brief even before a first attempt", () => {
-  const rules = read("references/persistent.md");
+  const rules = read("skills/orchestrate/references/persistent-examples.md");
   const brief = JSON.parse(rules.match(/```json\n([^]+?)\n```/)[1]);
   brief.scope += " private fixture";
   assert.equal(persistent(brief).decision, "persistent");
@@ -999,7 +999,7 @@ test("repair fills only supported gaps and revalidates the resulting prompt", ()
   assert.equal(result.repaired.maxStalled, 2);
   assert.equal(persistent(result.repaired).decision, "persistent");
   assert.equal(persistent({ brief, evidence: { ...evidence, baseline: undefined } }).decision, "measure-once");
-  const example = JSON.parse(read("references/persistent.md").split("```json\n")[2].split("\n```")[0]);
+  const example = JSON.parse(read("skills/orchestrate/references/persistent-examples.md").split("```json\n")[2].split("\n```")[0]);
   const first = persistent(example);
   assert.equal(first.decision, "measure-once");
   assert.equal(persistent({ brief: first.repaired, evidence: { baseline: 25 } }).decision, "persistent");
@@ -1041,7 +1041,7 @@ test("repair fills only supported gaps and revalidates the resulting prompt", ()
 });
 
 test("Persistent repairs a finite execution brief without inventing time, scope or authority", () => {
-  const example = JSON.parse(read("references/persistent.md").split("```json\n")[3].split("\n```")[0]);
+  const example = JSON.parse(read("skills/orchestrate/references/persistent-examples.md").split("```json\n")[3].split("\n```")[0]);
   const intake = { reasoningEffort: "persistent" };
   const deadline = Math.floor(Date.now() / 1000) + 600;
   const check = (fields, evidence = {}) => persistent({
@@ -1072,7 +1072,7 @@ test("Persistent repairs a finite execution brief without inventing time, scope 
 });
 
 test("execution follow-ups retain prior attempts and stop on completion, exhaustion or lost proof", () => {
-  const first = JSON.parse(read("references/persistent.md").split("```json\n")[3].split("\n```")[0]);
+  const first = JSON.parse(read("skills/orchestrate/references/persistent-examples.md").split("```json\n")[3].split("\n```")[0]);
   first.brief.deadline = Math.floor(Date.now() / 1000) + 600;
   const brief = persistent(first).repaired;
   const trial = (change, outcome = "progress") => ({ change, outcome, passed: true });
@@ -1095,7 +1095,7 @@ test("execution follow-ups retain prior attempts and stop on completion, exhaust
 });
 
 test("select keeps orchestration at high and requires a verified timed owner", () => {
-  const rules = read("references/persistent.md");
+  const rules = read("skills/orchestrate/references/persistent-examples.md");
   const brief = JSON.parse(rules.split("```json\n")[1].split("\n```")[0]);
   const deadline = Math.floor(Date.now() / 1000) + 600;
   const destination = { verifiedAstraPersistent: true, enforcesDeadline: true };
@@ -1127,7 +1127,7 @@ test("select keeps orchestration at high and requires a verified timed owner", (
 });
 
 test("select preserves finite execution history across dispatches", () => {
-  const example = JSON.parse(read("references/persistent.md").split("```json\n")[3].split("\n```")[0]);
+  const example = JSON.parse(read("skills/orchestrate/references/persistent-examples.md").split("```json\n")[3].split("\n```")[0]);
   const destination = { verifiedAstraPersistent: true, enforcesDeadline: true };
   const deadline = Math.floor(Date.now() / 1000) + 600;
   const trial = change => ({ change, outcome: "stalled", passed: true });
