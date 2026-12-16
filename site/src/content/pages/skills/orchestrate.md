@@ -51,7 +51,7 @@ fanout=2  canonical_writer=integration
 Reassess both settings at each dispatch, follow-up, resume and phase change,
 even when the same worker continues. Use Low for mechanical work, Medium for
 routine implementation and High for complex changes. Astra 6.3 High is the
-default for coordination. Other eligible models can implement bounded work
+default for routine coordination. Other eligible models can implement bounded work
 unless the user or harness restricts them.
 
 Model selection, brainstorming, planning, design decisions and every review
@@ -84,19 +84,21 @@ A safety, policy, permission, privacy or unclear refusal stays blocked.
 
 ## When to use persistent effort
 
-Start the coordinator on Astra High and give it an outcome. For example:
+Use Astra High for routine dispatch. Select Astra Persistent in the host
+when each round of verified results determines what the coordinator should
+assign next. Give it an outcome and limits.
 
 ```text
 $railyard:orchestrate Migrate the two local readers to v2. Keep legacy fixtures
 passing. Stop after 20 minutes, four attempts or two stalls. No publication.
 ```
 
-Railyard builds the brief and checks whether one Persistent worker can
-own the verified stages. It reports the actual models, efforts and stop
-conditions. Persistent dispatch requires a verified destination and an
-external cutoff for the worker and its tools. If those are missing, the
-coordinator keeps eligible work bounded and reports any required limit
-it cannot enforce.
+The coordinator delegates implementation and verification. It chooses each
+worker’s effort separately. If only one worker needs repeated feedback,
+use High for the coordinator and let Railyard check that worker for
+Persistent. Railyard reports actual settings and limits. A Persistent
+coordinator requires a verified cutoff covering the entire team and its
+tools.
 
 Ultra can help with automatic parallel delegation before work is split.
 Use Persistent for a long assignment with observable milestones, such as

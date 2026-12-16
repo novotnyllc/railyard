@@ -1119,7 +1119,7 @@ test("execution follow-ups retain prior attempts and stop on completion, exhaust
   assert.equal(persistent({ brief: result.repaired, evidence: { trials: [] } }).conflict, "trials");
 });
 
-test("select keeps orchestration at high and requires a verified timed owner", () => {
+test("select checks the execution owner independently of the coordinator", () => {
   const rules = read("skills/orchestrate/references/persistent-examples.md");
   const brief = JSON.parse(rules.split("```json\n")[1].split("\n```")[0]);
   const deadline = Math.floor(Date.now() / 1000) + 600;
@@ -1162,4 +1162,44 @@ test("select preserves finite execution history across dispatches", () => {
   assert.equal(select(trial("first"), trial("second")).reason, "stalled");
   assert.equal(select({ ...trial("first"), passed: false }).reason, "quality");
   assert.match(orchestrate, /persistent\.mjs select/);
+});
+
+test("Persistent coordination needs host selection, adaptive delegation and a team cutoff", () => {
+  const rules = read("skills/orchestrate/references/persistent-examples.md");
+  const deadline = Math.floor(Date.now() / 1000) + 600;
+  const brief = { ...JSON.parse(rules.split("```json\n")[1].split("\n```")[0]), deadline };
+  const destination = { verifiedAstraPersistent: true, enforcesDeadline: true, enforcesTreeDeadline: true };
+  const intake = { reasoningEffort: "persistent" };
+  const select = (fields = {}) => persistent({ role: "coordinator", intake, brief,
+    workerFeedback: true, destination, ...fields }, "select");
+  const lead = select();
+  assert.equal(lead.effort, "persistent");
+  assert.equal(lead.deadline, deadline);
+  assert.ok(lead.remainingMs > 0 && lead.remainingMs <= 600000);
+  assert.match(lead.prompt, /^Delegate .*worker effort independently/);
+  for (const fields of [{ intake: undefined }, { intake: { reasoningEffort: "high" } },
+    { intake: { prompt: "persistent" } }, { workerFeedback: "true" }, { workerFeedback: undefined }]) {
+    const withheld = select(fields);
+    assert.equal(withheld.effort, "high");
+    assert.equal(withheld.prompt, undefined);
+  }
+  for (const missing of Object.keys(destination)) {
+    const withheld = select({ destination: { ...destination, [missing]: false } });
+    assert.equal(withheld.decision, "bounded");
+    assert.equal(withheld.prompt, undefined);
+  }
+  assert.equal(select({ brief: { ...brief, baseline: null } }).reason, "delegate-baseline");
+  assert.equal(select({ brief: { ...brief, baseline: brief.target } }).reason, "target");
+  assert.equal(select({ brief: { ...brief, deadline: 1 }, intake: {} }).reason, "deadline");
+  assert.equal(select({ brief: { ...brief, authorized: false }, intake: {} }).decision, "blocked");
+  assert.equal(select({ evidence: { deadline: deadline + 1 } }).decision, "blocked");
+
+  const execution = JSON.parse(rules.split("```json\n")[3].split("\n```")[0]);
+  const trial = (change, outcome = "stalled") => ({ change, outcome, passed: true });
+  const resume = (...trials) => select({ ...execution, brief: { ...execution.brief, deadline, trials } });
+  assert.equal(resume(trial("a")).attemptsLeft, 3);
+  assert.equal(resume(trial("a"), trial("b")).reason, "stalled");
+  assert.equal(resume({ ...trial("a"), passed: false }).reason, "quality");
+  assert.equal(resume(trial("a", "done")).reason, "done");
+  assert.equal(resume(...["a", "b", "c", "d"].map(key => trial(key, "progress"))).reason, "budget");
 });

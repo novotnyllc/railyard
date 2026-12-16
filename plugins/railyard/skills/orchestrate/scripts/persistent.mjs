@@ -78,7 +78,7 @@ function assess(brief) {
 
 
 // Only the caller can attest to authority and the actual execution history.
-function repair({ brief, evidence }) {
+function repair({ brief, evidence, role }) {
   const execution = brief?.longExecution === true;
   if (brief?.authorized !== true || brief.unblocked !== true || (!execution && brief.longOptimization !== true)) {
     return assess(brief);
@@ -113,7 +113,10 @@ function repair({ brief, evidence }) {
   const { trials, ...plan } = repaired;
   repaired.trials = trials.map(({ change, value, outcome, passed }) =>
     execution ? { change, outcome, passed } : { change, value, passed });
-  const instruction = execution
+  const instruction = role === "coordinator"
+    ? "Delegate the next step within the shared limits. Choose worker effort independently. " +
+      "Use verified results to redirect or stop. Recheck before every dispatch. Do not implement."
+    : execution
     ? "Perform only the next step within the original scope and limits. Verify progress and quality. " +
       "Stop on completion, deadline, budget, stalls, failed checks or blockers. Return evidence and recheck before continuing."
     : result.decision === "measure-once"
@@ -135,14 +138,25 @@ function preflight(input) {
   return { decision: "bounded", reason: "verify-selection", repaired: result.repaired };
 }
 
-// Launch checks use the execution destination, independently of the chat picker.
+// Only the coordinator follows the current picker. Verify each worker separately.
 // The host must enforce the absolute deadline across all attempts and descendants.
 function select(input) {
   const { role, destination } = input ?? {};
-  if (role === "coordinator") return { decision: "bounded", effort: "high", reason: "coordination" };
-  if (role !== "owner" || !input.brief) return { decision: "blocked", reason: "assignment" };
+  const coordinator = role === "coordinator";
+  const ordinary = { decision: "bounded", effort: "high", reason: "coordination" };
+  if (coordinator && input.brief === undefined) return ordinary;
+  if ((!coordinator && role !== "owner") || !input.brief) return { decision: "blocked", reason: "assignment" };
 
   const result = repair(input);
+  if (coordinator) {
+    if (result.decision === "stop" || result.decision === "blocked") return result;
+    if (input.intake?.reasoningEffort !== "persistent" || input.workerFeedback !== true ||
+        result.reason === "task") return ordinary;
+    if (result.decision === "measure-once") return { decision: "bounded", reason: "delegate-baseline" };
+    if (result.decision === "persistent" && destination?.enforcesTreeDeadline !== true) {
+      return { decision: "bounded", reason: "tree-deadline" };
+    }
+  }
   const baseline = result.decision === "measure-once";
   if (!baseline && result.decision !== "persistent") return result;
   const { deadline } = result.repaired;

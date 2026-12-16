@@ -25,8 +25,9 @@ PRs by dependency and honor local-only and other stops.
 
 ## Model and effort
 
-Default to Astra 6.3 (`gpt-6.3-astra`) **high** for coordination and
-decomposition. Apply user and harness restrictions at every depth.
+Use Astra 6.3 (`gpt-6.3-astra`) **high** for routine coordination and
+decomposition. For sustained coordination check [Persistent](persistent.md#select-the-execution-owner).
+Apply user and harness restrictions at every depth.
 
 Before every dispatch, follow-up, resume and phase change, even with the
 same worker, reassess model and effort. Set both explicitly for retries,
