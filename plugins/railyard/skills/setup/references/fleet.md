@@ -1,6 +1,13 @@
 # Explicit fleet setup
 
-Ask only about unset choices required by the requested setup.
+During inventory resolve `ROUNDHOUSE_CONFIG`, else
+`${XDG_CONFIG_HOME:-$HOME/.config}/roundhouse/config.json`. Use this path
+throughout. Keep secrets out of config. Change other machines only through
+authorized `roundhouse:fleet-hosts` enrollment, addition or removal.
+Signing (`certify-ssh-node`) and privilege-broker enrollment each require
+separate consent naming the exact host.
+
+Ask only about required unset choices.
 
 - **Hosts** [this machine only]: display name and an SSH alias that already
   resolves in `~/.ssh/config`; WSL/Windows pairs as `physical_host` +
@@ -8,8 +15,7 @@ Ask only about unset choices required by the requested setup.
 - **Paths**: development root [`~/dev`]; cross-host handoff repo [none];
   Codex remote-control host, only for a native-Windows Codex Desktop
   destination [none].
-- **Fleet sync** [skip]: only when requested (declining disables nothing
-  else); see the enrollment steps below.
+- **Fleet sync** [skip]: only when requested. Preserve declined settings.
 - **Update schedule** [none]: only when requested, via the enrollment steps below or
   `roundhouse:fleet-update` "Unattended schedule".
 

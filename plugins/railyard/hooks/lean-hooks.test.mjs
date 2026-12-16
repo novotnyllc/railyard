@@ -95,9 +95,9 @@ test("review level changes the publishing requirement", (t) => {
   const { main, home } = realRepo(t);
   assert.match(configure(main, home).stdout, /review: light/);
   const light = charter(main, home);
-  assert.match(light, /apply the light policy in references\/whole-candidate-review\.md/);
-  assert.match(light, /review the whole change independently before first publication/);
-  assert.match(light, /review affected behavior for routine repair pushes/);
+  assert.match(light, /apply light per references\/whole-candidate-review\.md/);
+  assert.match(light, /Independently review the whole change before first push/);
+  assert.match(light, /and affected behavior for routine repairs/);
 
   configure(main, home, "review", "checks");
   const checks = charter(main, home);

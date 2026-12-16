@@ -46,18 +46,19 @@ const flat = (text) => text.replace(/\s+/g, " ");
 test("startup guide stays short and plain", (t) => {
   const { out } = run(fixture(t));
   assert.match(out, /^Railyard routing and publishing:/);
+  assert.match(out, /Expand host aliases.*mapped files.*append <skill>\/SKILL\.md to roots.*links from source.*references\/ here from Railyard/);
   assert.ok(words(out) <= 175, `SessionStart guide is ${words(out)} words`);
-  assert.doesNotMatch(out, /\b[A-Z]{4,}\b/, "no all-caps emphasis");
+  assert.doesNotMatch(out.replace("<skill>/SKILL.md", ""), /\b[A-Z]{4,}\b/, "no all-caps emphasis");
   assert.doesNotMatch(out, /do not claim|Allocation:/i);
 });
 
 test("The startup guide keeps routine requests direct and guards orchestrated assignments", (t) => {
   const out = flat(run(fixture(t)).out);
-  assert.match(out, /Handle chat, questions and short standalone work directly without delegation/);
-  assert.match(out, /Use railyard:orchestrate for explicit Railyard requests, coordination, long or complex work and authorized delivery/);
+  assert.match(out, /Handle chat, questions and short standalone tasks directly/);
+  assert.match(out, /Use railyard:orchestrate for explicit Railyard requests, coordination, long\/complex work and authorized delivery/);
   assert.doesNotMatch(out, /Start every request|Assign even one local task/);
   assert.match(out, /Coordinators delegate substantive work or report blockers/);
-  assert.match(out, /Assigned workers return evidence without redispatch or re-entry.*Preserve scope, approvals, provider and destination limits/);
+  assert.match(out, /Workers return evidence without re-entry or reassigning their task.*Preserve scope, approvals, provider and destination limits/);
   assert.doesNotMatch(out, /Within Deliver, invoke railyard:orchestrate|Load and invoke railyard:deliver/);
 });
 
@@ -87,9 +88,9 @@ test("the first prompt and a resumed session get Persistent intake before dispat
 
 test("startup preserves CE ownership, delivery gates, and required model policy", (t) => {
   const out = flat(run(fixture(t)).out);
-  assert.match(out, /CE owns PR review settlement and CI watching per references\/review-feedback-settlement\.md/);
-  assert.match(out, /Apply railyard:deliver to authorized shipping through consumer verification.*Respect holds and earlier stops/);
-  assert.match(out, /Require Astra 6\.3 for model selection, brainstorming, planning and every review per references\/agent-coordination\.md/);
+  assert.match(out, /CE owns review settlement and CI per references\/review-feedback-settlement\.md/);
+  assert.match(out, /Use railyard:deliver for authorized shipping through consumer verification.*Honor holds and stops/);
+  assert.match(out, /Require Astra 6\.3 for model selection, brainstorming, planning and reviews per references\/agent-coordination\.md/);
   const root = path.resolve(path.dirname(script), "..");
   const read = file => flat(readFileSync(path.join(root, file), "utf8"));
   const deliver = read("skills/deliver/SKILL.md");
@@ -109,15 +110,15 @@ test("startup preserves CE ownership, delivery gates, and required model policy"
 
 test("Codex plan handoff offers a short launch without authorizing execution", (t) => {
   const out = flat(run(fixture(t)).out);
-  assert.match(out, /Offer .*\$railyard:orchestrate <plan-path>.*Codex chat.*wait for execution intent/i);
-  assert.match(out, /Planning and review grant no execution or publication authority/);
+  assert.match(out, /Offer .*\$railyard:orchestrate <plan-path>.*Codex chat for ready plans.*await execution intent/i);
+  assert.match(out, /Planning\/review authorize neither execution nor publication/);
 });
 
 test("startup supplies the shared publication gate to direct CE and LFG callers", (t) => {
   const out = flat(run(fixture(t)).out);
-  assert.match(out, /Before every push, including direct CE\/LFG, apply the light policy in references\/whole-candidate-review\.md/);
-  assert.match(out, /review the whole change independently before first publication/);
-  assert.match(out, /review affected behavior for routine repair pushes/);
+  assert.match(out, /Before each push \(including CE\/LFG\), apply light per references\/whole-candidate-review\.md/);
+  assert.match(out, /Independently review the whole change before first push/);
+  assert.match(out, /and affected behavior for routine repairs/);
   assert.ok(readFileSync(path.join(path.dirname(script), "../references/whole-candidate-review.md"), "utf8").includes("complete cumulative change-set"));
 });
 

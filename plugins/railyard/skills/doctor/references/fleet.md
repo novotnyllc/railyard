@@ -1,11 +1,14 @@
 # Fleet checks
 
+Route SSH faults to `roundhouse:ssh-doctor`, enrollment and host prerequisites
+to `roundhouse:fleet-hosts`, package baselines (tmux/jq) and missing or
+duplicate schedules to `roundhouse:fleet-update` ("Unattended schedule").
+Use `roundhouse:fleet-agents` for sync and fleet plugin, skill or catalog drift.
+
 ## Requested fleet parity
 
-Delegate the cross-host comparison to `roundhouse:fleet-agents` (inventory
-mode) and fold in its drift report rather than repeating it. If
-`roundhouse --help` lists a plugin probe (such as `probe --plugins`), use that
-as the fleet-wide form of the version check instead.
+Use the plugin probe if listed by `roundhouse --help`. Otherwise reuse
+the `roundhouse:fleet-agents` inventory drift report.
 
 ## Configuration
 
@@ -13,6 +16,7 @@ as the fleet-wide form of the version check instead.
   `${XDG_CONFIG_HOME:-$HOME/.config}/roundhouse/config.json`, and run
   `validate-config` under the same environment. No config is valid for
   local-only use. Check SSH aliases for affected hosts.
+
 ## Affected hosts
 
 Use `roundhouse:fleet-readiness` for the go/no-go (including the WSL interop

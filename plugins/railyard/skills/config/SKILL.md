@@ -1,28 +1,20 @@
 ---
 name: config
-description: "Assigned repository settings for Railyard on/off and pre-push review. Start new requests through Orchestrate."
+description: "Assigned Railyard repo on/off and pre-push review settings. Start new requests through Orchestrate."
 ---
 
 # Railyard Config
 
-Run from the repository or pass `--repo <dir>`. Set `SKILL_DIR` to this
-skill directory. The script prints effective settings after each change.
+Run `node "$SKILL_DIR/scripts/config.mjs"` from the repository or add
+`--repo <dir>`. Set `SKILL_DIR` to this directory. With no action it shows
+effective settings. Each action prints the result.
 
-| Request | Command |
-| --- | --- |
-| Show settings | `node "$SKILL_DIR/scripts/config.mjs"` |
-| Turn Railyard off here | `node "$SKILL_DIR/scripts/config.mjs" off` |
-| Turn it back on | `node "$SKILL_DIR/scripts/config.mjs" on` |
-| Pre-push review level | `node "$SKILL_DIR/scripts/config.mjs" review full\|light\|checks` |
+- `off` replaces startup guidance with a notice. `on` restores it.
+- `review light` (default) requires repository checks and independent review
+  of the whole first change, then affected behavior for routine repairs.
+- `review full` adds Thermos, read-only `codex exec` review and evidence accounting.
+- `review checks` runs repository checks alone.
 
-Local Git config covers all worktrees. New sessions pick up changes.
-Separate clones and submodules use their own settings. Repository values
-override `git config --global railyard.review <level>`.
-
-- `off` replaces startup guidance with a notice.
-- `light` (default) adds independent review to repository checks. Review
-  the whole first change, then affected behavior for routine repairs.
-- `full` adds Thermos, a read-only `codex exec` review and evidence accounting.
-- `checks` runs repository checks only.
-
-See [review scope and escalation](../../references/whole-candidate-review.md).
+Local Git settings override `git config --global railyard.review <level>`
+across worktrees in new sessions. Separate clones and submodules have their
+own settings. See [review scope](../../references/whole-candidate-review.md).

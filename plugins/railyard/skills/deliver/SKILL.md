@@ -1,6 +1,6 @@
 ---
 name: deliver
-description: "Ship authorized Orchestrate assignments through review, merge, release and consumer verification."
+description: "Ship Orchestrate assignments through review, merge, release and consumer checks."
 ---
 
 # Deliver
@@ -42,10 +42,13 @@ for permitted delegates.
 
 ## Stages
 
-Skip completed stages. After verified implementation resume at the [push gate](#before-every-push).
+Skip completed stages. Resume verified work at the [push gate](#before-every-push).
 For bounded edits work locally and verify directly. Select only
 the needed Compound Engineering (CE) skills under the [CE adapter](references/ce-call-adapter.md).
-Read each selected skill and its applicable adapter section. Report missing
+Read each selected skill and only the adapter sections for its stage.
+Start with [stage routing](references/ce-call-adapter.md#machine-local-stage-routing).
+For publication include [publishing](references/ce-call-adapter.md#publishing)
+and [merge authorization](references/ce-call-adapter.md#merge-authorization-at-publication). Report missing
 stages and use the supported manager only within existing authority.
 Preserve installed sources and caches. Use the PR stage even for small changes.
 
@@ -76,8 +79,8 @@ Verify its hold before every push to an auto-landing PR, on every endpoint.
 ## One review and CI owner
 
 CE alone owns review settlement and CI. Keep the existing CE or LFG
-watcher. For a single PR use the [pipeline handoff](references/ce-call-adapter.md).
-Assign any unwatched PR to `ce-babysit-pr`.
+watcher. For a single PR use the [pipeline handoff](references/ce-call-adapter.md#watch-ownership).
+Assign unwatched PRs to `ce-babysit-pr` after releasing workflow-owned draft holds.
 Include [repair instructions](references/ce-call-adapter.md#repairs-during-the-ce-watch)
 when starting the watcher. Send all findings and the
 [feedback policy](../../references/review-feedback-settlement.md) as a
@@ -100,39 +103,18 @@ Report findings only. CE still settles review and CI.
 After CE settles, the adapter verifies that only an optional reviewer
 remains, or a workflow-owned queue hold is released under
 [merge queues](../../references/merge-queues.md#holds) without waiting on
-CE, stop at the authorized endpoint.
+CE, continue to the authorized endpoint. Stop before landing if scope excludes it.
 
-1. Refresh the PR before landing. Confirm its repository, base, and reviewed
-   head, authority, draft and holds, required checks and
-   approvals, and review resolution. If the head has changed, return to local
-   review and CE settlement or hold-release checks for it. Resolve unknowns before landing.
-2. Follow the repository's merge policy. With an automatic queue such as
-   Mergify or GitHub's merge queue, follow
-   [merge queues](../../references/merge-queues.md#landing) and observe it
-   land. For a direct merge, use `gh pr merge <number> --repo <owner/repo>
-   --match-head-commit <reviewed-sha>` with the repository's configured merge
-   strategy. Follow
-   `gh-stack` in dependency order for managed stacks. A race or refusal
-   calls for a fresh PR read and resolution through the configured path.
-3. Verify GitHub reports the PR merged to the intended base. Fetch the base
-   and confirm it contains the merge commit. Run the smallest applicable
-   post-merge source check.
-4. Complete required release or deployment steps within scope. For plugins, publish required marketplace pins
-   and update the intended installation through its supported manager. Do not
-   expand one target into unrelated fleet work or edit installed cache files.
-5. Verify any required deployed or installed result at the actual consumer. Check plugin files and relevant runtime behavior. For configuration and
-   settings, consumer verification is reading the value back where it is
-   consumed (the config file, or a CLI readback of the effective value). Live-process adoption,
-   restarts, inference canaries, and testing third-party tools' internals are
-   out of scope unless the user asks.
-6. Include PR, merge and release links where applicable.
+For authorized landing follow [landing and consumer verification](references/landing.md).
+Recheck the head and permissions, prove the merge on the intended base,
+complete required releases and verify consumers in order.
 
 ## Shape and pace
 
 Aim for one concern per PR and at most 500 changed lines when practical.
 
 Tests never take more than 10 minutes: the full local suite and every CI
-test job. Fix slow suites by parallelizing, sharding or trimming fixtures. Keep the limit and coverage.
+test job. Within scope parallelize, shard or trim fixtures to meet the limit without losing coverage. Report out-of-scope delays.
 
 ## Verification and reporting
 
