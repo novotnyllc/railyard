@@ -138,12 +138,12 @@ or `regulated`. Resolve unknown data permissions before dispatch.
   Match the route's `engine` to the CE lock. Never use preferences as pins.
   Only for a `review` or `adversarial` pass explicitly named by the original
   user, set `originalUser:true` with exact canonical `model` and `provider`.
-  Resolve both against a live, provider-specific listing. Require
+  Apply [user-owned standing instructions](../skills/orchestrate/references/cli-workers-and-lanes.md#access-programs). Resolve both against a live, provider-specific listing. Require
   `proof:"guarantee"`, a fresh independent reviewer and the required effort.
   Split design and acceptance decisions into separate tasks.
   For two requested reviews submit separate IDs and pins, e.g. Sol 6 with
   `provider:"openai"` and `program:"daybreak_blue"`, and Mythos with
-  `provider:"anthropic"` and no program. Never infer CVP from the model.
+  `provider:"anthropic"` and no program. Anthropic applies Defense Access automatically when available.
   In `owners` supply `id`, native `worker`, verified `route` hash, applied
   `effort`, `verified:true` and `switchable:true` only if supported.
   Keep an owner until proven release. Keep watcher and publisher identity
@@ -160,31 +160,21 @@ include an exact `model` pin when required. Rotate the opaque `host.session` and
 on login, workspace, token, hardware key or entitlement changes. Never use
 credential material as an identifier.
 
-For required direct Anthropic Defense Access pin `program:"cvp_defense"` with the required
-opaque `account` and `tenant`. In `host.defenseAccess` supply one record per
-independently verified binding with its ordinary [route hash](#verification)
-as `route`, matching `account`, `tenant`, `session`, `observedAt` in epoch seconds
-less than 60 seconds old and `active:true` only for confirmed effective access.
-Require `proof:"guarantee"` and a current model listing. The router binds the
-decision to that program and session without changing launch arguments.
-
-For OpenAI pin `program` to `daybreak_blue` or `daybreak_red` when required.
-Inside Codex use `list_agent_models`. The current native tool cannot set
-Daybreak. Report the gap. Only from Claude Code or Antigravity run the
-helper with the actual `client` and no static `model_catalog_json` override.
+For OpenAI pin `program` to `daybreak_blue` or `daybreak_red` only on
+explicit request. Inside Codex use `list_agent_models` for native agents.
+The native launcher cannot set Daybreak. For an explicitly named Blue pass
+use [Blue review](#blue-review). Only from Claude Code or Antigravity run the
+CLI catalog helper with the actual `client` and no static `model_catalog_json` override.
 For direct OpenAI use the current ChatGPT account and workspace.
 For OCX supply the authorized `ocxPool`, exact trusted numeric loopback
 `ocxBaseUrl` and `ocxModels`, the bare slugs from that pool's
 [filtered OpenAI listing](../skills/orchestrate/references/cli-workers-and-lanes.md#opencodex).
-For Blue pass the current pool-wide `ocx provider daybreak-models --json`
-result as `ocxDaybreak` when available. Never attribute a mixed catalog
-to one provider.
-These examples assume Claude Code and Antigravity respectively. From
-Orchestrate's scripts directory substitute the actual client and host values.
+Never attribute a mixed catalog to one provider.
+From Orchestrate’s scripts directory substitute actual host values.
 
 ```sh
 printf '%s\n' '{"client":"claude","revision":"r1","session":"s1"}' | node catalog.mjs
-printf '%s\n' '{"client":"antigravity","revision":"r1","session":"s1","ocxPool":"p1","ocxBaseUrl":"http://127.0.0.1:1234/v1","ocxModels":["m1"],"ocxDaybreak":{"models":["m1"]}}' | node catalog.mjs
+printf '%s\n' '{"client":"antigravity","revision":"r1","session":"s1","ocxPool":"p1","ocxBaseUrl":"http://127.0.0.1:1234/v1","ocxModels":["m1"]}' | node catalog.mjs
 ```
 
 An unbound loopback listing cannot establish a route.
@@ -195,19 +185,35 @@ access or `runtime.ocxPool` for OCX to an explicit `codex` CLI route with
 Require `runtime.observedAt` in epoch seconds less than 60 seconds old
 at selection. A timestamp alone cannot confirm freshness.
 
-Require CLI support in `runtime.programs`. For direct access
-require the requested program in `available_access_programs.cyber` and
-`daybreak_availability` of `available`. For OCX ignore member-specific access metadata.
-Red remains unconfirmed without independent pool support. For Blue, the helper intersects the aggregate with enabled native
-models in `runtime.blueModels`. Require a match when present. Without
-aggregate evidence, send only an explicit Blue request pinned to an exact
-supported model. OCX `callerAccess:"unknown"` leaves authorization to the
-server. Stop on refusal, missing support or unresolved provider identity.
-Verify effective settings before accepting results.
+Check CLI flag support for explicit requests. The server decides access.
+Do not require program eligibility metadata or an echoed program.
+
+### Blue review
+
+For an independent review explicitly named by the original user inside Codex,
+use a live OpenAI OCX pool listing and a matching grant. Set
+`transport:"responses"`, `tool:"ocx"`, `mode:"explicit"`, `tools:[]` and
+`proof:"guarantee"`. Require `independent:true` on the route. Keep task and grant tool-free. Pin `originalUser:true`, `provider:"openai"`,
+`program:"daybreak_blue"` and the exact requested model. Use the returned
+`args` (model, effort, program) only for that authorized pass.
+
+For Sol 6 at high effort, substitute the verified pool port. From Orchestrate’s
+scripts directory supply only authorized material on stdin:
+
+```sh
+node blue-review.mjs http://127.0.0.1:PORT/v1 gpt-6-sol high < review.txt
+```
+
+The helper sends a fresh Responses request with `access_programs.cyber`
+set to `daybreak_blue`. Verify the destination, retention and data scope
+before sending. Never include secrets. Honor developer restrictions and
+policy denials. Stop on refusal or failure. Accept successful terminal text directly
+within the approved scope. This API launches no agent and requires no
+native worker ID, receipt or further verification.
 
 ## Verification
 
-Send `version:1`, the exact saved `decision`, current host `revision`,
+For agent launches send `version:1`, the exact saved `decision`, current host `revision`,
 the returned native `worker` ID and a separate `receipt` containing
 `origin:"runtime"`, assignment `id`, native `worker`, effective `model`,
 effective `effort` and `route`. Derive the latter by matching independently
@@ -216,14 +222,13 @@ SHA-256 in lowercase hex over UTF-8 JSON with no whitespace, an array of
 provider, account, host, tenant, audience, transport, model, tool, mode,
 sorted tool list, permission and engine (JSON null when absent). For OCX
 encode account as null and use `ocxPool` in the tenant position. For
-`runtime` routes and Defense Access decisions insert program (or null)
-and session just before permission.
+`runtime` routes and Daybreak decisions insert program and session
+(each null when absent) just before permission.
 Require effective `provider` for `namedReview:true` and all OCX receipts.
 For OCX require matching `ocxPool` and omit account and tenant.
 For session-bound decisions supply the current `session` at the top level
-and verify `session`, direct `account` where applicable and any requested
-`program` independently in the receipt. Defense Access also requires
-effective `provider` and `tenant`.
+and verify `session`, direct `account` where applicable and model
+settings independently. The receipt may omit `program`. Stop on a mismatch.
 Verify within the same 60 seconds or supply an independently attested
 `receipt.startedAt` in epoch seconds within that window. Hold on stale
 evidence or a missing receipt. Use the same effective identity for

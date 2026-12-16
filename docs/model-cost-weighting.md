@@ -86,6 +86,4 @@ Sources: [OpenAI API pricing](https://developers.openai.com/api/docs/pricing)
 [GPT-6.1 Sol model](https://developers.openai.com/api/docs/models/gpt-6.1-sol),
 and [Introducing GPT-6.1 Sol](https://openai.com/index/introducing-gpt-6-1-sol/).
 
-Daybreak (`gpt-daybreak-blue-latest`) is not
-separately priced, and because its alias can be repointed, don't derive a
-Daybreak rate from Sol or Luna.
+For Daybreak requests, verify pricing for the concrete model and route.

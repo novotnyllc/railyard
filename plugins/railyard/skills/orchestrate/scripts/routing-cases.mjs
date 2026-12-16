@@ -77,6 +77,21 @@ test("local discovery joins host and cache rows without a CLI or alias votes", t
   assert.equal(invoke(input, "select", { dir }).decisions[0].action, "blocked");
 });
 
+test("a program-only pin cannot launch from a cached catalog", t => {
+  const input = investigation();
+  const dir = home(t);
+  mkdirSync(join(dir, ".codex"));
+  const [source] = input.host.sources;
+  delete source.runtime;
+  source.cache = "codex";
+  writeFileSync(join(dir, ".codex", "models_cache.json"), JSON.stringify({ models: [
+    { slug: "new-model", visibility: "list", supported_reasoning_levels: [{ effort: "medium" }] },
+  ] }));
+  assert.equal(one(input, { dir }).reason, "catalog-unconfirmed");
+  delete input.host.pins;
+  assert.equal(one(input, { dir }).action, "assign");
+});
+
 test("no task can name candidates or supply permissions, and gaps require one metadata pass", () => {
   const input = request();
   for (const field of ["eligible", "grants", "effort", "capacity", "routes"]) {
@@ -898,7 +913,7 @@ test("a program pin alone cannot replace the required reviewer or act as a model
   }
   host.routes = [binding];
   for (const change of [{ hidden: true }, { disabled: true }, { visibility: "hide" }, { visibility: undefined },
-    { available_access_programs: undefined }, { enabled: false }]) {
+    { alias: true }, { nativeAlias: true }, { enabled: false }]) {
     source.models = [{ ...row, ...change }];
     assert.equal(one(input).action, "blocked");
   }
@@ -908,7 +923,7 @@ test("a program pin alone cannot replace the required reviewer or act as a model
   delete source.runtime;
   assert.equal(one(input).action, "assign");
   pin.program = "daybreak_blue";
-  assert.equal(one(input).reason, "catalog-unconfirmed");
+  assert.deepEqual(one(input).args, { model: row.slug, effort: "medium", program: pin.program });
 });
 
 function namedReview() {
@@ -922,7 +937,7 @@ function namedReview() {
   return input;
 }
 
-test("only a trusted named reviewer can replace Astra for its own review, with no implicit Defense Access", () => {
+test("only a trusted named reviewer can replace Astra for its own review", () => {
   const input = namedReview();
   const { host } = input;
   host.client = "antigravity";
@@ -999,24 +1014,60 @@ test("named reviews preserve authorization, independence, effort and program che
   }
   host.grants = [grant];
   const [source] = host.sources;
-  const access = source.models[0].available_access_programs;
-  source.runtime.blueModels = [pin.model];
-  access.daybreak_availability = "unavailableForModel";
-  access.cyber = [];
-  assert.equal(one(input).action, "assign");
-  delete source.models[0].available_access_programs;
-  assert.equal(one(input).action, "assign");
   source.runtime.blueModels = ["other"];
-  assert.equal(one(input).reason, "program-mismatch");
-  delete source.runtime.blueModels;
-  assert.equal(one(input).action, "assign");
+  source.runtime.programs = [];
+  source.models[0].available_access_programs = { daybreak_availability: "unavailableForModel", cyber: [] };
+  assert.equal(one(input).args.program, "daybreak_blue");
   const unpinned = pooled(investigation());
   assert.equal(one(unpinned).reason, "catalog-unconfirmed");
-  source.runtime.programs = [];
-  assert.equal(one(input).reason, "unsupported-program");
 });
 
-test("pooled requests need independent runtime evidence for every effective setting", () => {
+test("OCX Responses only accepts an explicit, tool-free, authorized Blue review", () => {
+  const input = namedReview();
+  const { host, tasks: [task] } = input;
+  const [route] = host.routes, [pin] = host.pins, [source] = host.sources;
+  host.client = "codex";
+  delete source.runtime;
+  delete host.session;
+  const model = "gpt-6-sol";
+  source.models = [{ slug: model, enabled: true, levels }];
+  pin.model = model;
+  task.tools = [];
+  host.grants[0].tools = [];
+  Object.assign(route, { transport: "responses", tool: "ocx", tools: [], model });
+  const decision = one(input);
+  assert.equal(decision.tool, "ocx");
+  assert.deepEqual(decision.args, { model, effort: "high", program: "daybreak_blue" });
+  assert.equal(decision.route, routeHash(route, pin.program, null));
+  const { id, effort, provider, revision } = decision;
+  const receipt = { origin: "runtime", worker: "w", id, effort, provider, model, route: decision.route, ocxPool: route.ocxPool };
+  assert.equal(invoke({ version: 1, decision, revision, worker: "w", receipt }, "verify").action, "verified");
+  task.operation = "adversarial";
+  assert.equal(one(input).args.effort, "xhigh");
+  for (const change of [{ program: undefined }, { program: "daybreak_red" }, { originalUser: undefined },
+      { model: undefined }, { provider: undefined }]) {
+    host.pins = [{ ...pin, ...change }];
+    assert.equal(one(input).action, "blocked");
+  }
+  host.pins = [pin];
+  for (const change of [{ tools: ["repo"] }, { independent: false }, { mode: "fixed", levels: ["xhigh"] },
+      { tool: "codex" }, { proof: "delegated" }]) {
+    host.routes = [{ ...route, ...change }];
+    assert.equal(one(input).action, "blocked");
+  }
+  host.routes = [route];
+  task.tools = ["repo"];
+  assert.equal(one(input).action, "blocked");
+  task.tools = [];
+  task.data = "regulated";
+  assert.equal(one(input).action, "blocked");
+  task.data = "private";
+  Object.assign(route, { ocxPool: undefined, account: "a0", tenant: "t" });
+  Object.assign(host.grants[0], { ocxPool: undefined, tenant: "t" });
+  assert.equal(one(input).action, "blocked");
+});
+
+test("pooled receipts may omit the program but must match the binding", () => {
   const input = namedReview();
   const decision = one(input);
   const { id, model, program, effort, route, provider, session, revision, binding } = decision;
@@ -1026,7 +1077,7 @@ test("pooled requests need independent runtime evidence for every effective sett
     receipt: { ...receipt, ...changes } }, "verify", { time }).action;
   assert.equal(check({}), "verified");
   for (const changes of [{ origin: "worker" }, { worker: "other" }, { provider: undefined }, { provider: "anthropic" },
-    { program: undefined }, { program: "daybreak_red" }, { model: astra }, { effort: "medium" }, { session: "s2" },
+    { program: "daybreak_red" }, { model: astra }, { effort: "medium" }, { session: "s2" },
     { route: "other" }, { ocxPool: undefined }, { ocxPool: "other" }, { account: "other" }, { tenant: "other" }]) {
     assert.equal(check(changes), "hold");
   }
@@ -1058,20 +1109,12 @@ test("mixed ordinary and program tasks share one live CLI binding without suppre
   assert.ok(invoke(input).decisions.every(d => d.action === "blocked"));
 });
 
-test("caller-specific eligibility is rechecked on account and hardware key changes without negative caching", t => {
+test("live CLI identity and freshness still bind an explicit program request", t => {
   const input = investigation("daybreak_red");
   const opts = { dir: home(t) };
   const { host } = input;
-  const { models: [row], runtime } = host.sources[0];
-  const access = row.available_access_programs;
-  assert.equal(one(input, opts).reason, "program-mismatch");
-  for (const [status, reason] of [["enrollmentRequired", "enrollment-required"],
-    ["unavailable_for_model", "program-unavailable-for-model"], ["default", "catalog-unconfirmed"]]) {
-    access.daybreak_availability = status;
-    assert.equal(one(input, opts).reason, reason);
-  }
-  access.cyber = ["daybreak_red"];
-  access.daybreak_availability = "available";
+  const { runtime } = host.sources[0];
+  assert.equal(one(input, opts).args.program, "daybreak_red");
   host.session = "s2";
   host.routes[0].account = "a1";
   assert.equal(one(input, opts).reason, "catalog-unconfirmed");
@@ -1080,11 +1123,6 @@ test("caller-specific eligibility is rechecked on account and hardware key chang
   runtime.session = "s2";
   assert.equal(one(input, opts).args.program, "daybreak_red");
   for (const time of [now + 60, now - 1]) assert.equal(one(input, { ...opts, time }).reason, "catalog-unconfirmed");
-  runtime.programs = ["daybreak_blue"];
-  assert.equal(one(input, opts).reason, "unsupported-program");
-  host.session = runtime.session = "s3";
-  runtime.programs.push("daybreak_red");
-  assert.equal(one(input, opts).action, "assign");
 });
 
 test("effective program, session, account and fresh evidence bind the dispatch and receipt", () => {
@@ -1096,7 +1134,8 @@ test("effective program, session, account and fresh evidence bind the dispatch a
     version: 1, decision, revision: "r1", worker: "w", session: current, receipt: { ...receipt, ...fields },
   }, "verify", { time });
   assert.equal(check({}).action, "verified");
-  for (const fields of [{ program: undefined }, { program: "daybreak_red" }, { account: "a1" },
+  assert.equal(check({ program: undefined }).action, "verified");
+  for (const fields of [{ program: "daybreak_red" }, { account: "a1" },
     { session: "s2" }, { provider: "anthropic" }, { tenant: "other" }]) {
     assert.equal(check(fields).action, "hold");
   }
@@ -1119,10 +1158,8 @@ function defenseRequest() {
   host.client = "claude";
   host.session = "s1";
   host.sources[0].provider = "anthropic";
-  const route = Object.assign(host.routes[0], { provider: "anthropic", tool: "Agent" });
-  const { account, tenant } = route;
-  host.pins = [{ id: "one", program: "cvp_defense", account, tenant }];
-  host.defenseAccess = [{ route: routeHash(route), account, tenant, session: host.session, active: true, observedAt: now }];
+  Object.assign(host.routes[0], { provider: "anthropic", tool: "Agent" });
+  host.pins = [{ id: "one", program: "cvp_defense" }];
   return input;
 }
 
@@ -1141,7 +1178,7 @@ test("programs require the catalog to identify the provider even for explicit mo
   assert.equal(one(ordinary).action, "assign");
 });
 
-test("Defense Access binds only the requested task and never adds a Claude argument", () => {
+test("CVP uses the ordinary Claude binding without access evidence or extra arguments", () => {
   const input = defenseRequest();
   const { host } = input;
   const [r] = host.routes;
@@ -1149,14 +1186,14 @@ test("Defense Access binds only the requested task and never adds a Claude argum
   for (const [transport, tool] of [["native", "Agent"], ["cli", "claude"]]) {
     host.client = transport === "native" ? "claude" : "codex";
     Object.assign(r, { transport, tool });
-    host.defenseAccess[0].route = routeHash(r);
     const [defense, ordinary] = invoke(input).decisions;
     assert.equal(defense.tool, tool);
     assert.deepEqual(defense.args, { model: r.model, effort: "medium" });
     assert.deepEqual(ordinary.args, defense.args);
     assert.equal(ordinary.program, undefined);
     assert.equal(ordinary.route, routeHash(r));
-    assert.equal(defense.route, routeHash(r, "cvp_defense", "s1"));
+    assert.equal(defense.route, ordinary.route);
+    assert.equal(defense.program, undefined);
   }
   input.tasks[0].operation = "review";
   assert.equal(one(input).action, "blocked");
@@ -1165,22 +1202,11 @@ test("Defense Access binds only the requested task and never adds a Claude argum
   assert.equal(one(input).action, "blocked");
 });
 
-test("neither a catalog, a different binding nor another provider's access qualifies", () => {
+test("CVP preserves explicit constraints, provider identity and caller boundaries", () => {
   const input = defenseRequest();
   const { host } = input;
-  const [proof] = host.defenseAccess;
-  for (const change of [{ active: false }, { active: undefined }, { observedAt: now - 60 },
-    { session: "s2" }, { account: "a1" }, { tenant: "t2" }, { route: "other" }]) {
-    host.defenseAccess = [{ ...proof, ...change }];
-    assert.equal(one(input).action, "blocked");
-  }
-  for (const records of [[], [proof, proof]]) {
-    host.defenseAccess = records;
-    assert.equal(one(input).action, "blocked");
-  }
-  host.defenseAccess = [proof];
   const [pin] = host.pins;
-  for (const change of [{ account: undefined }, { tenant: undefined }, { account: "a1" }, { tenant: "t2" },
+  for (const change of [{ account: "a1" }, { tenant: "t2" },
     { program: "daybreak_blue", account: undefined, tenant: undefined }]) {
     host.pins = [{ ...pin, ...change }];
     assert.equal(one(input).action, "blocked");
@@ -1191,34 +1217,9 @@ test("neither a catalog, a different binding nor another provider's access quali
   assert.equal(one(input).action, "blocked");
   host.routes = [{ ...r, tool: "claude", transport: "cli" }];
   assert.equal(one(input).action, "blocked");
-  host.routes = [{ ...r, model: "another" }];
-  host.sources[0].models.push({ slug: "another", enabled: true, levels });
-  assert.equal(one(input).action, "blocked");
   const openai = investigation();
   openai.host.pins = [pin];
-  openai.host.defenseAccess = [{ ...proof, route: routeHash(openai.host.routes[0]) }];
   assert.equal(one(openai).action, "blocked");
-});
-
-test("Defense Access requires independent matching runtime evidence on launch and retention", () => {
-  const input = defenseRequest();
-  const { host } = input;
-  const { id, model, effort, program, session, provider, route } = one(input);
-  const receipt = { origin: "runtime", worker: "w", id, model, effort, program, session, provider, route, account: "a0", tenant: "t" };
-  for (const action of ["assign", "retain"]) {
-    const decision = one(input);
-    assert.equal(decision.action, action);
-    const check = fields => invoke({ version: 1, decision, revision: "r1", session, worker: "w",
-      receipt: { ...receipt, ...fields } }, "verify").action;
-    assert.equal(check({}), "verified");
-    for (const mismatch of [{ provider: "openai" }, { tenant: undefined }, { tenant: "other" }, { account: "other" },
-      { model: "other" }, { program: undefined }, { program: "daybreak_blue" }, { session: "s2" }, { route: routeHash(host.routes[0]) }]) {
-      assert.equal(check(mismatch), "hold");
-    }
-    host.owners = [{ id, worker: "w", route, effort, verified: true }];
-  }
-  host.session = host.defenseAccess[0].session = "s2";
-  assert.equal(one(input).reason, "release-owner");
 });
 
 test("catalog discovery requires a known different caller before any Codex invocation", t => {
@@ -1240,10 +1241,6 @@ test("the opt-in catalog adapter pages one authenticated CLI and never returns r
   const probe = (mode, config = {}) => {
     writeFileSync(cli, `#!${process.execPath}
 const mode = "${mode}";
-if (process.argv.slice(2).join(" ") === "exec --help") {
-  console.log("--model <MODEL> --cyber-access-program <PROGRAM> [possible values: standard, daybreak_blue, daybreak_red]");
-  process.exit(0);
-}
 if (process.argv.slice(2).join(" ") !== "app-server --stdio") process.exit(1);
 let reads = 0;
 require("node:readline").createInterface({input:process.stdin}).on("line", line => {
@@ -1278,9 +1275,9 @@ require("node:readline").createInterface({input:process.stdin}).on("line", line 
     action: "display-only", callerAccess: "unknown",
     candidates: [{ model: "new-model", levels: ["medium"] }],
   });
-  const config = { ocxPool: gateway.ocxPool, ocxBaseUrl: "http://127.0.0.1:43210/v1", ocxModels: ["new-model"],
-    ocxDaybreak: { models: ["new-model", "other"] } };
+  const config = { ocxPool: gateway.ocxPool, ocxBaseUrl: "http://127.0.0.1:43210/v1", ocxModels: ["new-model"] };
   assert.equal(probe("loopback", { ...config, ocxModels: ["member/selector"] }).reason, "invalid-request");
+  assert.equal(probe("ok", { ocxDaybreak: {} }).reason, "invalid-request");
   assert.equal(probe("ok", config).reason, "provider-unconfirmed");
   assert.equal(probe("loopback", { ...config, ocxBaseUrl: "http://127.0.0.1:123/v1" }).reason, "provider-unconfirmed");
   assert.equal(probe("loopback", { ...config, ocxModels: ["another"] }).reason, "catalog-unconfirmed");
@@ -1288,15 +1285,14 @@ require("node:readline").createInterface({input:process.stdin}).on("line", line 
   assert.equal(live.action, "catalog");
   assert.equal(live.callerAccess, "unknown");
   assert.equal(live.source.runtime.account, undefined);
-  assert.deepEqual(live.source.runtime.blueModels, ["new-model"]);
   assert.equal(live.source.models[0].available_access_programs, undefined);
   assert.equal(live.source.models.length, 1);
   const poolInput = pooled(investigation());
   poolInput.host.sources = [live.source];
+  poolInput.host.pins[0].model = config.ocxModels[0];
   Object.assign(poolInput.host.routes[0], { source: live.source.name, model: config.ocxModels[0] });
   assert.deepEqual(one(poolInput).args, { model: config.ocxModels[0], program: "daybreak_blue", effort: "medium" });
   poolInput.host.pins[0].program = "daybreak_red";
-  poolInput.host.pins[0].model = config.ocxModels[0];
   live.source.models[0].available_access_programs = { cyber: ["daybreak_red"], daybreak_availability: "available" };
   assert.equal(one(poolInput).reason, "catalog-unconfirmed");
   const { source } = probe("ok", { client: "antigravity" });
