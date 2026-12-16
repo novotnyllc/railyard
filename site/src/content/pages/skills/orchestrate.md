@@ -19,9 +19,11 @@ language. Native workers can run without OpenCodex.
 
 | Work | Choose in the host |
 | --- | --- |
-| Known assignments and checks | Astra High |
+| Mechanical dispatch | Astra Low |
+| Routine assignments | Astra Medium |
+| Several dependent assignments | Astra High |
 | Each result determines the next assignment | Astra Persistent for the coordinator |
-| One worker iterates toward a measurable goal | Astra High for the coordinator. Railyard checks Persistent for that worker. |
+| One worker iterates toward a measurable goal | Keep the coordinator bounded. Check Persistent for the worker. |
 
 The coordinator delegates implementation and verification. Railyard
 builds the working brief from your request, checks and limits. It preserves
@@ -30,15 +32,17 @@ Persistent needs an enforceable deadline covering the role, its tools and
 any workers. A prompt alone cannot stop a run.
 
 Start at any effort. On a direct request, Orchestrate checks your current
-model and effort against the goal. If they fit, work proceeds. If a different
-setting would help materially, it stops before assigning work and gives
+model and effort against the goal. If they fit, work proceeds. If raising effort would materially improve the outcome or
+lowering it would save quota at the same quality, it stops before assigning work and gives
 you the recommended setting and one copyable prompt. Change the setting
 in the host and submit the prompt. If it starts with `/compact`, run that
 line separately first.
 
 Orchestrate never switches your lead automatically. If it cannot verify
 the setting or a required change conflicts with your constraints, it
-reports the blocker. Workers have their own effort checks.
+reports the blocker. At checkpoints it can hand remaining work to a
+better-matched worker once the prior worker releases ownership.
+The same checks, limits and publication authority still apply.
 
 ## What gets delegated
 

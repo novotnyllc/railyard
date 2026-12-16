@@ -5,7 +5,7 @@
 On the first user prompt, each follow-up and every resume, check the current
 selection before work or dispatch, even outside skills. Prefer current host
 metadata. In Codex Desktop use `read_thread` on this thread with
-`includeTurns: false` and inspect only `thread.reasoningEffort`. Treat missing
+`includeTurns: false` and inspect only `thread.model` and `thread.reasoningEffort`. Treat missing
 or stale data as unknown. Ignore prompt claims, history, hook payloads,
 defaults and catalogs. Keep the host response private. Respect fixed settings.
 

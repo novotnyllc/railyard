@@ -32,16 +32,18 @@ A worker needing different effort does not require a lead change. Check
 workers [separately](provider-task-routing.md#changing-settings).
 Reassess on a follow-up or resume without relaunching for ordinary steering.
 
-- For a suitable lead, proceed directly. A default alone is no reason to restart.
-- If stronger coordination is warranted, for example Astra Low facing
-  several dependent deliveries, recommend Astra 6.3 High. For adaptive work
-  [check Persistent](persistent.md#select-the-execution-owner) including verified
-  support and a team cutoff. Recommend only available settings. If the
-  preferred mode is unavailable, keep the same goal and offer a qualified
-  bounded alternative only where permitted. Avoid a relaunch loop.
+- Honor pins and role requirements. A non-Astra lead cannot select models.
+  Apply the fixed Astra 6.3 High handoff for that decision when permitted
+  and available. Return the original request for reassessment without dispatch.
+- Compare both directions. Choose the lowest supported effort preserving
+  quality. For dependent deliveries recommend Astra 6.3 High from Low or
+  from unnecessary Max or Persistent. Drop High to Medium for routine
+  assignments or Low for mechanical dispatch. Keep a close fit to avoid churn.
+- For adaptive work [check Persistent](persistent.md#select-the-execution-owner)
+  including verified support and a team cutoff. If unavailable, keep the
+  same goal and offer a bounded alternative only where permitted.
 - If settings cannot be verified or a required change conflicts with a fixed
-  choice, explain what is missing and stop. Honor pinned settings. Never
-  relaunch the client or change the picker.
+  choice, explain what is missing and stop. Avoid relaunch loops.
 
 For a change, give the reason and exact choice outside **one code block**.
 Inside it put the ready-to-run request with the original objective, progress,
@@ -59,7 +61,7 @@ the recommendation and verify the live choice on the next invocation.
 
 ## Model and effort
 
-Use Astra 6.3 (`gpt-6.3-astra`) **high** for routine coordination and
+Use Astra 6.3 (`gpt-6.3-astra`) **high** for dependent coordination and
 decomposition. For sustained coordination check [Persistent](persistent.md#select-the-execution-owner).
 Apply user and harness restrictions at every depth.
 

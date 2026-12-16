@@ -19,14 +19,15 @@ Reassess when scope changes.
 
 ## Direct invocation
 
-Before dispatch or execution compare the goal with the current lead model
-and effort from live host metadata. Start at any level. Proceed when
-sufficient. If another setting would materially improve the outcome,
-**stop**. Recommend the exact model and effort and return [one copyable
-prompt](../../references/agent-coordination.md#recommend-a-relaunch) in the active harness syntax.
-Never switch the lead automatically. Report unknown or fixed conflicts first.
+Before dispatch or execution check current lead model and effort from live
+host metadata. [Assess fit](../../references/agent-coordination.md#recommend-a-relaunch)
+from any level. Proceed if well matched. For materially better quality **or
+lower cost at equal quality**, recommend the exact model and effort, give
+one copyable prompt in the active harness syntax and **stop**. Never switch
+the lead automatically. Respect pins.
 
-- **High** for bounded coordination with known assignments.
+- **Astra Low** for mechanical dispatch, **Medium** for routine work.
+- **High** for dependent coordination.
 - **Persistent lead** when worker results determine successive assignments.
 - **Persistent worker** when one owner iterates. Keep coordination bounded.
 
@@ -53,7 +54,7 @@ For an executable plan offer `$railyard:orchestrate <plan-path>` with the actual
 Planning, review, or refinement alone never authorizes implementation or publication.
 
 Reassess [model and effort](../../references/agent-coordination.md#model-and-effort)
-at dispatch, follow-up, resume and phase changes. Check [pace](../../references/quota-aware-execution.md#read-the-shared-allowance).
+at dispatch, follow-up, resume and [worker checkpoints](../../references/provider-task-routing.md#changing-settings). Check [pace](../../references/quota-aware-execution.md#read-the-shared-allowance).
 Pass restrictions to every helper. Keep one owner for small or coupled work.
 For independent units run [`quota.mjs place`](../../references/quota-aware-execution.md#place-independent-work)
 with verified routes and fresh capacity. [Balance bounded work](../../references/provider-task-routing.md#bounded-workers)

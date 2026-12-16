@@ -68,11 +68,16 @@ can qualify for [one authorized reassignment](provider-handoffs.md#one-authorize
 
 ## Changing settings
 
-Check the worker and launch tool. Reuse only if both settings match or
+At each checkpoint reassess provider, model and effort in both directions.
+Check authorization and availability. For equal fit compare quota and
+known incremental cost. Switch when the benefit justifies the handoff.
+Reuse the worker only if both settings match or
 a supported override takes effect before assignment. A message cannot
 change model or effort.
 
-For a fixed mismatch, finish or checkpoint the unit. Reconnect to running
+To replace a worker, finish or checkpoint the unit. Confirm the prior
+worker released ownership before reassigning. Proceed within existing
+authority without another approval. Reconnect to running
 jobs by ID without duplicating jobs, writers, experiments or watchers.
 Give a fresh qualified worker only the remaining unit, chosen settings,
 limits, evidence and checkpoint. Preserve refusal rules, CE engine locks

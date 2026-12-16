@@ -5,9 +5,9 @@
 In Codex, use `$railyard:orchestrate <outcome>`. In Claude Code, use
 `/railyard:orchestrate <outcome>`. A plan file is optional.
 
-Choose **Astra High** for known assignments. Choose **Persistent** for
+Choose **Astra Medium** for routine work and **High** for dependent tasks. Choose **Persistent** for
 a supervised run when each worker's results determine what to assign next.
-If only one worker iterates, keep the lead at High.
+If only one worker iterates, keep the lead bounded.
 [How effort changes work](https://railyard.express/skills/orchestrate/#when-to-use-persistent-effort)
 
 Everyday

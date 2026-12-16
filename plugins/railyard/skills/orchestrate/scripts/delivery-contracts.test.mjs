@@ -475,7 +475,8 @@ test("workers inherit restrictions while effort and open model choices follow th
   assert.match(policy, /Astra 6\.3 .*high.*coordination and decomposition.*user and harness restrictions.*every depth/);
   assert.match(policy, /every dispatch, follow-up, resume and phase change.*same worker.*model and effort/);
   assert.match(policy, /inherited values.*fresh worker.*checkpoint.*running jobs.*publisher/);
-  assert.match(providerRouting, /supported override takes effect before assignment.*fixed mismatch, finish or checkpoint.*without duplicating.*fresh qualified worker only the remaining unit.*limits.*authorized publisher/);
+  assert.match(providerRouting, /each checkpoint reassess provider, model and effort in both directions.*authorization and availability.*equal fit compare quota.*incremental cost/);
+  assert.match(providerRouting, /supported override takes effect before assignment.*finish or checkpoint.*released ownership before reassigning.*without duplicating.*fresh qualified worker only the remaining unit.*limits.*authorized publisher/);
   for (const stage of [orchestrate, deliver, flat(read("skills/deliver/references/ce-call-adapter.md"))]) {
     assert.match(stage, /[Rr]eassess .*model and effort.*dispatch.*resume/);
   }
@@ -1000,7 +1001,7 @@ test("all Persistent launch and extension paths share the prompt check", () => {
 test("human-selected Persistent repairs a weak first prompt and rechecks the next turn", () => {
   const rules = flat(read("references/persistent.md"));
   assert.match(rules, /first user prompt.*follow-up.*resume.*before.*dispatch/i);
-  assert.match(rules, /includeTurns: false.*thread.reasoningEffort.*unknown.*optimization/i);
+  assert.match(rules, /includeTurns: false.*thread.model.*thread.reasoningEffort.*unknown.*optimization/i);
   assert.match(orchestrate.split("## Delegate")[0], /persistent\.md.*human-selected Persistent/i);
   const intake = { reasoningEffort: "persistent" };
   const brief = { authorized: true, unblocked: true, longOptimization: true, scope: "decode", trials: [] };
@@ -1218,10 +1219,10 @@ test("Persistent coordination needs host selection, adaptive delegation and a te
 test("direct launch compares live lead settings before delegating and stops for a better choice", () => {
   const launch = orchestrate.split("## Delegate")[0];
   assert.match(launch, /\$railyard:orchestrate <outcome>.*Before dispatch or execution.*current lead model and effort.*live host metadata/);
-  assert.match(launch, /any level.*Proceed when sufficient.*materially improve.*stop.*exact model and effort.*one copyable prompt.*agent-coordination\.md#recommend-a-relaunch/);
-  assert.match(launch, /Never switch the lead automatically.*High.*bounded coordination.*Persistent lead.*worker results.*Persistent worker.*one owner/);
+  assert.match(launch, /agent-coordination\.md#recommend-a-relaunch.*any level.*Proceed if well matched.*better quality.*lower cost at equal quality.*exact model and effort.*one copyable prompt.*stop/);
+  assert.match(launch, /Never switch the lead automatically.*Low.*mechanical dispatch.*Medium.*routine work.*High.*dependent coordination.*Persistent lead.*worker results.*Persistent worker.*one owner/);
   const policy = flat(read("references/agent-coordination.md").split("## Recommend a relaunch")[1].split("## Model and effort")[0]);
-  assert.match(policy, /worker needing different effort.*follow-up or resume.*Astra Low.*Astra 6\.3 High.*team cutoff/);
+  assert.match(policy, /worker needing different effort.*follow-up or resume.*non-Astra lead cannot select models.*without dispatch.*both directions.*High from Low.*Max or Persistent.*High to Medium.*Low for mechanical dispatch.*team cutoff/);
   assert.match(policy, /unavailable.*same goal.*bounded alternative only where permitted/);
   assert.match(policy, /cannot be verified.*fixed choice.*stop.*one code block.*progress.*plan-only or review-only.*remaining budget.*deadline/);
   assert.match(policy, /\$railyard:orchestrate.*\/railyard:orchestrate.*client supports it.*\/compact.*submit it separately.*Stop after/);
