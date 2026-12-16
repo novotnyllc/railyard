@@ -29,8 +29,8 @@ progress across follow-ups. Optimization needs a baseline and target.
 Persistent needs an enforceable deadline covering the role, its tools and
 any workers. A prompt alone cannot stop a run.
 
-At a checkpoint an authorized host can switch from High to Persistent
-when it can change and verify the active turn. Otherwise the coordinator
+At a checkpoint an authorized host can switch from Medium or High to Persistent
+if it can bind the repaired brief and verify the new effort on the active turn. Otherwise the coordinator
 stays bounded and checks the worker separately. Fixed settings stand.
 Railyard reports actual settings and flags missing required capabilities.
 

@@ -126,7 +126,7 @@ function repair({ brief, evidence, role }, change = false) {
       "Stop on target, failed checks, limits, stalled progress or blockers. Never repeat completed proof. " +
       "Return evidence and recheck before continuing.";
   const { best, attemptsLeft, stalled } = result;
-  const directive = change ? "Hold dispatch until effective Persistent effort and remaining limits are verified." : instruction;
+  const directive = change ? "Hold dispatch. Verify active Persistent effort and rerun selection with remaining limits. Do not implement." : instruction;
   const prompt = directive + "\n" + JSON.stringify({ ...plan, best, attemptsLeft, stalled });
   return { ...result, repaired, prompt };
 }
@@ -146,20 +146,21 @@ function preflight(input) {
 function select(input) {
   const { role, destination } = input ?? {};
   const coordinator = role === "coordinator";
-  const ordinary = { decision: "bounded", effort: "high", reason: "coordination" };
+  const intake = input?.intake;
+  const switched = intake?.changePending !== undefined && intake.changePending !== false;
+  const active = switched ? intake.activeStepEffort : intake?.reasoningEffort;
+  const ordinary = { decision: "bounded", effort: active === "medium" ? "medium" : "high", reason: "coordination" };
   if (coordinator && input.brief === undefined) return ordinary;
   if ((!coordinator && role !== "owner") || !input.brief) return { decision: "blocked", reason: "assignment" };
 
-  const intake = input.intake;
-  const switched = intake?.changePending === true;
-  const active = switched ? intake.activeStepEffort : intake?.reasoningEffort;
-  const change = coordinator && !switched && active === "high" &&
+  const change = coordinator && !switched && ["medium", "high"].includes(active) &&
     intake.atCheckpoint === true && intake.allowEffortChange === true &&
     intake.fixedEffort === false && destination?.canChangeEffort === true;
   const result = repair(input, change);
   if (coordinator) {
     if (result.decision === "stop" || result.decision === "blocked") return result;
-    if (switched && active !== "persistent") return { decision: "bounded", reason: "unconfirmed-switch" };
+    if (switched && (intake.changePending !== true || active !== "persistent" ||
+        intake.allowEffortChange !== true || intake.fixedEffort !== false)) return { decision: "bounded", reason: "unconfirmed-switch" };
     if ((!change && active !== "persistent") || input.workerFeedback !== true ||
         result.reason === "task") return ordinary;
     if (result.decision === "measure-once") return { decision: "bounded", reason: "delegate-baseline" };

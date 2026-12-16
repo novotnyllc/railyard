@@ -113,7 +113,7 @@ test("publishers retain original user context through assignment, CE and deliver
   assert.match(adapter, /CE and LFG in the assigned publisher's session.*before any external write, including PR replies, holds and repair pushes/);
 
   const rules = flat(read("references/publication-authority.md"));
-  assert.match(rules, /qualified publisher in its existing session.*native `spawn_agent`.*`fork_turns="all"` directly from the conversation containing the user turn/);
+  assert.match(rules, /qualified publisher in its existing session.*native delegation.*`fork_turns="all"` directly from the conversation containing the user turn/);
   assert.match(rules, /live schema and inherited.*model and effort.*entire history and attachments.*provider, tenant, account, audience and data class/);
   assert.match(rules, /If full history is unsuitable, use a supported, narrower host handoff that preserves the original user role and source/);
   assert.match(rules, /For an attached prompt, require the user's explicit direction to follow that attachment\. Inspect the relevant original content through the host's attachment binding in the publishing session/);
@@ -155,7 +155,8 @@ test("ordinary implementation and PR requests reach merge and required release u
   assert.match(deliver, /Advice and investigation requests carry no publication authority/);
   assert.match(deliver, /child inherits the caller's endpoint and cannot expand it/);
 
-  const tail = read("skills/deliver/SKILL.md").match(/## Delivery tail\n([\s\S]*?)\n## /)?.[1] ?? "";
+  assert.match(deliver, /references\/landing\.md/);
+  const tail = read("skills/deliver/references/landing.md");
   const steps = Array.from(tail.matchAll(/^\d+\. ([\s\S]*?)(?=^\d+\. |(?![\s\S]))/gm), ([, step]) => flat(step));
   const at = (pattern) => steps.findIndex((step) => pattern.test(step));
   const landing = at(/Follow the repository's merge policy/);
@@ -725,8 +726,9 @@ test("the homepage and review settings route new requests through Orchestrate", 
 });
 
 test("deliver verifies settings by reading the effective value back", () => {
-  assert.match(deliver, /For configuration and settings, consumer verification is reading the value back where it is consumed/);
-  assert.match(deliver, /inference canaries, and testing third-party tools' internals are out of scope unless the user asks/);
+  const landing = flat(read("skills/deliver/references/landing.md"));
+  assert.match(landing, /For configuration and settings, consumer verification is reading the value back where it is consumed/);
+  assert.match(landing, /inference canaries, and testing third-party tools' internals are out of scope unless the user asks/);
 });
 
 test("deliver caps test suites at ten minutes", () => {
@@ -1245,6 +1247,12 @@ test("an in-flight effort change requests a checkpoint switch and withholds the 
   assert.equal(select({ brief: { ...brief, authorized: false } }).decision, "blocked");
   assert.match(change.preparation, /^Hold dispatch/);
   assert.equal(JSON.parse(change.preparation.split("\n")[1]).deadline, deadline);
+  const medium = { ...intake, reasoningEffort: "medium" };
+  assert.equal(select({ intake: medium }).decision, "change-effort");
+  const unsupported = select({ intake: medium, destination: { ...destination, canChangeEffort: false } });
+  assert.equal(unsupported.effort, "medium");
+  assert.equal(unsupported.prompt, undefined);
+  assert.equal(select({ intake: { ...medium, fixedEffort: true } }).effort, "medium");
   const pending = { ...intake, changePending: true };
   for (const stale of [pending, { ...pending, reasoningEffort: "persistent" },
     { ...pending, activeStepEffort: "high" }]) {
@@ -1252,7 +1260,11 @@ test("an in-flight effort change requests a checkpoint switch and withholds the 
     assert.equal(waiting.reason, "unconfirmed-switch");
     assert.equal(waiting.prompt, undefined);
   }
-  const verified = select({ intake: { ...pending, activeStepEffort: "persistent" } });
+  const live = { ...pending, activeStepEffort: "persistent" };
+  for (const changed of [{ allowEffortChange: false }, { fixedEffort: true }, { changePending: "yes" }]) {
+    assert.equal(select({ intake: { ...live, ...changed } }).prompt, undefined);
+  }
+  const verified = select({ intake: live });
   assert.equal(verified.deadline, deadline);
   assert.match(verified.prompt, /^Delegate .*Reserve time for handoff/);
 });

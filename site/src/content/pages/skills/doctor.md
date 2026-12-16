@@ -7,7 +7,15 @@ nav_order: 8
 
 # Doctor
 
-Diagnose the delivery system as an ownership map: observe each surface, attach evidence, and route every finding to the workflow that can resolve it. The report names a clear next action while preserving the health check as a trustworthy baseline.
+Ask Orchestrate for a read-only diagnosis. Doctor reports what it can verify,
+which tool owns each fix and how to check the result.
+
+## Codex features
+
+Doctor checks `compress_skill_paths` for compact skill locations and
+`step_model_switching` for in-flight settings. An enabled flag alone
+cannot confirm that the current client exposes a switch or applies it
+to a running turn. See [Orchestrate](/skills/orchestrate/#when-to-use-persistent-effort).
 
 ## What it adds
 

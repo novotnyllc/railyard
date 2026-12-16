@@ -126,7 +126,7 @@ timer, automation or visible task requires user authorization.
 
 | Surface | Coordination |
 | --- | --- |
-| Codex native | Consume pushed results. Block on `wait_agent` where available. `send_message` cannot wake an idle agent, use `followup_task`. |
+| Codex native | Consume pushed results. Use native waits where available. Resume idle agents with the host’s continuation tool. A message alone cannot wake them. |
 | Codex visible | Batch `wait_threads` within tool limits using task ID, host and latest `afterCursor` across waits. Zero timeout is a snapshot. Commentary cannot wake waits, so message blockers directly. Reserve `read_thread` for missing context or recovery. |
 | Claude Code | Top-level sessions can background children. Nested coordinators issue concurrent foreground `Agent` calls because background notices go to the top level. Use `Monitor` only with documented wake behavior. |
 | Antigravity | Follow [Swarm waiting](../skills/orchestrate/references/antigravity-swarm.md#waiting) on a board. |

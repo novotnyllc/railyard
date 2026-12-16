@@ -52,13 +52,13 @@ requires the same enforceable limits. Report unsupported requirements.
 ## Change effort
 
 For adaptive coordination at a safe checkpoint, use `select` with trusted
-`intake` fields. Require current `reasoningEffort: "high"`, `atCheckpoint: true`,
+`intake` fields. Require current `reasoningEffort` of `medium` or `high`, `atCheckpoint: true`,
 `fixedEffort: false`, `allowEffortChange: true` under existing authority and
 `destination.canChangeEffort: true` for a verified control on the active turn.
 
 For `change-effort`, bind `preparation` to the next step before switching.
 Hold dispatch and use the host control once. Recheck with unchanged limits
-and updated progress. For the rest of that turn set `intake.changePending: true`
+and updated progress. Keep checking authority and fixed settings. For that turn set `intake.changePending: true`
 and supply `intake.activeStepEffort` only from fresh live step metadata.
 A saved picker, `read_thread`, or settings receipt cannot confirm a switch.
 Only dispatch the repaired coordinator prompt on verified `persistent`.
