@@ -60,7 +60,9 @@ later. Independent work can proceed while you answer.
 
 Use the service or your approved secret manager to provide keys. Keep
 secrets out of chat. For 1Password CLI, the owner reuses one private tmux
-session for the task. A lock or expiry can still require another unlock.
+session across worker handoffs, waits, retries and delivery until the
+whole Orchestrate run finishes or you cancel it. A lock or expiry can
+still require another unlock.
 
 ## What gets delegated
 
