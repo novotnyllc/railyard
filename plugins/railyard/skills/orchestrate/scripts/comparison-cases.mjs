@@ -534,6 +534,9 @@ test("adaptive coding comparisons skip a small frontier gain at a large cost and
   const choose = policy => trial(input, { policy, lookup })[0].effort;
   for (const policy of ["B", "C"]) {
     assert.equal(choose(policy), "high");
+    const grouped = { ...input, tasks: [...input.tasks, task("second")] };
+    assert.deepEqual(trial(grouped, { policy, lookup }).map(d => [d.ids, d.effort]),
+      [[["mockup", "second"], "high"]]);
     input.constraints = [{ id: "mockup", pin: { effort: "xhigh" } }];
     assert.equal(choose(policy), "xhigh");
     delete input.constraints;
@@ -542,6 +545,14 @@ test("adaptive coding comparisons skip a small frontier gain at a large cost and
       rows.xhigh = { ...original, ...change };
       assert.equal(choose(policy), "xhigh");
     }
+    const boundary = q => ({ ...lookup(q), ...({
+      high: { work: 7.08, elapsed: 7.08 }, xhigh: { work: 10.62, elapsed: 10.62 },
+    })[q.effort] });
+    assert.equal(trial(input, { policy, lookup: boundary })[0].effort, "high");
+    rows.high.capability = 58.21 / 100;
+    rows.xhigh = { ...original, capability: 58.71 / 100 };
+    assert.equal(choose(policy), "xhigh");
+    rows.high.capability = .5824;
     rows.xhigh = original;
     const local = q => ({ ...lookup(q), basis: "local-v1", count: 10000 });
     assert.equal(trial(input, { policy, lookup: local })[0].effort, "xhigh");
