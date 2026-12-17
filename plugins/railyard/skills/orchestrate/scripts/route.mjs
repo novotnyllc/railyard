@@ -6,6 +6,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { isDeepStrictEqual } from "node:util";
+import { selectNative } from "./native-selection.mjs";
 import { pooledSlug } from "./catalog.mjs";
 import { canonical, opaque, pool, bound, snapshot, recover } from "./recovery.mjs";
 
@@ -373,6 +374,7 @@ function verify({ decision: d, revision, session, worker, receipt: r }) {
 }
 
 async function route(input, command = "select") {
+  if (input?.version === 2 && command === "select") return selectNative(input);
   if (input?.version !== version) return blocked("protocol-mismatch");
   if (command === "verify") return verify(input);
   const { tasks, host } = input;

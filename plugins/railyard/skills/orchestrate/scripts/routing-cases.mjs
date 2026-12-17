@@ -1302,3 +1302,179 @@ require("node:readline").createInterface({input:process.stdin}).on("line", line 
   Object.assign(input.host.routes[0], { account: source.runtime.account, source: source.name });
   assert.equal(one(input).args.program, "daybreak_red");
 });
+
+const fact = (id, ...outputs) => ({
+  id, outputs: outputs.length ? outputs : ["fact"], checks: ["evidence"],
+  dependencies: [], effects: [], scope: "shared", data: "private", tools: ["repo"], endpoint: "local",
+});
+const native = (...tasks) => ({
+  version: 2, client: "codex", batch: "batch", tasks,
+  models: [{ model: "new/model", provider: "new", levels, default: "medium" },
+    { model: astra, levels: [...levels, "max", "ultra", "persistent"] }],
+  access: [{ scope: "shared", data: ["private"], tools: ["repo"] }],
+});
+const selected = input => invoke(input).decisions;
+
+test("native groups related evidence, keeps each requested decision and independent review", () => {
+  const topics = ["migration", "hosting", "identity"];
+  const evidence = topics.map(id => fact(id, "comparison"));
+  const design = { ...fact("design", "architecture"), dependencies: topics };
+  const reviews = ["first", "second"].map(id => ({ ...fact(id, "adversarial-finding"), dependencies: ["design"] }));
+  const input = native(...reviews, design, ...evidence);
+  const [group, ...pending] = selected(input);
+  assert.deepEqual(group.ids, ["hosting", "identity", "migration"]);
+  assert.equal(group.operation, "research");
+  assert.equal(group.effort, "medium");
+  assert.equal(group.model, "new/model");
+  assert.equal(group.action, "assign");
+  input.constraints = topics.map(id => ({ id, engine: "codex" }));
+  assert.deepEqual(selected(input)[0].ids, group.ids);
+  assert.ok(pending.length === 3 && pending.every(d => d.action === "defer"));
+  const passed = id => ({ id, check: "evidence", status: "passed" });
+  input.results = topics.map(passed);
+  input.constraints = [{ id: "design", owner: { worker: "lead", model: astra, effort: "xhigh" } }];
+  const choice = selected(input);
+  assert.ok(choice.slice(0, 3).every(d => d.action === "reuse"));
+  assert.equal(choice[3].action, "retain");
+  assert.equal(choice[3].worker, "lead");
+  input.results.push(passed("design"));
+  const ready = selected(input);
+  assert.deepEqual(ready.filter(d => d.action === "assign").map(d => [d.ids, d.model, d.effort]),
+    [[["first"], astra, "xhigh"], [["second"], astra, "xhigh"]]);
+  const decisions = selected(native(...topics.map(id => fact(id, "comparison", "recommendation"))));
+  assert.equal(decisions.length, 3);
+  assert.ok(decisions.every(d => d.model === astra && d.effort === "high" && d.operation === "design"));
+});
+
+test("native derives role from outputs and raises effort only for unresolved failed checks", () => {
+  const input = native(fact("a"), fact("b"), fact("c", "comparison"), fact("d", "comparison", "architecture"),
+    fact("e", "code"), fact("f", "acceptance"), fact("g", "substantial-plan"));
+  const failed = { id: "a", check: "evidence", status: "failed", conflict: "contradiction" };
+  input.results = [failed, { id: "b", check: "evidence", status: "failed" }];
+  assert.deepEqual(selected(input).map(d => [d.operation, d.target]), [
+    ["lookup", "high"], ["lookup", "low"], ["research", "medium"], ["architecture", "xhigh"],
+    ["implementation", "medium"], ["acceptance", "high"], ["planning", "xhigh"],
+  ]);
+  input.tasks[0].checks.push("remaining");
+  input.results = [{ id: "a", check: "evidence", status: "passed" }];
+  const [ordinary] = selected(input);
+  assert.equal(ordinary.target, "low");
+  assert.deepEqual(ordinary.ids, ["a", "b"]);
+  for (const changes of [{ check: "unknown" }, { status: "passed" }, { conflict: "timeout" }]) {
+    assert.equal(invoke({ ...input, results: [{ ...failed, ...changes }] }).action, "blocked");
+  }
+});
+
+test("native catalog preserves exact IDs, matches supported settings and ignores conflicting rows", () => {
+  const input = native(fact("a"));
+  const alternative = { model: "next/unknown", levels: ["medium"] };
+  const best = { model: "new/unseen", levels, default: "low" };
+  const other = { model: "old", levels };
+  for (const models of [[alternative, other, best], [best, other, alternative, best]]) {
+    assert.equal(selected({ ...input, models })[0].model, best.model);
+  }
+  input.models = [best, { ...best, levels: ["high"] }, alternative];
+  const [fallback] = selected(input);
+  assert.deepEqual([fallback.model, fallback.target, fallback.effort], [alternative.model, "low", "medium"]);
+  input.constraints = [{ id: "a", pin: { model: best.model } }];
+  assert.equal(selected(input)[0].action, "blocked");
+  for (const levels of [null, [], "low", ["made-up"], ["low", "low"]]) {
+    assert.equal(selected({ ...input, models: [{ model: best.model, levels }] })[0].action, "blocked");
+  }
+});
+
+test("native keeps active owners, exact pins and protected roles without a listing prerequisite for reuse", () => {
+  const input = native(fact("a"), fact("b"), fact("c", "architecture"), fact("d", "finding"));
+  input.constraints = [
+    { id: "a", owner: { worker: "same", model: "new/model", effort: "medium" } },
+    { id: "b", pin: { model: astra, effort: "medium" } },
+    { id: "c", pin: { model: "new/model" } },
+    { id: "d", pin: { model: "new/model", provider: "new", originalUser: true } },
+  ];
+  const [active, explicit, conflict, exception] = selected(input);
+  assert.equal(active.action, "retain");
+  assert.deepEqual([explicit.model, explicit.effort], [astra, "medium"]);
+  assert.equal(conflict.action, "blocked");
+  assert.deepEqual([exception.model, exception.effort], ["new/model", "high"]);
+  input.models = undefined;
+  input.results = [{ id: "b", check: "evidence", status: "passed" }];
+  assert.deepEqual(selected(input).map(d => d.action), ["retain", "reuse", "blocked", "blocked"]);
+});
+
+test("native blocks unsafe disclosure, publication, unrelated engines, and role downgrades", () => {
+  const input = native(fact("a", "recommendation"));
+  for (const changes of [{ data: "regulated" }, { scope: "other" }, { tools: ["other"] }, { endpoint: "external" }]) {
+    assert.equal(selected(native({ ...input.tasks[0], ...changes }))[0].action, "blocked");
+  }
+  for (const constraint of [
+    { engine: "claude" }, { pin: { effort: "low" } }, { history: { model: astra, effort: "medium" } },
+    { owner: { worker: "stale", model: "new/model", effort: "high" } },
+    { pin: { model: "new/model", provider: "new", originalUser: true } },
+  ]) {
+    const result = invoke({ ...input, constraints: [{ id: "a", ...constraint }] });
+    assert.equal(result.decisions?.[0].action ?? result.action, "blocked");
+  }
+  input.access[0].providers = ["new"];
+  assert.equal(selected(input)[0].action, "blocked");
+  input.tasks = [fact("a")];
+  assert.equal(selected(input)[0].model, "new/model");
+});
+
+test("native rejects routing hints, missing dependencies, duplicate IDs, cycles and foreign clients", () => {
+  const a = fact("a");
+  const input = native(a);
+  for (const key of ["operation", "judgment", "model", "effort", "candidates", "pin"]) {
+    assert.equal(invoke(native({ ...a, [key]: "architecture" })).action, "blocked");
+  }
+  for (const invalid of [{ client: "claude" }, { host: { routes: [] } }, { tasks: [a, a] },
+    { tasks: [{ ...a, dependencies: ["missing"] }] },
+    { tasks: [{ ...a, dependencies: ["b"] }, { ...fact("b"), dependencies: ["a"] }] }]) {
+    assert.equal(invoke({ ...input, ...invalid }).action, "blocked");
+  }
+  assert.equal(invoke(input, "verify").action, "blocked");
+});
+
+test("native protects required reviewers and active writers through checkpoints", () => {
+  const review = fact("review", "finding");
+  const implementation = { ...fact("build", "code"), effects: ["write"] };
+  const repair = { ...fact("fix", "repair"), effects: ["write"] };
+  const input = native(review, implementation, repair);
+  const owner = { worker: "same", model: astra, effort: "xhigh" };
+  input.constraints = [{ id: "review", review: "adversarial", owner: { ...owner, independent: true } },
+    { id: "fix", owner }];
+  const [held, active, invalid] = selected(input);
+  assert.equal(held.action, "defer");
+  assert.equal(active.action, "retain");
+  assert.equal(invalid.action, "blocked");
+  const pair = native(review, fact("second", "adversarial-finding"));
+  pair.constraints = [input.constraints[0], { ...input.constraints[0], id: "second" }];
+  assert.ok(selected(pair).every(d => d.action === "blocked"));
+  pair.results = pair.tasks.map(t => ({ id: t.id, check: "evidence", status: "passed" }));
+  assert.ok(selected(pair).every(d => d.action === "blocked"));
+  pair.constraints[1].owner = { ...owner, independent: true, worker: "other", effort: "medium" };
+  assert.deepEqual(selected(pair).map(d => d.action), ["reuse", "blocked"]);
+  input.results = [{ id: "fix", check: "evidence", status: "passed" }];
+  assert.equal(selected(input)[0].action, "assign");
+  input.constraints[0].owner.worker = "separate";
+  const retained = selected(input)[2];
+  assert.deepEqual([retained.action, retained.operation, retained.target], ["retain", "adversarial", "xhigh"]);
+  input.constraints.shift();
+  input.results = [{ id: "review", check: "evidence", status: "failed", conflict: "reasoning" }];
+  assert.equal(selected(input)[2].target, "xhigh");
+});
+
+test("native selects only inherited settings that meet the work and honors scoped non-starts", () => {
+  const input = native(fact("a"), fact("b"), fact("c"), fact("d"));
+  const attempt = { model: "new/model", outcome: "not-started" };
+  input.constraints = [
+    { id: "a", history: { model: astra, effort: "xhigh" } },
+    { id: "b", attempts: [attempt] },
+    { id: "c", attempts: [{ ...attempt, outcome: "timeout" }] },
+    { id: "d", pin: { model: attempt.model }, attempts: [attempt] },
+  ];
+  const [inherited, alternative, ambiguous, pinned] = selected(input);
+  assert.deepEqual([inherited.model, inherited.effort], [astra, "xhigh"]);
+  assert.equal(alternative.model, astra);
+  assert.equal(ambiguous.action, "blocked");
+  assert.equal(pinned.action, "blocked");
+});

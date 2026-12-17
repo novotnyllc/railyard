@@ -15,8 +15,8 @@ cost, elapsed time and accepted units per hour including retries and integration
 
 ## Host protocol
 
-On every client at every depth, the host calls tools. Node selects and verifies.
-Enforce the [harness boundary](worker-surfaces.md#harness-boundary). Never trial-spawn or auto-switch leads.
+The host calls tools. Enforce the [harness boundary](worker-surfaces.md#harness-boundary).
+Never trial-spawn or auto-switch leads. See [native v2](native-selection.md). These steps apply to v1.
 
 1. Resolve `scripts/route.mjs` from the active Orchestrate skill. From Deliver
    use `../orchestrate/scripts/route.mjs`. Send ready task facts and complete
