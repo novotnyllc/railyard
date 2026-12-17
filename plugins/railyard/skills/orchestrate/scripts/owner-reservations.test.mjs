@@ -156,3 +156,40 @@ test("replacement preview respects an unavailable or capacity-consuming dependen
     assert.equal(edit.action, "retain");
   }
 });
+
+function confirmRelease({ input, adaptive }) {
+  const h = adaptive.handoffs[0];
+  const { job, worker, revision, checkpoint, change, grant, worktree, branch, base, tip, edits } = h;
+  const stop = { job, worker, revision, checkpoint, change, model, effort: "high", outcome: "checkpoint-released" };
+  input.constraints[0] = { id: "edit", attempts: [stop] };
+  h.proof = { job, worker, revision, checkpoint, change, grant, worktree, branch, base, tip, edits,
+    model, effort: "high", terminal: stop.outcome, tools: "settled", jobs: "settled", writes: "settled",
+    effects: "settled", exclusive: true, authorized: true };
+}
+
+test("a confirmed successor precedes new starts and voluntary previews but still needs its reviewer", () => {
+  for (const policy of ["B", "C"]) {
+    const fixture = checkpoint(policy);
+    const { input, adaptive } = fixture;
+    input.tasks[1] = task("a", "tests");
+    input.constraints.push({ id: "a", pin: { model, effort: "medium" } });
+    const run = () => selectNative(input, { adaptive, now: 100,
+      lookup: ({ effort }) => ({ demand: { weekly: effort === "high" ? 1 : 3 } }),
+      snapshot: { mode: () => "balanced", windows: () => ({ weekly: { remaining: 5 } }) },
+    }).decisions;
+    assert.deepEqual(run().map(d => d.reason), ["capacity", "checkpoint-release"]);
+    confirmRelease(fixture);
+    assert.deepEqual(run().map(d => d.action), ["blocked", "assign"]);
+    input.tasks[0].resources = ["left"];
+    input.tasks[1] = { ...task("a"), resources: ["right"] };
+    input.constraints[1] = { id: "a", owner: { ...owner, worker: "second", effort: "high" } };
+    adaptive.evidence.push({ ...adaptive.evidence[0], id: "a", job: "second" });
+    const second = { ...checkpoint(policy).adaptive.handoffs[0], id: "a", job: "second", worker: "second",
+      branch: "right", worktree: "right" };
+    adaptive.handoffs.push(second);
+    assert.deepEqual(run().map(d => d.action), ["retain", "assign"]);
+    input.tasks.push(task("review", "finding", ["edit"]));
+    input.constraints.push({ id: "review", pin: { model: "missing", provider, originalUser: true } });
+    assert.equal(run().find(d => d.ids.includes("edit")).reason, "required-check-unavailable");
+  }
+});

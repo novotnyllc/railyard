@@ -588,12 +588,35 @@ function compare(units, context, writers) {
     }
   }
   const checks = [...groups.values()].filter(g => checker(g[0])).map(g => mandatory.get(g)).filter(Boolean);
+  // Confirmed releases have already given up a worker. Requalify them as
+  // normal assignments, then protect the admitted continuations before
+  // proposing another release or starting unrelated optional work.
+  const successors = new Set();
+  for (const unit of units) {
+    if (!unit.released || unit.result || membership.has(unit) || unavailable.has(unit.task.id)) continue;
+    const { task } = unit;
+    const key = groupKey(unit);
+    if (task.effects.length && conflicts(writers, unit, key)) {
+      unit.result = { action: "defer", reason: "writer-in-scope" };
+      continue;
+    }
+    add(unit);
+    const group = membership.get(unit);
+    const choice = choicesFor(group, balance, context).find(c => !adaptiveMode || meetsDeadline(c, { ...context, checks }));
+    mandatory.set(group, choice);
+    if (!choice) continue;
+    commit(choice, balance);
+    successors.add(task.id);
+    if (task.effects.length) writers.push({ key, task });
+  }
   // Voluntary changes use the same ledger as optional work. Visit downstream
   // checks first so a checker awaiting release cannot protect a new start.
   for (const group of [...groups.values()].reverse()) {
     if (!mandatory.get(group)) continue;
     for (const unit of group) {
       if (!unit.constraint.owner || unit.defer || !unit.handoff?.comparison || unavailable.has(unit.task.id)) continue;
+      if (checker(unit) && successors.size &&
+          [...prerequisites(unit.task, tasksById)].some(id => successors.has(id))) continue;
       let replacement;
       const proposal = handoffFor(unit, unit.handoff, {
         ...context,
@@ -754,7 +777,10 @@ function evaluate(input, { lookup, snapshot, now = Math.floor(Date.now() / 1000)
     // Validate release and stop evidence now. Evaluate voluntary replacement
     // only once all mandatory reservations and dependent gates are known.
     const handoff = handoffFor(unit, unit.handoff, { ...context, eligibleAlternative: () => false });
-    if (handoff?.released) unit.satisfied = false;
+    if (handoff?.released) {
+      unit.satisfied = false;
+      unit.released = true;
+    }
     const unresolvedAttempt = unresolved(constraint, handoff);
     const decisionGuard = guardDecision(unit);
     unit.guard = handoff?.action === "blocked" ? handoff : unresolvedAttempt ? blocked("reconcile-attempt") :
