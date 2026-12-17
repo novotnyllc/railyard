@@ -55,7 +55,10 @@ a real `deadlineSeconds`. Never substitute zero for missing observations.
 On ties, prefer the lowest sufficient supported effort. With equivalent
 choices, distribute work away from committed allowances when their
 identities are known and from committed models, including those reserved
-for checking. Use the native default effort match then native listing order.
+for checking. Count and draw by verified pool, or by listed provider when
+a peer lacks a pool, then by model. The draw hashes batch and task IDs, so
+aliases, reordering and reconnects change nothing. Providers imply no
+quota. Without providers use the native default effort, then listing order.
 These counts describe commitments. They estimate no subscription balance.
 
 ### Adaptive comparison B and C
@@ -112,8 +115,15 @@ illustrative. They establish no live savings.
   Prefer otherwise expiring headroom, lower sufficient effort and the
   authorized native OpenCodex route on ties. Within a shared allowance
   use measured demand, then current commitments and the last 32 comparable
-  starts. Break a true tie by stable identity and report
-  `insufficient-evidence` when no stronger reason applies.
+  starts. Break a true tie with the same per-batch draw, then stable
+  identity, and report `insufficient-evidence` when no stronger reason applies.
+
+Clearly better acceptance on the same check excludes a peer before pressure
+or the draw. A generic benchmark does not prove fit for weak or unchecked
+work. List the provider on every native row. Supply every known authorized
+quota association and fresh aggregate readings for every compatible pool,
+including resets and actual commitments such as pending acceptance checks.
+An unreadable pool stays neutral and never counts as spare capacity.
 
 After reserving owners and checks, place optional groups with fewer
 feasible resource choices first. If a group stops fitting, try moving one

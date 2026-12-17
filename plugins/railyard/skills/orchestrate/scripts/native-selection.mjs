@@ -4,7 +4,7 @@ import { canonical, opaque, pool, bound, snapshot as aggregateSnapshot } from ".
 import { selectionData } from "./selection-data.mjs";
 import { hostEvidence, guardDecision, nativeRestriction, researchOffer, gatewayOffers } from "./adaptive-guards.mjs";
 import { handoffFor, validAttempt, unresolved, attempted } from "./adaptive-handoff.mjs";
-import { comparisonFacts, heldPath, meetsDeadline, pathEstimate, rankBy, rankChoices, planBatch } from "./adaptive-comparison.mjs";
+import { comparisonFacts, groupLoad, heldPath, meetsDeadline, pathEstimate, rankBy, rankChoices, planBatch, spread } from "./adaptive-comparison.mjs";
 import { forecastQuota } from "./quota-forecast.mjs";
 import { agyPool, applies } from "./quota.mjs";
 
@@ -233,7 +233,7 @@ function bound95({ capability: p, count: n }, sign) {
   return (p + 2 * offset + sign * z * Math.sqrt((p * (1 - p) + offset) / n)) / (1 + 4 * offset);
 }
 
-function frontier(choices, { priority, deadlineSeconds }) {
+function frontier(choices, { priority, deadlineSeconds, batch }) {
   const dimensions = ["pressure", "work", "elapsed", "capability"];
   const compare = (a, b, k) => k === "capability" ? b[k] - a[k] : a[k] - b[k];
   // Whole jobs, attempts and each benchmark index have different quality bases.
@@ -248,7 +248,6 @@ function frontier(choices, { priority, deadlineSeconds }) {
     return known.every(k => compare(a, b, k) <= 0) && known.some(k => compare(a, b, k) < 0);
   }));
   const metrics = dimensions.filter(k => peers.every(c => number(c[k]) && comparable(c, peers[0], k)));
-  const shared = peers.every(c => c.poolLoad !== undefined);
   const first = priority === "time" ? "elapsed" : priority;
   if (metrics.includes(first)) metrics.unshift(metrics.splice(metrics.indexOf(first), 1)[0]);
   const trace = choices[0]?.trace;
@@ -264,12 +263,15 @@ function frontier(choices, { priority, deadlineSeconds }) {
       trace.decide = () => factor ?? "dominance";
     }
   }
+  const draws = spread(peers, batch);
   return rankBy(peers, [
     ["deadline", deadlineSeconds !== undefined && metrics.includes("elapsed") && (c => Number(c.elapsed > deadlineSeconds))],
     ...metrics.map(key => [key, c => key === "capability" ? -c[key] : c[key]]),
     ["effort", c => efforts.indexOf(c.expected ?? c.effort)],
-    ["pool-load", shared && (c => c.poolLoad)],
+    ["pool-load", groupLoad(peers)],
+    draws[0],
     ["model-load", c => c.modelLoad],
+    draws[1],
     ["preferred", c => -Number(c.preferred)],
   ])[0];
 }
@@ -450,6 +452,8 @@ function choicesFor(group, balance, context, integration, mandatory = false, cla
     const poolKey = route === "gateway" ? "pool:gateway:" + agyPool(model) : binding && "pool:" + pool(binding);
     items.push([modelKey, 1, Infinity]);
     if (poolKey) items.push([poolKey, 1, Infinity]);
+    const providerKey = opaque(provider) && "provider:" + provider;
+    if (providerKey) items.push([providerKey, 1, Infinity]);
     // A rejected active owner still consumes its existing reservation. A
     // debit has no settings and must never enter ranking or execution.
     if (claim) return [{ charges: items }];
@@ -465,7 +469,8 @@ function choicesFor(group, balance, context, integration, mandatory = false, cla
     const { basis, elapsed, work, capability, count } = estimate ?? {};
     choices.push({ model, provider, effort, expected, preferred, pressure, charges: items, group, trace,
       binding, route, mandatory, integration: !!integration, demand, recent: estimate?.recent, forecast,
-      modelLoad: balance.get(modelKey) ?? 0, poolLoad: poolKey && (balance.get(poolKey) ?? 0),
+      modelLoad: balance.get(modelKey) ?? 0, poolLoad: poolKey && (balance.get(poolKey) ?? 0), poolKey,
+      providerLoad: providerKey && (balance.get(providerKey) ?? 0),
       basis, elapsed, work, capability, count, standard: qualityBasis(basis) });
   }
   if (choices.length) return adaptiveMode ? rankChoices(choices, { ...context, balance }) : [frontier(choices, input)];

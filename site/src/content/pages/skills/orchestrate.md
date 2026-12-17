@@ -136,8 +136,15 @@ eligible options at the required quality, including unfamiliar models.
 It reserves checking capacity first. It compares work through acceptance,
 including corrections, coordination and verification. A faster first answer
 can lose if the extra repairs outweigh the benefit. With no comparable
-history, current commitments, native defaults and listing order break ties.
-No benchmark, extra provider inventory or trial launch is required.
+history, comparable choices spread across providers. Clearly better results
+on the same task and check still win, and a general benchmark alone does
+not prove fit. Pins, required roles and quota pressure also come first.
+Railyard balances each batch by quota pool, or by provider when a pool is
+unknown, so extra model names give a provider no extra work. The choice
+depends on the batch and its tasks, so reordering the list or reconnecting
+gives the same answer. Rows without a provider keep their native default
+and listing order. No benchmark, extra provider inventory or trial launch
+is required.
 
 Codex launches the worker. The owner checks the output and relevant tests.
 A failed check exposing a contradiction can raise effort for that piece.
@@ -147,7 +154,12 @@ and outstanding actions. It then assigns the remaining work with the same
 scope and permissions. A message cannot change a running worker's settings.
 
 OpenCodex handles serving. Railyard uses known aggregate quota for each
-authorized provider pool. Missing measurements stay unknown. Exhaustion
+authorized provider pool. Missing measurements stay unknown. For example,
+when OpenCodex shows no quota window for Gemini, Gemini still competes. A
+missing window does not mean zero quota or spare quota. Railyard treats it
+as balanced, so it can take work from a pool asking for alternates. Verified
+holds still apply. A direct Antigravity reading belongs to that offer alone
+and does not fill in the missing OpenCodex window. Exhaustion
 remains binding until a fresh reading confirms recovery. An active host can
 recheck at reset or within 12 hours and catch up after sleep. When reporting
 subscription efficiency, compare observed usage and elapsed time for

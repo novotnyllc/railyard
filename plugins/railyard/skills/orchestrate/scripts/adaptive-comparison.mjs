@@ -1,10 +1,29 @@
 // Private host evidence only. This layer cannot add a route or issue a launch.
+import { createHash } from "node:crypto";
+
 const number = n => Number.isFinite(n) && n >= 0;
 const quality = n => number(n) && n <= 1;
 const levels = ["low", "medium", "high", "xhigh", "max"];
 const groupId = group => JSON.stringify(group.map(u => u.task.id).toSorted());
 const identity = c => JSON.stringify([c.model, c.provider, c.route, c.expected ?? c.effort, c.effort]);
 const lexical = (a, b) => a < b ? -1 : a > b ? 1 : 0;
+
+// Equivalent choices draw by batch and assignment, then verified pool or, if
+// any peer lacks one, its listed provider, then model. A provider key groups
+// rows and assumes no quota. Every group gets one draw however many aliases or
+// listing positions it has. Rows without usable identity keep listing order.
+const draw = parts => Number.parseInt(createHash("sha256").update(JSON.stringify(parts)).digest("hex").slice(0, 12), 16);
+export function spread(peers, batch) {
+  const owner = peers.every(c => typeof c.poolKey === "string") ? c => c.poolKey :
+    peers.every(c => typeof c.provider === "string" && c.provider) ? c => "provider:" + c.provider : undefined;
+  if (!owner) return [["spread", false], ["spread", false]];
+  return [["spread", c => draw([batch, groupId(c.group), owner(c)])],
+    ["spread", c => draw([batch, groupId(c.group), owner(c), c.route, c.model])]];
+}
+
+// Count batch assignments per verified pool, or per provider if any peer lacks one, before per model.
+export const groupLoad = peers => peers.every(c => number(c.poolLoad)) ? c => c.poolLoad :
+  peers.every(c => number(c.providerLoad)) && (c => c.providerLoad);
 
 // A new cache belongs to each evaluation, including a fresh shadow evaluation.
 // Only memoize lookups over fixed, selector-generated keys. Admission, quota
@@ -155,10 +174,12 @@ function sharedDemand(peers, balance) {
 // Batch placement may remove contenders, so resolve the runner-up only at dispatch.
 export function rankBy(peers, criteria, adaptive = false) {
   const order = criteria.filter(([, value]) => value);
-  function compare(a, b, explain = false) {
-    for (const [name, value] of order) {
+  // A draw breaks a tie without becoming a reason for it.
+  const decisive = order.filter(([name]) => name !== "spread");
+  function compare(a, b, explain = false, rules = order) {
+    for (const [name, value] of rules) {
       const diff = value(a) - value(b);
-      if (diff) return explain ? name : diff;
+      if (diff) return explain ? (name === "spread" ? "tie" : name) : diff;
     }
     return explain ? "tie" : 0;
   }
@@ -168,7 +189,7 @@ export function rankBy(peers, criteria, adaptive = false) {
     const [first, second] = ranked.filter(c => trace.has(c));
     return second && compare(first, second, true);
   };
-  if (adaptive && ranked.length > 1 && !compare(ranked[0], ranked[1])) {
+  if (adaptive && ranked.length > 1 && !compare(ranked[0], ranked[1], false, decisive)) {
     return ranked.with(0, { ...ranked[0], adaptiveReason: "insufficient-evidence" });
   }
   return ranked;
@@ -206,8 +227,11 @@ export function rankChoices(choices, { input, balance = new Map() }) {
     capability: metric("capability", "standard", -1),
   };
   const whole = peers.every(c => c.group.length === 1 || c.basis);
-  const known = whole && peers.every(c => c.forecast && !c.forecast.unknown);
+  // Judge each forecast on its own path. An unmeasured peer cannot discard another peer's projection.
+  const usable = c => (c.group.length === 1 || c.basis) && c.forecast && !c.forecast.unknown;
+  const known = peers.every(usable);
   const demand = whole && sharedDemand(peers, balance);
+  const draws = spread(peers, input.batch);
   // A gateway offer carries its own verified direct reading and has no ledger.
   // A peer with unknown pressure ties with the least pressed direct pool, so
   // it is treated as neither empty nor free and known pools keep their order.
@@ -216,12 +240,15 @@ export function rankChoices(choices, { input, balance = new Map() }) {
   const metered = c => c.binding && c.charges.some(([key]) => key.startsWith("["));
   const pressure = known ? c => c.forecast.pressure :
     direct.length ? c => c.route === "gateway" ? c.pressure :
-      whole && c.forecast && !c.forecast.unknown ? c.forecast.pressure : metered(c) ? c.pressure : floor :
-    peers.every(metered) && (c => c.pressure);
+      usable(c) ? c.forecast.pressure : metered(c) ? c.pressure : floor :
+    // Keep each usable forecast and reported pressure, including meter-only
+    // readings. Only an unbound pool ranks as balanced. Admission and holds still apply.
+    peers.some(c => c.binding) && (c => usable(c) ? c.forecast.pressure : c.binding ? c.pressure : 0);
   return rankBy(peers, [
     ["deadline", number(deadlineSeconds) && (c => !number(c.elapsed) ? 1 : c.elapsed > deadlineSeconds ? 2 : 0)],
     [priority === "time" ? "elapsed" : priority, metrics[priority]],
-    ["shortfall", known && (c => c.forecast.shortfall)],
+    // An unread peer cannot hide another peer's projected shortfall.
+    ["shortfall", peers.some(usable) && (c => usable(c) ? c.forecast.shortfall : 0)],
     ["pressure", pressure],
     ["demand", pressure && peers.some(c => pressure(c) > 0) && demand],
     ["work", metrics.work], ["elapsed", metrics.time],
@@ -229,9 +256,11 @@ export function rankChoices(choices, { input, balance = new Map() }) {
     ["effort", c => levels.indexOf(c.expected ?? c.effort)],
     ["route", c => Number(c.route !== "native")],
     ["demand", demand],
-    ["pool-load", peers.every(c => number(c.poolLoad)) && (c => c.poolLoad)],
-    ["model-load", c => c.modelLoad],
+    ["pool-load", groupLoad(peers)],
     ["recent", peers.every(canLearn) && (c => c.recent ?? 0)],
+    draws[0],
+    ["model-load", c => c.modelLoad],
+    draws[1],
   ], true);
 }
 

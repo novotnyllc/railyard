@@ -1,6 +1,6 @@
 # Agent coordination
 
-After dispatch, continue independent coordination only. All workers report
+After dispatch, continue independent coordination only. Workers report
 completion and blockers. Avoid duplicate assignments,
 polling and repeated status requests.
 
@@ -45,7 +45,7 @@ Apply user and harness restrictions at every depth.
 Before every dispatch, follow-up, resume and phase change, even with the
 same worker, reassess model and effort. Apply both to retries, repairs, wrappers and helpers. Use [safe handoffs](provider-handoffs.md#changing-settings)
 when inherited values differ. Brief-only workers cannot publish.
-Before assigning a fresh worker check the checkpoint, running jobs and publisher authority.
+Before assigning a fresh worker check checkpoint, running jobs and publisher authority.
 
 Require Astra 6.3 for discretionary model selection,
 brainstorming, planning and design decisions. Delegate those judgments to Astra workers.
@@ -67,13 +67,13 @@ When the model is open, honor explicit choices, native inheritance and
 CE's engine selection. Run the [worker router](provider-task-routing.md#bounded-workers). Prescribed integration, access checks and mechanical
 publication can use Low. Separate acceptance decisions, which require Astra.
 Use [native v2](native-selection.md) effort rules when enabled.
-Otherwise use the lowest sufficient effort. Escalate reasoning gaps exposed by checks.
+Otherwise set the lowest sufficient effort explicitly. Escalate reasoning gaps exposed by checks.
 Reassess before retrying at the same effort after transient failure.
 
 | Effort | Fit |
 | --- | --- |
-| **Low** | Mechanical edits and simple checks |
-| **Medium** | Routine implementation, documentation and debugging |
+| **Low** | Mechanical edits, lookups and simple checks |
+| **Medium** | Routine implementation with strong checks, documentation and debugging |
 | **High** | Complex implementation, difficult debugging or consequential changes |
 | **Ultra** | Automatic parallel delegation before the coordinator splits complex work |
 | **Persistent** | Sustained work with repeatable feedback, one owner, acceptance checks and a stop condition |
@@ -112,7 +112,7 @@ Give each writing lane a separate Git worktree and branch before edits,
 even for disjoint files. A shared checkout is fine for read-only work.
 Specify owned and forbidden paths. Assign one integration worker.
 Verify path, branch and base. Keep worktrees and evidence outside temporary
-directories. Reuse suitable harness worktrees or use `compound-engineering:ce-worktree`.
+directories. Reuse suitable harness worktrees or `compound-engineering:ce-worktree`.
 Block writes without isolation. Claim the lane atomically before dispatch.
 Transfer only after [verified release](provider-handoffs.md#checkpoint-evidence).
 Keep the claim through timeout or uncertain effects.
@@ -129,12 +129,12 @@ Task archival and process cleanup require separate authorization.
 ## When the coordinator has nothing else to do
 
 Yield only with guaranteed resumption on child events. In-turn notifications
-alone are insufficient. Otherwise wait with substantial timeouts and
-re-arm until complete. Timeout leaves work pending. Poll only for concrete recovery
+alone are insufficient. Otherwise wait with long timeouts, re-arming
+until complete. Timeout leaves work pending. Poll only for concrete recovery
 or when the carrier lacks events and waits, with a deadline and backoff.
 Retain ownership and verify artifacts before acceptance.
 
-Use the [client wait mapping](worker-surfaces.md#tool-behavior) for wake and resume.
+Use [client wait mapping](worker-surfaces.md#tool-behavior) for wake and resume.
 
 ## User-visible tasks
 

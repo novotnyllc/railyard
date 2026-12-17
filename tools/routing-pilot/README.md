@@ -99,3 +99,21 @@ For a complete recorded comparison, `python3 -B tools/routing-pilot/replay_test.
 Keep the original plan and any archived copy with private baselines that record a plan hash. New runs archive a local plan when present. A checkout without a private plan uses the bundled fixture. Save all parent directories and their meter sidecars together. The preview reconstructs the messages and validates the parent graph before selecting new work. A live parent must be in the same local results tree as its child.
 
 The runner pins the files used for a comparison. The migration in `compatibility.json` accepts the first complete seven-path revision at the same Flash limit and the exact six-file revision preceding the transport replay fix. A transport failure before model identification stays in the parent accounting. The child excludes failed paths. A conflicting model or a successful response without model evidence still blocks replay. New source changes require a fresh baseline or a reviewed compatibility transition. Never update a digest simply to bypass a mismatch.
+
+## Assignment report
+
+`assignment_report.py` summarizes work that already ran. It reads sanitized JSON Lines that the caller attributed to opaque assignment IDs and prints token counts as JSON. It reads no logs, stores nothing and makes no requests. It reports tokens only and cannot establish cost or savings.
+
+```sh
+python3 -B tools/routing-pilot/assignment_report.py records.jsonl
+python3 -B tools/routing-pilot/test_assignment_report.py
+```
+
+Each line is one of two record types. Unknown keys, malformed values and IDs outside `[A-Za-z0-9._:-]{1,128}` are rejected with the record number and field name only.
+
+- An `assignment` record has `assignment_id`, `role` (`lead`, `implementation`, `review`, `support` or `repair`), `status` (`completed`, `failed` or `replaced`), optional `replaces`, `first_pass_accepted`, `final_accepted`, `elapsed_s` and `quota` (`known` or `unknown`). Repeats after a reconnect merge by ID. A repeat that changes a value is flagged and the later value is used.
+- A `usage` record has `assignment_id`, `thread_id`, `seq`, `kind`, `input_tokens`, `cached_input_tokens`, `output_tokens` and optional `turn_id`, `cache_source`, `reasoning_tokens` and `model`. Kind `cumulative` is an absolute per-thread usage counter, `delta` is the usage of one request and `context` is a context size checkpoint. A context checkpoint is counted separately and never adds request tokens, a usage step or a turn. Output must already include reasoning.
+
+One distinct `thread_id` is one worker start. A repeated `(thread_id, seq)` or an unchanged checkpoint counts once. Each counted usage record is one `usage_steps` entry, which is a request or counter update. One host turn can produce many of them, so `turns` counts distinct `(thread_id, turn_id)` pairs and is `null` when any usage record lacks a `turn_id`. Uncached input is split into each thread's first usage step and its later steps.
+
+A measure that cannot be fully established is `null` for the assignment and for every role, status and model total that includes it. A partial sum is never shown. This applies to a missing count, a missing cache count, a `0` cache count with `cache_source` set to `bridge_unknown`, a counter that decreases, an assignment without usage and a thread with context checkpoints only. An explicit `0` cache count is a real zero. A thread claimed by two assignments, holding conflicting repeats or mixing `cumulative` and `delta` is excluded, counted under `unattributed` and leaves every measure of its assignments `null`. Flags on each assignment name the cause. An assignment whose records name several models is reported as `mixed` with no split by model.
