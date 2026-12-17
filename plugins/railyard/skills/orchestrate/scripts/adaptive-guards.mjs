@@ -110,8 +110,8 @@ export function nativeRestriction({ routes, operation }, row) {
 }
 
 // These are offers for existing host tools. They never qualify a native fork.
-function offerable({ task, constraint, operation, locked }, grant, offer) {
-  return !locked && operation === "research" && task.outputs.length === 1 &&
+function offerable({ task, constraint, operation, locked, evidence }, grant, offer) {
+  return !locked && operation === "research" && evidence?.independent !== false && task.outputs.length === 1 &&
     task.data === "public" && !task.tools.length && !task.effects.length && !task.dependencies.length &&
     !constraint.owner && !constraint.history && !constraint.engine && !constraint.attempts?.length &&
     grant.billing !== "metered" && attested.every(key => offer[key] === true);
@@ -128,10 +128,11 @@ export function researchOffer(unit, grant) {
 export function gatewayOffers(unit, grant, now) {
   const gateway = unit.routes?.gateway;
   if (gateway?.tool !== "antigravity" || !offerable(unit, grant, gateway)) return [];
-  const { observedAt, pools } = gateway.usage ?? {};
+  const { observedAt, pools, models } = gateway.usage ?? {};
   const fresh = Number.isSafeInteger(observedAt) && observedAt <= now && now - observedAt < 300;
   return gateway.offers.map(({ model, effort }) => {
-    const name = agyPool(model);
+    // The helper's own lookup for this advertised ID must agree before its pool is trusted.
+    const name = models && Object.hasOwn(models, model) && models[model] === agyPool(model) ? models[model] : null;
     const windows = fresh && name && pools && Object.hasOwn(pools, name) ? pools[name] : undefined;
     const mode = fields(windows, ["weekly", "5h"]) && windows.weekly && windows["5h"]
       ? allowance(windows, now) : undefined;

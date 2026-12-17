@@ -209,11 +209,15 @@ export function rankChoices(choices, { input, balance = new Map() }) {
   const known = whole && peers.every(c => c.forecast && !c.forecast.unknown);
   const demand = whole && sharedDemand(peers, balance);
   // A gateway offer carries its own verified direct reading and has no ledger.
-  const direct = c => c.route === "gateway";
+  // A peer with unknown pressure ties with the least pressed direct pool, so
+  // it is treated as neither empty nor free and known pools keep their order.
+  const direct = peers.filter(c => c.route === "gateway");
+  const floor = Math.min(...direct.map(c => c.pressure));
+  const bound = c => c.binding && c.charges.some(([key]) => key.startsWith("["));
   const pressure = known ? c => c.forecast.pressure :
-    whole && peers.some(direct) && peers.every(c => direct(c) || (c.forecast && !c.forecast.unknown))
-      ? c => direct(c) ? c.pressure : c.forecast.pressure :
-    peers.every(c => direct(c) || (c.binding && c.charges.some(([key]) => key.startsWith("[")))) && (c => c.pressure);
+    direct.length ? c => c.route === "gateway" || bound(c) ? c.pressure :
+      whole && c.forecast && !c.forecast.unknown ? c.forecast.pressure : floor :
+    peers.every(bound) && (c => c.pressure);
   return rankBy(peers, [
     ["deadline", number(deadlineSeconds) && (c => !number(c.elapsed) ? 1 : c.elapsed > deadlineSeconds ? 2 : 0)],
     [priority === "time" ? "elapsed" : priority, metrics[priority]],

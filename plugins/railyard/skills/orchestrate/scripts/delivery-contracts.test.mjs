@@ -1578,7 +1578,11 @@ test("Antigravity usage yields both direct pools by bucket ID with model lookup"
 
   // The opposite mix, with display names swapped. Only bucket IDs associate a pool.
   [gemini.name, third.name] = [third.name, gemini.name];
+  assert.deepEqual(quota(["reading", "gemini"], snapshot, now), { provider: "gemini", ...depleted });
+  assert.deepEqual(quota(["capacity", "gemini"], { ...snapshot, command: { name: "usage", data: { groups: [third] } } }, now),
+    { provider: "gemini", weekly: null, "5h": null });
   [gemini.buckets[1].remaining_fraction, third.buckets[1].remaining_fraction] = [1, 0];
+  gemini.buckets[1].reset_time = null;
   assert.deepEqual(read().pools, { gemini: { ...depleted, "5h": fresh["5h"] }, "third-party": { ...fresh, "5h": depleted["5h"] } });
   assert.deepEqual(read().models, {});
   [gemini.name, third.name] = [third.name, gemini.name];
@@ -1603,7 +1607,8 @@ test("Antigravity usage yields both direct pools by bucket ID with model lookup"
   assert.equal(JSON.parse(run("not json").stdout).pools.gemini, null);
   assert.equal(spawnSync(process.execPath, [script, "antigravity", "__proto__"], { input: "{}", encoding: "utf8" }).status, 2);
 
-  // The legacy Gemini reading stays usable for placement when a window has not started.
+  // A wholly ID-less legacy reading still matches by name and stays usable when a window has not started.
+  snapshot.command.data.groups.pop();
   gemini.buckets = [{ window: "weekly", remaining_fraction: 0.9, reset_time: new Date(Date.now() + 6 * 86400000).toISOString().slice(0, 19) + "Z" },
     { window: "5h", remaining_fraction: 1 }];
   assert.equal(quota(["place"], { task: "tests", independent: true, checkable: true, observedAt: Math.floor(Date.now() / 1000),

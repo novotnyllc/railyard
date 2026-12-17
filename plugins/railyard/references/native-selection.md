@@ -61,7 +61,9 @@ needed. Project the exact model ID to `model`, supported effort names to
 `levels` and any listed default to `default`. Reuse the listing until a
 session, workspace, access, schema or listing change. Refresh on an actual
 unsupported-model error as described under [recovery](#recovery).
-Do not merge caches or launch a probe.
+Do not merge caches or launch a probe. When the registered `antigravity`
+tools are enabled and authorized, offer them only through the
+[gateway protocol](adaptive-host.md#direct-antigravity-gateway).
 
 Project the authorized work and current checks, never prompts, credentials,
 source paths or raw outputs. Use [opaque IDs](worker-inputs.md#selection)

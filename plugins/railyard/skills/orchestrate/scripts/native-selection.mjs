@@ -6,7 +6,7 @@ import { hostEvidence, guardDecision, nativeRestriction, researchOffer, gatewayO
 import { handoffFor, validAttempt, unresolved, attempted } from "./adaptive-handoff.mjs";
 import { comparisonFacts, heldPath, meetsDeadline, pathEstimate, rankBy, rankChoices, planBatch } from "./adaptive-comparison.mjs";
 import { forecastQuota } from "./quota-forecast.mjs";
-import { applies } from "./quota.mjs";
+import { agyPool, applies } from "./quota.mjs";
 
 const efforts = ["low", "medium", "high", "xhigh", "max"];
 const dataClasses = ["public", "private", "regulated"];
@@ -447,7 +447,7 @@ function choicesFor(group, balance, context, integration, mandatory = false, cla
       items.push(...forecast.charges);
     }
     const modelKey = route + ":" + model;
-    const poolKey = binding && "pool:" + pool(binding);
+    const poolKey = route === "gateway" ? "pool:gateway:" + agyPool(model) : binding && "pool:" + pool(binding);
     items.push([modelKey, 1, Infinity]);
     if (poolKey) items.push([poolKey, 1, Infinity]);
     // A rejected active owner still consumes its existing reservation. A

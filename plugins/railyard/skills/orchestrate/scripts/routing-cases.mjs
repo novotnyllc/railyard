@@ -1993,27 +1993,6 @@ test("guarded consequential edits require renewed judgment after a contradictory
     assert.deepEqual([routine.action, routine.effort], ["assign", "high"]);
   }
 });
-test("a full direct window without a reset clears its own hold and never an OCX one", t => {
-  const input = request(undefined, [astra]);
-  const dir = home(t);
-  const select = (windows, observedAt) => {
-    input.host.readings = [reading(windows, "a0", observedAt)];
-    return invoke(input, "select", { dir }).decisions[0];
-  };
-  assert.equal(select({ weekly: window(80), "5h": { remaining: 0, reset: null } }, now - 60).reason, "exhausted");
-  assert.equal(select({ weekly: window(80), "5h": { remaining: 90, reset: null } }, now - 30).reason, "exhausted");
-  assert.equal(select({ weekly: window(80), "5h": { remaining: 100, reset: null } }, now - 20).reason, "exhausted");
-  assert.equal(select({ weekly: window(80), "5h": { remaining: 100, reset: null, unstarted: true } }, now - 10).action, "assign");
-
-  const shared = pooled(request(undefined, [astra]));
-  const row = (windows, observedAt) => ({ ...gateway, source: "ocx", observedAt, windows });
-  const home2 = home(t);
-  shared.host.readings = [row({ "5h": { remaining: 0, reset: null } }, now - 60)];
-  invoke(shared, "select", { dir: home2 });
-  shared.host.readings = [row({ "5h": { remaining: 100, reset: null, unstarted: true } }, now - 10)];
-  assert.equal(invoke(shared, "select", { dir: home2 }).decisions[0].reason, "exhausted");
-});
-
 test("direct Antigravity gateway offers follow each model's own pool without a native launch", () => {
   const task = { ...fact("research", "comparison"), data: "public", tools: [] };
   const input = native(task);
@@ -2022,18 +2001,19 @@ test("direct Antigravity gateway offers follow each model's own pool without a n
   const pressed = { ...fresh, weekly: window(30, 100) };
   const empty = { ...fresh, "5h": { remaining: 0, reset: null } };
   const neon = { model: "gemini-4-neon", effort: "medium" }, opus = { model: "claude-opus-5-5", effort: "medium" };
+  const catalog = ["gemini-4-neon", "gemini-4-carbon", "gemini-4-hydrogen", "gemini-pro-orchestrator-neon",
+    "gemini-pro-orchestrator-carbon", "gemini-pro-orchestrator-argon", "claude-opus-5-5", "claude-sonnet-5-5"]
+    .flatMap(model => ["low", "medium", "high"].map(effort => ({ model, effort })));
   const gateway = { tool: "antigravity", offers: [neon, opus], authorized: true,
     verified: true, unattended: true, included: true, publicBrief: true, independent: true, toolsRestricted: true };
-  const usage = (gemini, third, observedAt = now - 10) => ({ observedAt, pools: { gemini, "third-party": third }, models: {} });
+  const usage = (gemini, third, observedAt = now - 10) => ({ observedAt, pools: { gemini, "third-party": third },
+    models: Object.fromEntries(catalog.map(({ model }) => [model, model.startsWith("gemini-") ? "gemini" : "third-party"])) });
   let mode = {};
   const select = (changes, row = {}, request = {}) => hostSelect({ ...input, ...request },
     { ...mode, routes: [{ id: task.id, native: [], gateway: { ...gateway, ...changes }, ...row }], jobs: jobHistory([]) }).decisions[0];
   const chosen = (...pools) => select({ usage: usage(...pools) });
 
   // Trial ranking sees the same per-pool exhaustion and pressure, with every advertised pair offered.
-  const catalog = ["gemini-4-neon", "gemini-4-carbon", "gemini-4-hydrogen", "gemini-pro-orchestrator-neon",
-    "gemini-pro-orchestrator-carbon", "gemini-pro-orchestrator-argon", "claude-opus-5-5", "claude-sonnet-5-5"]
-    .flatMap(model => ["low", "medium", "high"].map(effort => ({ model, effort })));
   for (mode of [{}, { mode: "trial", policy: "B", probability: 1 }]) {
     for (const [pools, family] of [[[empty, fresh], /^claude-/], [[fresh, empty], /^gemini-/],
       [[pressed, fresh], /^claude-/], [[fresh, pressed], /^gemini-/]]) {
@@ -2089,6 +2069,32 @@ test("direct Antigravity gateway offers follow each model's own pool without a n
   for (const changes of [{ offers: [neon, neon] }, { offers: [] }, { usage: [] }, { provider: "anthropic" }]) {
     assert.equal(hostSelect(input, { routes: [{ id: task.id, gateway: { ...gateway, ...changes } }] }).reason, "invalid-host");
   }
+
+  // The helper's lookup must agree for the offered ID. Explicit dependence closes the shared gate.
+  for (const models of [undefined, {}, { [neon.model]: null, [opus.model]: null },
+    { [neon.model]: "third-party", [opus.model]: "gemini" }]) {
+    assert.equal(select({ usage: { ...usage(fresh, fresh), models } }).action, "blocked");
+  }
+  const dependent = [{ id: task.id, independent: false }];
+  const guarded = extra => hostSelect(input, { ...extra, jobs: jobHistory([]),
+    routes: [{ id: task.id, native: [], gateway: { ...gateway, usage: usage(fresh, fresh) } }] }).decisions[0];
+  assert.equal(guarded({}).reason, "host-gateway");
+  assert.equal(guarded({ evidence: dependent }).action, "blocked");
+  assert.equal(guarded({ mode: "trial", policy: "C", probability: 1, advice: dependent }).action, "blocked");
+
+  // An unmetered CLI peer has unknown pressure. It must not hide a nearly empty direct pool.
+  mode = { mode: "trial", policy: "B", probability: 1 };
+  const nearlyEmpty = usage({ ...fresh, weekly: window(90, 100) }, { ...fresh, weekly: window(3, 100) });
+  assert.equal(select({ usage: nearlyEmpty }).model, neon.model);
+  assert.notEqual(select({ usage: nearlyEmpty }, { cli: { ...cli, model: "zz-cli" } }).model, opus.model);
+  mode = {};
+
+  // Equal pools share a batch by pool, so six Gemini IDs cannot crowd out two Claude IDs.
+  const carbon = { model: "gemini-4-carbon", effort: "medium" };
+  const spread = hostSelect({ ...input, tasks: [task, { ...task, id: "second" }] }, { jobs: jobHistory([]),
+    routes: [task.id, "second"].map(id => ({ id, native: [],
+      gateway: { ...gateway, offers: [neon, carbon, opus], usage: usage(fresh, fresh) } })) }).decisions;
+  assert.deepEqual(spread.map(d => d.model), [neon.model, opus.model]);
 
   // Each offered task stays its own job and never borrows the other's native listing.
   const other = { ...task, id: "second" };

@@ -4,7 +4,7 @@ import { DatabaseSync } from "node:sqlite";
 import { lstatSync, mkdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { isAbsolute, join } from "node:path";
-import { allowance, applies, availability, extraWindow, pooledReading } from "./quota.mjs";
+import { agyPool, allowance, applies, availability, extraWindow, pooledReading } from "./quota.mjs";
 
 const horizon = 12 * 3600;
 const windows = ["weekly", "5h", "short", "availability"];
@@ -46,8 +46,14 @@ function open() {
   return db;
 }
 
-function update(row, state, now) {
+// Only this reader of a direct Antigravity route may report a full window with no reset.
+export const agySource = "antigravity-usage";
+const agyRoutes = routes => routes?.length > 0 && routes.every(r => !r.ocxPool && ["agy", "swarm"].includes(r.tool) &&
+  typeof r.model === "string" && agyPool(r.model)) && new Set(routes.map(r => agyPool(r.model))).size === 1;
+
+function update(row, state, now, routes) {
   const { windows: values, source, observedAt } = row;
+  const direct = !row.ocxPool && source === agySource && agyRoutes(routes);
   if (!values || typeof values !== "object" || !timestamp(observedAt) || observedAt > now || !opaque(source)) return;
   if (row.ocxPool && values.provider !== undefined && values.provider !== row.provider) return;
   const blocked = !!(values.paused || values.unavailable ||
@@ -86,10 +92,11 @@ function update(row, state, now) {
     const valid = extraWindow(key) ? timestamp(reset) && reset > observedAt : timestamp(duration) && duration <= 604800 &&
       timestamp(reset) && reset > observedAt && reset <= observedAt + duration;
     // Pool availability is a binary hold. Only a newer affirmative reading clears it.
-    // The direct Antigravity reader marks a full, unstarted window without a reset.
-    const unstarted = !row.ocxPool && remaining === 100 && values[key].unstarted === true;
-    if (verdict ? remaining !== 0 && remaining !== 1 : remaining && !valid && !(reset === null &&
-        (extraWindow(key) || unstarted))) continue;
+    // A fresh full window that has not started has no reset. Never invent one.
+    const unstarted = direct && ["weekly", "5h"].includes(key) && remaining === 100 && reset == null &&
+      now - observedAt < 300 && [undefined, true].includes(values[key].unstarted);
+    if (verdict ? remaining !== 0 && remaining !== 1 : remaining && !valid &&
+        !(unstarted || (extraWindow(key) && reset === null))) continue;
     const cadence = row.ocxPool && ["fixed", "rolling"].includes(refill) ? refill : undefined;
     const span = valid && (!extraWindow(key) || (key.startsWith("family:") &&
       timestamp(duration) && duration <= 604800 && reset <= observedAt + duration)) ? duration : undefined;
@@ -108,7 +115,7 @@ function update(row, state, now) {
       }
     }
     const record = { source, observedAt, remaining, seconds: span, refill: cadence, reset: valid ? reset : null,
-      ...(unstarted && !valid && { unstarted }) };
+      ...(unstarted && { unstarted }) };
     if (!remaining) {
       if (verdict) record.inferredAt = inferredAt;
       record.last = observedAt;
@@ -183,7 +190,7 @@ function transaction(host, now, claim, retryReadings) {
       if (!bound(row)) continue;
       const key = pool(row);
       if (!states.has(key)) states.set(key, {});
-      update(row, states.get(key), now);
+      update(row, states.get(key), now, host.routes?.filter(route => bound(route) && pool(route) === key));
     }
     const due = [];
     let next = Infinity;

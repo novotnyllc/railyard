@@ -22,7 +22,7 @@ separately. Use network-capable discovery only with permission, before dispatch.
 | Surface | Discovery |
 | --- | --- |
 | Antigravity CLI | `agy models` for the exact model ID, including any effort suffix. Check headroom per pool by piping `agy usage --json` to the [usage helper](../../../references/quota-inputs.md#optional-readers). |
-| Antigravity MCP (optional) | Registered `antigravity` tool `list_models` for exact IDs and efforts. Use the same usage helper. |
+| Antigravity MCP (optional) | Follow the [gateway protocol](../../../references/adaptive-host.md#direct-antigravity-gateway). |
 | Direct Codex CLI | Use the [OpenAI helper](../../../references/worker-inputs.md#live-catalog) or the destination app server’s `account/read` and `model/list` for the intended `modelProvider`. Follow every `nextCursor`. `codex debug models` can show a mixed, cached or default catalog. |
 | OpenCodex (optional) | Use the [filtered OCX listing](#opencodex) for each authorized provider. Keep OpenAI, Anthropic, Cursor and Antigravity separate. Never inspect member accounts or direct Claude sign-in for OCX routing. |
 | OpenCode | `opencode auth list` and `opencode models` for configured providers and `provider/model` IDs. Verify variants on the destination. |
@@ -66,11 +66,11 @@ concurrent workers. After interruption verify conversation and edits before retr
 
 ### Antigravity MCP
 
-Only for a [gateway offer](../../../references/adaptive-host.md#direct-antigravity-gateway)
-on independent public research with no tools. After `host-gateway`, call
-the registered `research` tool with the selected model, effort and public
-brief. Call `close_session` when the result is verified or abandoned.
-Never start an `agy` or native worker in its place.
+With the registered `antigravity` tools (`list_models`, `research`,
+`close_session`) enabled and authorized, follow the
+[gateway protocol](../../../references/adaptive-host.md#direct-antigravity-gateway)
+for independent public research with no tools. Never start an `agy` or
+native worker in its place.
 
 ### Persistent effort in Codex CLI
 

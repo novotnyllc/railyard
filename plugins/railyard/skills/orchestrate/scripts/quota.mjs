@@ -142,7 +142,7 @@ function agyWindows(buckets, recovery, prefix) {
     if (rows.length !== 1) return null;
     const { remaining_fraction: fraction, reset_time: reset } = rows[0];
     // An unused window reports no reset. Keep the full balance without inventing a schedule.
-    if (fraction === 1 && reset === undefined) return { remaining: 100, reset: null, unstarted: true };
+    if (fraction === 1 && reset == null) return { remaining: 100, reset: null, unstarted: true };
     return window(Number.isFinite(fraction) ? fraction * 100 : undefined, utc(reset), duration, Date.now(), recovery);
   }
   const result = { weekly: bucket("weekly", week), "5h": bucket("5h", 5 * 3600) };
@@ -157,20 +157,27 @@ const agyPools = { gemini: "gemini", "third-party": "3p" };
 export const agyPool = model => model.startsWith("gemini-") ? "gemini"
   : /^claude-(?:opus|sonnet)-/.test(model) ? "third-party" : null;
 
+function agyPoolWindows(groups, prefix, recovery) {
+  const matches = groups.filter(group => Array.isArray(group?.buckets) &&
+    group.buckets.some(row => typeof row?.id === "string" && row.id.startsWith(prefix + "-")));
+  return matches.length === 1 ? agyWindows(matches[0].buckets, recovery, prefix) : null;
+}
+
 export function antigravity(snapshot, models = []) {
   const groups = agyGroups(snapshot);
   const pools = {};
-  for (const [pool, prefix] of Object.entries(agyPools)) {
-    const matches = groups.filter(group => Array.isArray(group?.buckets) &&
-      group.buckets.some(row => typeof row?.id === "string" && row.id.startsWith(prefix + "-")));
-    pools[pool] = matches.length === 1 ? agyWindows(matches[0].buckets, true, prefix) : null;
-  }
+  for (const [pool, prefix] of Object.entries(agyPools)) pools[pool] = agyPoolWindows(groups, prefix, true);
   return { pools, models: Object.fromEntries(models.map(model => [model, agyPool(model)])) };
 }
 
 export function capacity(snapshot, provider, recovery = false) {
   if (provider === "gemini" && snapshot?.schema === undefined) {
-    const matches = agyGroups(snapshot).filter(group => group?.name === "Gemini Models");
+    const groups = agyGroups(snapshot);
+    // Bucket IDs outrank display names. Only a reading without any ID falls back to the name.
+    if (groups.some(group => Array.isArray(group?.buckets) && group.buckets.some(row => row?.id !== undefined))) {
+      return { provider, ...(agyPoolWindows(groups, "gemini", recovery) ?? { weekly: null, "5h": null }) };
+    }
+    const matches = groups.filter(group => group?.name === "Gemini Models");
     return { provider, ...agyWindows(matches.length === 1 && matches[0].buckets, recovery) };
   }
 
@@ -213,7 +220,7 @@ export function allowance(row, now, partial = false, model) {
   for (const [key, duration] of limits) {
     const { remaining, reset } = row[key] ?? {};
     if (remaining === 0) return "empty";
-    // Only the direct Antigravity reader marks a full window that has not started.
+    // Only a trusted direct Antigravity reading marks a full window that has not started.
     if (remaining === 100 && reset === null && row[key].unstarted === true) continue;
     if (!Number.isSafeInteger(duration) || duration <= 0 || duration > week ||
         !Number.isFinite(remaining) || remaining < 0 || remaining > 100 ||
