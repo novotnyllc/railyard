@@ -144,8 +144,8 @@ it alone prevents settlement, apply the [release checks](../../../references/mer
 before final CE readiness. Verify every other review, check, approval,
 head and authority requirement. Only then release an authorized workflow
 hold or enqueue the reviewed head as permitted. Continue the same watcher
-through the remaining checks. Apply the settlement policy's optional-review
-rule before continuing the watch. If only
+through the remaining checks. At each returned disposition, apply the
+settlement policy's optional-review rule before continuing the watch. If only
 an optional reviewer remains and fresh GitHub evidence confirms eligibility
 on the current head, finish the watcher’s pending PR-description refresh
 and stop its repair delegates and wake source before enqueueing. Recheck
