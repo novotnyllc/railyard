@@ -37,6 +37,13 @@ relative cap such as "one hour tops" once at the original start, then split
 what remains across work, checks and handoff. For example a focused fix with
 its targeted tests might take 10–15 minutes. Use the simplest sufficient
 scope, concise success criteria and stop when done.
+
+```text
+Fix the failing date parser test in src/date.ts. Done when that test and the
+parser suite pass. Estimate 15 minutes. Stop early once both pass, or report
+the blocker if the cause is outside the parser. Return the diff and test output.
+```
+
 For Persistent include the next checkpoint, remaining budget, any deadline,
 stopping conditions and handoff. No placeholders or invented authority.
 

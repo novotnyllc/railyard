@@ -32,6 +32,8 @@ function assess(brief) {
     if (!unixTime(deadline)) missing.push("deadline");
     else if (deadline <= Date.now() / 1000) return { decision: "stop", reason: "deadline" };
   }
+  if (brief.timebox !== undefined && typeof brief.timebox !== "boolean") missing.push("timebox");
+  if (brief.estimateMinutes !== undefined && !positive(brief.estimateMinutes)) missing.push("estimateMinutes");
   if (!positive(maxAttempts)) missing.push("maxAttempts");
   if (!positive(maxStalled) || maxStalled > maxAttempts) missing.push("maxStalled");
   if (!Array.isArray(trials)) missing.push("trials");
@@ -86,13 +88,15 @@ function repair({ brief, evidence, role }) {
   }
   const repaired = {};
   for (const field of ["authorized", "unblocked", "longOptimization", "longExecution", "trials", "scope",
-    "measure", "quality", "deadline", "maxAttempts", "maxStalled", "next", ...optimizationFields,
+    "measure", "quality", "deadline", "timebox", "estimateMinutes", "maxAttempts", "maxStalled", "next", ...optimizationFields,
     ...executionFields]) {
     const known = evidence?.[field];
     const absent = (field === "baseline" && brief[field] === null) ||
       (field === "deadline" && brief[field] === null && known !== undefined) ||
       (field !== "deadline" && typeof brief[field] === "string" && !brief[field].trim());
     let original = absent ? undefined : brief[field];
+    // A fresh working estimate replaces the previous one.
+    if (field === "estimateMinutes" && known !== undefined) original = known;
     // A shorter user cap binds the whole job. Keep the earliest valid cutoff, even if it has passed.
     if (field === "deadline" && unixTime(original) && unixTime(known)) original = Math.min(original, known);
     else if (known !== undefined && original !== undefined && !isDeepStrictEqual(original, known)) {
@@ -130,10 +134,14 @@ function repair({ brief, evidence, role }) {
       "Return evidence and recheck before continuing.";
   const { best, attemptsLeft, stalled } = result;
   const left = Math.max(0, Math.floor(plan.deadline - Date.now() / 1000));
-  const time = unixTime(plan.deadline)
-    ? ` About ${left < 60 ? `${left} s` : `${Math.floor(left / 60)} min`} left for all remaining work, checks and handoff. ` +
-      `Stop by ${new Date(plan.deadline * 1000).toISOString()}.`
-    : "";
+  const stopBy = unixTime(plan.deadline) && new Date(plan.deadline * 1000).toISOString();
+  const estimate = left >= 60 && plan.estimateMinutes && Math.min(plan.estimateMinutes, Math.floor(left / 60));
+  // Only a user timebox is a budget. A host-only deadline is a ceiling and never sets the estimate.
+  const time = !stopBy ? ""
+    : (plan.timebox === true
+      ? ` About ${left < 60 ? `${left} s` : `${Math.floor(left / 60)} min`} left in the time cap for all remaining work, checks and handoff. Stop by ${stopBy}.`
+      : ` Host limit ${stopBy}. Use only the time the work needs.`) +
+      (estimate ? ` Working estimate ${estimate} min. Reassess it from current work.` : " Estimate from current work and stop when done.");
   const prompt = instruction + time + "\n" + JSON.stringify({ ...plan, best, attemptsLeft, stalled });
   return { ...result, repaired, prompt };
 }

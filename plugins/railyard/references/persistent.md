@@ -1,5 +1,8 @@
 # Persistent prompt preflight
 
+For a prompt-only request, including a copyable Persistent prompt, follow the
+[relaunch prompt guidance](lead-relaunch.md) and stop.
+
 ## Human-selected effort
 
 On the first user prompt, each follow-up and every resume, check the current
@@ -45,7 +48,8 @@ from this directory.
   chose Persistent for this already active session. Never pass it to a child,
   worker or baseline launch. With
   `intake.reasoningEffort: "persistent"` it honors an ordinary user time cap
-  cooperatively (`cutoff: "cooperative"`) without an external cutoff. Set
+  cooperatively (`cutoff: "cooperative"`) without an external cutoff.
+  Missing or `false` `hardCancellation` keeps it cooperative. Set
   `hardCancellation: true` when the user requires hard cancellation. Any
   other set value also requires enforcement. New
   autonomous launches and hard cancellation need the enforced fields
@@ -81,6 +85,10 @@ or logs. A bare brief validates only. For repair include these fields.
   budget. Set `authorized`, `unblocked` and the mode only after verifying
   intent, permissions, model, route, quota, limits and prerequisites.
   A failing benchmark, unavailable tool or unresolved retry blocks work.
+- Set `timebox: true` only when the user gave a time cap. Otherwise the
+  deadline is a host ceiling. The prompt names it as a limit and never as
+  time to fill. Optional `estimateMinutes` is a working estimate from the
+  remaining work and checks, capped at the time left. Pass a fresh one on resume.
 - `longOptimization` requires `metric`, units, `direction`, `baseline`,
   `target` and a repeatable check. Reject placeholders and repeated ideas
   even if reworded. Never recast optimization as [execution](#long-execution)

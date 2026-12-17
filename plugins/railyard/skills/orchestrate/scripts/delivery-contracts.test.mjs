@@ -1353,10 +1353,44 @@ test("Persistent repairs a finite execution brief without inventing time, scope 
   assert.equal(check({ deadline: deadline + 60 }, { deadline }).repaired.deadline, deadline);
   assert.equal(check({}, { deadline: 1 }).reason, "deadline");
   assert.equal(check({ deadline: "soon" }, { deadline }).conflict, "deadline");
-  assert.match(first.prompt, /About (9|10) min left.*Stop by \d{4}-\d\d-\d\dT/);
-  assert.match(check({ deadline: Math.floor(Date.now() / 1000) + 30 }).prompt, /About [23]\d s left/);
+  assert.match(check({ timebox: true }).prompt, /About (9|10) min left in the time cap.*Stop by \d{4}-\d\d-\d\dT/);
+  assert.match(check({ timebox: true, deadline: Math.floor(Date.now() / 1000) + 30 }).prompt, /About [23]\d s left/);
+  for (const bad of [{ timebox: "yes" }, { estimateMinutes: 0 }, { estimateMinutes: 1.5 }]) {
+    assert.equal(check(bad).decision, "bounded");
+  }
   assert.equal(check({}, { maxAttempts: 10 }).conflict, "maxAttempts");
   assert.equal(persistent({ intake: {}, brief: first.repaired }).prompt, undefined);
+});
+
+test("Persistent prompts separate a user timebox and work estimate from the host ceiling", () => {
+  const example = JSON.parse(read("skills/orchestrate/references/persistent-examples.md").split("```json\n")[3].split("\n```")[0]);
+  const now = Math.floor(Date.now() / 1000);
+  const host = now + 86400;
+  const hour = now + 3600;
+  const run = (brief, evidence = {}) => persistent({ intake: { reasoningEffort: "persistent" },
+    brief: { ...example.brief, deadline: host, ...brief }, evidence: { ...example.evidence, ...evidence } });
+  const instruction = result => result.prompt.split("\n")[0];
+
+  const capped = run({ timebox: true }, { deadline: hour });
+  assert.equal(capped.repaired.deadline, hour);
+  assert.match(instruction(capped), /About (59|60) min left in the time cap.*Estimate from current work and stop when done/);
+  assert.doesNotMatch(capped.prompt, /\d{3,} min/);
+  assert.match(instruction(run({ timebox: true, estimateMinutes: 500 }, { deadline: hour })), /Working estimate (59|60) min/);
+
+  const hostOnly = run({ estimateMinutes: 15 });
+  assert.equal(hostOnly.repaired.deadline, host);
+  assert.match(instruction(hostOnly), /Host limit .*Use only the time the work needs. Working estimate 15 min/);
+  assert.doesNotMatch(instruction(hostOnly), /min left|\d{3,} min/);
+  assert.doesNotMatch(instruction(run({})), /\d+ min/);
+
+  const trial = { change: capped.repaired.next, outcome: "progress", passed: true };
+  const resumed = persistent({ brief: { ...capped.repaired, next: "check B", trials: [trial] },
+    evidence: { deadline: host, estimateMinutes: 10 } });
+  assert.equal(resumed.repaired.deadline, hour);
+  assert.equal(resumed.repaired.timebox, true);
+  assert.match(instruction(resumed), /min left in the time cap.*Working estimate 10 min/);
+  assert.equal(persistent({ brief: { ...capped.repaired, trials: [trial], next: "x" },
+    evidence: { timebox: false } }).conflict, "timebox");
 });
 
 test("execution follow-ups retain prior attempts and stop on completion, exhaustion or lost proof", () => {
