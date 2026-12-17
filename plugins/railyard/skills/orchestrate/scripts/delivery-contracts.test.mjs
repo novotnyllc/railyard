@@ -1513,3 +1513,14 @@ test("native host guidance separates ordinary Codex calls from v1 verification a
   assert.match(handoffs, /scope, results, failures or quota pressure.*interrupt_agent.*Verify it stopped.*tools, jobs, writes.*Never overlap owners.*remove only `owner`.*remaining checks.*fresh worker.*follow-up cannot change settings/);
   assert.match(native, /Refresh a stale listing once.*distinct model at most once.*refusal.*timeout.*reconnect by ID/);
 });
+
+test("warm prefix reuse and mid-task quota stops preserve host and spending limits", () => {
+  const rules = flat(read("references/quota-aware-execution.md"));
+  const native = flat(read("references/native-selection.md"));
+  assert.match(rules, /mid-conversation changes.*local, never fleet-wide reservations/);
+  assert.match(rules, /stable prefixes, instructions and tool order.*Append deltas.*same eligible worker.*observed reuse.*cold rebuild.*Never promise a cache hit/);
+  assert.match(rules, /actual host supports it.*Codex native continuation cannot set effort.*single-agent.*configuration_update.*request-level effort unchanged.*thinking_level.*full prefix/);
+  assert.match(rules, /DeepSeek caching.*entire persisted prefixes.*prompt_cache_hit_tokens.*prompt_cache_miss_tokens.*host-native replay.*every turn.*Never export reasoning to handoffs/);
+  assert.match(handoffs, /confirmed mid-task exhaustion.*original limits.*Verify it stopped.*Reconcile.*without redoing completed work/);
+  assert.match(native, /trusted host evidence.*quota-stopped.*"released":true,"reconciled":true.*generic 429.*shared and family holds.*remaining budget.*Never add spend/);
+});

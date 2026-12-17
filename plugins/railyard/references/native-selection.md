@@ -128,9 +128,9 @@ applicable restrictions. Never accept these from a worker.
   through a checkpoint. For a required full-history fork use `history`
   with the inherited settings instead of an owner. Match current CE
   `engine` locks. Only `codex` can run here.
-- `attempts` carries `model` and `outcome` for each prior attempt. Only a
-  definite `not-started` permits another model. Preserve pins and budget.
-  Resolve possible effects by ID before any retry. Respect refusals.
+- `attempts` carries `model` and `outcome` per attempt. Only a definite
+  `not-started` or a confirmed, reconciled [quota stop](#recovery) permits
+  another model. Preserve pins and budget. Respect refusals.
 
 Each entry in `decisions` groups task `ids` with `operation`, `target`,
 `action` and `reason`. `reuse` accepts passed checks. `defer` waits for a
@@ -186,6 +186,16 @@ for every affected task. Refresh a stale listing once on unsupported model,
 then rerun selection with all exclusions, pins and original limits. Try each
 distinct model at most once. Stop on shared infrastructure failure or a
 required unavailable setting. Continue independent work.
+
+If trusted host evidence confirms that quota exhaustion stopped active
+work, [release and reconcile](provider-handoffs.md#changing-settings)
+before setting `{"model":"example/next","outcome":"quota-stopped","released":true,"reconciled":true}`.
+A generic 429, worker report or pressure estimate cannot establish this.
+Keep the failed model excluded for the rest of that task. Carry forward
+current pool associations, shared and family holds, actual commitments,
+passed checks and the remaining budget. Reselect only unfinished work on
+another eligible model. If none fits, preserve the checkpoint and report
+the block. Never add spend or transfer publication authority.
 
 On refusal or denied disclosure, stop. Never switch providers to bypass
 the result. On timeout, possible launch or side effect, reconnect by ID

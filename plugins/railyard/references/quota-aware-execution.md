@@ -2,9 +2,11 @@
 
 ## Read the shared allowance
 
-Set pace once per dispatch group, even at full quota. Keep the same PR
-owner through build, test, repair and CE settlement. Reuse workers while
-context helps. Add workers only for separable parallel work, significant
+Set pace per dispatch group, even at full quota. Reassess on observed
+mid-conversation changes. Batch estimates are local, never fleet-wide
+reservations. Keep an eligible PR owner through build, test, repair and CE
+settlement. On a confirmed [quota stop](native-selection.md#recovery)
+preserve the checkpoint and reselect unfinished work. Add workers only for separable parallel work, significant
 context isolation or specialist tools.
 Preserve effort, independent review, verification, authority and delivery gates.
 
@@ -73,7 +75,36 @@ Keep internal estimates private. Account for approved metered charges separately
 
 ## Manage context
 
-Keep stable prefixes. At roughly 120k+ tokens, stay warm near completion
+Throughout the assignment, keep stable prefixes, instructions and tool
+order. Append deltas. Prefer the same eligible worker when observed reuse
+and remaining work justify it. Compare a cold rebuild and handoff against
+continuation before switching. Never promise a cache hit. Cached input and
+reasoning reuse are distinct. A [model change](https://developers.openai.com/api/docs/guides/prompt-caching/diagnostics#fix-a-cache-miss)
+can miss the cache.
+
+Prefer an in-place effort change only when the actual host supports it
+and restrictions still hold. Codex native continuation cannot set effort.
+Use the [replacement procedure](provider-handoffs.md#changing-settings)
+when settings must change there. API capabilities alone grant no access.
+
+- On supported GPT-6+ single-agent [Responses](https://developers.openai.com/api/docs/guides/reasoning#change-reasoning-mid-conversation)
+  with the same model, append `configuration_update` and leave request-level
+  effort unchanged. Reported effort can remain the original value.
+- Check [Claude per-message effort](https://platform.claude.com/docs/en/build-with-claude/effort-per-message)
+  support on the active surface.
+- Changing [Gemini 4](https://ai.google.dev/gemini-api/docs/caching#cache-invalidators)
+  `thinking_level` invalidates the full prefix.
+- Direct [DeepSeek caching](https://api-docs.deepseek.com/guides/kv_cache)
+  is best effort. Match entire persisted prefixes at input/output boundaries,
+  learned common prefixes or fixed token intervals. Check `usage.prompt_cache_hit_tokens`
+  and `usage.prompt_cache_miss_tokens`. With tools, [thinking mode](https://api-docs.deepseek.com/guides/thinking_mode)
+  requires host-native replay of prior `reasoning_content` from every turn,
+  even those without a tool call. Without tools the API ignores it.
+  Never export reasoning to handoffs. Direct requests for `medium` and
+  `xhigh` both map to `high`. Distinguish requested and effective effort.
+  Do not assume reuse across effort or model changes or third-party serving.
+
+At roughly 120k+ tokens, stay warm near completion
 or when estimates or handoff fidelity are uncertain. Compact only if future
 requests × removable context outweighs summary work plus the fresh rebuild
 of retained context, accounting for cache reuse. Include a cold summary when cache
