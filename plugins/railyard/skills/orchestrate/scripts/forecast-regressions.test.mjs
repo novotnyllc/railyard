@@ -6,8 +6,8 @@ import { selectNative } from "./native-selection.mjs";
 const primary = { ocxPool: "one", provider: "openai", allowance: "common" };
 const secondary = { ocxPool: "two", provider: "anthropic", allowance: "common" };
 const pair = { model: "gpt-6.3-astra", provider: primary.provider, effort: "medium", route: "native" };
-const measured = charges => jobHistory([
-  { id: "start", kind: "start", job: "previous", at: 1, requested: pair, observed: pair, workload: "implementation",
+const measured = (charges, setting = pair) => jobHistory([
+  { id: "start", kind: "start", job: "previous", at: 1, requested: setting, observed: setting, workload: "implementation",
     harness: "codex", check: "suite-v1", policy: "B", probability: 0.5, consequence: "visible" },
   { id: "close", kind: "close", job: "previous", at: 2, status: "accepted", charges },
 ]);
@@ -81,4 +81,38 @@ test("guarded A retains its comparison order after reserving known obligations",
   const observe = result => shadows.push(result.decisions[0].model);
   assert.equal(decisions({ ...options, mode: "observe", observe })[0].model, pair.model);
   assert.deepEqual(shadows, ["other"]);
+});
+
+test("a current review is charged once whether its prerequisite is active or new", () => {
+  const worker = { model: "worker", provider: primary.provider, effort: "medium" };
+  const models = [{ model: worker.model, provider: worker.provider, levels: ["medium"] },
+    { model: pair.model, provider: primary.provider, levels: ["high"] }];
+  const base = { scope: "project", endpoint: "local", data: "private", tools: [], checks: ["suite-v1"] };
+  const input = {
+    version: 2, client: "codex", batch: "test", models,
+    tasks: [{ ...base, id: "edit", outputs: ["code"], effects: ["write"], dependencies: [] },
+      { ...base, id: "review", outputs: ["finding"], effects: [], dependencies: ["edit"] }],
+    access: [{ scope: "project", tools: [], data: ["private"] }],
+    quota: { associations: models.map(({ model }) => ({ ...primary, model })) },
+  };
+  const jobs = measured([weekly(2, "implementation"), { ...weekly(3, "review"), commitment: "review" }],
+    { ...worker, route: "native" });
+  for (const policy of ["B", "C"]) for (const active of [true, false]) {
+    input.constraints = active ? [{ id: "edit", owner: { ...worker, worker: "current" } }] : [];
+    const run = (commitment, cost = 3, shortLimit) => selectNative(input, {
+      adaptive: { mode: "trial", policy, probability: 0.5, jobs,
+        evidence: [{ id: "edit", consequence: "visible" }, { id: "review", commitment }] },
+      lookup: ({ workload }) => workload === "review" ? { demand: { weekly: cost, ...(shortLimit && { "5h": 3 }) } } : undefined,
+      snapshot: { mode: () => "balanced", windows: () => ({ weekly: { remaining: 5 },
+        ...(shortLimit && { "5h": { remaining: shortLimit } }) }) },
+      now: 1000,
+    }).decisions;
+    const [edit, review] = run("review");
+    assert.equal(edit.action, active ? "retain" : "assign");
+    assert.deepEqual([review.action, review.reason], ["defer", "dependency"]);
+    for (const result of [run("unrelated"), run("review", 4)]) {
+      assert.equal(result[active ? 1 : 0].action, "blocked");
+    }
+    assert.equal(run("review", 3, 2)[1].action, "blocked");
+  }
 });

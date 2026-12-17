@@ -415,7 +415,24 @@ function choicesFor(group, balance, context, integration, mandatory = false, cla
     if (useLedger) {
       const { evidence } = group[0];
       const commitment = group.length === 1 && !integration ? evidence.commitment : undefined;
-      forecast = forecastQuota({ snapshot, binding, demand, balance, forecast: adaptive.forecast, now, aliases,
+      // An active owner can pay for a dependent check before the checker
+      // reaches the ledger. Require a current binding on this allowance.
+      const pendingCheck = deposit => {
+        if (!group[0].constraint.owner) return false;
+        const row = adaptive.evidence?.find(e => e.commitment === deposit.commitment);
+        if (!row) return false;
+        const task = context.tasksById.get(row.id);
+        const rule = input.constraints?.find(c => c.id === row.id) ?? {};
+        const unit = derive(task, rule, []);
+        if (!checker(unit)) return false;
+        const model = rule.owner?.model ?? rule.pin?.model ??
+          (unit.locked && !rule.pin?.originalUser ? "gpt-6.3-astra" : undefined);
+        const check = aliases.get(model);
+        if (!check || pool(check) !== pool(deposit) || !applies(deposit.window, model)) return false;
+        const inputs = prerequisites(task, context.tasksById);
+        return group.some(u => inputs.has(u.task.id));
+      };
+      forecast = forecastQuota({ snapshot, binding, demand, balance, forecast: adaptive.forecast, now, aliases, pendingCheck,
         deposits: adaptiveMode ? estimate?.deposits : undefined, commitment, admissionOnly: !adaptiveMode });
       items.push(...forecast.charges);
     }
