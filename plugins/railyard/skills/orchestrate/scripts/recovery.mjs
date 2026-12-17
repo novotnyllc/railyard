@@ -45,7 +45,7 @@ function update(row, state, now) {
   } else if (blocked && observedAt === state.limit?.observedAt) state.limit.blocked = true;
   for (const key of keys(values)) {
     const old = state[key];
-    const { remaining, reset, seconds, observedAt = row.observedAt } = values[key] ?? {};
+    const { remaining, reset, seconds, refill, observedAt = row.observedAt } = values[key] ?? {};
     if (!timestamp(observedAt) || observedAt > now) continue;
     if (!Number.isFinite(remaining) || remaining < 0 || remaining > 100) continue;
     // Expired headroom cannot release an existing aggregate hold.
@@ -73,14 +73,24 @@ function update(row, state, now) {
       timestamp(reset) && reset > observedAt && reset <= observedAt + duration;
     // Pool availability is a binary hold. Only a newer affirmative reading clears it.
     if (verdict ? remaining !== 0 && remaining !== 1 : remaining && !valid && !(extraWindow(key) && reset === null)) continue;
+    const cadence = row.ocxPool && ["fixed", "rolling"].includes(refill) ? refill : undefined;
+    const span = valid && (!extraWindow(key) || (key.startsWith("family:") &&
+      timestamp(duration) && duration <= 604800 && reset <= observedAt + duration)) ? duration : undefined;
     if (observedAt === old?.observedAt) {
       if (!old.remaining) continue;
       if (remaining) {
         if (old.remaining !== remaining || old.reset !== reset) old.conflict = true;
+        // A duplicate without optional metadata must not erase a hard balance.
+        if (row.ocxPool) {
+          if ((old.seconds && span && old.seconds !== span) ||
+              (old.refill && cadence && old.refill !== cadence)) old.uncertain = true;
+          old.seconds ??= span;
+          old.refill ??= cadence;
+        }
         continue;
       }
     }
-    const record = { source, observedAt, remaining, seconds: valid && !extraWindow(key) ? duration : undefined, reset: valid ? reset : null };
+    const record = { source, observedAt, remaining, seconds: span, refill: cadence, reset: valid ? reset : null };
     if (!remaining) {
       if (verdict) record.inferredAt = inferredAt;
       record.last = observedAt;
@@ -93,20 +103,31 @@ function update(row, state, now) {
 function inspect(state, { provider, model }, now, aggregate) {
   if (state.limit?.blocked) return { mode: "unresolved-limit" };
   const fresh = { provider };
-  const balances = {};
+  const balances = {}, meters = {};
+  let incomplete = false;
   for (const key of keys(state)) {
     if (!applies(key, model)) continue;
     const record = state[key];
     if (record?.remaining === 0) return { mode: "exhausted" };
-    if (availability(key) || !record || record.conflict || now - record.observedAt >= 300) continue;
+    if (availability(key)) continue;
+    if (!record || record.conflict || now - record.observedAt >= 300 ||
+        (aggregate && (record.observedAt > now || (record.reset !== null && record.reset <= now)))) {
+      incomplete = true;
+      continue;
+    }
     if (aggregate) {
-      if (record.observedAt > now || (record.reset !== null && record.reset <= now)) continue;
       // Meter readings indicate pressure without authorizing a spendable balance.
-      if (!key.startsWith("meter:")) balances[key] = { remaining: record.remaining };
+      if (key.startsWith("meter:")) meters[key] = record;
+      else {
+        const { remaining, observedAt, reset, seconds, refill } = record;
+        if (record.uncertain) incomplete = true;
+        balances[key] = record.uncertain ? { remaining, observedAt, reset } : { remaining, observedAt, reset, seconds, refill };
+      }
     }
     fresh[key] = record;
   }
-  return { mode: allowance(fresh, now, true, model) ?? "unknown", balances };
+  return { mode: allowance(fresh, now, true, model) ?? "unknown", balances, incomplete,
+    meterMode: allowance(meters, now, true, model) };
 }
 
 export function snapshot(host, now, claim = false) {
@@ -186,6 +207,7 @@ function transaction(host, now, claim, retryReadings) {
     }
     return {
       info: { next: Number.isFinite(next) ? next : null, overdue, missing, cached: !!db && !retryReadings, retryReadings, due },
+      inspect: view,
       mode: binding => view(binding).mode,
       windows: binding => view(binding).balances ?? {},
     };

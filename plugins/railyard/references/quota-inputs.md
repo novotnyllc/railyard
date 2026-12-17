@@ -45,7 +45,44 @@ Metered routes need an exclusive budget envelope including retries.
 A budget cannot override windows. Include committed and reserved funds.
 If concurrent spend cannot be bounded, exclude the route.
 
+## Optional native forecast
+
+For adaptive comparison the trusted host can pass `adaptive.forecast` to
+`selectNative` in its second argument. Keep forecasts out of the task,
+worker brief and quota cache. Use one entry per exact aggregate window.
+Match the current observation and reset in Unix seconds. Amounts are
+percentage points of this window only.
+
+```json
+[{"provider":"provider","ocxPool":"gateway","allowance":"shared","window":"weekly",
+  "observedAt":1800000000,"reset":1800003600,"refill":"fixed","upcoming":2,
+  "commitments":[{"id":"check-1","amount":3}]}]
+```
+
+- Supply only confirmed `fixed` or `rolling` refill behavior. A reset timestamp
+  alone establishes neither. A trusted normalized reading may carry the same
+  `refill` value. For rolling windows include documented future `releases`
+  as `[{"at":1800000600,"amount":1}]` before the horizon, one per time.
+- Include remaining obligations once under opaque commitment IDs. Bind an
+  inherited check to the same `commitment` in host evidence and path charges.
+  Carry the outstanding amount until reconciled. Exclude it and all work
+  being ranked from `upcoming`, the other expected demand through reset.
+  Supply a total or timed entries in the same format as releases.
+- For separate background use, optionally provide ordered `samples` with
+  `from`, `to`, matching `reset`, balances `before` and `after`, and all
+  `accounted` consumption. Use disjoint intervals without refills.
+  Exclude this residual burn from `upcoming`. Omit the forecast when
+  demand cannot be separated or estimated. Never attribute an aggregate
+  change to one job without independent evidence.
+
 ## Recovery
+
+A generic HTTP 429 does not identify a quota stop. If OpenCodex explicitly
+reports `x-opencodex-local-refusal: workflow_sends_exhausted`, the parent
+and its children share a local rolling ten-minute limit on physical sends,
+including retries. Keep writers in place. Wait for room, then stagger the
+existing owners. Do not change settings, clear usage or switch providers
+to bypass the limit. Leave subscription holds and reader leases unchanged.
 
 Use one background `node "$router" watch` per active host through the
 Codex background shell, Claude Code background Bash tool or an authorized

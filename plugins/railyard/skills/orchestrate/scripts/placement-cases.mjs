@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { recover, snapshot } from "./recovery.mjs";
+import { forecastQuota } from "./quota-forecast.mjs";
 import { allowance, pooledReading } from "./quota.mjs";
 
 const helper = fileURLToPath(new URL("./quota.mjs", import.meta.url));
@@ -247,9 +248,10 @@ test("native selection exposes only applicable fresh aggregate balances, without
   assert.deepEqual(first.windows({ ...sonnet, model: "unassociated" }), {});
   assert.equal(first.mode(sonnet), "reserve");
   assert.equal(first.mode(opusModel), "prefer-alternates");
-  assert.deepEqual(first.windows(sonnet), { weekly: { remaining: 80 }, [family]: { remaining: 12 },
-    "5h": { remaining: 35 }, short: { remaining: 70 } });
-  assert.deepEqual(view(at + 120).windows(opusModel), { weekly: { remaining: 80 } });
+  const details = (remaining, reset, seconds) => ({ remaining, reset, seconds, observedAt: at, refill: undefined });
+  assert.deepEqual(first.windows(sonnet), { weekly: details(80, weekly.reset, 604800), [family]: details(12, null),
+    "5h": details(35, at + 120, 18000), short: details(70, at + 60, 600) });
+  assert.deepEqual(view(at + 120).windows(opusModel), { weekly: details(80, weekly.reset, 604800) });
   assert.equal(view(at + 120).mode(opusModel), "balanced");
   assert.deepEqual(view(at + 120, [observed({ weekly: { ...weekly, remaining: 95 } })]).windows(opusModel), {});
   assert.equal(view(at + 120).mode(opusModel), "unknown");
@@ -326,4 +328,171 @@ test("native family holds share v1 leases and survive expired headroom and faile
   assert.equal(readFileSync(join(dir, "windows.db")).includes("private@example"), false);
   assert.equal(clear.mode(sonnet), "balanced");
   assert.equal(snapshot({ routes: associations }, at + 302).mode(sonnet), "balanced");
+});
+
+const weekly = { remaining: 12, reset: at + 1200 };
+const outlook = { ...pool, window: "weekly", observedAt: at, reset: weekly.reset, refill: "fixed", upcoming: 2 };
+
+function project(windows, options = {}) {
+  const view = snapshot({ associations, readings: [observed(windows)] }, at);
+  return forecastQuota({ snapshot: view, binding: sonnet, now: at, forecast: [outlook], demand: { weekly: 3 }, ...options });
+}
+
+test("a confirmed near reset can favor an assignment, never fund one", t => {
+  privateCache(t);
+  const fit = project({ weekly });
+  assert.equal(fit.expiring, true);
+  assert.equal(fit.pressure, 0);
+  assert.equal(fit.blocked, false);
+  assert.equal(project({ weekly }, { demand: { weekly: 13 } }).blocked, true);
+  assert.equal(project({ weekly }, { forecast: undefined }).pressure, 2);
+  const short = project({ weekly, "5h": { remaining: 1, reset: at + 300 } }, { demand: { weekly: 3, "5h": 2 } });
+  assert.equal(short.expiring, false);
+  assert.equal(short.blocked, true);
+});
+
+test("two days of demand and other sessions can change pressure without a hard stop", t => {
+  privateCache(t);
+  const reset = at + 172800;
+  const forecast = [{ ...outlook, reset, upcoming: 15 }];
+  const result = project({ weekly: { ...weekly, reset } }, { forecast });
+  assert.equal(result.expiring, false);
+  assert.equal(result.pressure, 3);
+  assert.equal(result.shortfall, 3);
+  assert.equal(result.blocked, false);
+  const snapshot2 = snapshot({ associations, readings: [observed({ weekly: { remaining: 2, reset } }, at + 1)] }, at + 1);
+  const revised = forecastQuota({ snapshot: snapshot2, binding: sonnet, demand: { weekly: 3 }, now: at + 1, forecast });
+  assert.equal(revised.blocked, true);
+  assert.equal(revised.unknown, true);
+});
+
+test("rolling projections respect the low before each release and never lend future capacity", t => {
+  privateCache(t);
+  const rolling = { ...outlook, refill: "rolling", releases: [{ at: at + 40, amount: 10 }] };
+  const run = (offset, cost = 3) => project({ weekly: { ...weekly, refill: "rolling" } },
+    { demand: { weekly: cost }, forecast: [{ ...rolling, upcoming: [{ at: at + offset, amount: 12 }] }] });
+  assert.equal(run(30).shortfall, 3);
+  assert.equal(run(40).shortfall, 3);
+  assert.equal(run(41).shortfall, 0);
+  assert.equal(run(41).unknown, false);
+  assert.equal(run(41).expiring, false);
+  assert.equal(run(41, 15).blocked, true);
+  assert.equal(project({ weekly: { ...weekly, refill: "rolling" } }).unknown, true);
+});
+
+test("only separable burn from disjoint intervals in this reset period affects the forecast", t => {
+  privateCache(t);
+  const first = { reset: weekly.reset, from: at - 200, to: at - 100, before: 16, after: 14, accounted: 2 };
+  const last = { ...first, from: at - 100, to: at, before: 14, after: 12 };
+  const run = samples => project({ weekly }, { forecast: [{ ...outlook, samples }] });
+  assert.equal(run([first, last]).expiring, true);
+  assert.equal(run([first, { ...last, accounted: 0 }]).shortfall, 3);
+  for (const patch of [{ accounted: undefined }, { from: first.from }, { reset: at + 3600 }, { after: 15 }]) {
+    const result = run([first, { ...last, ...patch }]);
+    assert.equal(result.unknown, true);
+    assert.equal(result.expiring, false);
+  }
+});
+
+test("pressure-only meters, stale data and contradictory observations never create surplus", t => {
+  privateCache(t);
+  const meter = "meter:" + "a".repeat(64);
+  const withMeter = project({ weekly, [meter]: { remaining: 1, reset: null } });
+  assert.equal(withMeter.pressure, 3);
+  assert.equal(withMeter.expiring, false);
+  assert.equal(withMeter.charges.length, 1);
+  const run = (now, readings) => forecastQuota({ binding: sonnet, snapshot: snapshot({ associations, readings }, now),
+    now, demand: { weekly: 3 }, forecast: [outlook] });
+  for (const result of [run(at + 300, []), run(at, [observed({ weekly: { ...weekly, remaining: 50 } })]),
+    forecastQuota({ now: at, binding: sonnet, forecast: [outlook] }), forecastQuota({ now: at })]) {
+    assert.equal(result.unknown, true);
+    assert.equal(result.expiring, false);
+    assert.deepEqual(result.charges, []);
+  }
+});
+
+test("a carried review and its batch reservation debit each shared window only once", t => {
+  privateCache(t);
+  const balance = new Map();
+  const inherited = { id: "review", amount: 4 };
+  const forecast = [{ ...outlook, commitments: [inherited, inherited] }];
+  const deferred = project({ weekly }, { forecast, balance, commitment: "review", demand: { weekly: 5 } });
+  assert.equal(deferred.blocked, false);
+  for (const [id, used] of deferred.charges) balance.set(id, used);
+  const run = amount => project({ weekly }, { forecast, balance, binding: opusModel, demand: { weekly: 80 },
+    deposits: [{ ...pool, window: "weekly", amount: 5, commitment: "review" }, { ...pool, window: "weekly", amount }] });
+  assert.equal(run(7).blocked, false);
+  assert.equal(run(8).blocked, true);
+  assert.equal(run(7).charges.length, 1);
+  assert.deepEqual(run(7).charges[0].slice(1), [7, 8]);
+  assert.equal(project({ weekly }, { forecast, balance, commitment: "review",
+    deposits: [{ ...pool, window: "weekly", amount: 5 }] }).charges[0][1], 0);
+});
+
+test("path costs use every exact associated allowance and its tightest window", t => {
+  privateCache(t);
+  const other = { ...opusModel, ocxPool: "other", model: "other/opus" };
+  const aliases = new Map([sonnet, other].map(b => [b.model, b]));
+  const view = snapshot({ associations: [...aliases.values()], readings: [observed({ weekly }),
+    { ...observed({ weekly: { ...weekly, remaining: 6 }, "5h": { ...weekly, remaining: 1 } }), ...other }] }, at);
+  const run = (amount, overrides = {}) => forecastQuota({ now: at, binding: sonnet, snapshot: view, aliases,
+    demand: { weekly: 3 }, forecast: [outlook, { ...outlook, ...other, upcoming: 6 },
+      { ...outlook, ...other, window: "5h", upcoming: 0 }],
+    deposits: [{ ...other, window: "weekly", amount: 4 }, { ...other, window: "5h", amount, ...overrides }] });
+  assert.equal(run(1).shortfall, 4);
+  assert.equal(run(1).blocked, false);
+  assert.equal(run(2).blocked, true);
+  for (const field of ["provider", "ocxPool", "allowance"]) {
+    const unrelated = run(20, { [field]: "unassociated" });
+    assert.equal(unrelated.unknown, true);
+    assert.equal(unrelated.blocked, false);
+  }
+});
+
+test("forecasts cannot clear a family hold, a shared zero or a recovery lease", t => {
+  privateCache(t);
+  const family = "family:sonnet";
+  const holds = { [family]: { remaining: 0, reset: at + 10 }, weekly: { remaining: 0, reset: at + 10 } };
+  const run = (now, windows, binding = sonnet) => forecastQuota({ now, binding, forecast: [outlook],
+    snapshot: snapshot({ associations, readings: [observed(windows, now)] }, now) });
+  assert.equal(run(at, holds).blocked, true);
+  assert.equal(run(at + 11, {}).blocked, true);
+  assert.equal(run(at + 12, { weekly }).blocked, true);
+  assert.equal(run(at + 12, {}, opusModel).blocked, false);
+  assert.equal(run(at + 13, { [family]: { remaining: 30, reset: at + 300 } }).blocked, false);
+});
+
+test("a fully reserved check may use its own allowance while new work cannot", t => {
+  privateCache(t);
+  const forecast = [{ ...outlook, upcoming: 0, commitments: [{ id: "held", amount: 12 }] }];
+  const carried = project({ weekly }, { forecast, demand: {}, commitment: "held" });
+  assert.equal(carried.blocked, false);
+  assert.equal(carried.unknown, true);
+  assert.equal(carried.expiring, false);
+  assert.deepEqual(carried.charges[0].slice(1), [0, 0]);
+  assert.equal(project({ weekly }, { forecast, demand: {} }).blocked, true);
+  assert.equal(project({ weekly }, { forecast, binding: opusModel }).blocked, true);
+});
+
+test("family durations survive aggregate projection only with a matching reset", () => {
+  const now = Date.now();
+  const read = windowSeconds => pooledReading({ schema: "ocx.quota-pool/1", providers: [{
+    provider: "example", pooled: { windows: [{ id: "custom:family", kind: "custom", scopeModel: "family:opus",
+      windowSeconds, observedAt: new Date(now - 1000).toISOString(), resetsAt: new Date(now + 60000).toISOString(),
+      usedPercent: 80 }] },
+  }] }, "example").windows["family:opus"];
+  assert.equal(read(600).seconds, 600);
+  assert.equal(read(30).seconds, undefined);
+  assert.equal(read("600").seconds, undefined);
+});
+
+test("contradictory refill behavior preserves the measured ceiling without a preference", t => {
+  privateCache(t);
+  const readings = ["fixed", undefined, "rolling"].map(refill => observed({ weekly: { ...weekly, refill } }));
+  const view = snapshot({ associations, readings }, at);
+  assert.equal(view.windows(sonnet).weekly.remaining, 12);
+  const result = forecastQuota({ snapshot: view, binding: sonnet, now: at, forecast: [outlook], demand: { weekly: 13 } });
+  assert.equal(result.unknown, true);
+  assert.equal(result.expiring, false);
+  assert.equal(result.blocked, true);
 });
