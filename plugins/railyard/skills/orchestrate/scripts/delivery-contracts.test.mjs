@@ -300,6 +300,9 @@ test("review reuse and effort routing avoid repeated work without weakening revi
   assert.match(gate, /## Full review[\s\S]*full-review\.md/);
   const adapter = flat(read("skills/deliver/references/ce-call-adapter.md"));
   assert.match(adapter, /effort explicitly so a parent High or XHigh default does not carry/);
+  assert.match(adapter, /by its output.*settled findings.*reports.*`integration` or `documentation` at Low or Medium/);
+  assert.match(adapter, /`finding` for independent findings.*Reserve High.*contested severity, acceptance or verdict.*concrete reason Medium falls short/);
+  assert.match(adapter, /Keep required stages, checks, provider locks and independence.*Do not add workers.*reuse saved evidence and cite changed ranges/);
   assert.match(adapter, /whole-candidate-review\.md#reusing-review-work/);
   const effort = flat(read("references/agent-coordination.md"));
   assert.match(effort, /set the lowest sufficient effort explicitly\. Escalate reasoning gaps exposed by checks/);
