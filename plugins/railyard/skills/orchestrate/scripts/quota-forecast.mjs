@@ -83,12 +83,16 @@ function reserve(item, rows, balance, charges, commitment) {
       carried.set(c.id, Math.max(carried.get(c.id) ?? 0, c.amount));
     }
   }
-  for (const c of item.costs) {
-    if (c.commitment === undefined) used += c.amount;
-    else proposed.set(c.commitment, Math.max(proposed.get(c.commitment) ?? 0, c.amount));
+  const markerFor = id => "commitment:" + item.key + ":" + id;
+  for (const { commitment: id, amount } of item.costs) {
+    // Historical labels describe past work. Only an explicit current
+    // obligation can create a reservation or use one from this batch.
+    if (id && (id === commitment || carried.has(id) || balance.has(markerFor(id)))) {
+      proposed.set(id, Math.max(proposed.get(id) ?? 0, amount));
+    } else used += amount;
   }
   for (const [id, total] of proposed) {
-    const marker = "commitment:" + item.key + ":" + id;
+    const marker = markerFor(id);
     const extra = total - (carried.get(id) ?? 0) - (balance.get(marker) ?? 0);
     if (extra > 0) {
       charges.push([marker, extra, Infinity]);
@@ -108,8 +112,8 @@ function reserve(item, rows, balance, charges, commitment) {
 }
 
 export function forecastQuota({ snapshot, binding, demand, balance = new Map(), forecast, now,
-  aliases = new Map(), deposits, commitment }) {
-  const charges = [], windows = new Map();
+  aliases = new Map(), deposits, commitment, admissionOnly = false }) {
+  const charges = [], windows = new Map(), unused = new Set();
   const primary = aggregate(binding) ? pool(binding) : undefined;
   let blocked = false, unknown = !primary, expiring = false;
   let peak = 0, original = 0, shortfall = 0;
@@ -135,6 +139,9 @@ export function forecastQuota({ snapshot, binding, demand, balance = new Map(), 
     if (!aggregate(d) || !spendable(d.window) || !amount(d.amount) ||
         (d.commitment !== undefined && !opaque(d.commitment))) { unknown = true; continue; }
     const id = key(d, d.window);
+    // Preserve a measured zero for an applicable window without consulting
+    // holds or pressure on an unused fallback route.
+    if (d.amount === 0) { unused.add(id); continue; }
     if (!windows.has(id)) {
       const matches = [...aliases.values()].filter(b => aggregate(b) && pool(b) === pool(d) && applies(d.window, b.model));
       matches.sort((a, b) => a.model < b.model ? -1 : a.model > b.model ? 1 : 0);
@@ -157,13 +164,15 @@ export function forecastQuota({ snapshot, binding, demand, balance = new Map(), 
   for (const item of windows.values()) {
     const { name, window } = item;
     const own = primary && item.key === key(binding, name);
-    if (!item.costs.length && own && amount(demand?.[name])) {
-      item.costs.push({ amount: demand[name], commitment });
+    if (!item.costs.length) {
+      if (unused.has(item.key)) item.costs.push({ amount: 0 });
+      else if (own && amount(demand?.[name])) item.costs.push({ amount: demand[name], commitment });
     }
     const rows = Array.isArray(forecast) ? forecast.filter(row =>
       aggregate(row) && spendable(row.window) && key(row, row.window) === item.key) : [];
     const debit = reserve(item, rows, balance, charges, own ? commitment : undefined);
     blocked ||= debit.blocked;
+    if (admissionOnly) continue;
     const projection = debit.known && debit.used !== null && rows.length === 1 &&
       project(rows[0], window, now, debit.available - debit.used);
     if (!projection) {
