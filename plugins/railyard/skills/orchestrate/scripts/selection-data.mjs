@@ -1,11 +1,10 @@
 // Selection only reads private snapshots. Maintenance runs outside dispatch.
 import { createHash, randomUUID } from "node:crypto";
 import { lstatSync, mkdirSync, readFileSync, readSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
 import { isAbsolute, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { applies, availability, extraWindow } from "./quota.mjs";
-import { canonical, opaque } from "./recovery.mjs";
+import { absentSnapshot, canonical, opaque, routingHome } from "./recovery.mjs";
 import { collectJobs, projectJobs } from "./job-history.mjs";
 
 const day = 86400, limit = 8 * 1024 * 1024;
@@ -23,8 +22,8 @@ const metric = (name, model) => ["weekly", "short", "5h"].includes(name) ||
   (extraWindow(name) && !availability(name) && applies(name, model));
 
 function directory(create) {
-  const dir = process.env.RAILYARD_ROUTING_HOME ?? join(homedir(), ".railyard", "routing");
-  if (!isAbsolute(dir)) throw Error();
+  const dir = routingHome();
+  if (!isAbsolute(dir) || !Number.isInteger(process.getuid?.())) throw Error();
   if (create) mkdirSync(dir, { recursive: true, mode: 0o700 });
   const stat = lstatSync(dir);
   if (!stat.isDirectory() || (stat.mode & 0o077) || stat.uid !== process.getuid?.()) throw Error();
@@ -194,6 +193,7 @@ export function mergeOutcome(event, now = seconds()) {
 }
 
 function storedEvents() {
+  if (!Number.isInteger(process.getuid?.()) && absentSnapshot("jobs-v1.json")) return [];
   const data = read("jobs", true);
   if (!data) return [];
   if (!Array.isArray(data.events) || Object.keys(data).length !== 2) throw Error();
