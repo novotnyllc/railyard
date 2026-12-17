@@ -17,3 +17,4 @@ if (( $# == 2 )); then
 fi
 python3 -B tools/routing-pilot/test_delta.py
 python3 -B tools/routing-pilot/pilot.py --check
+python3 -B tools/routing-pilot/test_assignment_report.py
