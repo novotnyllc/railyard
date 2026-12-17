@@ -823,4 +823,13 @@ test("meter-only pressure and projected shortfalls survive an unread peer", () =
     const picked = trial(make(), { lookup, snapshot, forecast })[0];
     assert.equal(picked.model, alternate, String(make.name));
   }
+  // Grouped tasks keep the measured shortfall when an unmeasured unbound peer joins.
+  const grouped = rows => () => ({ ...three(), models: three().models.slice(0, rows),
+    tasks: [task("edit"), task("other")] });
+  const measured = ({ model }) => model === "gemini-4-neon" ? undefined : { ...metric(3, 3), demand: { weekly: 1 } };
+  for (const policy of ["B", "C"]) for (const rows of [2, 3]) {
+    const picks = new Set(Array.from({ length: 90 }, (_, i) => trial({ ...grouped(rows)(), batch: "g" + i },
+      { lookup: measured, snapshot, forecast, policy })[0].model));
+    assert.deepEqual([...picks], [alternate], policy + rows);
+  }
 });
