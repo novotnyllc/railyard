@@ -4,7 +4,7 @@ import { canonical, opaque, pool, bound, snapshot as aggregateSnapshot } from ".
 import { selectionData } from "./selection-data.mjs";
 import { hostEvidence, guardDecision, nativeRestriction, researchOffer } from "./adaptive-guards.mjs";
 import { handoffFor, validAttempt, unresolved, attempted } from "./adaptive-handoff.mjs";
-import { heldPath, pathEstimate, rankChoices, planBatch } from "./adaptive-comparison.mjs";
+import { comparisonFacts, heldPath, pathEstimate, rankChoices, planBatch } from "./adaptive-comparison.mjs";
 import { forecastQuota } from "./quota-forecast.mjs";
 import { applies } from "./quota.mjs";
 
@@ -300,8 +300,8 @@ function estimateGroup(group, { standards, lookup }, settings, integration) {
       if (number(amount)) demand[window] = (demand[window] ?? 0) + amount;
     }
   }
-  if (whole) return { ...whole, demand: { ...demand, ...whole.demand } };
-  const estimate = { demand };
+  if (whole) return { ...whole, demand: { ...demand, ...whole.demand }, parts };
+  const estimate = { demand, parts };
   const standardBasis = qualityBasis(parts[0]?.basis);
   if (standardBasis && parts.every(p => qualityBasis(p?.basis) === standardBasis)) {
     const sameUnits = parts.every(p => p.basis === parts[0].basis);
@@ -656,7 +656,8 @@ function evaluate(input, { lookup, snapshot, now = Math.floor(Date.now() / 1000)
   const complete = new Set(), writers = [];
   lookup ??= selectionData(now);
   if (aliases.size) snapshot ??= aggregateSnapshot(input.quota, now);
-  const context = { input, tasksById, aliases, standards, lookup, snapshot, now, adaptive, adaptiveMode: host.adaptiveMode };
+  const context = { input, tasksById, aliases, standards, snapshot, now, adaptive, adaptiveMode: host.adaptiveMode,
+    ...comparisonFacts(adaptive, lookup, expectedEffort) };
   const grantFor = task => access.find(a => a.scope === task.scope);
   context.eligibleAlternative = (unit, next, balance) => {
     const { owner } = unit.constraint;
