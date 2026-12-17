@@ -1375,7 +1375,12 @@ test("Persistent prompts separate a user timebox and work estimate from the host
   assert.equal(capped.repaired.deadline, hour);
   assert.match(instruction(capped), /About (59|60) min left in the time cap.*Estimate from current work and stop when done/);
   assert.doesNotMatch(capped.prompt, /\d{3,} min/);
-  assert.match(instruction(run({ timebox: true, estimateMinutes: 500 }, { deadline: hour })), /Working estimate (59|60) min/);
+  const clamped = run({ timebox: true, estimateMinutes: 500 }, { deadline: hour });
+  assert.match(instruction(clamped), /Working estimate (59|60) min.*stop early when done/);
+  assert.ok([59, 60].includes(JSON.parse(clamped.prompt.split("\n")[1]).estimateMinutes));
+  const late = run({ timebox: true, estimateMinutes: 5, deadline: now + 30 });
+  assert.equal(JSON.parse(late.prompt.split("\n")[1]).estimateMinutes, undefined);
+  assert.doesNotMatch(instruction(late), /Working estimate/);
 
   const hostOnly = run({ estimateMinutes: 15 });
   assert.equal(hostOnly.repaired.deadline, host);
@@ -1389,8 +1394,14 @@ test("Persistent prompts separate a user timebox and work estimate from the host
   assert.equal(resumed.repaired.deadline, hour);
   assert.equal(resumed.repaired.timebox, true);
   assert.match(instruction(resumed), /min left in the time cap.*Working estimate 10 min/);
+  const relaxed = persistent({ brief: { ...capped.repaired, trials: [trial], next: "x" }, evidence: { timebox: false } });
+  assert.equal(relaxed.repaired.timebox, true);
+  const hostResume = persistent({ brief: { ...hostOnly.repaired, timebox: false, trials: [trial], next: "x" },
+    evidence: { timebox: true, deadline: hour } });
+  assert.equal(hostResume.repaired.timebox, true);
+  assert.equal(hostResume.repaired.deadline, hour);
   assert.equal(persistent({ brief: { ...capped.repaired, trials: [trial], next: "x" },
-    evidence: { timebox: false } }).conflict, "timebox");
+    evidence: { timebox: "yes" } }).conflict, "timebox");
 });
 
 test("execution follow-ups retain prior attempts and stop on completion, exhaustion or lost proof", () => {

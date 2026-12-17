@@ -90,13 +90,15 @@ function repair({ brief, evidence, role }) {
   for (const field of ["authorized", "unblocked", "longOptimization", "longExecution", "trials", "scope",
     "measure", "quality", "deadline", "timebox", "estimateMinutes", "maxAttempts", "maxStalled", "next", ...optimizationFields,
     ...executionFields]) {
-    const known = evidence?.[field];
+    let known = evidence?.[field];
     const absent = (field === "baseline" && brief[field] === null) ||
       (field === "deadline" && brief[field] === null && known !== undefined) ||
       (field !== "deadline" && typeof brief[field] === "string" && !brief[field].trim());
     let original = absent ? undefined : brief[field];
     // A fresh working estimate replaces the previous one.
     if (field === "estimateMinutes" && known !== undefined) original = known;
+    // A user cap stays once given. The deadline merge above already keeps the tightest time.
+    if (field === "timebox" && typeof original === "boolean" && typeof known === "boolean") original = known ||= original;
     // A shorter user cap binds the whole job. Keep the earliest valid cutoff, even if it has passed.
     if (field === "deadline" && unixTime(original) && unixTime(known)) original = Math.min(original, known);
     else if (known !== undefined && original !== undefined && !isDeepStrictEqual(original, known)) {
@@ -136,12 +138,15 @@ function repair({ brief, evidence, role }) {
   const left = Math.max(0, Math.floor(plan.deadline - Date.now() / 1000));
   const stopBy = unixTime(plan.deadline) && new Date(plan.deadline * 1000).toISOString();
   const estimate = left >= 60 && plan.estimateMinutes && Math.min(plan.estimateMinutes, Math.floor(left / 60));
+  if (estimate) plan.estimateMinutes = estimate;
+  else delete plan.estimateMinutes;
   // Only a user timebox is a budget. A host-only deadline is a ceiling and never sets the estimate.
   const time = !stopBy ? ""
     : (plan.timebox === true
       ? ` About ${left < 60 ? `${left} s` : `${Math.floor(left / 60)} min`} left in the time cap for all remaining work, checks and handoff. Stop by ${stopBy}.`
       : ` Host limit ${stopBy}. Use only the time the work needs.`) +
-      (estimate ? ` Working estimate ${estimate} min. Reassess it from current work.` : " Estimate from current work and stop when done.");
+      (estimate ? ` Working estimate ${estimate} min. Reassess it from current work and stop early when done.`
+        : " Estimate from current work and stop when done.");
   const prompt = instruction + time + "\n" + JSON.stringify({ ...plan, best, attemptsLeft, stalled });
   return { ...result, repaired, prompt };
 }
