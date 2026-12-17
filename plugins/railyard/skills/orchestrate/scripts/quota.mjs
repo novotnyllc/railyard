@@ -130,24 +130,48 @@ export function pooledReading(snapshot, provider, recovery = true) {
   return { observedAt: Math.floor(oldest / 1000), windows };
 }
 
+function agyGroups(snapshot) {
+  const { status, command } = snapshot ?? {};
+  const groups = command?.data?.groups;
+  return status === "SUCCESS" && command?.name === "usage" && Array.isArray(groups) ? groups : [];
+}
+
+function agyWindows(buckets, recovery, prefix) {
+  function bucket(name, duration) {
+    const rows = Array.isArray(buckets) ? buckets.filter(row => row?.window === name) : [];
+    if (rows.length !== 1) return null;
+    const { remaining_fraction: fraction, reset_time: reset } = rows[0];
+    // An unused window reports no reset. Keep the full balance without inventing a schedule.
+    if (fraction === 1 && reset === undefined) return { remaining: 100, reset: null };
+    return window(Number.isFinite(fraction) ? fraction * 100 : undefined, utc(reset), duration, Date.now(), recovery);
+  }
+  const result = { weekly: bucket("weekly", week), "5h": bucket("5h", 5 * 3600) };
+  if (Array.isArray(buckets) && buckets.some(row => !["weekly", "5h"].includes(row?.window) ||
+      (prefix && row.id !== prefix + "-" + row.window))) result.unavailable = true;
+  return result;
+}
+
+// One direct Antigravity sign-in serves two aggregate pools. Provider bucket
+// IDs identify each pool. Display names and descriptions are not evidence.
+const agyPools = { gemini: "gemini", "third-party": "3p" };
+const agyPool = model => model.startsWith("gemini-") ? "gemini"
+  : /^claude-(?:opus|sonnet)-/.test(model) ? "third-party" : null;
+
+export function antigravity(snapshot, models = []) {
+  const groups = agyGroups(snapshot);
+  const pools = {};
+  for (const [pool, prefix] of Object.entries(agyPools)) {
+    const matches = groups.filter(group => Array.isArray(group?.buckets) &&
+      group.buckets.some(row => typeof row?.id === "string" && row.id.startsWith(prefix + "-")));
+    pools[pool] = matches.length === 1 ? agyWindows(matches[0].buckets, true, prefix) : null;
+  }
+  return { pools, models: Object.fromEntries(models.map(model => [model, agyPool(model)])) };
+}
+
 export function capacity(snapshot, provider, recovery = false) {
   if (provider === "gemini" && snapshot?.schema === undefined) {
-    const { status, command } = snapshot ?? {};
-    const groups = command?.data?.groups;
-    const matches = status === "SUCCESS" && command?.name === "usage" && Array.isArray(groups)
-      ? groups.filter(group => group?.name === "Gemini Models") : [];
-    const buckets = matches.length === 1 && matches[0].buckets;
-    function bucket(name, duration) {
-      const rows = Array.isArray(buckets) ? buckets.filter(row => row?.window === name) : [];
-      if (rows.length !== 1) return null;
-      const { remaining_fraction: fraction, reset_time: reset } = rows[0];
-      return window(Number.isFinite(fraction) ? fraction * 100 : undefined, utc(reset), duration, Date.now(), recovery);
-    }
-    const result = { provider, weekly: bucket("weekly", week), "5h": bucket("5h", 5 * 3600) };
-    if (Array.isArray(buckets) && buckets.some(row => !["weekly", "5h"].includes(row?.window))) {
-      result.unavailable = true;
-    }
-    return result;
+    const matches = agyGroups(snapshot).filter(group => group?.name === "Gemini Models");
+    return { provider, ...agyWindows(matches.length === 1 && matches[0].buckets, recovery) };
   }
 
   const reading = pooledReading(snapshot, provider, recovery);
@@ -189,6 +213,8 @@ export function allowance(row, now, partial = false, model) {
   for (const [key, duration] of limits) {
     const { remaining, reset } = row[key] ?? {};
     if (remaining === 0) return "empty";
+    // A full window that has not started carries no pressure.
+    if (remaining === 100 && reset === null) continue;
     if (!Number.isSafeInteger(duration) || duration <= 0 || duration > week ||
         !Number.isFinite(remaining) || remaining < 0 || remaining > 100 ||
         !Number.isSafeInteger(reset) || reset <= now || reset > now + duration) {
@@ -301,6 +327,8 @@ if (import.meta.main) {
     console.log(JSON.stringify(place(data)));
   } else if (["capacity", "reading"].includes(work) && typeof count === "string" && /^[a-zA-Z0-9_.-]{1,128}$/.test(count)) {
     console.log(JSON.stringify(capacity(data, count, work === "reading")));
+  } else if (work === "antigravity" && process.argv.slice(3).every(model => /^[a-z0-9][a-z0-9.-]{0,127}$/.test(model))) {
+    console.log(JSON.stringify(antigravity(data, process.argv.slice(3))));
   } else if (work === "compare") {
     console.log(JSON.stringify(compare(data)));
   } else if (checkpoints.has(work) && (count === undefined || /^\d+$/.test(count))) {
@@ -308,7 +336,7 @@ if (import.meta.main) {
     const reassess = count === undefined ? null : Number(count) >= checkpoint;
     console.log(JSON.stringify({ ...pace(data), checkpoint, reassess }));
   } else {
-    console.error("Expected inquiry|mechanical|routine|complex|review [requests], place, compare or capacity|reading <provider>");
+    console.error("Expected inquiry|mechanical|routine|complex|review [requests], place, compare, antigravity [model...] or capacity|reading <provider>");
     process.exitCode = 2;
   }
 }

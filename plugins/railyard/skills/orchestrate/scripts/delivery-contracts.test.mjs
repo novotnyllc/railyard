@@ -1556,3 +1556,56 @@ test("warm prefix reuse and mid-task quota stops preserve host and spending limi
   assert.match(handoffs, /confirmed mid-task exhaustion.*original limits.*Verify it stopped.*Reconcile.*without redoing completed work/);
   assert.match(native, /trusted host evidence.*quota-stopped.*"released":true,"reconciled":true.*generic 429.*shared and family holds.*remaining budget.*Never add spend/);
 });
+test("Antigravity usage yields both direct pools by bucket ID with model lookup", () => {
+  const now = Date.parse("2028-03-01T00:00:00Z");
+  const reset = "2028-03-01T01:00:00Z";
+  const at = now / 1000 + 3600;
+  const gemini = { name: "Gemini Models", description: "ignored prose", buckets: [
+    { id: "gemini-weekly", window: "weekly", remaining_fraction: 0.5, reset_time: reset },
+    { id: "gemini-5h", window: "5h", remaining_fraction: 0 }] };
+  const third = { name: "Claude and GPT models", buckets: [
+    { id: "3p-weekly", window: "weekly", remaining_fraction: 0.75, reset_time: reset },
+    { id: "3p-5h", window: "5h", remaining_fraction: 1 }] };
+  const snapshot = { status: "SUCCESS", command: { name: "usage", data: { groups: [gemini, third] } } };
+  const ids = ["gemini-4-neon", "gemini-pro-orchestrator-argon", "claude-opus-5-5", "claude-sonnet-5-5", "gpt-6", "neon"];
+  const read = (...models) => quota(["antigravity", ...models], snapshot, now);
+  const depleted = { weekly: { remaining: 50, reset: at }, "5h": { remaining: 0, reset: null } };
+  const fresh = { weekly: { remaining: 75, reset: at }, "5h": { remaining: 100, reset: null } };
+  assert.deepEqual(read(...ids), { pools: { gemini: depleted, "third-party": fresh }, models: {
+    "gemini-4-neon": "gemini", "gemini-pro-orchestrator-argon": "gemini",
+    "claude-opus-5-5": "third-party", "claude-sonnet-5-5": "third-party", "gpt-6": null, neon: null } });
+  assert.deepEqual(quota(["reading", "gemini"], snapshot, now), { provider: "gemini", ...depleted });
+
+  // The opposite mix, with display names swapped. Only bucket IDs associate a pool.
+  [gemini.name, third.name] = [third.name, gemini.name];
+  [gemini.buckets[1].remaining_fraction, third.buckets[1].remaining_fraction] = [1, 0];
+  assert.deepEqual(read().pools, { gemini: { ...depleted, "5h": fresh["5h"] }, "third-party": { ...fresh, "5h": depleted["5h"] } });
+  assert.deepEqual(read().models, {});
+  [gemini.name, third.name] = [third.name, gemini.name];
+
+  // A partial balance needs a valid reset. A full one never borrows another schedule.
+  third.buckets[1].remaining_fraction = 0.9;
+  assert.equal(read().pools["third-party"]["5h"], null);
+  third.buckets[1] = { ...third.buckets[1], remaining_fraction: 1, reset_time: "tomorrow" };
+  assert.equal(read().pools["third-party"]["5h"], null);
+  third.buckets[1] = { id: "3p-weekly", window: "5h", remaining_fraction: 1 };
+  assert.equal(read().pools["third-party"].unavailable, true);
+  assert.equal(read().pools.gemini.unavailable, undefined);
+  third.buckets[1] = { id: "gemini-5h", window: "5h", remaining_fraction: 1 };
+  assert.deepEqual(read("claude-opus-5-5").pools, { gemini: null, "third-party": { ...fresh, unavailable: true } });
+
+  for (const value of [null, {}, [], { ...snapshot, status: "ERROR" }, { status: "SUCCESS", command: { name: "usage", data: { groups: [null, {}] } } }]) {
+    assert.deepEqual(quota(["antigravity", "gemini-4-neon"], value, now),
+      { pools: { gemini: null, "third-party": null }, models: { "gemini-4-neon": "gemini" } });
+  }
+  const script = path.join(pluginRoot, "skills/orchestrate/scripts/quota.mjs");
+  const run = input => spawnSync(process.execPath, [script, "antigravity", "claude-opus-5-5"], { input, encoding: "utf8" });
+  assert.equal(JSON.parse(run("not json").stdout).pools.gemini, null);
+  assert.equal(spawnSync(process.execPath, [script, "antigravity", "__proto__"], { input: "{}", encoding: "utf8" }).status, 2);
+
+  // The legacy Gemini reading stays usable for placement when a window has not started.
+  gemini.buckets = [{ window: "weekly", remaining_fraction: 0.9, reset_time: new Date(Date.now() + 6 * 86400000).toISOString().slice(0, 19) + "Z" },
+    { window: "5h", remaining_fraction: 1 }];
+  assert.equal(quota(["place"], { task: "tests", independent: true, checkable: true, observedAt: Math.floor(Date.now() / 1000),
+    eligible: ["gemini"], capacity: [quota(["capacity", "gemini"], snapshot)] }).action, "assign");
+});

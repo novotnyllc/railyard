@@ -86,7 +86,9 @@ function update(row, state, now) {
     const valid = extraWindow(key) ? timestamp(reset) && reset > observedAt : timestamp(duration) && duration <= 604800 &&
       timestamp(reset) && reset > observedAt && reset <= observedAt + duration;
     // Pool availability is a binary hold. Only a newer affirmative reading clears it.
-    if (verdict ? remaining !== 0 && remaining !== 1 : remaining && !valid && !(extraWindow(key) && reset === null)) continue;
+    // A direct meter may report a full, unstarted window without a reset.
+    if (verdict ? remaining !== 0 && remaining !== 1 : remaining && !valid && !(reset === null &&
+        (extraWindow(key) || (!row.ocxPool && remaining === 100)))) continue;
     const cadence = row.ocxPool && ["fixed", "rolling"].includes(refill) ? refill : undefined;
     const span = valid && (!extraWindow(key) || (key.startsWith("family:") &&
       timestamp(duration) && duration <= 604800 && reset <= observedAt + duration)) ? duration : undefined;

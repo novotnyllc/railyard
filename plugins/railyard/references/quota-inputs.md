@@ -177,8 +177,15 @@ No provider CLI is required. For recovery, pipe the same projection to
 `node ../skills/orchestrate/scripts/quota.mjs reading <provider>` for any provider on OCX.
 Use that provider's exact ID even for a single subscription. Keep the
 gateway, provider and allowance separate from direct CLI routes.
-For a direct Antigravity Gemini Models assignment
-only, use `agy usage --json 2>/dev/null | node ../skills/orchestrate/scripts/quota.mjs reading gemini`.
+For direct Antigravity assignments only (CLI or registered MCP), run
+`agy usage --json 2>/dev/null | node ../skills/orchestrate/scripts/quota.mjs antigravity <model-id>...`
+once per sign-in. It returns `pools.gemini` and `pools["third-party"]` windows
+plus `models`, mapping each advertised ID to its pool. Gemini and its
+Orchestrator IDs share one pool. Claude Opus and Sonnet share the other.
+Use a separate `allowance` per pool as that route's reading `windows`.
+Skip routes with a null pool or model. A full window can have a null reset.
+Never apply either pool to OCX, direct Anthropic or direct OpenAI routes.
+`reading gemini` still returns the Gemini pool alone.
 In PowerShell invoke the reader with `& $env:RAILYARD_OCX_READER` and
 replace `2>/dev/null` with `2>$null`. Preserve confirmed
 zeros without reset. Keep diagnostics private.

@@ -1993,3 +1993,22 @@ test("guarded consequential edits require renewed judgment after a contradictory
     assert.deepEqual([routine.action, routine.effort], ["assign", "high"]);
   }
 });
+test("a full direct window without a reset clears its own hold and never an OCX one", t => {
+  const input = request(undefined, [astra]);
+  const dir = home(t);
+  const select = (windows, observedAt) => {
+    input.host.readings = [reading(windows, "a0", observedAt)];
+    return invoke(input, "select", { dir }).decisions[0];
+  };
+  assert.equal(select({ weekly: window(80), "5h": { remaining: 0, reset: null } }, now - 60).reason, "exhausted");
+  assert.equal(select({ weekly: window(80), "5h": { remaining: 90, reset: null } }, now - 30).reason, "exhausted");
+  assert.equal(select({ weekly: window(80), "5h": { remaining: 100, reset: null } }, now - 10).action, "assign");
+
+  const shared = pooled(request(undefined, [astra]));
+  const row = (windows, observedAt) => ({ ...gateway, source: "ocx", observedAt, windows });
+  const home2 = home(t);
+  shared.host.readings = [row({ "5h": { remaining: 0, reset: null } }, now - 60)];
+  invoke(shared, "select", { dir: home2 });
+  shared.host.readings = [row({ "5h": { remaining: 100, reset: null } }, now - 10)];
+  assert.equal(invoke(shared, "select", { dir: home2 }).decisions[0].reason, "exhausted");
+});
