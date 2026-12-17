@@ -453,11 +453,16 @@ test("all clients share one plan execution contract and coordinator", () => {
   assert.match(policy, /one PR, assign one delivery worker.*verify the combined change.*own publication.*without routing implementation again/i);
 });
 
-test("Orchestrate checks only required access after launch fit and before delegation", () => {
-  assert.match(orchestrate, /Recommend.*and stop.*Assess fit.*references\/readiness\.md.*obtain available approvals together now.*## Delegate/);
+test("unattended work surfaces known user-only blockers once and respects existing grants", () => {
+  assert.match(orchestrate, /Assess fit.*references\/readiness\.md.*before unattended work.*## Delegate/);
   const readiness = flat(read("skills/orchestrate/references/readiness.md"));
-  assert.match(readiness, /Skip unrelated services.*existing answers and grants.*non-mutating checks/);
-  assert.match(readiness, /Ask once up front.*Flag later prompts.*action-specific approvals at use.*continue independent authorized work/);
+  assert.ok(readiness.includes("Before unattended work, ask only about blockers the user must resolve."));
+  assert.match(readiness, /existing decisions and grants.*ask once.*release.*consent.*already granted.*skip the question.*never run a trial release/i);
+  assert.match(readiness, /action-specific approvals at use.*continue independent authorized work/i);
+});
+
+test("credentials stay with the authorized owner when needed", () => {
+  const readiness = flat(read("skills/orchestrate/references/readiness.md"));
   assert.match(readiness, /approved secret manager.*secure interface or protected stdin.*protected reference.*Never request or expose secrets.*command arguments/);
   assert.match(readiness, /one private named tmux session per host and security context for this Orchestrate run.*worker handoffs, idle waits, retries, review, delivery and resume/);
   assert.match(readiness, /Verify ownership before reattaching.*same authorized owner and shell.*service-account access.*approval up front before desktop sign-in/);
@@ -465,18 +470,26 @@ test("Orchestrate checks only required access after launch fit and before delega
   assert.match(readiness, /ongoing access.*initial approval.*Skip the timer.*service accounts.*original pane.*op-refresh\.mjs.*12-hour limit/);
 });
 
-test("resolve technical blockers and recover deployments within existing authority", () => {
+test("ordinary work uses documented behavior across stages and investigates actual mismatches", () => {
   const readiness = flat(read("skills/orchestrate/references/readiness.md"));
-  const briefs = read("references/agent-coordination.md").split("## Worker briefs and evidence")[1];
-  for (const source of [orchestrate, deliver, briefs]) {
-    assert.match(source, /readiness\.md#before-asking-the-user/);
+  const briefs = flat(read("references/agent-coordination.md").split("## Worker briefs and evidence")[1]);
+  for (const source of [orchestrate, deliver, briefs, flat(read("skills/deliver/references/ce-call-adapter.md"))]) {
+    assert.match(source, /readiness\.md/);
+    assert.doesNotMatch(source, /obtain available approvals together|recheck affected prerequisites|check readiness/i);
   }
-  assert.match(readiness, /each new blocker.*authorized tools or tests.*straightforward questions directly/);
-  assert.match(readiness, /unresolved technical judgment within scope.*one .*qualified reviewer.*existing security reviewer/);
-  assert.match(readiness, /cannot grant consent.*override requirements.*independent review.*separate/);
+  assert.ok(readiness.includes("Trust documented behavior. Do the authorized work and check the result."));
+  assert.match(readiness, /local edit.*relevant tests.*without an access probe or documentation lookup.*unexpected option.*investigate that mismatch.*retry/i);
+  assert.match(briefs, /stage only.*known constraints.*reuse current facts.*existing owners/i);
+  assert.doesNotMatch(readiness, /non-mutating checks|consults? one|qualified reviewer/);
+});
+
+test("external actions check authority and reconcile possible effects before retry", () => {
+  const readiness = flat(read("skills/orchestrate/references/readiness.md"));
+  assert.match(readiness, /authority.*privacy.*irreversible effects.*spend.*limits.*publication-authority\.md/);
+  assert.match(readiness, /write or launch.*ID or destination.*rule out duplication before retrying/i);
   assert.match(readiness, /authorized deployment.*runtime port compatibility.*Delete a failed resource.*this task created it.*no data, dependents or shared use/);
   assert.match(readiness, /without asking again.*Switch regions.*cost, residency, compliance, functionality and owner constraints.*pins and holds/);
-  assert.match(readiness, /Ask only for unresolved intent.*missing authority.*data risks.*human-only prompts/);
+  assert.match(readiness, /Respect denials across workers and routes/);
 });
 
 test("desktop refresh is scoped, quiet and bounded", { skip: process.platform === "win32" }, t => {

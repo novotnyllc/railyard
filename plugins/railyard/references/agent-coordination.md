@@ -1,13 +1,13 @@
 # Agent coordination
 
-After dispatch, continue independent coordination only. Workers and descendants report
-completion, blockers and dependencies. Avoid duplicate assignments,
+After dispatch, continue independent coordination only. All workers report
+completion and blockers. Avoid duplicate assignments,
 polling and repeated status requests.
 
 ## Plan execution
 
-On all clients follow the [invocation syntax](../skills/orchestrate/SKILL.md#where-to-start).
-Confirm execution intent, plan, prerequisites and limits. Resolve ambiguity [before asking](../skills/orchestrate/references/readiness.md#before-asking-the-user).
+All clients use [invocation syntax](../skills/orchestrate/SKILL.md#where-to-start).
+Honor intent, endpoint and limits.
 A planning or review request alone
 authorizes neither execution nor publication.
 
@@ -88,18 +88,20 @@ ordinary effort with explicit checkpoints. Preserve the endpoint. Do not bypass 
 
 ## Worker briefs and evidence
 
-Mark each assigned worker stage with outcome, checks, dependencies, owned
-paths, permissions, publication authority and stop condition. Apply
-[Persistent preflight](persistent.md) where relevant. Require evidence.
+Authorize the assigned stage only. Specify expected
+output, owned paths, relevant tests, dependencies, permissions, known constraints and
+stop condition. Reuse current facts and existing owners. Group related
+questions. Separate fact gathering from decisions and independent review.
+Apply [shared guidance](../skills/orchestrate/references/readiness.md) and
+[Persistent preflight](persistent.md) when applicable. Require evidence.
 Workers and helpers never re-enter Orchestrate or redispatch the assignment.
 
-For every handoff, including native and same-host workers, send only the
+For every handoff (native and same-host too), send only the
 context needed, never credentials. Caller authority and endpoint are upper
 bounds. Verify [publication authority](publication-authority.md) independently.
 Only the coordinator sequences dependencies. Workers cannot issue holds or
-approvals to one another. They may change tactics within owned paths and
-permissions. Preserve conventions and approvals. [Check each blocker](../skills/orchestrate/references/readiness.md#before-asking-the-user).
-Report dependencies and continue independent work around blockers.
+approvals to one another. Workers may change tactics within owned paths and
+permissions. Report dependencies. Continue independent work.
 
 For motion, interaction or sound inspect a short authorized recording if
 the tool supports it and the route permits the data. Otherwise use only

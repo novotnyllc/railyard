@@ -38,7 +38,7 @@ locks. Recheck the current owner before resuming or handing off.
 For Persistent [validate the brief](../../references/persistent.md) before launch or resume.
 Verify [publication authority](../../references/publication-authority.md) before
 each external write, including merge, release and deployment.
-At each blocker [resolve what you can](../orchestrate/references/readiness.md#before-asking-the-user).
+Use the [shared guidance](../orchestrate/references/readiness.md) without repeating intake.
 Report new dependencies or useful fleet placement to the coordinator.
 Never invoke Orchestrate from the assigned lane or redispatch the same work.
 Follow [worktree ownership](../../references/agent-coordination.md#worktree-ownership)

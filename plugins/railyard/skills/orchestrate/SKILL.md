@@ -38,12 +38,8 @@ human-selected Persistent or plausible long work automatically. Check each
 sustained role with [`persistent.mjs select`](../../references/persistent.md#select-the-execution-owner).
 Require a host deadline covering the team and tools. Preserve cumulative limits.
 
-## Before dispatch
-
-[Check readiness](references/readiness.md) through the authorized endpoint.
-Resolve gaps [before asking](references/readiness.md#before-asking-the-user)
-and obtain available approvals together now.
-Recheck affected prerequisites on resume or new blockers.
+Follow the [shared guidance](references/readiness.md) before unattended work.
+Reuse current facts and grants. Ask only about blockers the user must resolve.
 
 ## Delegate
 

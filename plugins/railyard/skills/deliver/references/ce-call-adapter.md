@@ -4,7 +4,8 @@
 
 For each assigned stage read its CE `SKILL.md`. Work in the assigned
 session or use bounded helpers. Pass stage, scope, endpoint and no-reentry
-rule to every helper. Return new stages, placement and scope decisions to
+rule to every helper. Reuse the [shared guidance](../../orchestrate/references/readiness.md)
+and prior results without repeating intake. Return new stages, placement and scope decisions to
 the Orchestrate coordinator.
 
 Pass [worktree ownership](../../../references/agent-coordination.md#worktree-ownership)
