@@ -13,7 +13,7 @@ function select(tasks, { models = [worker], constraints, deadlineSeconds, lookup
   remaining, ...adaptive } = {}) {
   const input = { version: 2, batch: "batch", client: "codex", tasks, models, constraints, deadlineSeconds,
     access: [{ scope: "project", tools: [], data: ["private"] }] };
-  if (remaining !== undefined) input.quota = { associations: models.map(({ model }) => ({ ...allowance, model })) };
+  if (remaining !== undefined) input.quota = { associations: models.map(({ model, provider }) => ({ ...allowance, model, provider })) };
   const snapshot = { mode: () => "balanced", windows: () => ({ weekly: { remaining } }) };
   const evidence = tasks.map(({ id }) => ({ id, consequence: "visible", reversible: true,
     independent: true, settled: "owner", check: "detecting" }));
@@ -114,5 +114,27 @@ test("a grouped owner keeps its reservation on missing path costs and respects m
     const decisions = select(tasks, { jobs, lookup, remaining, constraints });
     assert.equal(decisions[0].action, "retain");
     assert.equal(decisions.at(-1).action, action);
+  }
+});
+
+test("an unpriced observation cannot release unowned checker capacity or explicit commitments", () => {
+  const astra = { model: "gpt-6.3-astra", provider: "openai", levels: ["high"] };
+  const models = [{ ...worker, provider: "openai" }, astra];
+  for (const [output, workload] of [["finding", "review"], ["acceptance", "acceptance"], ["tests", "tests"]]) {
+    const optional = output === "tests";
+    const tasks = [task("edit"), task("verify", optional ? [] : ["edit"], output)];
+    const pair = optional ? { ...models[0], effort: "medium" } : { ...astra, effort: "high" };
+    const [start, close] = events(pair);
+    start.workload = workload;
+    close.elapsed = 2;
+    delete close.charges;
+    const lookup = key => ({ demand: { weekly: key.workload === workload ? 5 : 1 } });
+    const evidence = tasks.map(({ id }) => ({ id, consequence: "visible",
+      ...(id === "verify" && optional && { commitment: "held" }) }));
+    for (const policy of ["B", "C"]) for (const jobs of [jobHistory([]), jobHistory([start, close])]) {
+      const run = remaining => select(tasks, { models, policy, jobs, evidence, lookup, remaining });
+      assert.equal(run(5).filter(d => d.action === "assign").length, optional ? 1 : 0, workload);
+      assert.equal(run(6)[0].action, "assign", workload);
+    }
   }
 });
