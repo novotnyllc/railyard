@@ -24,8 +24,7 @@ a supervised run when each worker's results determine what to assign next.
 If only one worker iterates, keep the lead bounded.
 [How effort changes work](https://railyard.express/skills/orchestrate/#when-to-use-persistent-effort)
 
-Everyday
-questions and quick standalone tasks stay in chat. Use **Orchestrate** for
+Everyday questions and quick standalone tasks stay in chat. Use **Orchestrate** for
 long or complex work, coordination, and repository delivery. You can also
 request it explicitly for a small task. The current chat reports what the
 workers verified and flags any blocked assignments.
@@ -64,6 +63,25 @@ Expect commands and file references, or an explanation of what’s missing.
 [Setup](https://railyard.express/skills/setup/) checks prerequisites for
 your chosen workflow. Add [Roundhouse](https://railyard.express/roundhouse/)
 when you want to inventory machines or check which host can run a task.
+
+## Native worker selection in Codex
+
+For Codex with OpenCodex, enable automatic selection from the native model
+list in the environment that starts Codex.
+
+```sh
+export RAILYARD_CODEX_NATIVE=1
+```
+
+Give Orchestrate the outputs and checks. It groups related work, reserves
+capacity for decisions and independent reviews, and compares the effort
+needed to finish. A worker can hand off remaining work at a checkpoint
+when the task changes. [See an example](plugins/railyard/references/native-selection.md).
+
+For new assignments, `unset RAILYARD_CODEX_NATIVE` restores the existing
+routing path. Keep active owners through their checkpoints. Other clients
+retain their current behavior. To disable [optional benchmark refresh](plugins/railyard/references/selection-data.md)
+separately, unset `RAILYARD_AA_FEED`.
 
 ## Choose where to stop
 
@@ -115,8 +133,8 @@ Set standing implementer preferences in the repository’s
 `.compound-engineering/config.yaml` or override them for your checkout in
 `.compound-engineering/config.local.yaml`. You can also name an implementer in
 the chat. Use an installed, authenticated
-engine. If authorship is a requirement, have the coordinator preflight the
-engine before starting and verify the actual author in CE’s run record before
+engine. If authorship is a requirement, enforce it when selecting the
+engine and verify the actual author in CE’s run record before
 accepting the result. CE can fall back to the current host even in
 `require` mode. See the
 [CE implementation routing guide](https://everyinc.github.io/compound-engineering-plugin/guides/configuration/#implementation-routing).

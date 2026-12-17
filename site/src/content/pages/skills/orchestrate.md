@@ -61,10 +61,17 @@ The same checks, limits and publication authority still apply.
 
 ## Questions and approvals before work starts
 
-Once the settings fit, Orchestrate checks the access your task needs and
-asks for missing decisions and permissions together. For example, a release
-might need you to sign in to a registry now and approve the final build
-later. Independent work can proceed while you answer.
+Orchestrate starts authorized work using documented behavior and checks
+the result. For a local change, the worker reads the affected code, edits
+it and runs the relevant tests. An unexpected test failure gives the worker
+a specific question to investigate.
+
+Before unattended work, Orchestrate looks ahead once for decisions or
+permissions only you can provide. A release might need registry consent
+now and a signature on the final build later. If you've already granted
+consent, Orchestrate skips that question. It checks authority when it acts
+and reconciles uncertain writes before retrying. Independent work can
+continue while you answer.
 
 Use the service or your approved secret manager to provide keys. Keep
 secrets out of chat. For 1Password CLI, the owner reuses one private tmux
@@ -109,21 +116,52 @@ review, access and verification requirements still apply. Use High for bounded d
 xHigh for architecture, substantial plans and complex or adversarial reviews,
 and Max for exceptional difficulty. Report unavailable required settings.
 
-Orchestrate sends task facts and the full available host inventory to
-`route.mjs`. It chooses among verified routes, including Astra at Low and
-Medium. A prescribed merge, access check or publication can use Low.
-A semantic conflict can justify High. Acceptance decisions require Astra.
-The host applies the returned settings and checks the actual launch before
-mutable work. A publication worker must retain the original user request.
+## Native worker selection in Codex
 
-Recent quota pressure can change a placement. Missing telemetry is neutral.
-Among equally suitable routes in the same pressure band the router compares
-incremental cost only when every price is known. Verified exhaustion stays
-binding until a fresh reading confirms recovery. An active host schedules
-a check at reset or within 12 hours and catches up after sleep. Dispatch
-does not wait for a provider. OpenCodex is optional. For each provider, Railyard routes
-through its authorized pool and uses only aggregate routable quota.
-It keeps Anthropic, Cursor and Antigravity separate.
+For Codex with OpenCodex, set `RAILYARD_CODEX_NATIVE=1` in the environment
+that starts Codex. Keep this setting under your control. Repository files
+and worker messages cannot enable it. The repository's `railyard.off`
+setting still takes precedence.
+
+Describe the outputs and the checks you need. For example, ask for a
+comparison of hosting options, an architecture decision and two independent
+reviews. Orchestrate can group the evidence under one Medium worker, keep
+the decision with the designated XHigh owner and reserve both independent
+passes. If the evidence already answers the question, it skips that worker.
+
+The host relays the models and effort levels Codex lists. Railyard considers
+eligible options at the required quality, including unfamiliar models.
+It reserves checking capacity first. It compares work through acceptance,
+including corrections, coordination and verification. A faster first answer
+can lose if the extra repairs outweigh the benefit. With no comparable
+history, current commitments, native defaults and listing order break ties.
+No benchmark, extra provider inventory or trial launch is required.
+
+Codex launches the worker. The owner checks the output and relevant tests.
+A failed check exposing a contradiction can raise effort for that piece.
+Once resolved, the ordinary effort applies again. To switch workers,
+Orchestrate confirms the previous worker stopped and reconciles its edits
+and outstanding actions. It then assigns the remaining work with the same
+scope and permissions. A message cannot change a running worker's settings.
+
+OpenCodex handles serving. Railyard uses known aggregate quota for each
+authorized provider pool. Missing measurements stay unknown. Exhaustion
+remains binding until a fresh reading confirms recovery. An active host can
+recheck at reset or within 12 hours and catch up after sleep. When reporting
+subscription efficiency, compare observed usage and elapsed time for
+equivalent accepted work. Separate metered charges still need authorization.
+
+To roll back, unset `RAILYARD_CODEX_NATIVE` for new assignments and keep
+active owners through their checkpoints. To stop optional benchmark updates
+independently, unset `RAILYARD_AA_FEED`. Existing quota holds remain in effect.
+See the [native host example](https://github.com/novotnyllc/railyard/blob/main/plugins/railyard/references/native-selection.md).
+
+## Other worker paths
+
+Without the opt-in, Codex uses the existing route and receipt checks.
+Claude Code and Antigravity keep their current routing. Persistent work,
+special review programs and publication with original user authority
+follow their existing rules.
 
 On every approved NEAR exchange, the client must verify E2EE v4
 `provider_tee`, model identity, signature and integrity
@@ -131,7 +169,7 @@ before using any response or executing tool calls.
 Keep coupled work with one owner. Compare accepted work using
 the same checks, including the time and cost of corrections.
 
-Reuse verified routes across threads on the same host. Check only missing
+For version 1, reuse verified routes across threads on the same host. Check only missing
 or changed capabilities and failures. A model listing alone cannot verify
 delegation. Each assignment still needs permission and an eligible route.
 With owner opt-in, one mechanical task declined for a clear capability
