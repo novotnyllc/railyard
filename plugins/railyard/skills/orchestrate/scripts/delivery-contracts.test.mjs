@@ -11,6 +11,7 @@ import test from "node:test";
 import "./placement-cases.mjs";
 import "./routing-cases.mjs";
 import "./comparison-cases.mjs";
+import "./selection-data-cases.mjs";
 import "./blue-review.test.mjs";
 
 const pluginRoot = fileURLToPath(new URL("../../../", import.meta.url));
