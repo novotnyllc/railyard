@@ -2,7 +2,7 @@
 """Sanitized unit tests for assignment_report.py. Every ID is made up."""
 import unittest
 
-from assignment_report import report
+from assignment_report import TOKENS, load, report
 
 
 def assignment(aid, role="implementation", **fields):
@@ -19,61 +19,78 @@ def row(result, aid):
     return next(r for r in result["assignments"] if r["assignment_id"] == aid)
 
 
+def tokens(result_row):
+    return tuple(result_row[name] for name in TOKENS)  # input, first, later, output
+
+
 class AssignmentReportTest(unittest.TestCase):
-    def test_cumulative_deltas_repeats_and_reconnects(self):
+    def test_cumulative_deltas_repeats_reconnects_and_context(self):
         records = [
             assignment("a1", first_pass_accepted=False, final_accepted=True),
-            assignment("a1", elapsed_s=25),  # reconnect repeats the assignment
+            assignment("a1"),  # reconnect repeats the assignment
             usage("a1", "t1", 1, i=100, c=0, o=10, model="m1"),
             usage("a1", "t1", 1, i=100, c=0, o=10, model="m1"),  # exact repeat
             usage("a1", "t1", 2, i=100, c=0, o=10, model="m1"),  # same checkpoint, new seq
-            usage("a1", "t1", 3, i=300, c=150, o=30, model="m1", reasoning_tokens=15),
+            usage("a1", "t1", 3, "context", i=9000, c=0, o=0),  # context size, not usage
+            usage("a1", "t1", 4, i=300, c=150, o=30, model="m1", reasoning_tokens=15),
             usage("a1", "t2", 1, "delta", i=40, c=10, o=5, model="m1"),
         ]
-        r = row(report(records), "a1")
-        self.assertEqual((r["worker_starts"], r["turns"]), (2, 3))
-        self.assertEqual(r["input_tokens"], 340)
-        self.assertEqual(r["first_uncached_input"], 130)  # 100 on t1 and 30 on t2
-        self.assertEqual(r["later_uncached_input"], 50)  # (300 - 150) - 100
-        self.assertEqual(r["output_tokens"], 35)  # reasoning is never added
-        self.assertEqual((r["elapsed_s"], r["model"], r["flags"]), (25, "m1", []))
+        result = report(records)
+        r = row(result, "a1")
+        self.assertEqual((r["worker_starts"], r["turns"], r["context_checkpoints"]), (2, 3, 1))
+        # first is 100 on t1 and 30 on t2, later is (300 - 150) - 100, reasoning is never added
+        self.assertEqual(tokens(r), (340, 130, 50, 35))
+        self.assertEqual((r["model"], r["flags"]), ("m1", []))
+        self.assertEqual(result["by_role"]["implementation"]["input_tokens"], 340)
 
-    def test_decrease_missing_and_ambiguous_cache(self):
+    def test_unknown_measures_are_null_at_every_level(self):
         records = [
-            assignment("a1"),
-            usage("a1", "t1", 1, i=100, c=20, o=10),
-            usage("a1", "t1", 2, i=50, c=20, o=12),  # counter went down
-            usage("a1", "t1", 3, i=80, c=30, o=20),
-            assignment("a2"),
-            usage("a2", "t2", 1, "delta", i=100, o=5),  # cache missing
-            usage("a2", "t2", 2, "delta", i=100, c=0, o=5, cache_source="bridge_unknown"),
-            usage("a2", "t2", 3, "delta", i=100, c=0, o=5),  # explicit zero
-            usage("a2", "t2", 4, "delta", c=0),  # input and output missing
+            assignment("ok", "review"),
+            usage("ok", "t0", 1, "delta", i=10, c=0, o=1),  # explicit zero is a real zero
+            assignment("amb", "review"),
+            usage("amb", "t1", 1, "delta", i=100, c=0, o=5, cache_source="bridge_unknown"),
+            usage("amb", "t1", 2, "delta", i=100, c=40, o=5),
+            assignment("gap"),
+            usage("gap", "t2", 1, i=100, c=0, o=1),
+            usage("gap", "t2", 2, i=200, o=2),  # cache missing
+            usage("gap", "t2", 3, i=300, c=120, o=3),
+            assignment("dip"),
+            usage("dip", "t3", 1, i=100, c=0, o=1),
+            usage("dip", "t3", 2, i=60, c=0, o=2),
+            usage("dip", "t3", 3, i=100, c=0, o=3),  # must never read as 140
+            assignment("miss"),
+            usage("miss", "t4", 1, "delta", c=0),
+            assignment("idle"),  # no usage at all
+            assignment("ctx"),
+            usage("ctx", "t5", 1, "context", i=500),
         ]
         result = report(records)
-        a1, a2 = row(result, "a1"), row(result, "a2")
-        self.assertEqual(a1["flags"], ["counter_decrease"])
-        self.assertEqual((a1["input_tokens"], a1["output_tokens"]), (130, 18))
-        self.assertEqual((a1["first_uncached_input"], a1["later_uncached_input"]), (80, 20))
-        self.assertEqual(a2["flags"], ["cache_missing", "cache_zero_ambiguous",
-                                       "missing_input", "missing_output"])
-        self.assertEqual((a2["input_tokens"], a2["first_uncached_input"],
-                          a2["later_uncached_input"]), (300, 0, 100))
+        self.assertEqual(tokens(row(result, "ok")), (10, 10, 0, 1))
+        self.assertEqual(tokens(row(result, "amb")), (200, None, 60, 10))
+        self.assertEqual(row(result, "amb")["flags"], ["cache_zero_ambiguous"])
+        self.assertEqual(tokens(row(result, "gap")), (300, 100, None, 3))
+        self.assertEqual(row(result, "gap")["flags"], ["cache_missing"])
+        self.assertEqual(tokens(row(result, "dip")), (None,) * 4)
+        self.assertEqual(row(result, "dip")["flags"], ["counter_decrease"])
+        self.assertEqual(tokens(row(result, "miss")), (None, None, 0, None))
+        self.assertEqual(tokens(row(result, "idle")), (None,) * 4)
+        self.assertEqual((row(result, "idle")["flags"], row(result, "idle")["worker_starts"]),
+                         (["usage_missing"], 0))
+        ctx = row(result, "ctx")
+        self.assertEqual((ctx["flags"], ctx["worker_starts"], ctx["turns"], tokens(ctx)),
+                         (["context_only"], 1, None, (None,) * 4))
+        review, implementation = result["by_role"]["review"], result["by_role"]["implementation"]
+        self.assertEqual((review["input_tokens"], review["first_uncached_input"],
+                          review["later_uncached_input"]), (210, None, 60))
+        self.assertEqual(tokens(implementation), (None,) * 4)
+        self.assertIsNone(result["by_model"]["unknown"]["first_uncached_input"])
 
-    def test_cumulative_cache_gap_keeps_the_total(self):
-        records = [assignment("a1"),
-                   usage("a1", "t1", 1, i=100, c=0, o=1),
-                   usage("a1", "t1", 2, i=200, o=2),
-                   usage("a1", "t1", 3, i=300, c=120, o=3)]
-        r = row(report(records), "a1")
-        self.assertEqual((r["first_uncached_input"], r["later_uncached_input"]), (100, 80))
-        self.assertEqual(r["flags"], ["cache_missing"])
-
-    def test_overlap_mixed_and_unknown_are_not_attributed(self):
+    def test_overlap_conflict_and_mixed_are_not_attributed(self):
         records = [
             assignment("lead", "lead", quota="unknown"),
             assignment("fix", "repair", replaces="old", status=None, elapsed_s=None),
             assignment("old", status="replaced", first_pass_accepted=False, final_accepted=False),
+            assignment("old", "review", status="replaced"),  # conflicting repeat of an assignment
             assignment("rev", "review", status="failed"),
             usage("lead", "shared", 1, i=10, c=0, o=1),
             usage("fix", "shared", 2, i=20, c=0, o=2),  # one thread, two assignments
@@ -85,33 +102,53 @@ class AssignmentReportTest(unittest.TestCase):
             usage("ghost", "t6", 1, "delta", i=9, c=0, o=1, model="m1"),  # conflicting repeat
         ]
         result = report(records)
-        self.assertEqual(result["unattributed"], {"threads": 2, "records": 4})
+        self.assertEqual(result["unattributed"], {"threads": 3, "records": 5})
         self.assertEqual(row(result, "lead")["flags"], ["quota_unknown", "thread_overlap"])
         self.assertEqual(row(result, "fix")["flags"],
                          ["elapsed_missing", "status_missing", "thread_overlap"])
-        self.assertEqual((row(result, "old")["model"], row(result, "old")["flags"]),
-                         ("mixed", ["model_mixed"]))
+        old = row(result, "old")
+        self.assertEqual((old["model"], old["role"], old["flags"], old["input_tokens"]),
+                         ("mixed", "review", ["assignment_conflict", "model_mixed"], 10))
         self.assertEqual(row(result, "rev")["flags"], ["kind_mixed"])
-        self.assertEqual(row(result, "ghost")["flags"],
-                         ["assignment_missing", "quota_unknown", "repeat_conflict"])
-        self.assertEqual(row(result, "ghost")["input_tokens"], 7)
+        ghost = row(result, "ghost")
+        self.assertEqual(ghost["flags"], ["assignment_missing", "elapsed_missing", "quota_unknown",
+                                          "repeat_conflict", "role_missing", "status_missing"])
+        for name in ("lead", "fix", "rev", "ghost"):
+            excluded = row(result, name)
+            self.assertEqual((excluded["worker_starts"], excluded["turns"], tokens(excluded)),
+                             (None, None, (None,) * 4))
         self.assertEqual(result["by_model"]["mixed"]["input_tokens"], 10)
-        self.assertEqual(result["by_model"]["m1"]["assignments"], 1)  # only the ghost
-        self.assertEqual(set(result["by_role"]),
-                         {"lead", "repair", "implementation", "review", "unknown"})
+        self.assertNotIn("m1", result["by_model"])
+        self.assertIsNone(result["by_role"]["repair"]["elapsed_s_sum"])
         self.assertEqual(result["by_status"]["replaced"]["assignments"], 1)
         self.assertEqual(result["by_status"]["failed"]["assignments"], 1)
         self.assertEqual(result["first_pass"], {"accepted": 0, "rejected": 1, "unknown": 4})
         self.assertEqual(result["final"], {"accepted": 0, "rejected": 1, "unknown": 4})
 
-    def test_rejects_unsanitized_or_invalid_records(self):
-        for bad in ({**assignment("a"), "path": "x"}, assignment("a", "boss"),
-                    usage("a", "t", 1, "delta", i=-1), usage("a", "t", 1, "delta", i=True),
-                    usage("a", "t", 1, "total"), {"type": "note"}):
+    def test_rejects_invalid_records_without_echo(self):
+        secret = "SECRET/private path"
+        bad_records = (
+            {**assignment("a"), "path": secret}, assignment("a", "boss"), assignment(secret),
+            assignment(""), assignment(7), assignment("a", [secret]), assignment("a", replaces={}),
+            assignment("a", first_pass_accepted=1), assignment("a", final_accepted=0),
+            assignment("a", elapsed_s=True), assignment("a", elapsed_s=float("nan")),
+            assignment("a", elapsed_s=float("inf")), assignment("a", status=[secret]),
+            usage("a", "t", 1, "delta", i=-1), usage("a", "t", 1, "delta", i=True),
+            usage("a", "t", 1, "delta", i=1.0), usage("a", "t", True, "delta"),
+            usage("a", "t", 1, "total"), usage("a", "t", 1, [secret]), usage("a", secret, 1),
+            usage("a", "t", 1, "delta", model=secret), usage("a", "t", 1, "delta", cache_source=0),
+            {"type": "note"}, {"type": [secret]}, [secret], secret,
+        )
+        for bad in bad_records:
             with self.assertRaises(ValueError) as caught:
                 report([bad])
-            self.assertNotIn("x'", str(caught.exception))
-        self.assertNotIn("cost", report([])["assignments"])
+            self.assertNotIn("SECRET", str(caught.exception))
+        for line in ('{"type":"assignment","assignment_id":"a","elapsed_s":NaN}',
+                     '{"type": "SECRET', "[" * 100000):
+            with self.assertRaises(ValueError) as caught:
+                load([line])
+            self.assertEqual(str(caught.exception), "line 1: invalid JSON")
+        self.assertEqual(load(["", '{"type":"usage"}']), [{"type": "usage"}])
 
 
 if __name__ == "__main__":
