@@ -1,11 +1,11 @@
 // Selection only reads private snapshots. Maintenance runs outside dispatch.
 import { createHash, randomUUID } from "node:crypto";
-import { lstatSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
+import { lstatSync, mkdirSync, readFileSync, readSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { applies, availability, extraWindow } from "./quota.mjs";
-import { canonical, opaque } from "./recovery.mjs";
+import { absentSnapshot, canonical, opaque, routingHome } from "./recovery.mjs";
+import { collectJobs, projectJobs } from "./job-history.mjs";
 
 const day = 86400, limit = 8 * 1024 * 1024;
 const seconds = () => Math.floor(Date.now() / 1000);
@@ -22,8 +22,8 @@ const metric = (name, model) => ["weekly", "short", "5h"].includes(name) ||
   (extraWindow(name) && !availability(name) && applies(name, model));
 
 function directory(create) {
-  const dir = process.env.RAILYARD_ROUTING_HOME ?? join(homedir(), ".railyard", "routing");
-  if (!isAbsolute(dir)) throw Error();
+  const dir = routingHome();
+  if (!isAbsolute(dir) || !Number.isInteger(process.getuid?.())) throw Error();
   if (create) mkdirSync(dir, { recursive: true, mode: 0o700 });
   const stat = lstatSync(dir);
   if (!stat.isDirectory() || (stat.mode & 0o077) || stat.uid !== process.getuid?.()) throw Error();
@@ -34,7 +34,7 @@ function read(name, strict = false) {
   try {
     const path = join(directory(false), name + "-v1.json");
     const stat = lstatSync(path);
-    if (!stat.isFile() || stat.size > limit || (stat.mode & 0o077) || stat.uid !== process.getuid?.()) throw Error();
+    if (!stat.isFile() || stat.nlink !== 1 || stat.size > limit || (stat.mode & 0o077) || stat.uid !== process.getuid?.()) throw Error();
     const data = JSON.parse(readFileSync(path, "utf8"));
     if (data?.version !== 1) throw Error();
     return data;
@@ -59,8 +59,10 @@ function save(dir, name, data) {
 function transaction(fn) {
   const dir = directory(true);
   const file = join(dir, "maintenance-v1.db");
-  const stat = lstatSync(file, { throwIfNoEntry: false });
-  if (stat && (!stat.isFile() || stat.uid !== process.getuid?.())) throw Error();
+  for (const suffix of ["", "-wal", "-shm", "-journal"]) {
+    const stat = lstatSync(file + suffix, { throwIfNoEntry: false });
+    if (stat && (!stat.isFile() || stat.nlink !== 1 || stat.uid !== process.getuid?.())) throw Error();
+  }
   const db = new DatabaseSync(file, { timeout: 2000 });
   try {
     db.exec("BEGIN IMMEDIATE");
@@ -142,46 +144,99 @@ function cost(event, observed, now) {
   return { work, rateVersion: aa.rateVersion };
 }
 
+function addOutcome(data, group, event, observed, now) {
+  const { accepted, repaired, demand } = event;
+  const completion = digest(event.id);
+  if (!object(data.seen) || !object(data.rows)) throw Error();
+  if (Object.hasOwn(data.seen, completion)) return;
+  const row = data.rows[group] ??= { count: 0, accepted: 0, repaired: 0 };
+  if (![row.count, row.accepted, row.repaired].every(integer) ||
+      row.accepted > row.count || row.repaired > row.count) throw Error();
+  const { work, rateVersion } = cost(event, observed, now);
+  const pool = binding(event.pool);
+  // A partial sum is never a complete measurement through acceptance.
+  const sum = (old, value) => positive(value) && (!row.count || positive(old)) ? (old ?? 0) + value : undefined;
+  // Start a new denominator when the work unit or attributable pool changes.
+  const sameUnit = row.rateVersion === rateVersion;
+  row.work = sameUnit ? sum(row.work, work) : work;
+  row.workAccepted = (sameUnit ? row.workAccepted ?? 0 : 0) + Number(accepted);
+  row.rateVersion = rateVersion;
+  row.elapsed = sum(row.elapsed, event.elapsed);
+  const totals = {};
+  if (pool && object(demand)) {
+    for (const [name, n] of Object.entries(demand)) {
+      if (metric(name, observed?.model) && positive(n) && n <= 100) {
+        totals[name] = row.pool === pool ? sum(row.demand?.[name], n) : n;
+      }
+    }
+  }
+  row.poolAccepted = (row.pool === pool ? row.poolAccepted ?? 0 : 0) + Number(accepted);
+  row.pool = pool;
+  row.demand = totals;
+  row.count++;
+  row.accepted += Number(accepted);
+  row.repaired += Number(repaired);
+  data.seen[completion] = true;
+  return true;
+}
+
 export function mergeOutcome(event, now = seconds()) {
-  const { id, kind, workload, check, harness, mixed = false, accepted, repaired, demand } = event;
+  const { id, kind, workload, check, harness, mixed = false, accepted, repaired } = event;
   if (![id, workload, check, harness].every(opaque) || !["attempt", "job"].includes(kind) ||
       ![mixed, accepted, repaired].every(v => typeof v === "boolean")) throw Error();
   const observed = !mixed && settings(event.observed) ? event.observed : undefined;
-  const group = key(kind, event, observed), completion = digest(id);
+  const group = key(kind, event, observed);
   transaction(dir => {
     const data = read("outcomes", true) ?? { version: 1, seen: {}, rows: {} };
-    if (!object(data.seen) || !object(data.rows)) throw Error();
-    if (Object.hasOwn(data.seen, completion)) return;
-    const row = data.rows[group] ??= { count: 0, accepted: 0, repaired: 0 };
-    if (![row.count, row.accepted, row.repaired].every(integer) ||
-        row.accepted > row.count || row.repaired > row.count) throw Error();
-    const { work, rateVersion } = cost(event, observed, now);
-    const pool = binding(event.pool);
-    // A partial sum is never a complete measurement through acceptance.
-    const sum = (old, value) => positive(value) && (!row.count || positive(old)) ? (old ?? 0) + value : undefined;
-    // Start a new denominator when the work unit or attributable pool changes.
-    const sameUnit = row.rateVersion === rateVersion;
-    row.work = sameUnit ? sum(row.work, work) : work;
-    row.workAccepted = (sameUnit ? row.workAccepted ?? 0 : 0) + Number(accepted);
-    row.rateVersion = rateVersion;
-    row.elapsed = sum(row.elapsed, event.elapsed);
-    const totals = {};
-    if (pool && object(demand)) {
-      for (const [name, n] of Object.entries(demand)) {
-        if (metric(name, observed?.model) && positive(n) && n <= 100) {
-          totals[name] = row.pool === pool ? sum(row.demand?.[name], n) : n;
-        }
-      }
-    }
-    row.poolAccepted = (row.pool === pool ? row.poolAccepted ?? 0 : 0) + Number(accepted);
-    row.pool = pool;
-    row.demand = totals;
-    row.count++;
-    row.accepted += Number(accepted);
-    row.repaired += Number(repaired);
-    data.seen[completion] = true;
-    save(dir, "outcomes", data);
+    if (addOutcome(data, group, event, observed, now)) save(dir, "outcomes", data);
   });
+}
+
+function storedEvents() {
+  if (!Number.isInteger(process.getuid?.()) && absentSnapshot("jobs-v1.json")) return [];
+  const data = read("jobs", true);
+  if (!data) return [];
+  if (!Array.isArray(data.events) || Object.keys(data).length !== 2) throw Error();
+  return data.events;
+}
+
+export function mergeJob(event) {
+  transaction(dir => {
+    const previous = storedEvents();
+    // Give optional undefined fields the same representation as a retry from JSON stdin.
+    const incoming = JSON.parse(JSON.stringify(structuredClone(event)));
+    const { events } = collectJobs([...previous, incoming]);
+    if (events.length !== previous.length || !previous.some(e => e.id === incoming.id)) {
+      save(dir, "jobs", { version: 1, events });
+    }
+  });
+}
+
+// Explicit maintenance only, after the host's approved follow-up and analysis periods.
+export function pruneJobs(before) {
+  if (!integer(before) || before > seconds()) throw Error();
+  transaction(dir => {
+    const { events, jobs } = collectJobs(storedEvents());
+    const expired = new Set(jobs.filter(j => j.close && (j.disposition ?? j.followup ?? j.close).at < before &&
+      (j.followup?.defect !== "serious" || j.disposition)).map(j => j.start.job));
+    if (expired.size) save(dir, "jobs", { version: 1, events: events.filter(e => !expired.has(e.job)) });
+  });
+}
+
+// Replay and live selection share one projection. Never merge path evidence into unscoped v1 rows.
+export function jobHistory(events) {
+  if (events === undefined) {
+    try {
+      return jobHistory(storedEvents());
+    } catch {
+      // A broken snapshot may contain an unresolved safety hold. Missing history alone is a cold start.
+      return { jobs: [], unavailable: true, held: () => true, estimate: () => undefined, model: () => undefined };
+    }
+  }
+  const { jobs } = collectJobs(structuredClone(events));
+  const data = { seen: {}, rows: {} };
+  return projectJobs(jobs, (key, event) => addOutcome(data, key, event, event.observed),
+    (key, task) => local(data.rows[key], task, "job"));
 }
 
 function project(row, feed) {
@@ -263,9 +318,22 @@ export async function refresh(now = seconds(), request = fetch) {
   }
 }
 
+function jobInput() {
+  const data = Buffer.alloc(limit + 1);
+  let size = 0;
+  while (size <= limit) {
+    const n = readSync(0, data, size, data.length - size);
+    if (!n) return JSON.parse(data.toString("utf8", 0, size));
+    size += n;
+  }
+  throw Error();
+}
+
 if (import.meta.main) {
   try {
     if (process.argv[2] === "merge") mergeOutcome(JSON.parse(readFileSync(0, "utf8")));
+    else if (process.argv[2] === "job") mergeJob(jobInput());
+    else if (process.argv[2] === "prune-jobs") pruneJobs(Number(process.argv[3]));
     else if (process.argv[2] !== "refresh" || await refresh() === false) process.exitCode = 1;
   } catch {
     // Never echo an event, credential, fetch error or internal estimate.

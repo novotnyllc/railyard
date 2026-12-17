@@ -1,0 +1,206 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { selectNative } from "./native-selection.mjs";
+import { jobHistory } from "./selection-data.mjs";
+
+const model = "worker", provider = "example";
+const owner = { worker: "current", model, provider, effort: "medium" };
+const astra = "gpt-6.3-astra";
+const trial = policy => ({ mode: "trial", policy, probability: 0.5 });
+const policies = [{}, { mode: "observe" }, ...["A", "B", "C"].map(trial), { mode: "rollback" }];
+const task = (id, output = "code", dependencies = []) => ({
+  id, scope: "repo", data: "private", tools: ["git"], endpoint: "local", checks: ["suite-v1"],
+  effects: output === "code" ? ["write"] : [], outputs: [output], dependencies,
+});
+function batch(...tasks) {
+  const models = [{ model, provider, levels: ["medium", "high"] },
+    { model: astra, provider: "openai", levels: ["high"] }];
+  return {
+    version: 2, client: "codex", batch: "batch", tasks, models,
+    access: [{ scope: "repo", data: ["private"], tools: ["git"] }],
+    constraints: [{ id: "edit", owner: { ...owner } }],
+    quota: { associations: models.map(({ model, provider }) =>
+      ({ model, provider, ocxPool: "shared", allowance: "weekly" })) },
+  };
+}
+function meter(input, limit, reserved = 0, reservations = []) {
+  Object.assign(input.access[0], { billing: "metered", budget: "budget", maximum: 5 });
+  input.budgets = [{ id: "budget", limit, reserved, reservations, committed: 0, exclusive: true }];
+}
+
+const select = (input, adaptive, remaining = 100, usage = {}) => selectNative(input, {
+  adaptive, now: 100,
+  lookup: ({ workload }) => ({ demand: { weekly: usage[workload] ?? 1 } }),
+  snapshot: { mode: () => "balanced", windows: () => ({ weekly: { remaining } }) },
+}).decisions;
+
+test("an owner who cannot continue still consumes the shared allowance exactly once", () => {
+  const input = batch(task("edit"), task("extra", "tests"));
+  input.models.pop();
+  const requested = { model, provider, route: "native", effort: "medium" };
+  const jobs = jobHistory([
+    { kind: "start", id: "start", job: "prior", at: 1, workload: "implementation", check: "suite-v1",
+      harness: "codex", consequence: "visible", policy: "A", probability: 1, requested, observed: requested },
+    { kind: "close", id: "close", job: "prior", at: 2, status: "accepted" },
+    { kind: "followup", id: "escaped", job: "prior", at: 3, defect: "serious" },
+  ]);
+  for (const control of policies) for (const restriction of [
+    { routes: [{ id: "edit", native: [] }] }, { routes: [{ id: "edit", requireMcp: true }] },
+    { evidence: [{ id: "edit", change: "conflict" }] }, { jobs },
+    // A matching history with an escaped defect has no measured window
+    // amounts. The known current reservation must still be honored.
+    { jobs, evidence: [{ id: "edit", consequence: "visible" }] },
+  ]) {
+    const choose = n => select(input, { ...control, ...restriction }, n, { implementation: 5 });
+    const [edit, extra] = choose(5);
+    assert.ok(["blocked", "defer"].includes(edit.action));
+    assert.equal(extra.action, "blocked");
+    assert.equal(choose(6)[1].action, "assign");
+  }
+});
+
+test("one verified writing owner can retain related jobs and carry a single exact reservation", () => {
+  const input = batch(task("edit"), task("more"), task("other", "tests"));
+  input.constraints.push({ id: "more", owner: { ...owner } });
+  const evidence = [{ id: "edit", job: "j1" }, { id: "more", job: "j2" }];
+  meter(input, 10, 5, [{ ...owner, amount: 5, ids: ["edit", "more"] }]);
+  for (const control of policies) {
+    const [retained, extra] = select(input, { ...control, evidence });
+    assert.deepEqual(retained.ids, ["edit", "more"]);
+    assert.equal(retained.action, "retain");
+    assert.equal(extra.action, "assign");
+    const restricted = select(input, { ...control, evidence, routes: [{ id: "more", native: [] }] });
+    assert.equal(restricted.find(d => d.ids.includes("more")).action, "blocked");
+    assert.equal(restricted.find(d => d.ids.includes("other")).action, "assign");
+  }
+});
+
+function checkpoint(policy) {
+  const input = batch(task("edit"), task("review", "finding", ["edit"]));
+  input.constraints[0].owner.effort = "high";
+  const path = n => ({ work: n, elapsed: n, demand: n, capability: 1 });
+  const adaptive = {
+    ...trial(policy),
+    evidence: [{ id: "edit", job: "job", settled: "owner", check: "detecting", context: "warm",
+      consequence: "visible", change: "resolved", independent: true, reversible: true }],
+    handoffs: [{ id: "edit", job: "job", worker: "current", revision: "rev", checkpoint: "checkpoint",
+      change: "new", grant: "grant", worktree: "tree", branch: "branch", base: "base", tip: "tip", edits: "edits",
+      event: "resolved", comparison: { next: { model, effort: "medium" }, owner: path(10),
+        replacement: path(3), handoff: { work: 1, elapsed: 1, demand: 1, reuse: "measured" } } }],
+  };
+  return { input, adaptive };
+}
+
+test("a voluntary replacement must fit alongside its owner and mandatory metered checks", () => {
+  for (const policy of ["B", "C"]) {
+    const { input, adaptive } = checkpoint(policy);
+    meter(input, 10);
+    assert.equal(select(input, adaptive)[0].action, "retain");
+    meter(input, 15);
+    assert.equal(select(input, adaptive)[0].reason, "checkpoint-release");
+  }
+});
+
+test("voluntary replacement includes the mandatory review in the remaining deadline", () => {
+  for (const policy of ["B", "C"]) {
+    const { input, adaptive } = checkpoint(policy);
+    const choose = deadlineSeconds => selectNative({ ...input, deadlineSeconds }, {
+      adaptive, now: 100,
+      lookup: ({ workload, effort }) => ({ elapsed: workload === "review" ? 8 : effort === "high" ? 10 : 3 }),
+      snapshot: { mode: () => "balanced", windows: () => ({ weekly: { remaining: 100 } }) },
+    }).decisions[0];
+    assert.equal(choose(5).action, "retain");
+    assert.equal(choose(10).action, "retain");
+    assert.equal(choose(11).reason, "checkpoint-release");
+  }
+});
+
+test("a proposed successor reserves capacity through later previews and optional admissions", () => {
+  for (const policy of ["B", "C"]) {
+    const { input, adaptive } = checkpoint(policy);
+    input.tasks[0].resources = ["left"];
+    input.tasks.push({ ...task("other"), resources: ["right"] }, task("extra", "tests"));
+    input.constraints.push({ id: "other", owner: { ...input.constraints[0].owner, worker: "second" } });
+    adaptive.evidence.push({ ...adaptive.evidence[0], id: "other", job: "second" });
+    adaptive.handoffs.push({ ...adaptive.handoffs[0], id: "other", worker: "second", job: "second",
+      worktree: "other", branch: "other" });
+    const choose = remaining => selectNative(input, {
+      adaptive, now: 100,
+      lookup: ({ effort }) => ({ demand: { weekly: effort === "high" ? 1 : 3 } }),
+      snapshot: { mode: () => "balanced", windows: () => ({ weekly: { remaining } }) },
+    }).decisions;
+    const scarce = choose(5);
+    assert.equal(scarce.filter(d => d.reason === "checkpoint-release").length, 1);
+    assert.equal(scarce.filter(d => d.action === "retain").length, 1);
+    assert.equal(scarce.find(d => d.ids.includes("extra")).action, "blocked");
+    assert.equal(choose(8).filter(d => d.reason === "checkpoint-release").length, 2);
+    assert.equal(choose(11).find(d => d.ids.includes("extra")).action, "assign");
+  }
+});
+
+test("replacement preview respects an unavailable or capacity-consuming dependent reviewer", () => {
+  for (const policy of ["B", "C"]) {
+    const { input, adaptive } = checkpoint(policy);
+    input.quota.associations[0].provider = input.models[0].provider = input.constraints[0].owner.provider = "openai";
+    const usage = { implementation: 0, review: 5 };
+    const choose = remaining => selectNative(input, {
+      adaptive, now: 100,
+      lookup: ({ workload, effort }) => ({ demand: { weekly: effort === "medium" ? 1 : usage[workload] } }),
+      snapshot: { mode: () => "balanced", windows: () => ({ weekly: { remaining } }) },
+    }).decisions;
+    assert.equal(choose(5)[0].action, "retain");
+    assert.equal(choose(6)[0].reason, "checkpoint-release");
+    input.constraints.push({ id: "review", pin: { model: "missing", provider, originalUser: true } });
+    const [edit, review] = choose(6);
+    assert.equal(review.action, "blocked");
+    assert.equal(edit.action, "retain");
+  }
+});
+
+function confirmRelease({ input, adaptive }) {
+  const h = adaptive.handoffs[0];
+  const { job, worker, revision, checkpoint, change, grant, worktree, branch, base, tip, edits } = h;
+  const stop = { job, worker, revision, checkpoint, change, model, effort: "high", outcome: "checkpoint-released" };
+  input.constraints[0] = { id: "edit", attempts: [stop] };
+  h.proof = { job, worker, revision, checkpoint, change, grant, worktree, branch, base, tip, edits,
+    model, effort: "high", terminal: stop.outcome, tools: "settled", jobs: "settled", writes: "settled",
+    effects: "settled", exclusive: true, authorized: true };
+}
+
+test("a confirmed successor precedes new starts and voluntary previews but still needs its reviewer", () => {
+  for (const policy of ["B", "C"]) {
+    const fixture = checkpoint(policy);
+    const { input, adaptive } = fixture;
+    input.tasks[1] = task("a", "tests");
+    input.constraints.push({ id: "a", pin: { model, effort: "medium" } });
+    const run = () => selectNative(input, { adaptive, now: 100,
+      lookup: ({ effort }) => ({ demand: { weekly: effort === "high" ? 1 : 3 } }),
+      snapshot: { mode: () => "balanced", windows: () => ({ weekly: { remaining: 5 } }) },
+    }).decisions;
+    assert.deepEqual(run().map(d => d.reason), ["capacity", "checkpoint-release"]);
+    confirmRelease(fixture);
+    assert.deepEqual(run().map(d => d.action), ["blocked", "assign"]);
+    input.tasks[0].resources = ["left"];
+    input.tasks[1] = { ...task("a"), resources: ["right"] };
+    input.constraints[1] = { id: "a", owner: { ...owner, worker: "second", effort: "high" } };
+    adaptive.evidence.push({ ...adaptive.evidence[0], id: "a", job: "second" });
+    const second = { ...checkpoint(policy).adaptive.handoffs[0], id: "a", job: "second", worker: "second",
+      branch: "right", worktree: "right" };
+    adaptive.handoffs.push(second);
+    assert.deepEqual(run().map(d => d.action), ["retain", "assign"]);
+    input.tasks.push(task("review", "finding", ["edit"]));
+    const traces = [];
+    const late = selectNative({ ...input, deadlineSeconds: 10 }, {
+      adaptive, now: 100, trace: entry => traces.push(entry),
+      lookup: ({ workload }) => ({ elapsed: workload === "review" ? 4 : 7 }),
+      snapshot: { mode: () => "balanced", windows: () => ({}) },
+    });
+    assert.equal(late.decisions.find(d => d.ids.includes("edit")).action, "blocked");
+    const trace = traces.find(t => t.ids.includes("edit"));
+    assert.deepEqual(trace.eligible, []);
+    assert.ok(trace.excluded.some(e => e.pair.model === model && e.reason === "deadline"));
+
+    input.constraints.push({ id: "review", pin: { model: "missing", provider, originalUser: true } });
+    assert.equal(run().find(d => d.ids.includes("edit")).reason, "required-check-unavailable");
+  }
+});

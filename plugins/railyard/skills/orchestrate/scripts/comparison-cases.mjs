@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { selectNative } from "./native-selection.mjs";
+import { jobHistory } from "./selection-data.mjs";
+import { compareRemaining } from "./adaptive-comparison.mjs";
 
 const astra = "gpt-6.3-astra";
 const alternate = "new/model";
@@ -437,4 +439,197 @@ test("native keeps one reservation when a retained group has ready and deferred 
   assert.deepEqual(status().slice(0, 2), [[["a"], "retain", "existing-owner"], [["b"], "defer", "writer-in-scope"]]);
   edits[0].resources = ["b"];
   assert.deepEqual(status()[0], [["a", "b"], "defer", "writer-in-scope"]);
+});
+
+const open = { provider: "openai", ocxPool: "one", allowance: "one" };
+const other = { provider: "anthropic", ocxPool: "two", allowance: "two" };
+const evidenceFor = ({ id }) => ({ id, settled: "owner", check: "detecting", independent: true,
+  change: "local", reversible: true, consequence: "visible", context: "cold" });
+function trial(input, { lookup = () => undefined, snapshot, ...settings } = {}) {
+  const adaptive = { mode: "trial", policy: "B", probability: 0.5, evidence: input.tasks.map(evidenceFor), ...settings };
+  return selectNative(input, { lookup, snapshot, adaptive, now: 1000 }).decisions;
+}
+function twoPools(...tasks) {
+  const input = batch(...tasks);
+  input.models = [{ model: astra, provider: "openai", levels: ["medium", "high"] },
+    { model: alternate, provider: "anthropic", levels: ["medium"] }];
+  input.quota = { associations: [{ ...open, model: astra }, { ...other, model: alternate }] };
+  return input;
+}
+function attempt(job, model, result, at = 1) {
+  const pair = { route: "native", model, provider: model === astra ? "openai" : "anthropic", effort: "medium" };
+  return [
+    { id: job + "-start", job, at, kind: "start", requested: pair, observed: pair, workload: "implementation",
+      check: "suite-v1", harness: "codex", consequence: "visible", policy: "B", probability: 0.5 },
+    { id: job + "-close", job, at: at + 1, kind: "close", status: "accepted", ...result },
+  ];
+}
+
+test("adaptive compares the full starting path, including rescue on another allowance", () => {
+  const input = twoPools(task("edit"));
+  const snapshot = { mode: () => "balanced",
+    windows: () => ({ weekly: { remaining: 20, observedAt: 1000, reset: 2200, seconds: 604800 } }) };
+  const forecast = [open, other].map(pool => ({ ...pool, window: "weekly", observedAt: 1000, reset: 2200,
+    refill: "fixed", upcoming: pool === open ? 25 : 0 }));
+  const charge = (pool, amount, part = "total") => ({ ...pool, window: "weekly", amount, part });
+  for (const [rescues, expected, winner] of [[3, 4.6, alternate], [8, 10.6, astra]]) {
+    const events = attempt("direct", astra, { charges: [charge(open, 10)] });
+    for (let i = 0; i < 10; i++) {
+      const rescued = i < rescues;
+      // Include a local repair. A measured total already contains that repair.
+      events.push(...attempt("alt" + i, alternate, { rescued, mixed: rescued, corrections: i === 9 ? 1 : 0,
+        charges: [charge(other, 2), charge(open, 1, "oversight"), charge(open, rescued ? 12 : 0, "rescue")] }));
+    }
+    const jobs = jobHistory(events);
+    const start = events[2];
+    const path = jobs.estimate({ ...start, ...start.observed });
+    assert.equal(path.charges.find(c => c.provider === "openai").amount, expected);
+    const [choice] = trial(input, { jobs, snapshot, forecast });
+    assert.equal(choice.model, winner);
+    assert.doesNotMatch(JSON.stringify(choice), /amount|work|charge|shortfall|cost|demand/);
+  }
+});
+
+test("adaptive choices remain stable, learn on reversible assignments and preserve serious holds", () => {
+  const input = twoPools(task("edit"));
+  input.models[0].levels = ["medium"];
+  const first = trial(input)[0];
+  assert.equal(first.reason, "insufficient-evidence");
+  input.models.reverse();
+  assert.deepEqual(trial(input)[0], first);
+  const events = attempt("one", first.model, {});
+  assert.equal(trial(input, { jobs: jobHistory(events) })[0].model, alternate);
+  const defect = { id: "found", job: "one", kind: "followup", at: 3, defect: "serious" };
+  const jobs = jobHistory([...events, defect]);
+  const grouped = twoPools(task("a"), task("b"));
+  grouped.tasks[0].checks.push("extra-v1");
+  grouped.tasks[1].checks = ["another-v1"];
+  for (const policy of ["A", "B", "C"]) {
+    assert.equal(trial(grouped, { jobs, policy })[0].model, alternate);
+  }
+  const pin = { id: "edit", pin: { model: first.model, effort: "medium" } };
+  assert.equal(trial({ ...input, constraints: [pin] }, { jobs })[0].action, "blocked");
+  const lookup = ({ model }) => model === astra ? { ...metric(4, 4, 0), count: 1 } : { ...metric(5, 5), count: 1 };
+  assert.equal(trial(input, { lookup, policy: "A" })[0].model, alternate);
+  for (const policy of ["B", "C"]) {
+    assert.equal(trial(input, { lookup, policy })[0].model, astra);
+    const evidence = [{ ...evidenceFor(input.tasks[0]), independent: false }];
+    assert.equal(trial(input, { lookup, policy, evidence })[0].model, alternate);
+    const weak = q => q.model === astra ? metric(1, 1, 0) : metric(5, 5);
+    assert.equal(trial(input, { lookup: weak, policy })[0].model, alternate);
+  }
+});
+
+test("adaptive effort earns its cost, preserves exact pins and collapses deployment aliases", () => {
+  const input = batch(task("edit"));
+  input.models = [{ model: alternate, provider: "example", levels: ["medium", "high", "xhigh", "max"] }];
+  const evidence = [{ ...evidenceFor(input.tasks[0]), change: "harder" }];
+  const lookup = ({ effort }) => ({ medium: metric(20, 8), high: metric(10, 7) })[effort];
+  assert.equal(trial(input, { evidence, lookup })[0].effort, "high");
+  input.constraints = [{ id: "edit", pin: { effort: "medium" } }];
+  assert.equal(trial(input, { evidence, lookup })[0].effort, "medium");
+  input.models[0] = { ...input.models[0], model: "deepseek-flash", provider: "deepseek" };
+  assert.equal(trial(input, { evidence, lookup })[0].action, "blocked");
+  delete input.constraints;
+  const mapped = trial(input, { evidence, lookup })[0];
+  assert.deepEqual([mapped.effort, mapped.expectedEffort], ["medium", "high"]);
+  input.models[0].provider = "near";
+  assert.equal(trial(input, { evidence, lookup })[0].expectedEffort, undefined);
+});
+
+test("adaptive batch reserves checks and leaves the only fitting pool for its dependent job", () => {
+  const snapshot = { mode: () => "balanced", windows: b => ({ weekly: { remaining: b.provider === "openai" ? 4 : 1 } }) };
+  const lookup = ({ workload, model }) => ({ ...metric(model === astra ? 5 : 3, 1),
+    demand: { weekly: workload === "acceptance" ? 2 : workload === "tests" && model === astra ? 3 : 1 } });
+  for (const [regular, tight] of [["a", "b"], ["b", "a"]]) {
+    const input = twoPools(task(regular), task(tight, "tests"), task("check", "acceptance", [regular, tight]));
+    const result = trial(input, { snapshot, lookup });
+    assert.equal(result.find(c => c.ids.includes(regular)).model, astra);
+    assert.equal(result.find(c => c.ids.includes(tight)).model, alternate);
+    assert.equal(result.at(-1).action, "defer");
+  }
+});
+
+test("adaptive groups retain member demand and count a matching review once", () => {
+  const input = twoPools(task("a"), task("b"), task("review", "acceptance", ["a", "b"]));
+  input.models = input.models.slice(0, 1);
+  const jobs = jobHistory(attempt("prior", astra, { charges: [
+    { ...open, window: "weekly", amount: 2, part: "implementation" },
+    { ...open, window: "weekly", amount: 3, part: "review", commitment: "review" },
+  ] }));
+  const lookup = ({ workload }) => workload === "acceptance" ? { demand: { weekly: 3 } } : undefined;
+  const evidence = input.tasks.map(evidenceFor);
+  evidence[2].commitment = "review";
+  for (const [remaining, action] of [[7, "assign"], [6, "blocked"]]) {
+    const snapshot = { mode: () => "balanced", windows: () => ({ weekly: { remaining } }) };
+    assert.equal(trial(input, { jobs, lookup, snapshot, evidence })[0].action, action);
+  }
+});
+
+test("adaptive checkpoint requires measured cold reconstruction and a net improvement", () => {
+  const owner = { work: 8, elapsed: 8, demand: 4, capability: 0.9 };
+  const replacement = { work: 4, elapsed: 4, demand: 2, capability: 0.9 };
+  const handoff = { work: 2, elapsed: 2, demand: 1, reuse: "measured" };
+  const compare = changes => compareRemaining({ owner, replacement, handoff, context: "warm", ...changes });
+  assert.equal(compare(), true);
+  for (const changes of [{ context: "unknown" }, { handoff: { ...handoff, reuse: "unknown" } },
+    { handoff: { ...handoff, demand: 3 } }, { deadlineSeconds: 5 },
+    { replacement: { ...replacement, capability: 0.8 } }, { replacement: { ...replacement, work: null } },
+    { owner: { ...owner, demand: 1, elapsed: 1 } }]) assert.equal(compare(changes), false);
+});
+
+test("adaptive uses the tightest shared window without treating unknown pressure as spare quota", () => {
+  const input = batch(task("edit"));
+  input.quota = pooled(input.models);
+  const lookup = ({ model }) => ({ ...metric(model === astra ? 10 : 12, 1),
+    demand: model === astra ? { weekly: 1, "5h": 4 } : { weekly: 8, "5h": 1 } });
+  const snapshot = { mode: () => "reserve",
+    windows: () => ({ weekly: { remaining: 40 }, "5h": { remaining: 6 } }) };
+  assert.equal(trial(input, { lookup, snapshot })[0].model, alternate);
+  assert.equal(trial({ ...input, priority: "work" }, { lookup, snapshot })[0].model, astra);
+  input.quota.associations.pop();
+  assert.equal(trial(input, { lookup, snapshot })[0].model, astra);
+});
+
+test("adaptive moves one earlier assignment without reintroducing weak or late peers", () => {
+  const input = batch(task("a"), task("b", "tests"), task("check", "acceptance", ["a", "b"]));
+  input.quota = pooled(input.models);
+  input.deadlineSeconds = 10;
+  const snapshot = { mode: () => "balanced", windows: () => ({ weekly: { remaining: 3 } }) };
+  for (const [alternative, completes] of [[metric(8, 3), true], [metric(8, 9), false], [metric(8, 3, 1), false]]) {
+    const lookup = ({ workload, model, effort }) => {
+      if (workload === "acceptance") return { ...metric(1, 3), demand: { weekly: 1 } };
+      if (effort !== "medium") return;
+      if (workload === "tests") return { ...metric(3, 3), demand: { weekly: 1 } };
+      return model === astra ? { ...metric(4, 4), demand: { weekly: 2 } } : { ...alternative, demand: { weekly: 1 } };
+    };
+    const [a, b] = trial(input, { lookup, snapshot });
+    assert.equal(a.model, completes ? alternate : astra);
+    assert.equal(b.action, completes ? "assign" : "blocked");
+  }
+});
+
+test("adaptive declines a speculative split on warm context or incomplete integration quality", () => {
+  const input = batch(task("a"), task("b"), task("check", "acceptance", ["a", "b"]));
+  input.slots = 2;
+  input.constraints = [{ id: "check", owner: { worker: "accept", model: astra, effort: "high" } }];
+  input.standards = [{ ids: ["a", "b"], workload: "whole", check: "suite-v1" }];
+  for (const [context, integration, pieces] of [["cold", metric(1, 1), 2], ["warm", metric(1, 1), 1],
+    ["cold", undefined, 1], ["cold", metric(1, 1, 2), 1]]) {
+    const evidence = input.tasks.map(t => ({ ...evidenceFor(t), context }));
+    const lookup = ({ workload }) => workload === "whole" ? metric(60, 50) :
+      workload === "integration" ? integration : metric(10, 10);
+    assert.equal(trial(input, { lookup, evidence }).filter(c => c.action === "assign").length, pieces);
+  }
+});
+
+test("adaptive deadlines include serialized checkers and leave complete path totals intact", () => {
+  const input = twoPools(task("edit"), task("check", "acceptance", ["edit"]), task("review", "finding", ["edit"]));
+  input.models = input.models.slice(0, 1);
+  input.deadlineSeconds = 9;
+  const lookup = ({ workload }) => metric(1, workload === "implementation" ? 4 : 3);
+  assert.equal(trial({ ...input, slots: 1 }, { lookup })[0].action, "blocked");
+  assert.equal(trial({ ...input, slots: 2 }, { lookup })[0].action, "assign");
+  const jobs = jobHistory(attempt("measured", astra, { elapsed: 9 }));
+  assert.equal(trial({ ...input, slots: 1 }, { lookup, jobs })[0].action, "assign");
 });

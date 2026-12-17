@@ -2,6 +2,30 @@
 
 These tools run a synthetic coding comparison outside the Railyard plugin. Run commands from the repository root in a login shell. Python 3 uses the standard library. Keep assertions enabled. A fresh checkout contains the synthetic incident and checks. Private plans, provider credentials, recorded results and guest binaries stay on the operator's machine.
 
+## Adaptive routing replay
+
+Run the offline selector comparison on Node 24. The first command prints JSON. The second checks the scenarios and arithmetic. Both work in a shallow checkout with no model, credentials, gateway, container or private data.
+
+```sh
+node tools/routing-pilot/adaptive-replay.mjs
+node --test tools/routing-pilot/adaptive-replay.test.mjs
+```
+
+The replay uses synthetic public tasks, invented catalog entries, a fixed clock and injected history and quota. The frozen reference contains the edit decisions from unmodified `8fae807`. To reproduce them, copy only `adaptive-fixtures.mjs` into the same directory on that revision and run it with Node 24. Its first line is the SHA-256 of the fixture inputs. The remaining lines report the decision, model, effort and reason for each edit.
+
+| Column | Meaning |
+| --- | --- |
+| `raw` | Historical decision, offline only |
+| `A` | Baseline with shared safety checks, also used for rollback |
+| `B` | Adaptive comparison with the coordinator’s assessment |
+| `C` | Same comparator and inputs as B with synthetic assessment advice |
+
+Count changes from `raw` to A separately. Each catalog rotation shares a parent brief, as do the three quality histories. Keep those variants together in any holdout. The fixtures assign judgment and check labels before selection, without previous winners. They have no human labels or observed worker results. The four assessment fields cover settled behavior, check strength, independence and changed evidence. Two prerecorded challenges probe closed guards. Simulated calls count agreements, timeouts and refusals once per unchanged brief. Missing evidence, missing permission and a single fixed pair skip the assessment. No classifier can grant access. A refusal stops the affected operation.
+
+The accounting examples use a separate set of synthetic job records. Count an agreement once per applicable policy and weight each assigned disagreement by inverse probability through rescue, abandonment and review. Record policy-specific overhead outside the shared total and keep metered units separate. Divide total usage by total acceptances within each allowance and window. The two-job example moves from 5.5 to 5.4 units per acceptance, about 1.8%, below the illustrative 10% target. Unknown usage or zero acceptances yields no ratio.
+
+**Retain guarded A.** Replay tests decisions and accounting. It cannot estimate how an unchosen worker would perform or prove savings. A live trial would need separate approval, predeclared quality and benefit bounds, session-level allocation, blind acceptance and equal defect follow-up. Shared capacity can link sessions. Throughput requires independent matched reset periods with one policy per pool, including other demand and rolling carryover. Keep live measurements private.
+
 ## Offline checks
 
 For dependency selection and replay only, run `python3 -B tools/routing-pilot/test_delta.py`. For a sealed baseline, use [local verification](#verify-and-price-the-result). Neither path requires guest setup.

@@ -112,7 +112,9 @@ even for disjoint files. A shared checkout is fine for read-only work.
 Specify owned and forbidden paths. Assign one integration worker.
 Verify path, branch and base. Keep worktrees and evidence outside temporary
 directories. Reuse suitable harness worktrees or use `compound-engineering:ce-worktree`.
-Block writes without isolation.
+Block writes without isolation. Claim the lane atomically before dispatch.
+Transfer only after [verified release](provider-handoffs.md#checkpoint-evidence).
+Keep the claim through timeout or uncertain effects.
 
 After writers stop, clean task-created worktrees and local and remote branches.
 Recheck tips before deletion. Verify integration into the intended base.
@@ -125,15 +127,13 @@ Task archival and process cleanup require separate authorization.
 
 ## When the coordinator has nothing else to do
 
-Yield with pending work only when the harness guarantees resumption on child
-events. An in-turn notification alone cannot guarantee resumption. Otherwise
-block on an event wait with a substantial timeout. Handle events and re-arm
-until complete. Timeout leaves work pending. Poll only for concrete recovery
+Yield only with guaranteed resumption on child events. In-turn notifications
+alone are insufficient. Otherwise wait with substantial timeouts and
+re-arm until complete. Timeout leaves work pending. Poll only for concrete recovery
 or when the carrier lacks events and waits, with a deadline and backoff.
 Retain ownership and verify artifacts before acceptance.
 
-Use the [client wait mapping](worker-surfaces.md#tool-behavior) when a
-carrier needs specific wake or resume handling.
+Use the [client wait mapping](worker-surfaces.md#tool-behavior) for wake and resume.
 
 ## User-visible tasks
 

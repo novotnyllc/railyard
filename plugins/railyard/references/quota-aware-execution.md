@@ -45,6 +45,18 @@ after actual work. Skip optional fan-out on a constrained allowance in
 reserve or finish mode. Respect exact pins under pressure. Unknown usage
 creates no budget or verified headroom.
 
+With a [trusted forecast](quota-inputs.md#optional-native-forecast), assess
+each window through reset. Count inherited commitments and batch reservations
+once. Check demand before each rolling release. Forecast shortfalls favor
+alternatives. Only the current balance can fund an assignment. Prefer
+otherwise equivalent work on a fixed window with projected surplus ahead
+of its remaining time fraction. Recompute after a queue change, observed
+use, confirmed stop or verified refill. Missing evidence earns no surplus
+preference. Without forecasts keep ordinary pressure and all holds.
+
+For a confirmed OpenCodex local send limit, follow
+[recovery guidance](quota-inputs.md#recovery) and retain existing owners.
+
 For v1 prefer exact effort fit, then lower pressure, then the lowest incremental
 cost when known for every peer. Keep the current verified owner through
 the checkpoint. For new assignments use the least-used shared allowance in

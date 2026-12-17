@@ -9,8 +9,11 @@ reports the version for new ordinary Codex workers or `repository-off`.
 Unset or other values select v1. Keep active work on its original protocol
 through its checkpoint, including during rollback.
 
-Send one JSON batch to `node "$router" select`. Version 2 handles ordinary
-native Codex assignments. Keep existing v1 assignments, other clients,
+For ordinary work with no additional host evidence, send one JSON batch
+to `node "$router" select`. For consequential edits, limited transports,
+checkpoints or observation, use the [trusted local host](adaptive-host.md)
+even in baseline and rollback. The CLI cannot carry those restrictions.
+Never proceed without them. Version 2 handles ordinary native Codex assignments. Keep existing v1 assignments, other clients,
 special review programs, Persistent and original-context publication on
 their established paths. Never use v1 to circumvent a blocked decision.
 
@@ -133,11 +136,15 @@ applicable restrictions. Never accept these from a worker.
   `engine` locks. Only `codex` can run here.
 - `attempts` carries `model` and `outcome` per attempt. Only a definite
   `not-started` or a confirmed, reconciled [quota stop](#recovery) permits
-  another model. Preserve pins and budget. Respect refusals.
+  another model without [checkpoint evidence](provider-handoffs.md#checkpoint-evidence).
+  Include that proof for an intentional release or a tracked quota stop.
+  Preserve pins and budget. Respect refusals.
 
 Each entry in `decisions` groups task `ids` with `operation`, `target`,
 `action` and `reason`. `reuse` accepts passed checks. `defer` waits for a
-dependency or another writer. `blocked` stops that unit. `retain` keeps
+dependency, missing evidence, release or another writer. `blocked` stops
+that unit. Unavailable required checks also hold unfinished prerequisites
+before grouping. An eligible reviewer waiting for input protects that work. `retain` keeps
 the named `worker`. `assign` selects a new worker. Both return intended
 `model` and `effort`. See [assignment comparison](native-comparison.md)
 for capacity reservations, grouping, quality and tie-breaking. Settings

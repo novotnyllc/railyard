@@ -19,8 +19,8 @@ and preserve current owners through release.
 Use the optional `quota.associations` already known to the host. Bind each
 exact `model` to its `ocxPool`, `provider` and `allowance`. No account lists
 or inferred providers. Ignore extra metadata on a known association.
-Reject contradictory provider evidence. Treat unknown pressure as balanced
-for ranking only. Never assume any quantity is available.
+Reject contradictory provider evidence. Baseline A treats unknown pressure
+as balanced for ranking only. Never assume any quantity is available.
 Charge attributable demand separately to every
 applicable window, sharing its remaining balance across aliases. Never add
 overlapping windows or convert work to quota. Recompute after actual work.
@@ -36,6 +36,8 @@ exact `ids`, `worker`, `model`, `effort`, known `provider` and integer `amount`
 already included in `reserved`. Only the matching assignment can use that
 amount. Charge any uncovered maximum. Never transfer credit to a retry or
 a replacement. Unknown usage cannot grant new spending authority.
+
+### Guarded baseline A
 
 Compare results for the exact workload, check standard, Codex harness,
 observed model and effort. Preserve better demonstrated acceptance on
@@ -55,6 +57,79 @@ choices, distribute work away from committed allowances when their
 identities are known and from committed models, including those reserved
 for checking. Use the native default effort match then native listing order.
 These counts describe commitments. They estimate no subscription balance.
+
+### Adaptive comparison B and C
+
+Both use the same comparison after the host qualifies the candidates.
+A change to the assessment can require a decision or a detecting check
+first. Keep the owner for a focused local correction. A worker assignment
+requires settled behavior and applicable permission. See
+[native selection](native-selection.md) for the host controls.
+
+Use [job history](selection-data.md) for the same workload, versioned
+check, consequence, harness, route, provider, model and effective effort.
+Compare complete paths from the initial observed setting through acceptance.
+Include waiting, local corrections, failed starts, oversight, fallback and
+abandoned work. Keep a whole total or its nonoverlapping components.
+A refusal can consume resources but supplies no quality observation.
+Directions for later disclosure and refusal still apply. With no path
+history the selector can use existing native measurements. Never fill a
+missing path window with an estimate for another deployment.
+
+For example, ten accepted jobs each need one unit of oversight on the
+constrained allowance. Three rescues cost twelve additional units each.
+That path averages (10 + 36) / 10 = 4.6 units per acceptance. Eight rescues
+raise it to 10.6. Against a direct path costing ten, the winner changes
+if quality, other allowances and the deadline permit. These numbers are
+illustrative. They establish no live savings.
+
+- Apply the same 95% Wilson separation test on comparable quality samples.
+  One ordinary miss alone does not establish a weak peer. Explore uncertain
+  alternatives only on reversible work with visible failures and a detecting,
+  independent check. A serious escaped defect suspends the specific use
+  case across policies and groupings until independent disposition. Rotation
+  of the recent sample cannot clear it.
+- Preserve current floors and exact pins. Compare supported stronger
+  settings when difficulty or comparable results justify them. Collapse
+  duplicate predicted settings on that [deployment](native-selection.md#provider-effort).
+  A prediction never confirms execution. Reassess from the original floor
+  after resolution. Max still needs an explicit qualifying request.
+- Honor the deadline and explicit priority. Include dependent checks in
+  timing when comparing separate steps. A complete elapsed path already
+  includes review. A known late optional path cannot displace a timely one.
+- Minimize additional projected shortfall across the applicable
+  [quota windows](quota-inputs.md). Respect pressure and favor lower
+  measured demand on a constrained shared balance. Missing measurements
+  grant no quota advantage. Compare commensurate work, then elapsed time.
+  Prefer otherwise expiring headroom, lower sufficient effort and the
+  authorized native OpenCodex route on ties. Within a shared allowance
+  use measured demand, then current commitments and the last 32 comparable
+  starts. Break a true tie by stable identity and report
+  `insufficient-evidence` when no stronger reason applies.
+
+After reserving owners and checks, place optional groups with fewer
+feasible resource choices first. If a group stops fitting, try moving one
+earlier group to another qualifying pair. Preserve all required reservations,
+quality and deadlines. Recheck admission against the updated balance.
+This bounded search can miss a schedule that requires several moves.
+Never claim it guarantees maximum throughput.
+
+### Remaining work
+
+For a voluntary checkpoint, compare only unfinished work. The host supplies
+`owner` and `replacement` estimates with `capability` between zero and one,
+`work` in comparable units, `elapsed` in seconds and `demand` on the same
+constrained window. The separate `handoff` adds work, elapsed time and
+demand for transfer, cold reconstruction and missed reuse. Supply
+`reuse: "measured"` only with applicable evidence. Separate cached input,
+retained session state and reasoning continuity. Preserve the reusable
+prefix where supported. A changed model or effort alone proves no cache
+outcome. See [context management](quota-aware-execution.md#manage-context).
+
+Missing evidence, lower quality or no net gain keeps the owner. A benefit
+after all overhead can justify a checkpoint request. The host still has
+to [release and reconcile](provider-handoffs.md#changing-settings),
+recheck permission and reselect before launching a successor.
 
 ## Grouping and timing
 
@@ -106,4 +181,7 @@ longest path through the available slots, integration and checks. Preserve
 quality and protect required checks. Split only when work and time are
 no worse and at least one improves. Keep optional pieces together if
 demand, overhead or quality is unclear, or if adding them would consume
-a constrained reserve. Keep comparison values private.
+a constrained reserve. For B and C, keep warm or uncertain context
+together. Only consider a split for a sole optional group with cold
+context and separate, comparable step measurements. Keep comparison
+values private.

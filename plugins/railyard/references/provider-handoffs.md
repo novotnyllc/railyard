@@ -110,9 +110,9 @@ refusal. Never bypass restrictions by replacing a worker.
 1. Keep `owner` until release, even on `checkpoint-owner`. Have the outgoing
    worker leave its successor only needed context directly through a permitted
    channel or a private, uncommitted lane checkpoint outside tracked code.
-   Include decisions, unresolved issues, exact lane and worktree, revision
-   and pending edits, checks and results, remaining work, running jobs and
-   effects, authority and limits. Exclude secrets and unrelated history.
+   Include decisions, unresolved issues, lane, worktree, branch, base,
+   tip, revision and pending edits, checks and results, remaining work, running jobs and
+   effects, authority and limits. Exclude secrets, hidden reasoning and unrelated history.
    After abrupt interruption reconstruct from actual state.
 2. If still running, stop the active worker with `interrupt_agent` by ID or its native
    equivalent. Verify it stopped. Reconcile tools, jobs, writes and other
@@ -126,6 +126,56 @@ refusal. Never bypass restrictions by replacing a worker.
    may reuse its released worktree after verifying its branch, tip and pending
    changes under [worktree ownership](agent-coordination.md#worktree-ownership).
    Defer cleanup until the successor finishes.
+
+## Checkpoint evidence
+
+For adaptive native selection the host supplies one `handoffs` entry per
+affected task. Project only opaque identifiers. Bind `id` to the task and
+`job` to the assessment. Include `worker`, `revision`, `checkpoint`,
+`change` (material event ID), `grant` (current disclosure authorization)
+and the event kind in `event`. For writers also identify `worktree`,
+`branch`, `base`, `tip` and `edits` (pending state digest). Keep actual paths,
+checkpoint contents and Git evidence private.
+
+- On `fact`, get the missing check for this revision. On `conflict`, resolve
+  the invariant with the authorized decision owner and a detecting check.
+  On `local`, keep a qualified owner for one focused correction and recheck.
+- On `difficulty`, `resolved`, `queue`, `scope` or `pressure`, compare remaining
+  work once. Carry the last assessed event ID as `assessed`. A voluntary
+  change needs a qualifying alternative and improvement after cold restart.
+  Supply `comparison.next` with model and effective effort. Its sibling
+  `owner` and `replacement` estimates include `work`, `elapsed` seconds,
+  `demand` on the same limiting allowance and `capability` (0–1). Charge
+  reconstruction and lost reuse once in `handoff` with the first three
+  measures and `reuse` of `measured` or `unknown`. Missing reuse evidence
+  favors continuation. A `checkpoint-release` deferral keeps ownership.
+- Use `quota` only for verified exhaustion. A cancellation request,
+  generic 429, unresolved effects or lost worker ID keeps the claim.
+  Reconnect. A `refusal` blocks the operation.
+
+After termination and reconciliation, append an attempt with `outcome`
+of `checkpoint-released` or `quota-stopped`, the outgoing `model` and
+effective `effort`, and matching `job`, `worker`, `revision`, `checkpoint`
+and `change`. Keep both quota confirmation flags. Preserve the full attempt
+list across batches. Allow one voluntary replacement per material event.
+Exclude the previous effective pair on immediate retry. Technical non-starts
+and quota stops exclude the entire model as before.
+
+For the pending transfer supply `proof` from the trusted stop and lane
+inspection. Repeat the checkpoint identifiers, model, effort, grant and
+writer identifiers above. Require `terminal` matching the outcome, `settled`
+for each of `tools`, `jobs`, `writes` and `effects`, and verified `exclusive:true`
+and `authorized:true`. Compare this snapshot with current state. Invalidate
+stale results. Before disclosure recheck destination trust, transport,
+limits, branch, tip and edits. Atomically replace the reconciled claim
+with one successor. If anything changed, hold and reconcile again.
+After launch keep the new owner and retire the pending proof.
+The host can use `retentionReason` in
+[adaptive-handoff.mjs](../skills/orchestrate/scripts/adaptive-handoff.mjs)
+to check [cleanup evidence](agent-coordination.md#worktree-ownership)
+for each worktree and branch. It performs no deletion.
+
+## Other handoffs
 
 The following binding and receipt rules apply to v1 only.
 
