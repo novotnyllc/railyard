@@ -1,0 +1,69 @@
+# Comparing native assignments
+
+Use [native selection](native-selection.md). Preserve the actual acceptance
+owner and each independent review in the same batch, including checks that
+depend on unfinished work. Use current owner settings and real dependencies.
+Never add a dummy reviewer, worker or benchmark. A coordinator who can only
+coordinate cannot count as an implementer.
+
+## Capacity and quality
+
+Reserve those checks and current owners once before considering additional
+assignments. Keep the scope, effort and independence of each required pass.
+A known hold excludes the affected setting. Never move a pin for capacity.
+Keep unrelated work moving.
+
+Use the optional `quota.associations` already known to the host. Bind each
+exact `model` to its `ocxPool`, `provider` and `allowance`. No account lists
+or inferred providers. Charge attributable demand separately to every
+applicable window, sharing its remaining balance across aliases. Never add
+overlapping windows or convert work to quota. Recompute after actual work.
+
+An access grant without billing fields covers only included use. For
+separately approved metered work, use `billing:"metered"`, `budget` and
+`maximum` on the grant plus a matching `budgets` record with `id`,
+`limit`, `reserved`, `committed` and `exclusive:true`. Use integer units,
+include retries and reserve the maximum for each assignment. The budget
+owner carries reservations into later batches. Unknown usage cannot grant
+new spending authority.
+
+Compare results for the exact workload, check standard, Codex harness,
+observed model and effort. Preserve better demonstrated acceptance on
+equivalent work. Drop a dominated option only when comparable evidence
+shows it loses on at least one dimension and wins on none. Compare
+shared dimensions across the remaining options. Prefer lower subscription
+pressure, less total work, less elapsed time and higher capability, in that
+order. Honor a requested `priority` of `time`, `work` or `capability` or
+a real `deadlineSeconds`. Never substitute zero for missing observations.
+
+On ties, prefer the lowest sufficient supported effort. With equivalent
+choices, distribute work away from committed allowances when their
+identities are known and from committed models, including those reserved
+for checking. Use the native default effort match then native listing order.
+These counts describe commitments. They estimate no subscription balance.
+
+## Grouping and timing
+
+Common scope groups compatible work. Independent required lanes can run
+concurrently even without history. For disjoint writes, list opaque
+`resources` per task inside the scope. Unknown or overlapping writes stay
+together or serialize. Preserve worktree isolation for concurrent writers.
+
+An optional `standards` array can identify comparable observations for the
+exact `ids` in a group or an individual piece. Each entry has `ids`,
+`workload` and `check`. Use a versioned check identifier. For a single task
+with one check, the defaults are its derived operation and that check ID.
+Use the grouped standard for the whole unsplit assignment, including
+coordination and repair. For the split, use each piece plus the acceptance
+owner's `integration` observation under the group check for the extra handoff,
+repeated context, scheduling, tests and integration. Count required
+acceptance and independent passes separately, once each. Never count the
+same observation as both whole and part.
+
+Supply `slots` only for known parallel capacity. Consider one split along
+independent task boundaries. Compare total work to acceptance and the
+longest path through the available slots, integration and checks. Preserve
+quality and protect required checks. Split only when work and time are
+no worse and at least one improves. Keep optional pieces together if
+demand, overhead or quality is unclear, or if adding them would consume
+a constrained reserve. Keep comparison values private.

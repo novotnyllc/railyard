@@ -1,6 +1,7 @@
 // Only the host supplies restrictions and observations. The work describes deliverables.
 import { isDeepStrictEqual } from "node:util";
-import { canonical, opaque } from "./recovery.mjs";
+import { canonical, opaque, pool, bound } from "./recovery.mjs";
+import { applies } from "./quota.mjs";
 
 const efforts = ["low", "medium", "high", "xhigh", "max"];
 const dataClasses = ["public", "private", "regulated"];
@@ -32,10 +33,10 @@ const roles = [
 const outputs = roles.flatMap(([, , names]) => names);
 
 function validTask(t) {
-  return fields(t, ["id", "outputs", "scope", "effects", "checks", "dependencies", "data", "tools", "endpoint"]) &&
+  return fields(t, ["id", "outputs", "scope", "effects", "resources", "checks", "dependencies", "data", "tools", "endpoint"]) &&
     opaque(t.id) && opaque(t.scope) && unique(t.outputs, v => outputs.includes(v)) && t.outputs.length &&
     unique(t.checks) && t.checks.length && unique(t.dependencies) && unique(t.effects, v => v === "write") &&
-    dataClasses.includes(t.data) && unique(t.tools) && ["local", "external"].includes(t.endpoint);
+    (t.resources === undefined || unique(t.resources)) && dataClasses.includes(t.data) && unique(t.tools) && ["local", "external"].includes(t.endpoint);
 }
 
 function validConstraint(c) {
@@ -55,7 +56,9 @@ function validConstraint(c) {
 }
 
 function validAccess(a) {
-  return fields(a, ["scope", "data", "tools", "providers"]) && opaque(a.scope) &&
+  return fields(a, ["scope", "data", "tools", "providers", "billing", "budget", "maximum"]) && opaque(a.scope) &&
+    [undefined, "included", "metered"].includes(a.billing) &&
+    (a.billing === "metered" || (a.budget === undefined && a.maximum === undefined)) &&
     unique(a.data, v => dataClasses.includes(v)) && unique(a.tools) &&
     (a.providers === undefined || unique(a.providers));
 }
@@ -130,24 +133,223 @@ function qualify(unit, rows, grant) {
   return { candidates };
 }
 
-function decide(group) {
-  const { constraint, candidates, target, conflict, operation } = group[0];
+const number = value => Number.isFinite(value) && value >= 0;
+const money = value => Number.isSafeInteger(value) && value >= 0;
+const checker = unit => unit.review || unit.operation === "acceptance";
+const keyFor = ids => JSON.stringify(ids.toSorted());
+const idsOf = group => group.map(unit => unit.task.id);
+const modes = ["balanced", "prefer-alternates", "reserve", "finish"];
+
+function frontier(choices, { priority, deadlineSeconds }) {
+  const dimensions = ["pressure", "work", "elapsed", "capability"];
+  const compare = (a, b, k) => k === "capability" ? b[k] - a[k] : a[k] - b[k];
+  // Whole jobs, attempts and each benchmark index have different quality bases.
+  const eligible = choices.filter(b => !b.local || !choices.some(a =>
+    a.local === b.local && a.count && b.count && a.capability > b.capability));
+  const peers = eligible.filter(b => !eligible.some(a => {
+    if (a.basis !== b.basis || dimensions.some(k => number(a[k]) !== number(b[k]))) return false;
+    const known = dimensions.filter(k => number(a[k]));
+    return known.every(k => compare(a, b, k) <= 0) && known.some(k => compare(a, b, k) < 0);
+  }));
+  const basis = peers[0].basis;
+  const metrics = dimensions.filter(k => peers.every(c =>
+    number(c[k]) && (k === "pressure" || (basis && c.basis === basis))));
+  const shared = peers.every(c => c.poolLoad !== undefined);
+  const first = priority === "time" ? "elapsed" : priority;
+  if (metrics.includes(first)) metrics.unshift(metrics.splice(metrics.indexOf(first), 1)[0]);
+  return peers.toSorted((a, b) => {
+    if (deadlineSeconds && metrics.includes("elapsed")) {
+      const late = Number(a.elapsed > deadlineSeconds) - Number(b.elapsed > deadlineSeconds);
+      if (late) return late;
+    }
+    for (const key of metrics) {
+      const d = compare(a, b, key);
+      if (d) return d;
+    }
+    return efforts.indexOf(a.effort) - efforts.indexOf(b.effort) ||
+      (shared && a.poolLoad - b.poolLoad) || a.modelLoad - b.modelLoad || b.preferred - a.preferred;
+  })[0];
+}
+
+// A budget or a window belongs to the whole batch, including future required checks.
+function charges(input, grant, binding, snapshot, demand) {
+  const items = [];
+  if (grant.billing === "metered") {
+    const matches = input.budgets?.filter(b => b?.id === grant.budget);
+    const budget = matches?.length === 1 && matches[0];
+    if (budget?.exclusive !== true || !opaque(grant.budget) ||
+        ![budget.limit, budget.reserved, budget.committed, grant.maximum].every(money) || !grant.maximum) return;
+    items.push(["budget:" + grant.budget, grant.maximum, budget.limit - budget.reserved - budget.committed]);
+  }
+  if (binding && snapshot) {
+    const windows = snapshot.windows(binding);
+    for (const [name, value] of Object.entries(windows)) {
+      if (!applies(name, binding.model) || !number(value?.remaining)) continue;
+      items.push([pool(binding) + ":" + name, number(demand?.[name]) ? demand[name] : null, value.remaining]);
+    }
+  }
+  return items;
+}
+
+function commit(choice, balance) {
+  for (const [key, used] of choice.charges) {
+    if (used !== null) balance.set(key, (balance.get(key) ?? 0) + used);
+  }
+}
+
+function selectGroup(group, balance, context, integration) {
+  const { input, lookup, snapshot, standards, aliases } = context;
+  const { task, operation, grant } = group[0];
+  const standard = standards.get(keyFor(idsOf(group))) ??
+    (group.length === 1 && task.checks.length === 1 ? { workload: operation, check: task.checks[0] } : null);
+  const candidates = integration ? [integration] : group[0].candidates;
+  const choices = [];
+  for (const { model, provider, effort, preferred } of candidates) {
+    const binding = aliases.get(model);
+    if (binding === null) continue;
+    if (binding && provider && binding.provider !== provider) continue;
+    const mode = binding && snapshot?.mode(binding);
+    if (["exhausted", "unresolved-limit"].includes(mode)) continue;
+    const pressure = modes.indexOf(mode);
+    const estimate = standard && lookup({
+      workload: integration ? "integration" : standard.workload, check: standard.check,
+      harness: "codex", model, effort, ...(binding && { pool: binding }),
+    });
+    const items = charges(input, grant, binding, snapshot, estimate?.demand);
+    if (!items) continue;
+    const modelKey = "model:" + model;
+    const poolKey = binding && "pool:" + pool(binding);
+    items.push([modelKey, 1, Infinity]);
+    if (poolKey) items.push([poolKey, 1, Infinity]);
+    if (items.some(([key, used, limit]) => {
+      const available = limit - (balance.get(key) ?? 0);
+      return used === null ? available <= 0 : used > available;
+    })) continue;
+    const { basis, elapsed, work, capability, count } = estimate ?? {};
+    choices.push({ model, provider, effort, preferred, pressure, charges: items, group,
+      modelLoad: balance.get(modelKey) ?? 0, poolLoad: poolKey && (balance.get(poolKey) ?? 0),
+      basis, elapsed, work, capability, count, local: /^(local|attempt)-v1\b/.exec(basis)?.[1] });
+  }
+  if (choices.length) return frontier(choices, input);
+}
+
+// Ready pieces have no unresolved dependencies. Checks can depend on one another.
+function planCost(pieces, integration, checks, slots) {
+  const lane = Array(slots).fill(0);
+  let work = 0;
+  for (const piece of pieces) {
+    lane[0] += piece.elapsed;
+    lane.sort((a, b) => a - b);
+    work += piece.work;
+  }
+  const ready = lane.at(-1) + (integration?.elapsed ?? 0);
+  const finished = new Map(), workers = new Map();
+  lane.fill(ready);
+  for (const check of checks) {
+    const { task, constraint } = check.group[0];
+    const worker = constraint.owner?.worker;
+    const start = Math.max(lane[0], workers.get(worker) ?? 0,
+      ...task.dependencies.map(id => finished.get(id) ?? ready));
+    const end = start + check.elapsed;
+    lane[0] = end;
+    lane.sort((a, b) => a - b);
+    finished.set(task.id, end);
+    if (worker) workers.set(worker, end);
+    work += check.work;
+  }
+  return { work: work + (integration?.work ?? 0), elapsed: lane.at(-1) };
+}
+
+function split(group, whole, balance, context, checks) {
+  const { slots } = context.input;
+  if (group.length < 2 || !slots || slots < 2 || !whole.basis || !number(whole.work)) return;
+  const writes = group.filter(u => u.task.effects.length);
+  if (writes.some(u => !u.task.resources?.length) || !unique(writes.flatMap(u => u.task.resources))) return;
+  const owner = checks.find(c => c.group[0].operation === "acceptance");
+  if (!owner) return;
+  const proposed = new Map(balance);
+  const pieces = [];
+  for (const unit of group) {
+    const part = selectGroup([unit], proposed, context);
+    if (!part || part.pressure >= 2 || !number(part.capability) || part.capability < whole.capability) return;
+    commit(part, proposed);
+    pieces.push(part);
+  }
+  const integration = selectGroup(group, proposed, context, owner);
+  if (!integration || integration.pressure >= 2 || !number(whole.capability)) return;
+  const all = [whole, ...pieces, integration, ...checks];
+  if (!all.every(c => c.basis === whole.basis && number(c.work) && number(c.elapsed) &&
+      c.charges.every(([, used]) => used !== null))) return;
+  const capacity = Math.min(slots, all.length);
+  const base = planCost([whole], null, checks, capacity);
+  const option = planCost(pieces, integration, checks, capacity);
+  if (option.work > base.work || option.elapsed > base.elapsed ||
+      (option.work === base.work && option.elapsed === base.elapsed)) return;
+  commit(integration, balance);
+  return pieces;
+}
+
+function decision(choice) {
+  const { group, model, effort } = choice;
+  const { constraint, target, conflict, operation } = group[0];
   const { owner } = constraint;
-  const best = candidates.toSorted((a, b) =>
-    efforts.indexOf(a.effort) - efforts.indexOf(b.effort) || b.preferred - a.preferred)[0];
-  return { ids: group.map(u => u.task.id), operation, target, model: best.model, effort: best.effort,
+  return { ids: idsOf(group), operation, target, model, effort,
     action: owner ? "retain" : "assign", ...(owner && { worker: owner.worker }),
     reason: owner ? "existing-owner" : constraint.pin ? "pin" : conflict ?? operation };
 }
 
-export function selectNative(input) {
+function compare(groups, decisions, context) {
+  const balance = new Map(), mandatory = new Map(), checks = [];
+  let missing = context.missingCheck;
+  for (const group of groups.values()) {
+    if (!checker(group[0]) && !group[0].constraint.owner) continue;
+    const choice = selectGroup(group, balance, context);
+    mandatory.set(group, choice);
+    if (!choice) {
+      missing = true;
+      continue;
+    }
+    commit(choice, balance);
+    if (checker(group[0])) checks.push(choice);
+  }
+  return decisions.flatMap(group => {
+    if (!Array.isArray(group)) return group;
+    const held = mandatory.has(group);
+    const choice = held ? mandatory.get(group) : selectGroup(group, balance, context);
+    if (!choice) return { ids: idsOf(group), operation: group[0].operation, target: group[0].target, ...blocked("capacity") };
+    if (held) return decision(choice);
+    const scope = group[0].task.scope;
+    const pieces = !missing && split(group, choice, balance, context, checks.filter(c => c.group[0].task.scope === scope));
+    const selected = pieces || [choice];
+    for (const part of selected) commit(part, balance);
+    return selected.map(decision);
+  });
+}
+
+export function selectNative(input, { lookup = () => ({}), snapshot } = {}) {
   const { tasks, models = [], access = [], constraints = [], results = [] } = input;
   if (input.version !== 2 || input.client !== "codex" || !opaque(input.batch) ||
-      !fields(input, ["version", "batch", "client", "tasks", "models", "access", "constraints", "results"]) ||
+      !fields(input, ["version", "batch", "client", "tasks", "models", "access", "constraints", "results",
+        "quota", "budgets", "standards", "slots", "priority", "deadlineSeconds"]) ||
       !Array.isArray(tasks) || !tasks.length || !tasks.every(validTask) || !unique(tasks.map(t => t.id)) ||
       !Array.isArray(models) || !Array.isArray(access) || !access.every(validAccess) || !unique(access.map(a => a.scope)) ||
       !Array.isArray(constraints) || !Array.isArray(results)) return blocked("invalid-request");
   const tasksById = new Map(tasks.map(t => [t.id, t]));
+  const standards = new Map(), aliases = new Map();
+  if (!Array.isArray(input.standards ?? []) || !Array.isArray(input.budgets ?? []) ||
+      !Array.isArray(input.quota?.associations ?? []) || ![undefined, "time", "capability", "work"].includes(input.priority) ||
+      (input.slots !== undefined && (!money(input.slots) || !input.slots)) ||
+      (input.deadlineSeconds !== undefined && !number(input.deadlineSeconds))) return blocked("invalid-request");
+  for (const s of input.standards ?? []) {
+    if (!fields(s, ["ids", "workload", "check"]) || !opaque(s.workload) || !opaque(s.check) ||
+        !unique(s.ids, id => tasksById.has(id)) || !s.ids.length || standards.has(keyFor(s.ids))) continue;
+    standards.set(keyFor(s.ids), s);
+  }
+  for (const a of input.quota?.associations ?? []) {
+    if (!fields(a, ["model", "provider", "allowance", "ocxPool"]) || !canonical(a.model) || !a.ocxPool || !bound(a)) continue;
+    const prior = aliases.get(a.model);
+    aliases.set(a.model, prior === null || (prior && pool(prior) !== pool(a)) ? null : a);
+  }
   const rules = new Map();
   for (const c of constraints) {
     if (!tasksById.has(c?.id) || rules.has(c.id) || !validConstraint(c)) return blocked("invalid-constraint");
@@ -175,16 +377,21 @@ export function selectNative(input) {
   }
 
   const rows = catalog(models);
-  const groups = new Map(), complete = new Set(), writers = new Map();
+  const groups = new Map(), complete = new Set(), writers = [];
   for (const { task, constraint, satisfied } of ordered) {
-    if (!satisfied && task.effects.length && constraint.owner) writers.set(task.scope, task.id);
+    if (!satisfied && task.effects.length && constraint.owner) writers.push({ key: task.id, task });
   }
   const decisions = [];
+  let missingCheck = false;
   for (const unit of ordered) {
     const { task, operation, target, locked, satisfied, constraint } = unit;
     const { id, scope } = task;
-    const skip = outcome => decisions.push({ ids: [id], operation, target, ...outcome });
-    if (!task.dependencies.every(dep => complete.has(dep))) {
+    const waiting = !task.dependencies.every(dep => complete.has(dep));
+    const skip = outcome => {
+      if (outcome.action === "blocked" && checker(unit)) missingCheck = true;
+      decisions.push({ ids: [id], operation, target, ...outcome });
+    };
+    if (waiting && (!checker(unit) || satisfied)) {
       skip({ action: "defer", reason: "dependency" });
       continue;
     }
@@ -194,7 +401,8 @@ export function selectNative(input) {
     }
     const { owner, pin, history, attempts, engine } = constraint;
     // A passed check cannot override known evidence of an unqualified owner.
-    const result = satisfied && !owner ? null : qualify(unit, rows, access.find(a => a.scope === scope));
+    const grant = access.find(a => a.scope === scope);
+    const result = satisfied && !owner ? null : qualify(unit, rows, grant);
     if (result?.action === "blocked") {
       skip(result);
       continue;
@@ -206,16 +414,19 @@ export function selectNative(input) {
     }
     const key = locked || owner || pin || history || attempts?.length || unit.conflict ? id :
       JSON.stringify([scope, task.data, task.tools.toSorted(), task.effects, operation, target, engine]);
-    if (task.effects.length && writers.has(scope) && writers.get(scope) !== key) {
+    if (task.effects.length && writers.some(w => w.task.scope === scope && w.key !== key &&
+        (!task.resources?.length || !w.task.resources?.length || task.resources.some(r => w.task.resources.includes(r))))) {
       skip({ action: "defer", reason: "writer-in-scope" });
       continue;
     }
-    if (task.effects.length) writers.set(scope, key);
+    if (task.effects.length && !owner) writers.push({ key, task });
     if (!groups.has(key)) {
       groups.set(key, []);
-      decisions.push(groups.get(key));
+      if (waiting) skip({ action: "defer", reason: "dependency" });
+      else decisions.push(groups.get(key));
     }
-    groups.get(key).push({ ...unit, ...result });
+    groups.get(key).push({ ...unit, grant, ...result });
   }
-  return { version: 2, batch: input.batch, decisions: decisions.map(d => Array.isArray(d) ? decide(d) : d) };
+  return { version: 2, batch: input.batch,
+    decisions: compare(groups, decisions, { input, aliases, standards, lookup, snapshot, missingCheck }) };
 }

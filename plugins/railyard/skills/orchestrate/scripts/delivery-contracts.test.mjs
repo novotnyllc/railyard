@@ -10,6 +10,7 @@ import { fileURLToPath } from "node:url";
 import test from "node:test";
 import "./placement-cases.mjs";
 import "./routing-cases.mjs";
+import "./comparison-cases.mjs";
 import "./blue-review.test.mjs";
 
 const pluginRoot = fileURLToPath(new URL("../../../", import.meta.url));
