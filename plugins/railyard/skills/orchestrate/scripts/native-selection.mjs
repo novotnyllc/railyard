@@ -263,13 +263,15 @@ function frontier(choices, { priority, deadlineSeconds, batch }) {
       trace.decide = () => factor ?? "dominance";
     }
   }
+  const draws = spread(peers, batch);
   return rankBy(peers, [
     ["deadline", deadlineSeconds !== undefined && metrics.includes("elapsed") && (c => Number(c.elapsed > deadlineSeconds))],
     ...metrics.map(key => [key, c => key === "capability" ? -c[key] : c[key]]),
     ["effort", c => efforts.indexOf(c.expected ?? c.effort)],
     ["pool-load", groupLoad(peers)],
+    draws[0],
     ["model-load", c => c.modelLoad],
-    ...spread(peers, batch),
+    draws[1],
     ["preferred", c => -Number(c.preferred)],
   ])[0];
 }
