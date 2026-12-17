@@ -79,6 +79,26 @@ class AssignmentReportTest(unittest.TestCase):
         self.assertEqual(row(result, "grow")["flags"], ["missing_input"])
         self.assertEqual(tokens(row(result, "grow")), (None, 100, None, 9))
 
+    def test_two_named_models_are_mixed_even_with_an_unlabeled_record(self):
+        records = [
+            assignment("a1"),
+            usage("a1", "t1", 1, "delta", i=1, c=0, o=1, model="m1"),
+            usage("a1", "t1", 2, "delta", i=1, c=0, o=1, model="m2"),
+            usage("a1", "t1", 3, "delta", i=1, c=0, o=1),
+            assignment("a2"),
+            usage("a2", "t2", 1, "delta", i=1, c=0, o=1, model="m1"),
+            usage("a2", "t2", 2, "delta", i=1, c=0, o=1),
+            usage("a2", "t2", 3, "context", i=50),
+            usage("a2", "t3", 1, "context", i=50),
+            usage("a2", "t3", 1, "context", i=60),  # conflicting repeat excludes t3
+        ]
+        result = report(records)
+        self.assertEqual((row(result, "a1")["model"], row(result, "a1")["flags"]),
+                         ("mixed", ["model_mixed"]))
+        self.assertEqual(row(result, "a2")["model"], "unknown")
+        self.assertIsNone(row(result, "a2")["context_checkpoints"])  # never a partial 1
+        self.assertEqual(set(result["by_model"]), {"mixed", "unknown"})
+
     def test_unknown_measures_are_null_at_every_level(self):
         records = [
             assignment("ok", "review"),
@@ -153,6 +173,7 @@ class AssignmentReportTest(unittest.TestCase):
             excluded = row(result, name)
             self.assertEqual((excluded["worker_starts"], excluded["turns"], tokens(excluded)),
                              (None, None, (None,) * 4))
+            self.assertIsNone(excluded["context_checkpoints"])
         self.assertEqual(result["by_model"]["mixed"]["input_tokens"], 10)
         self.assertNotIn("m1", result["by_model"])
         self.assertIsNone(result["by_role"]["repair"]["elapsed_s_sum"])

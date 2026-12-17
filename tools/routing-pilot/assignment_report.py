@@ -187,7 +187,7 @@ def report(records):
             if problem:
                 # Usage that cannot be split or trusted is counted for nobody.
                 flagger(aid)(problem)
-                unknown[aid].update(SUMS)
+                unknown[aid].update(SUMS + ("context_checkpoints",))
         if problem:
             unattributed["threads"] += 1
             unattributed["records"] += len(thread_records)
@@ -210,7 +210,9 @@ def report(records):
     for aid, row in rows.items():
         seen = models.get(aid, set())
         # Tokens go to a model only when every record of the assignment names the same one.
-        row["model"] = "unknown" if not seen or None in seen else seen.pop() if len(seen) == 1 else "mixed"
+        named = seen - {None}
+        row["model"] = ("mixed" if len(named) > 1 else
+                        "unknown" if not seen or None in seen else named.pop())
         if row["model"] == "mixed":
             flagger(aid)("model_mixed")
         if not row["worker_starts"] and not unknown[aid]:
