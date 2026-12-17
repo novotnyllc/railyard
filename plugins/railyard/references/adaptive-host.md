@@ -1,0 +1,128 @@
+# Trusted local host for native v2
+
+Use the exported `route` in [route.mjs](../skills/orchestrate/scripts/route.mjs)
+from the trusted Node 24 host in the target workspace. It checks repository
+off and the host's native opt-in before selection. The JSON CLI handles
+ordinary guarded baseline work without additional evidence. **Never drop
+known restrictions to use that CLI.** When a decision is consequential,
+a transport is restricted, a worker reaches a checkpoint or an observation
+is requested, use the module interface below even during rollback. If the
+host cannot supply that evidence, hold the affected work.
+
+Keep [the request](native-selection.md#host-inputs) unchanged. Construct
+`options.adaptive` in the host, outside request JSON, tasks, worker replies
+and repository configuration. The selector cannot discover the host's
+permissions, stop a worker, call a provider or prove a launch. Keep v1,
+other clients, special reviews, Persistent continuation and publication on
+their existing paths. Use `selectNative` directly only in offline tests
+with injected time, history, lookup and quota.
+
+## Control and assessment
+
+Call `await route(input, "select", options)`. Omit the mode or set
+`adaptive.mode` to `baseline` for guarded A. `rollback` resumes A for
+new assignments while preserving ownership and safety holds. `observe`
+returns A and sends B without launch arguments to the host's private
+`options.observe` callback. Supply that callback to capture the comparison.
+An approved trial uses `mode: "trial"`, `policy: "A"`, `"B"` or `"C"`
+and an assigned `probability` greater than zero and at most one. No trial
+is enabled by default. Reuse the session's allocation on reconnect. Record
+the same opaque job and task IDs at every checkpoint. A conflicting recorded
+task, policy or probability blocks reassignment. Use a fresh job ID for
+unrelated work.
+
+`adaptive.evidence`, `routes` and `handoffs` are optional arrays keyed by
+unique task `id`. Duplicate or foreign IDs invalidate the projection.
+Use one `job` and optional [commitment](quota-inputs.md) per tracked task.
+For each evidence row describe what is known. Omitted judgments are unknown.
+
+| Field | Values |
+| --- | --- |
+| `settled` | `owner` for an authorized decision, `open`, `unknown` |
+| `check` | `detecting`, `weak`, `unknown` |
+| `independent`, `reversible` | true, false, `unknown` |
+| `change` | `local`, `conflict`, `harder`, `resolved`, `unknown` |
+| `consequence` | `silent`, `visible`, `unknown` |
+| `context` | `warm`, `cold`, `unknown` |
+
+An open decision or contradiction holds dependent edits. A silent error
+or irreversible effect also requires a settled decision and a detecting
+check, even with a green suite. For example, a lost acknowledgment after
+a write requires a decision on idempotency and a check that observes
+exactly one committed effect. Reproject only current results after
+[checkpoint release](provider-handoffs.md#checkpoint-evidence).
+
+Optional `adaptive.advice` for C uses task IDs and assessment fields only.
+It can tighten judgment and evidence requirements. A refusal
+(`{id, refused: true}`) stops that task. Invalid or missing advice leaves B's
+assessment in place. Use only approved offline evidence. No call to a
+classifier or additional spend is implied. Supply trusted aggregate
+[quota projections](quota-inputs.md) as `adaptive.forecast` where available.
+
+## Transport
+
+For restricted tasks supply `adaptive.routes` rows with the task `id`.
+Set `refused: true` to block all alternatives after refusal. An optional
+`native` array restricts the session listing to exact verified entries,
+one per model. Use an empty list when none qualify. Each entry has
+`{model, provider, operations, verified, unattended}` with allowed derived
+operations and two booleans. Missing proof, conflicting identity or
+interactive-only access excludes that entry. Recheck all
+[provider requirements](provider-handoffs.md) before disclosure. The host
+owns verification and the current grants. An omitted list means the host
+has already qualified its native transport for that task.
+
+When an MCP route is required set `requireMcp: true`. The optional bridge is
+disabled, so neither native nor CLI substitution qualifies. For a separately
+approved standalone public comparison with no tools, dependencies, history
+or writes, the host may project a first-party `cli` entry. Include exact
+`model`, `provider`, `effort`, `tool` (`agy` or `claude`) and attest
+`authorized`, `verified`, `unattended`, `included`, `independent`,
+`publicBrief` and `toolsRestricted` as true. An offer returns `defer`
+with `reason: "host-cli"` and no native arguments. Only the existing
+[authorized host tool](provider-handoffs.md#cli-limits) can handle that
+offer. Recheck its identity, allowance and permission first.
+
+## Private observation example
+
+In a trusted host module next to the router, use a single authorized
+implementation task called `edit` with one check `suite-v1` and known
+providers. The caller supplies stable opaque job and event IDs. Keep
+the result and callback local. This example captures intended settings
+only and never starts a worker.
+
+```js
+import { route } from "./route.mjs";
+import { mergeJob } from "./selection-data.mjs";
+
+export async function observeEdit(input, job, eventId, at) {
+  const evidence = [{ id: "edit", job, settled: "owner", check: "detecting",
+    independent: true, reversible: true, consequence: "visible", context: "cold" }];
+  let shadow;
+  const choice = await route(input, "select", {
+    adaptive: { mode: "observe", evidence },
+    observe: result => { shadow = result.decisions[0]; }
+  });
+  const live = choice.decisions?.[0];
+  if (live?.action !== "assign") return choice;
+  const pair = d => ({ model: d.model, effort: d.effort, route: d.route ?? "native",
+    provider: input.models.find(row => row.model === d.model).provider });
+  mergeJob({ id: eventId, kind: "start", at, job, task: "edit", policy: "A",
+    probability: 1, workload: "implementation", harness: "codex", check: "suite-v1",
+    consequence: "visible", requested: pair(live), factor: live.reason,
+    shadow: { action: shadow.action, factor: shadow.reason,
+      ...(shadow.action === "assign" && { requested: pair(shadow) }) } });
+  return choice;
+}
+```
+
+On reconnect call `route` with the same IDs and current constraints,
+[handoff evidence](provider-handoffs.md#checkpoint-evidence) and results.
+The host reads private history automatically. `job-history-unavailable`
+means the host cannot rule out a safety hold. Check the owner-only
+`RAILYARD_ROUTING_HOME` and snapshot integrity before retrying. Leave the
+variable unset for its default location or use an absolute private path.
+An empty string is invalid. Never clear an existing hold to retry.
+Record actual settings,
+attempts, close and follow-up separately using [job events](selection-data.md).
+A shadow decision never receives credit for work performed by A.

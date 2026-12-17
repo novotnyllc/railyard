@@ -8,6 +8,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { isDeepStrictEqual } from "node:util";
 import { repoConfig } from "../../../hooks/repo-config.js";
 import { selectNative } from "./native-selection.mjs";
+import { jobHistory } from "./selection-data.mjs";
 import { pooledSlug } from "./catalog.mjs";
 import { canonical, opaque, pool, bound, snapshot, recover } from "./recovery.mjs";
 
@@ -385,7 +386,7 @@ async function recovery(host, command) {
   return recover(host, now);
 }
 
-async function route(input, command = "select") {
+export async function route(input, command = "select", options = {}) {
   if (command !== "verify" && repoConfig().off) return blocked("repository-off");
   const native = process.env.RAILYARD_CODEX_NATIVE === "1";
   if (command === "protocol") return { version: native ? 2 : 1 };
@@ -400,7 +401,12 @@ async function route(input, command = "select") {
       return recovery(quota, command);
     }
     if (command !== "select") return blocked("protocol-mismatch");
-    const result = selectNative(input);
+    // Only the local host can attach policy. A missing switch still honors
+    // unresolved serious defects in the private job history.
+    const adaptive = options.adaptive ?? {};
+    const jobs = adaptive.jobs ?? jobHistory();
+    if (jobs.unavailable) return blocked("job-history-unavailable");
+    const result = selectNative(input, { ...options, adaptive: { ...adaptive, jobs } });
     if (!result.decisions) return result;
     const inherited = new Set(input.constraints?.filter(c => c.history).map(c => c.id));
     for (const decision of result.decisions) {
