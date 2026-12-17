@@ -51,19 +51,22 @@ after actual work. Skip optional fan-out on a constrained allowance in
 reserve or finish mode. Respect exact pins under pressure. Unknown usage
 creates no budget or verified headroom.
 
-When native Antigravity models are listed with a confirmed association,
-pipe the same-gateway provider report to descriptor 3 of the normal
-selection and name that association's exact `ocxPool`. In zsh or bash this
-writes no report file.
+For native Antigravity models with a confirmed association, prefer reusing
+a fresh report already collected from the same gateway. Pass its exact
+`ocxPool` and parsed report to
+`route(input, "select", { providerQuota: { ocxPool, report } })`.
+
+For the CLI, start one read during preparation in the same trusted shell
+(Bash 4.1+ or zsh). Selection waits at most half a second for the pipe,
+then proceeds without the report. Do not sleep or write a report file.
 
 ```sh
-node "$router" select --ocx-pool "$OCX_POOL" < request.json \
-  3< <(env -u HTTP_PROXY -u HTTPS_PROXY -u http_proxy -u https_proxy \
-    NO_PROXY=127.0.0.1,localhost ocx provider quota --json 2>/dev/null)
+exec {quota_fd}< <(env -u HTTP_PROXY -u HTTPS_PROXY -u http_proxy -u https_proxy NO_PROXY=127.0.0.1,localhost ocx provider quota --json 2>/dev/null)
+# Prepare the request and other inputs in parallel. Do not wait or pass the descriptor to a worker.
+node "$router" select --ocx-pool "$OCX_POOL" < request.json 3<&"$quota_fd"
+exec {quota_fd}<&-
 ```
 
-A host that imports `route` passes the parsed report as
-`route(input, "select", { providerQuota: { ocxPool, report } })`.
 The report stays outside the request and is never stored. Only the
 `antigravity-acp` report from `agy-acp:usage`, read under five minutes
 ago, applies. `Gem` covers `gemini-*`. `Cla` covers `claude-opus-*` and

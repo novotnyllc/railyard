@@ -253,10 +253,14 @@ export function agyReport(data, now) {
       const found = rows.filter(w => w?.label === name);
       const { percent, resetAt } = found[0] ?? {};
       if (found.length !== 1 || !Number.isFinite(percent) || percent < 0 || percent > 100) return false;
+      if (resetAt == null && percent === 0) {
+        row[key] = { remaining: 100, reset: null, unstarted: true };
+        return true;
+      }
+      if (!Number.isSafeInteger(resetAt)) return false;
       const reset = Math.floor(resetAt / 1000);
-      if (resetAt == null && percent === 0) row[key] = { remaining: 100, reset: null, unstarted: true };
-      else if (!Number.isSafeInteger(resetAt) || reset <= now || reset > now + duration) return false;
-      else row[key] = { remaining: 100 - percent, reset };
+      if (reset <= now || reset > now + duration) return false;
+      row[key] = { remaining: 100 - percent, reset };
       return true;
     });
     const mode = complete ? allowance(row, now) : undefined;

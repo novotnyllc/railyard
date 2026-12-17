@@ -77,6 +77,7 @@ test("an unusable Antigravity report leaves selection unchanged", () => {
     bind([{ ...rows[0], resetAt: (now - 1) * 1000 }, ...rows.slice(1)]),
     bind([{ ...rows[0], resetAt: (now + 6 * 3600) * 1000 }, ...rows.slice(1)]),
     bind([{ label: "Gem", percent: 95 }, ...rows.slice(1)]),
+    bind([{ ...rows[0], resetAt: { toString: null } }, ...rows.slice(1)]),
     bind([{ ...rows[0], percent: 101 }, ...rows.slice(1)]),
     { ocxPool: "gateway", report: { reports: [...report(rows).reports, ...report(rows).reports] } },
     { ocxPool: "other", report: report(rows) },
@@ -265,6 +266,48 @@ test("the command line reads the provider report from descriptor 3", t => {
   for (const args of [["--report", "x"], ["--ocx-pool"], [...flag, "extra"]]) {
     assert.equal(run(args), "invalid-request", args.join());
   }
+});
+
+test("a stalled descriptor 3 stream falls back promptly to ordinary selection", async t => {
+  const dir = home(t);
+  const input = JSON.stringify(request(batches[picks().indexOf(neon)]));
+  const [file, argv, options] = command(dir, ["--ocx-pool", "gateway"]);
+  const child = spawn(file, argv, { ...options, stdio: ["pipe", "pipe", "pipe", "pipe"] });
+  t.after(() => {
+    try { child.stdio[3]?.destroy(); } catch {}
+    try { if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL"); } catch {}
+  });
+  let stdout = "";
+  child.stdout.on("data", chunk => { stdout += chunk; });
+  child.stdio[3].write('{"reports":');
+  child.stdin.end(input);
+  const started = Date.now();
+  const code = await new Promise((resolve, reject) => {
+    const killer = setTimeout(() => {
+      try { child.kill("SIGKILL"); } catch {}
+      reject(new Error("stalled fd3 exceeded deadline"));
+    }, 3000);
+    child.on("error", err => { clearTimeout(killer); reject(err); });
+    child.on("close", c => { clearTimeout(killer); resolve(c); });
+  });
+  assert.equal(code, 0);
+  assert.ok(Date.now() - started < 2500);
+  assert.equal(outcome(stdout), neon);
+  // Also verify a closed empty stream (EOF) falls back cleanly.
+  assert.equal(outcome(spawnSync(file, argv, { ...options, input, encoding: "utf8",
+    stdio: ["pipe", "pipe", "pipe", "pipe"] }).stdout), neon);
+  // Verify a normal piped report on fd 3 weights selection.
+  const normal = spawn(file, argv, { ...options, stdio: ["pipe", "pipe", "pipe", "pipe"] });
+  let normalOut = "";
+  normal.stdout.on("data", chunk => { normalOut += chunk; });
+  normal.stdio[3].end(JSON.stringify(report(windows(95))));
+  normal.stdin.end(input);
+  const normalCode = await new Promise((resolve, reject) => {
+    normal.on("error", reject);
+    normal.on("close", resolve);
+  });
+  assert.equal(normalCode, 0);
+  assert.equal(outcome(normalOut), astra);
 });
 
 test("concurrent cold starts on a new private cache all select", async t => {
