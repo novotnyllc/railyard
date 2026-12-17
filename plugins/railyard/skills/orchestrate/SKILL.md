@@ -36,7 +36,7 @@ the lead automatically. Respect pins.
 On intake, follow-up and resume [repair](../../references/persistent.md#human-selected-effort)
 human-selected Persistent or plausible long work automatically. Check each
 sustained role with [`persistent.mjs select`](../../references/persistent.md#select-the-execution-owner).
-Require a host deadline covering the team and tools. Preserve cumulative limits.
+Require the earliest deadline covering the team and tools. Preserve cumulative limits.
 
 Follow the [shared guidance](references/readiness.md) before unattended work.
 Reuse current facts and grants. Ask only about blockers the user must resolve.

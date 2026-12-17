@@ -39,8 +39,10 @@ you can paste. It stops there even if your current settings fit.
 The coordinator delegates implementation and verification. Railyard
 builds the working brief from your request, checks and limits. It preserves
 progress across follow-ups. Optimization needs a baseline and target.
-Persistent needs an enforceable deadline covering the role, its tools and
-any workers. A prompt alone cannot stop a run.
+Persistent needs an absolute deadline covering the role, its tools and any
+workers. The earliest time limit you give wins. A Persistent session you
+already selected honors it cooperatively. New autonomous launches and hard
+cancellation need an enforced cutoff, because a prompt alone cannot stop a run.
 
 Start at any effort. A suitable lead can apply the worker routing rules and
 coordinate delivery. For example, Antigravity can keep Gemini 4 Neon High

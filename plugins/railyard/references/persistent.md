@@ -1,5 +1,8 @@
 # Persistent prompt preflight
 
+For a prompt-only request, including a copyable Persistent prompt, follow the
+[relaunch prompt guidance](lead-relaunch.md) and stop.
+
 ## Human-selected effort
 
 On the first user prompt, each follow-up and every resume, check the current
@@ -41,8 +44,18 @@ from this directory.
   with verified Astra Persistent support.
 - Set `destination.enforcesDeadline` only with an external cutoff for the
   owner and its tools.
+- Set `humanSelected: true` only when current host metadata shows the user
+  chose Persistent for this already active session. Never pass it to a child,
+  worker or baseline launch. With
+  `intake.reasoningEffort: "persistent"` it honors an ordinary user time cap
+  cooperatively (`cutoff: "cooperative"`) without an external cutoff.
+  Missing or `false` `hardCancellation` keeps it cooperative. Set
+  `hardCancellation: true` when the user requires hard cancellation. Any
+  other set value also requires enforcement. New
+  autonomous launches and hard cancellation need the enforced fields
+  (`cutoff: "enforced"`) and any CLI launch guards.
 
-For `persistent` and `measure-once`, arm the cutoff before dispatch.
+For `persistent` and `measure-once` with an enforced cutoff, arm it before dispatch.
 Use absolute `deadline` in Unix seconds or reduce `remainingMs` for setup
 and tighter limits. Verify actual model, effort and cutoff at launch
 independently of the parent picker. Stop on mismatch. Bounded fallback
@@ -72,6 +85,10 @@ or logs. A bare brief validates only. For repair include these fields.
   budget. Set `authorized`, `unblocked` and the mode only after verifying
   intent, permissions, model, route, quota, limits and prerequisites.
   A failing benchmark, unavailable tool or unresolved retry blocks work.
+- Set `timebox: true` only when the user gave a time cap. Otherwise the
+  deadline is a host ceiling. The prompt names it as a limit and never as
+  time to fill. Optional `estimateMinutes` is a working estimate from the
+  remaining work and checks, capped at the time left. Pass a fresh one on resume.
 - `longOptimization` requires `metric`, units, `direction`, `baseline`,
   `target` and a repeatable check. Reject placeholders and repeated ideas
   even if reworded. Never recast optimization as [execution](#long-execution)
@@ -102,13 +119,18 @@ and `done` for verified completion.
 
 ## Bound every run
 
-Both modes require a host-enforced deadline at launch. Optimization can omit
-it during prompt repair only. Keep absolute time, cost, attempt and parallelism
+Both modes require an absolute deadline. Optimization can omit it during
+prompt repair only. A user time cap such as "one hour tops" covers the whole
+job including handoffs and checks, even when the host allows longer. When
+valid deadlines differ, the helper keeps the earliest, even one already
+passed. Never ask the user to relaunch or approve a shorter cap. Keep absolute time, cost, attempt and parallelism
 limits across retries, helpers, handoffs and compaction. Reserve an attempt
 before dispatch. After wakes and before extensions reconcile in-flight work
 and cap each operation at the remaining allowance. Use host cancellation
-and spend controls. Neither a prompt nor a wait timeout stops a worker.
-If any hard limit cannot be enforced, report the gap and do not launch.
+and spend controls. Neither a prompt nor a wait timeout stops a worker, so a
+cooperative cutoff relies on the session stopping itself. Describe it that
+way. If a hard limit is required and cannot be enforced, report the gap and
+do not launch.
 
 ## Continue from evidence
 

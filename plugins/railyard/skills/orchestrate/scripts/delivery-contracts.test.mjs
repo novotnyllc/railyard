@@ -1349,9 +1349,59 @@ test("Persistent repairs a finite execution brief without inventing time, scope 
   assert.equal(check({ authorized: false }).decision, "blocked");
   assert.equal(check({ longOptimization: true }).decision, "blocked");
   assert.equal(check({}, { target: 99 }).decision, "blocked");
-  assert.equal(check({}, { deadline: deadline + 60 }).conflict, "deadline");
+  assert.equal(check({}, { deadline: deadline + 60 }).repaired.deadline, deadline);
+  assert.equal(check({ deadline: deadline + 60 }, { deadline }).repaired.deadline, deadline);
+  assert.equal(check({}, { deadline: 1 }).reason, "deadline");
+  assert.equal(check({ deadline: "soon" }, { deadline }).conflict, "deadline");
+  assert.match(check({ timebox: true }).prompt, /About (9|10) min left in the time cap.*Stop by \d{4}-\d\d-\d\dT/);
+  assert.match(check({ timebox: true, deadline: Math.floor(Date.now() / 1000) + 30 }).prompt, /About [23]\d s left/);
+  for (const bad of [{ timebox: "yes" }, { estimateMinutes: 0 }, { estimateMinutes: 1.5 }]) {
+    assert.equal(check(bad).decision, "bounded");
+  }
   assert.equal(check({}, { maxAttempts: 10 }).conflict, "maxAttempts");
   assert.equal(persistent({ intake: {}, brief: first.repaired }).prompt, undefined);
+});
+
+test("Persistent prompts separate a user timebox and work estimate from the host ceiling", () => {
+  const example = JSON.parse(read("skills/orchestrate/references/persistent-examples.md").split("```json\n")[3].split("\n```")[0]);
+  const now = Math.floor(Date.now() / 1000);
+  const host = now + 86400;
+  const hour = now + 3600;
+  const run = (brief, evidence = {}) => persistent({ intake: { reasoningEffort: "persistent" },
+    brief: { ...example.brief, deadline: host, ...brief }, evidence: { ...example.evidence, ...evidence } });
+  const instruction = result => result.prompt.split("\n")[0];
+
+  const capped = run({ timebox: true }, { deadline: hour });
+  assert.equal(capped.repaired.deadline, hour);
+  assert.match(instruction(capped), /About (59|60) min left in the time cap.*Estimate from current work and stop when done/);
+  assert.doesNotMatch(capped.prompt, /\d{3,} min/);
+  const clamped = run({ timebox: true, estimateMinutes: 500 }, { deadline: hour });
+  assert.match(instruction(clamped), /Working estimate (59|60) min.*stop early when done/);
+  assert.ok([59, 60].includes(JSON.parse(clamped.prompt.split("\n")[1]).estimateMinutes));
+  const late = run({ timebox: true, estimateMinutes: 5, deadline: now + 30 });
+  assert.equal(JSON.parse(late.prompt.split("\n")[1]).estimateMinutes, undefined);
+  assert.doesNotMatch(instruction(late), /Working estimate/);
+
+  const hostOnly = run({ estimateMinutes: 15 });
+  assert.equal(hostOnly.repaired.deadline, host);
+  assert.match(instruction(hostOnly), /Host limit .*Use only the time the work needs. Working estimate 15 min/);
+  assert.doesNotMatch(instruction(hostOnly), /min left|\d{3,} min/);
+  assert.doesNotMatch(instruction(run({})), /\d+ min/);
+
+  const trial = { change: capped.repaired.next, outcome: "progress", passed: true };
+  const resumed = persistent({ brief: { ...capped.repaired, next: "check B", trials: [trial] },
+    evidence: { deadline: host, estimateMinutes: 10 } });
+  assert.equal(resumed.repaired.deadline, hour);
+  assert.equal(resumed.repaired.timebox, true);
+  assert.match(instruction(resumed), /min left in the time cap.*Working estimate 10 min/);
+  const relaxed = persistent({ brief: { ...capped.repaired, trials: [trial], next: "x" }, evidence: { timebox: false } });
+  assert.equal(relaxed.repaired.timebox, true);
+  const hostResume = persistent({ brief: { ...hostOnly.repaired, timebox: false, trials: [trial], next: "x" },
+    evidence: { timebox: true, deadline: hour } });
+  assert.equal(hostResume.repaired.timebox, true);
+  assert.equal(hostResume.repaired.deadline, hour);
+  assert.equal(persistent({ brief: { ...capped.repaired, trials: [trial], next: "x" },
+    evidence: { timebox: "yes" } }).conflict, "timebox");
 });
 
 test("execution follow-ups retain prior attempts and stop on completion, exhaustion or lost proof", () => {
@@ -1405,7 +1455,17 @@ test("select checks the execution owner independently of the coordinator", () =>
   assert.equal(select({ brief: measure, destination: { enforcesDeadline: false } }).prompt, undefined);
   assert.equal(select({ brief: { ...brief, baseline: null } }).prompt, undefined);
   assert.equal(select({ brief: { ...brief, deadline: 1 } }).decision, "stop");
-  assert.equal(select({ evidence: { deadline: deadline + 1 } }).decision, "blocked");
+  assert.equal(select({ evidence: { deadline: deadline - 60 } }).deadline, deadline - 60);
+  assert.equal(select({ evidence: { deadline: 1 } }).reason, "deadline");
+  assert.equal(result.cutoff, "enforced");
+  const active = { intake: { reasoningEffort: "persistent" }, humanSelected: true,
+    destination: { verifiedAstraPersistent: true } };
+  assert.equal(select(active).cutoff, "cooperative");
+  for (const fields of [{ humanSelected: undefined }, { hardCancellation: true }, { hardCancellation: "yes" },
+    { hardCancellation: null }, { intake: { reasoningEffort: "high" } }, { brief: measure }]) {
+    assert.equal(select({ ...active, ...fields }).reason, "route-or-timeout");
+  }
+  assert.equal(select({ ...active, hardCancellation: false }).cutoff, "cooperative");
   assert.equal(select({ brief: { ...brief, authorized: false } }).decision, "blocked");
 });
 
@@ -1450,7 +1510,12 @@ test("Persistent coordination needs host selection, adaptive delegation and a te
   assert.equal(select({ brief: { ...brief, baseline: brief.target } }).reason, "target");
   assert.equal(select({ brief: { ...brief, deadline: 1 }, intake: {} }).reason, "deadline");
   assert.equal(select({ brief: { ...brief, authorized: false }, intake: {} }).decision, "blocked");
-  assert.equal(select({ evidence: { deadline: deadline + 1 } }).decision, "blocked");
+  assert.equal(select({ evidence: { deadline: deadline + 1 } }).deadline, deadline);
+  const cooperative = select({ humanSelected: true, destination: { verifiedAstraPersistent: true } });
+  assert.equal(cooperative.cutoff, "cooperative");
+  assert.match(cooperative.prompt, /^Delegate /);
+  assert.equal(select({ humanSelected: true, hardCancellation: true,
+    destination: { verifiedAstraPersistent: true } }).reason, "tree-deadline");
 
   const execution = JSON.parse(rules.split("```json\n")[3].split("\n```")[0]);
   const trial = (change, outcome = "stalled") => ({ change, outcome, passed: true });
