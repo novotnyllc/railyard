@@ -181,3 +181,13 @@ test("native missing estimates cannot spend the last capacity reserved for the c
   assert.equal(route(input, lookup, quota(() => "balanced", 5))[0].action, "blocked");
   assert.equal(route(input, lookup, quota(() => "balanced", 6))[0].action, "assign");
 });
+
+test("native malformed optional measurements leave ordinary work eligible without accepting route hints", () => {
+  const input = batch(task("a"));
+  const expected = route(input);
+  for (const fields of [{ standards: "missing" }, { quota: { associations: "missing" } },
+    { quota: { associations: [null], readings: "bad" } }]) {
+    assert.deepEqual(route({ ...input, ...fields }), expected);
+  }
+  assert.equal(selectNative({ ...input, quota: { routes: [] } }).action, "blocked");
+});

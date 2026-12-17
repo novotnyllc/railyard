@@ -338,16 +338,15 @@ export function selectNative(input, { lookup, snapshot } = {}) {
   const tasksById = new Map(tasks.map(t => [t.id, t]));
   const standards = new Map(), aliases = new Map();
   if ((input.quota !== undefined && !fields(input.quota, ["associations", "readers", "readings"])) ||
-      !Array.isArray(input.standards ?? []) || !Array.isArray(input.budgets ?? []) ||
-      !Array.isArray(input.quota?.associations ?? []) || ![undefined, "time", "capability", "work"].includes(input.priority) ||
+      !Array.isArray(input.budgets ?? []) || ![undefined, "time", "capability", "work"].includes(input.priority) ||
       (input.slots !== undefined && (!money(input.slots) || !input.slots)) ||
       (input.deadlineSeconds !== undefined && !number(input.deadlineSeconds))) return blocked("invalid-request");
-  for (const s of input.standards ?? []) {
+  for (const s of Array.isArray(input.standards) ? input.standards : []) {
     if (!fields(s, ["ids", "workload", "check"]) || !opaque(s.workload) || !opaque(s.check) ||
         !unique(s.ids, id => tasksById.has(id)) || !s.ids.length || standards.has(keyFor(s.ids))) continue;
     standards.set(keyFor(s.ids), s);
   }
-  for (const a of input.quota?.associations ?? []) {
+  for (const a of Array.isArray(input.quota?.associations) ? input.quota.associations : []) {
     if (!fields(a, ["model", "provider", "allowance", "ocxPool"]) || !canonical(a.model) || !a.ocxPool || !bound(a)) continue;
     const prior = aliases.get(a.model);
     aliases.set(a.model, prior === null || (prior && pool(prior) !== pool(a)) ? null : a);
