@@ -63,8 +63,11 @@ Once CE settles the current PR, check the repository's merge requirements
 and confirm the head still matches the reviewed commit. Follow the configured
 queue where present. For a direct GitHub merge, use the repository's merge
 strategy and pin the reviewed SHA with the GitHub CLI's
-`--match-head-commit` option. Verify that the PR merged. For a PR-only
-endpoint, preserve its draft status or effective merge hold.
+`--match-head-commit` option. Verify that the PR merged. New PRs open ready for review.
+Preserve existing drafts and external holds. For PR-only work, verify
+protection against automatic merge before publication or stop. When
+landing is authorized, let the queue enforce its required checks without
+adding a routine hold.
 
 Configure requirements such as approvals, status checks, review-thread
 resolution, and default-branch push restrictions in the repository host.

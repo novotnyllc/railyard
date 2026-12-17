@@ -78,4 +78,5 @@ an ancestor's action-specific approval. Never manufacture approval markers,
 change permissions or auto-approve. An explicit denial stops that action
 across the entire workflow. Report the action and reason to the coordinator
 and user. Do not retry through another worker, tool, command or route.
+A retry requires new explicit user approval for the denied action.
 Continue independent safe work and follow the host's denial instructions.

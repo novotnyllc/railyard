@@ -1,12 +1,12 @@
 // Regression scenarios reuse earlier work scopes. All allowance snapshots are fixtures.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { snapshot } from "./recovery.mjs";
+import { recover, snapshot } from "./recovery.mjs";
 import { allowance, pooledReading } from "./quota.mjs";
 
 const helper = fileURLToPath(new URL("./quota.mjs", import.meta.url));
@@ -190,7 +190,7 @@ test("scoped exhaustion gates only matching models on the provider", () => {
   assert.equal(allowance(row, now, true, "cursor/claude-opus-4"), "balanced");
 });
 
-test("explicit pool and family blocks outrank newer inferred headroom until a fresh refill", t => {
+function privateCache(t) {
   const dir = mkdtempSync(join(tmpdir(), "railyard-verdict-"));
   const prior = process.env.RAILYARD_ROUTING_HOME;
   process.env.RAILYARD_ROUTING_HOME = dir;
@@ -199,6 +199,11 @@ test("explicit pool and family blocks outrank newer inferred headroom until a fr
     else process.env.RAILYARD_ROUTING_HOME = prior;
     rmSync(dir, { recursive: true, force: true });
   });
+  return dir;
+}
+
+test("explicit pool and family blocks outrank newer inferred headroom until a fresh refill", t => {
+  privateCache(t);
   const iso = age => new Date((now - age) * 1000).toISOString();
   for (const scopeModel of [undefined, "family:sonnet"]) {
     const route = { provider: "cursor", ocxPool: "gw", allowance: scopeModel ? "scoped" : "all",
@@ -221,4 +226,104 @@ test("explicit pool and family blocks outrank newer inferred headroom until a fr
     assert.equal(read(10, false), "exhausted");
     assert.equal(read(0, false), "balanced");
   }
+});
+
+const at = 1800000000;
+const pool = { provider: "cursor", ocxPool: "gateway", allowance: "shared" };
+const sonnet = { ...pool, model: "cursor/claude-sonnet-4" };
+const opusModel = { ...pool, model: "cursor/claude-opus-4" };
+const associations = [sonnet, opusModel];
+const observed = (windows, observedAt = at) => ({ ...pool, windows, observedAt, source: "ocx" });
+
+test("native selection exposes only applicable fresh aggregate balances, without routes", t => {
+  privateCache(t);
+  const view = (time, readings) => snapshot({ associations, readings }, time);
+  const family = "family:sonnet";
+  const weekly = { remaining: 80, reset: at + 3600 };
+  const first = view(at, [observed({ weekly, [family]: { remaining: 12, reset: null },
+    "5h": { remaining: 35, reset: at + 120 }, short: { remaining: 70, seconds: 600, reset: at + 60 },
+    availability: { remaining: 1, reset: null } })]);
+  assert.equal(first.mode(undefined), "unknown");
+  assert.deepEqual(first.windows({ ...sonnet, model: "unassociated" }), {});
+  assert.equal(first.mode(sonnet), "reserve");
+  assert.equal(first.mode(opusModel), "prefer-alternates");
+  assert.deepEqual(first.windows(sonnet), { weekly: { remaining: 80 }, [family]: { remaining: 12 },
+    "5h": { remaining: 35 }, short: { remaining: 70 } });
+  assert.deepEqual(view(at + 120).windows(opusModel), { weekly: { remaining: 80 } });
+  assert.equal(view(at + 120).mode(opusModel), "balanced");
+  assert.deepEqual(view(at + 120, [observed({ weekly: { ...weekly, remaining: 95 } })]).windows(opusModel), {});
+  assert.equal(view(at + 120).mode(opusModel), "unknown");
+  assert.deepEqual(view(at + 300).windows(sonnet), {});
+  assert.equal(view(at + 300).mode(sonnet), "unknown");
+  const other = { ...sonnet, ocxPool: "new" };
+  assert.deepEqual(snapshot({ associations: [other] }, at).windows(other), {});
+});
+
+test("native credit meters preserve fresh aggregate pressure without adding a numeric balance", t => {
+  privateCache(t);
+  const meter = "meter:" + "a".repeat(64);
+  const readings = [observed({ [meter]: { remaining: 1, reset: null } })];
+  const view = snapshot({ associations, readings }, at);
+  assert.equal(view.mode(sonnet), "finish");
+  assert.equal(view.mode(sonnet), snapshot({ routes: associations }, at).mode(sonnet));
+  assert.deepEqual(view.windows(sonnet), {});
+  assert.equal(snapshot({ associations }, at + 300).mode(sonnet), "unknown");
+});
+
+test("native reads reject direct and unrelated data and retain known restrictions", t => {
+  privateCache(t);
+  const direct = { account: "direct", allowance: "shared", model: sonnet.model };
+  const wrong = { ...sonnet, ocxPool: "other" };
+  const held = observed({ weekly: { remaining: 0 } });
+  const result = snapshot({ associations: [...associations, direct], readings: [
+    { ...direct, windows: held.windows, observedAt: at, source: "meter" },
+    { ...held, ocxPool: "other" }, { ...held, source: "other" }, { ...held, account: "direct" },
+    null, observed({ weekly: null, short: { remaining: 75 } }),
+  ] }, at);
+  assert.equal(result.mode(sonnet), "unknown");
+  assert.deepEqual(result.windows(sonnet), {});
+  assert.equal(snapshot({ routes: [direct, wrong] }, at).mode(direct), "unknown");
+  assert.equal(snapshot({ associations: [wrong] }, at).mode(wrong), "unknown");
+  for (const [offset, key] of ["paused", "unavailable"].entries()) {
+    const time = at + offset * 500;
+    const limited = snapshot({ associations, readings: [
+      observed({ [key]: true, weekly: { remaining: 90, reset: time + 60 } }, time),
+    ] }, time);
+    assert.equal(limited.mode(sonnet), "unresolved-limit");
+    assert.deepEqual(limited.windows(sonnet), {});
+    const clear = observed({ paused: false, unavailable: false }, time + 1);
+    assert.equal(snapshot({ associations, readings: "bad" }, time + 1).mode(sonnet), "unresolved-limit");
+    assert.equal(snapshot({ associations, readings: [clear] }, time + 301).mode(sonnet), "unresolved-limit");
+    assert.equal(snapshot({ associations, readings: [{ ...clear, observedAt: time + 302 }] }, time + 302).mode(sonnet), "unknown");
+  }
+});
+
+test("native family holds share v1 leases and survive expired headroom and failed recovery", t => {
+  const dir = privateCache(t);
+  const prior = process.env.RAILYARD_OCX_READER;
+  process.env.RAILYARD_OCX_READER = join(dir, "missing-reader");
+  t.after(() => {
+    if (prior === undefined) delete process.env.RAILYARD_OCX_READER;
+    else process.env.RAILYARD_OCX_READER = prior;
+  });
+  const host = { associations, readers: [{ ...pool, adapter: "ocx", until: at + 5000 }] };
+  const family = "family:sonnet";
+  const reading = (remaining, reset, time) => observed({ [family]: { remaining, reset } }, time);
+  snapshot({ routes: associations, readings: [reading(0, at + 10, at)] }, at);
+  assert.equal(snapshot(host, at + 10).info.next, at + 10);
+  assert.equal(recover(host, () => at + 10).failed, 1);
+  assert.equal(recover(host, () => at + 11).failed, 0);
+  assert.equal(snapshot(host, at + 11).info.next, at + 10 + 43200);
+  for (const row of [reading(90, at + 300, at + 299), reading(90, null, at + 1)]) {
+    const view = snapshot({ ...host, readings: [row] }, at + 301);
+    assert.equal(view.mode(sonnet), "exhausted");
+    assert.equal(view.mode(opusModel), "unknown");
+    assert.deepEqual(view.windows(sonnet), {});
+  }
+  const refill = reading(70, at + 600, at + 302);
+  refill.windows[family].seconds = "private@example";
+  const clear = snapshot({ ...host, readings: [refill] }, at + 302);
+  assert.equal(readFileSync(join(dir, "windows.db")).includes("private@example"), false);
+  assert.equal(clear.mode(sonnet), "balanced");
+  assert.equal(snapshot({ routes: associations }, at + 302).mode(sonnet), "balanced");
 });

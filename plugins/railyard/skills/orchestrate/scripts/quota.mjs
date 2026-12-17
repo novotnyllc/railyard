@@ -258,25 +258,30 @@ function place(input) {
   return stop("retain", "no verified headroom");
 }
 
-function perChange(cohort) {
-  const { accepted, consumption } = cohort ?? {};
-  if (Number.isSafeInteger(accepted) && accepted > 0 && Number.isFinite(consumption) && consumption >= 0) {
-    return consumption / accepted;
-  }
+function observed(cohort) {
+  const { accepted, observedQuotaPoints, elapsedSeconds, complete, attributable } = cohort ?? {};
+  if (complete !== true || attributable !== true || !Number.isSafeInteger(accepted) || accepted <= 0 ||
+      !Number.isFinite(observedQuotaPoints) || observedQuotaPoints < 0) return;
+  const result = { accepted, observedQuotaPoints };
+  if (Number.isFinite(elapsedSeconds) && elapsedSeconds >= 0) result.elapsedSeconds = elapsedSeconds;
+  return result;
 }
 
 function compare(data) {
-  const before = perChange(data?.baseline);
-  const after = perChange(data?.current);
-  const savings = 100 - (after / before) * 100;
-  // Compare the same value we report, removing floating-point noise at the thresholds.
-  const savingsPercent = Number.isFinite(savings) ? Number(savings.toFixed(12)) : null;
-  const qualified = savingsPercent !== null && data?.qualityPreserved === true;
-  return {
-    savingsPercent,
-    minimumMet: qualified && savingsPercent >= 50,
-    targetMet: qualified && savingsPercent >= 70,
-  };
+  const baseline = observed(data?.baseline);
+  const current = observed(data?.current);
+  const { allowance, window } = data?.baseline ?? {};
+  if (!baseline || !current || data.comparable !== true || data.qualityPreserved !== true ||
+      typeof allowance !== "string" || !allowance || allowance !== data.current.allowance ||
+      window !== data.current.window || !(["weekly", "5h", "short"].includes(window) ||
+        (typeof window === "string" && window.startsWith("family:") && extraWindow(window)))) {
+    return { reason: "insufficient-evidence" };
+  }
+  const result = { baseline, current };
+  const ratio = (current.observedQuotaPoints / current.accepted) / (baseline.observedQuotaPoints / baseline.accepted);
+  const change = (ratio - 1) * 100;
+  if (Number.isFinite(change)) result.quotaChangePercent = Number(change.toFixed(12));
+  return result;
 }
 
 if (import.meta.main) {

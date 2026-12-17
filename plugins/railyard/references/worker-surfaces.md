@@ -63,6 +63,8 @@ Block a required pass if independence, access or settings cannot be enforced.
 | Claude Code | Current session catalog and `Agent` schema | `Agent` with returned `model` and `effort` when supported |
 | Authorized Antigravity Swarm | `swarm(action="models", all=True)` and board schema | `swarm(action="add", model=...)` only for a verified fixed effort encoded by the serving model, with the required board fields and [Swarm safeguards](../skills/orchestrate/references/antigravity-swarm.md) |
 
+For [native v2](native-selection.md), reuse the session listing and apply the
+returned `args` directly. Only v1 requires route bindings and runtime receipts.
 Check the live schema. Fixed modes omit effort. If Codex forks inherit both settings,
 use `fork_turns="none"` with explicit model and effort for a different model or
 effort where permitted. Full-history forks omit overrides. Require the original

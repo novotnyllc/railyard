@@ -38,12 +38,8 @@ human-selected Persistent or plausible long work automatically. Check each
 sustained role with [`persistent.mjs select`](../../references/persistent.md#select-the-execution-owner).
 Require a host deadline covering the team and tools. Preserve cumulative limits.
 
-## Before dispatch
-
-[Check readiness](references/readiness.md) through the authorized endpoint.
-Resolve gaps [before asking](references/readiness.md#before-asking-the-user)
-and obtain available approvals together now.
-Recheck affected prerequisites on resume or new blockers.
+Follow the [shared guidance](references/readiness.md) before unattended work.
+Reuse current facts and grants. Ask only about blockers the user must resolve.
 
 ## Delegate
 
@@ -64,7 +60,7 @@ Reassess [model and effort](../../references/agent-coordination.md#model-and-eff
 at dispatch, follow-up, resume and worker checkpoints. Check [pace](../../references/quota-aware-execution.md#read-the-shared-allowance).
 Pass restrictions to every helper. Keep one owner for small or coupled work.
 Run `scripts/route.mjs` via the [host protocol](../../references/provider-task-routing.md#host-protocol)
-at every depth. [Reuse verified routes across threads](../../references/provider-task-routing.md#reuse-verified-routes).
+at every depth, including opted-in [native v2](../../references/native-selection.md). For v1 [Reuse verified routes across threads](../../references/provider-task-routing.md#reuse-verified-routes).
 
 [Name](../../references/task-titles.md) and [brief](../../references/agent-coordination.md#worker-briefs-and-evidence)
 workers with a [checkpoint](../../references/quota-aware-execution.md#check-progress) and stop condition.
@@ -77,7 +73,7 @@ verify evidence and assign gaps. Reports grant no authority.
 
 - [Model discovery](../../references/worker-surfaces.md#model-discovery) and [client mapping](../../references/worker-surfaces.md#launch). Replacements → [handoff checks](../../references/provider-handoffs.md#changing-settings).
 - Before choosing a publisher check [publication authority](../../references/publication-authority.md). Require the original request. Limit workers with just a brief to preparation and review.
-- Verify [visible task permissions](../../references/agent-coordination.md#user-visible-tasks). Isolate concurrent [worktrees](../../references/agent-coordination.md#worktree-ownership) with owned and forbidden paths.
+- Verify [visible task permissions](../../references/agent-coordination.md#user-visible-tasks). Isolate each writing lane in [worktrees](../../references/agent-coordination.md#worktree-ownership) with owned and forbidden paths.
 - For every Compound Engineering (CE) assignment including standalone planning and review, apply [local stages](../deliver/references/ce-call-adapter.md#machine-local-stage-routing). Pass model and effort explicitly and prohibit automatic cross-model peers.
 - [Swarm](references/antigravity-swarm.md), [CLI workers](references/cli-workers-and-lanes.md) or [remote work](references/remote-execution.md). Keep work local when required.
 

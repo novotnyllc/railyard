@@ -1,0 +1,440 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { selectNative } from "./native-selection.mjs";
+
+const astra = "gpt-6.3-astra";
+const alternate = "new/model";
+const task = (id, output = "code", dependencies = []) => ({
+  id, scope: "project", data: "private", tools: ["repo"], endpoint: "local", effects: [],
+  outputs: [output], checks: ["suite-v1"], dependencies,
+});
+const batch = (...tasks) => ({
+  version: 2, batch: "example", client: "codex", tasks,
+  models: [astra, alternate].map(model => ({ model, levels: ["medium", "high", "xhigh"] })),
+  access: [{ scope: "project", tools: ["repo"], data: ["private"] }],
+});
+const metric = (work, elapsed, accepted = 10) => ({
+  basis: "local-v1", count: 10, accepted, capability: accepted / 10, work, elapsed,
+});
+const route = (input, lookup = () => undefined, snapshot) => selectNative(input, { lookup, snapshot }).decisions;
+
+test("native frontier compares work through acceptance, quality and time, falling back to native fit", () => {
+  const input = batch(task("work"));
+  for (const [evidence, expected] of [
+    [metric(15, 10), alternate], // Same acceptance at lower work.
+    [metric(20, 5), alternate],
+    [metric(25, 6), astra], // The cheap first answer needed another repair.
+    [metric(5, 5, 3), astra], // Most answers fail the same check.
+    [metric(0, 0, 0), astra],
+    [{ ...metric(1, 1), basis: "aa-other" }, astra],
+    [{}, astra],
+  ]) {
+    const lookup = ({ model }) => model === astra ? metric(20, 10) : evidence;
+    assert.equal(route(input, lookup)[0].model, expected);
+  }
+  const tradeoff = ({ model }) => model === astra ? metric(20, 10) : metric(25, 6);
+  assert.equal(route({ ...input, priority: "time" }, tradeoff)[0].model, alternate);
+  assert.equal(route({ ...input, deadlineSeconds: 8 }, tradeoff)[0].model, alternate);
+  input.models.reverse();
+  assert.equal(route(input, () => ({}))[0].model, alternate);
+  input.models[1].default = "medium";
+  assert.equal(route(input, () => ({}))[0].model, astra);
+});
+
+const pooled = models => ({ associations: models.map(({ model }) => ({
+  model, provider: "openai", allowance: "shared", ocxPool: "shared",
+})) });
+function quota(mode, remaining = 100) {
+  return { mode, windows: () => ({ weekly: { remaining }, "5h": { remaining: 100 } }) };
+}
+
+test("native quota pressure changes peers without displacing pins or disclosing estimates", () => {
+  const input = batch(task("work"));
+  input.quota = pooled(input.models);
+  const lookup = () => metric(20, 10);
+  for (const [band, winner] of [["balanced", astra], ["prefer-alternates", alternate], ["exhausted", alternate]]) {
+    const snapshot = quota(b => b.model === astra ? band : "balanced");
+    const [choice] = route(input, lookup, snapshot);
+    assert.equal(choice.model, winner);
+    assert.doesNotMatch(JSON.stringify(choice), /workBasis|elapsed|pressure|capability|price|saving|rate|demand|cost|amount|proxy/i);
+    const pinned = { ...input, constraints: [{ id: "work", pin: { model: astra } }] };
+    assert.equal(route(pinned, lookup, snapshot)[0].action, band === "exhausted" ? "blocked" : "assign");
+  }
+});
+
+test("native reserves deferred checkers first and shares balances across models and windows", () => {
+  const input = batch(task("a"), task("b", "tests"), task("check", "acceptance", ["a", "b"]),
+    task("review", "adversarial-finding", ["check"]));
+  input.quota = pooled(input.models);
+  const snapshot = quota(() => "balanced", 10);
+  const lookup = ({ workload }) => ({ ...metric(20, 10), demand: { weekly: workload === "acceptance" ? 2 : 3 } });
+  assert.deepEqual(route(input, lookup, snapshot).map(d => d.action), ["assign", "blocked", "defer", "defer"]);
+  input.quota.associations[1].allowance = "different";
+  assert.deepEqual(route(input, lookup, snapshot).map(d => d.action), ["assign", "assign", "defer", "defer"]);
+  snapshot.windows = () => ({ weekly: { remaining: 100 }, "5h": { remaining: 2 } });
+  assert.equal(route(input, () => ({ demand: { "5h": 3 } }), snapshot)[0].action, "blocked");
+});
+
+test("native compares complete optional splits, including scheduling, repair and required checks", () => {
+  const input = batch(task("a"), task("b"),
+    task("check", "acceptance", ["a", "b"]), task("review", "adversarial-finding", ["check"]));
+  input.constraints = [{ id: "check", owner: { worker: "integrator", model: astra, effort: "high" } }];
+  input.slots = 2;
+  input.standards = [
+    { ids: ["a", "b"], workload: "combined", check: "suite-v1" },
+    { ids: ["a"], workload: "left", check: "suite-v1" },
+    { ids: ["b"], workload: "right", check: "suite-v1" },
+  ];
+  const metrics = {
+    combined: metric(65 + 5 + 10, 34), left: metric(26, 16), right: metric(24 + 8, 14),
+    integration: metric(12, 4), acceptance: metric(12, 9), adversarial: metric(8, 7),
+  };
+  const lookup = ({ workload }) => metrics[workload];
+  const count = (changes = {}, snapshot) => route({ ...input, ...changes }, lookup, snapshot)
+    .filter(d => d.action === "assign").length;
+  assert.equal(count(), 2); // 90 and 36 seconds beats 100 and 50 seconds.
+  metrics.right = metric(24 + 28, 14);
+  assert.equal(count(), 1); // 110 loses even when faster.
+  metrics.right = metric(24 + 8, 14);
+  assert.equal(count({ slots: 1 }), 1);
+  assert.equal(count({ constraints: [] }), 1);
+  const integration = metrics.integration;
+  for (const capability of [0.01, undefined]) {
+    metrics.integration = { ...integration, count: 100, accepted: 1, capability };
+    assert.equal(count(), 1);
+  }
+  metrics.integration = integration;
+  for (const dependencies of [[], ["a"], ["a", "b"]]) {
+    input.tasks[2].dependencies = dependencies;
+    const groups = route(input, lookup).filter(d => d.operation === "implementation");
+    assert.equal(groups.length, dependencies.length === 2 ? 2 : 1);
+  }
+  input.tasks[2].tools = [];
+  assert.equal(count(), 1);
+  input.tasks[2].tools = ["repo"];
+  assert.equal(count({ quota: pooled(input.models) }, quota(() => "reserve")), 1);
+  metrics.combined.elapsed = 30; // Parallel pieces take 16 seconds, not their sum of 30.
+  assert.equal(count(), 2);
+  const snapshot = quota(() => "balanced", 10);
+  const readings = { quota: pooled(input.models) };
+  for (const [key, value] of Object.entries(metrics)) {
+    value.demand = { weekly: { combined: 4, left: 3, right: 3, integration: 1, acceptance: 2, adversarial: 1 }[key] };
+  }
+  assert.equal(count(readings, snapshot), 1); // The 5h demand is unknown.
+  for (const value of Object.values(metrics)) value.demand["5h"] = 1;
+  assert.equal(count(readings, snapshot), 2);
+  assert.equal(count(readings, quota(() => "balanced", 9)), 1);
+  metrics.integration = undefined;
+  assert.equal(count(), 1);
+});
+
+test("native never shares a finite metered grant beyond its exclusive budget", () => {
+  const input = batch(task("a"), task("b", "tests"));
+  Object.assign(input.access[0], { billing: "metered", budget: "grant", maximum: 6 });
+  const budget = { id: "grant", limit: 12, reserved: 1, committed: 1, exclusive: true };
+  input.budgets = [budget];
+  assert.deepEqual(route(input).map(d => d.action), ["assign", "blocked"]);
+  budget.exclusive = false;
+  assert.ok(route(input).every(d => d.action === "blocked"));
+});
+
+test("native cold start protects a committed checker, then reselects after confirmed release", () => {
+  const input = batch(task("edit"), task("judge", "acceptance", ["edit"]));
+  for (const model of input.models) {
+    model.default = "medium";
+    model.levels.unshift("low");
+  }
+  const owner = { worker: "judge", model: astra, effort: "high" };
+  input.constraints = [{ id: "judge", owner }];
+  const [cold] = route(input);
+  assert.deepEqual([cold.action, cold.model, cold.effort], ["assign", alternate, "medium"]);
+  input.constraints.push({ id: "edit", owner: { worker: "editing", model: astra, effort: "high" } });
+  assert.equal(route(input)[0].action, "retain");
+  input.constraints.pop();
+  input.tasks[0].outputs = ["fact"];
+  assert.equal(route(input)[0].effort, "low");
+  input.constraints.push({ id: "edit", pin: { model: astra } });
+  assert.equal(route(input)[0].model, astra);
+  input.constraints[0].owner.model = alternate;
+  const blocked = route(input);
+  assert.equal(blocked.length, 2);
+});
+
+test("native cold load accounts for distinct allowance commitments without interpreting names", () => {
+  const input = batch(task("edit"), task("judge", "acceptance", ["edit"]));
+  input.models.unshift({ model: "other/one", levels: ["medium"] });
+  input.quota = pooled(input.models);
+  input.quota.associations[2].allowance = "alternate";
+  const snapshot = quota(() => "balanced");
+  assert.equal(route(input, () => ({}), snapshot)[0].model, alternate);
+  delete input.quota;
+  assert.equal(route(input, () => ({}))[0].model, "other/one");
+});
+
+test("native cold start keeps disjoint owned edits independent and serializes overlapping writes", () => {
+  const edits = ["a", "b"].map(id => ({ ...task(id), effects: ["write"], resources: [id] }));
+  const input = batch(...edits);
+  input.constraints = edits.map(({ id }) => ({ id, owner: { worker: id, model: alternate, effort: "medium" } }));
+  assert.deepEqual(route(input).map(d => d.action), ["retain", "retain"]);
+  edits[1].resources = ["a"];
+  assert.ok(route(input).every(d => d.action === "defer"));
+  input.constraints = [];
+  assert.deepEqual(route(input)[0].ids, ["a", "b"]);
+});
+
+test("native drops a dominated alternative even with another candidate missing measurements", () => {
+  const input = batch(task("edit"));
+  input.models.push({ model: "unmeasured", levels: ["medium"] });
+  const lookup = ({ model }) => ({ [astra]: metric(30, 10), [alternate]: metric(20, 8) })[model];
+  assert.equal(route(input, lookup)[0].model, alternate);
+  assert.equal(route(input, () => undefined)[0].model, astra);
+});
+
+test("native missing estimates cannot spend the last capacity reserved for the checker", () => {
+  const input = batch(task("edit"), task("judge", "acceptance", ["edit"]));
+  input.quota = pooled(input.models);
+  const lookup = ({ workload }) => workload === "acceptance" ? { demand: { weekly: 5 } } : undefined;
+  assert.equal(route(input, lookup, quota(() => "balanced", 5))[0].action, "blocked");
+  assert.equal(route(input, lookup, quota(() => "balanced", 6))[0].action, "assign");
+});
+
+test("native malformed optional measurements leave ordinary work eligible without accepting route hints", () => {
+  const input = batch(task("a"));
+  const expected = route(input);
+  for (const fields of [{ standards: "missing" }, { quota: { associations: "missing" } },
+    { quota: { associations: [null], readings: "bad" } }]) {
+    assert.deepEqual(route({ ...input, ...fields }), expected);
+  }
+  assert.equal(selectNative({ ...input, quota: { routes: [] } }).action, "blocked");
+});
+
+test("native holds owned and uncertain writes until release even with a passed check", () => {
+  const input = batch(...["edit", "fix", "other"].map(id => ({
+    ...task(id), effects: ["write"], resources: [id === "other" ? "other" : "same"],
+  })), task("accept", "acceptance", ["edit"]));
+  input.results = [{ id: "edit", check: "suite-v1", status: "passed" }];
+  for (const effort of ["low", "medium"]) {
+    input.constraints = [{ id: "edit", owner: { worker: "active", model: astra, effort } }];
+    assert.equal(route(input).find(d => d.ids.includes("fix")).action, "defer");
+  }
+  input.constraints = [{ id: "edit", attempts: [{ model: astra, outcome: "timeout" }] }];
+  for (const results of [[], input.results]) {
+    const decisions = route({ ...input, results });
+    assert.deepEqual(decisions.map(d => d.action), ["blocked", "defer", "assign", "defer"]);
+  }
+  input.constraints = [];
+  assert.equal(route(input).find(d => d.ids.includes("fix")).action, "assign");
+});
+
+test("native retains one compatible grouped writer and validates every retained member", () => {
+  const input = batch(...["a", "b"].map(id => ({ ...task(id), effects: ["write"] })));
+  const [initial] = route(input);
+  const owner = { model: initial.model, effort: initial.effort, worker: "group" };
+  input.constraints = initial.ids.map(id => ({ id, owner }));
+  const resumed = route(input);
+  assert.deepEqual(resumed.map(d => [d.action, d.ids]), [["retain", ["a", "b"]]]);
+  input.constraints[1].pin = { model: alternate };
+  assert.equal(route(input)[1].action, "blocked");
+});
+
+test("native preserves committed demand when checkers run short and reports exhausted deferred checks", () => {
+  const input = batch(task("edit"), task("extra", "tests"), task("judge", "acceptance", ["edit"]));
+  input.constraints = [{ id: "edit", owner: { model: astra, effort: "medium", worker: "active" } }];
+  input.quota = pooled(input.models);
+  const lookup = ({ workload }) => ({ demand: { weekly: workload === "tests" ? 1 : 6 } });
+  const decisions = route(input, lookup, quota(() => "balanced", 10));
+  assert.equal(decisions[1].action, "blocked");
+  assert.equal(decisions[2].action, "blocked");
+  input.quota.associations[1].allowance = "other";
+  const separate = route(input, lookup, quota(() => "balanced", 10));
+  assert.equal(separate[1].model, alternate);
+  const held = route(input, lookup, quota(b => b.model === astra ? "exhausted" : "balanced"));
+  assert.equal(held[2].reason, "capacity");
+});
+
+test("native carries metered money only for its exact retained assignment", () => {
+  const input = batch(task("a"), task("b", "tests"));
+  Object.assign(input.access[0], { billing: "metered", budget: "grant", maximum: 6 });
+  const owner = { worker: "active", model: astra, effort: "medium" };
+  const reservation = { ...owner, ids: ["a"], amount: 6 };
+  input.constraints = [{ id: "a", owner }];
+  input.budgets = [{ id: "grant", limit: 6, committed: 0, reserved: 6, exclusive: true, reservations: [reservation] }];
+  assert.deepEqual(route(input).map(d => d.action), ["retain", "blocked"]);
+  for (const change of [{ worker: "wrong" }, { amount: 7 }, { ids: ["b"] }, { model: alternate }, { effort: "low" }]) {
+    input.budgets[0].reservations = [{ ...reservation, ...change }];
+    assert.equal(route(input)[0].action, "blocked");
+  }
+});
+
+test("native compares unknown pressure neutrally and keeps member demand when grouped", () => {
+  const input = batch(task("a"), task("b"));
+  input.quota = pooled(input.models);
+  input.quota.associations.pop();
+  const snapshot = quota(() => "reserve", 10);
+  assert.equal(route(input, undefined, snapshot)[0].model, alternate);
+  const lookup = () => ({ demand: { weekly: 6 } });
+  const [choice] = route(input, lookup, quota(() => "balanced", 10));
+  assert.equal(choice.model, alternate);
+  assert.deepEqual(choice.ids, ["a", "b"]);
+  delete input.quota;
+  const unreliable = ({ model }) => model === astra ? metric(1, 2, 3) : metric(7, 4);
+  assert.equal(route(input, unreliable)[0].model, alternate);
+});
+
+test("native rejects contradictory protected providers even when the listing omits provider", () => {
+  const input = batch(task("architecture", "architecture"));
+  input.quota = pooled(input.models);
+  input.quota.associations[0].provider = "other";
+  assert.equal(route(input, undefined, quota(() => "balanced"))[0].action, "blocked");
+  input.constraints = [{ id: "architecture", owner: { model: astra, effort: "xhigh", worker: "a" } }];
+  input.results = [{ id: "architecture", check: "suite-v1", status: "passed" }];
+  assert.equal(route(input, undefined, quota(() => "balanced"))[0].action, "blocked");
+});
+
+test("native compares elapsed time independently of rate versions and minor acceptance differences", () => {
+  const input = { ...batch(task("edit")), priority: "time", deadlineSeconds: 5 };
+  const slow = { ...metric(1, 150), count: 1, accepted: 1 };
+  for (const fast of [{ ...metric(10, 3), basis: "local-v1:r2" },
+    { ...metric(10, 3), count: 1000, accepted: 999, capability: 0.999 }]) {
+    assert.equal(route(input, ({ model }) => model === astra ? slow : fast)[0].model, alternate);
+  }
+});
+
+test("native counts an existing Persistent Astra acceptance owner without launching or continuing it", () => {
+  const input = batch(task("edit"), task("judge", "acceptance", ["edit"]));
+  const owner = { worker: "special", model: astra, effort: "persistent", provider: "openai" };
+  input.constraints = [{ id: "judge", owner }];
+  const [edit, check] = route(input);
+  assert.equal(edit.model, alternate);
+  assert.equal(check.action, "defer");
+  input.results = [{ id: "edit", check: "suite-v1", status: "passed" }];
+  const ready = route(input)[1];
+  assert.deepEqual([ready.action, ready.reason, ready.effort], ["defer", "specialized-owner", undefined]);
+  input.tasks[1].effects = ["write"];
+  assert.equal(route(input)[1].action, "blocked");
+  input.tasks[1].effects = [];
+  input.tasks[1].outputs = ["code"];
+  assert.equal(route(input)[1].action, "blocked");
+  for (const constraint of [{ pin: { effort: "persistent" } }, { history: { model: astra, effort: "persistent" } },
+    { owner: { ...owner, model: alternate } }]) {
+    assert.equal(selectNative({ ...input, constraints: [{ id: "judge", ...constraint }] }).action, "blocked");
+  }
+});
+
+test("native effort translation uses only exact provider and model pairs and comparable observed settings", () => {
+  const input = batch(task("edit"));
+  const direct = { provider: "deepseek", model: "deepseek-flash", levels: ["low", "medium", "high", "xhigh", "max"] };
+  const bridged = { ...direct, model: "Abliterator/deepseek-v4.1-flash-abliterated", provider: "Abliterator" };
+  for (const [row, expected] of [[direct, "high"], [{ ...direct, model: "deepseek-v4-pro" }, "high"],
+    [bridged, "medium"], [{ ...bridged, provider: "deepseek" }], [{ ...direct, model: "other/deepseek-flash" }],
+    [{ ...direct, provider: "other" }], [{ ...direct, provider: undefined }]]) {
+    input.models = [row];
+    const queries = [];
+    const [chosen] = route(input, q => { queries.push(q); });
+    assert.deepEqual([chosen.effort, chosen.expectedEffort, queries[0].effort], ["medium", expected, expected ?? "medium"]);
+    assert.equal("observed" in chosen, false);
+  }
+  input.models = [direct, bridged];
+  assert.equal(route(input)[0].model, bridged.model);
+  const lookup = ({ model, effort }) => model === direct.model && effort === "high" ? metric(1, 2) : metric(8, 9);
+  assert.equal(route(input, lookup)[0].model, direct.model);
+});
+
+test("native mapped effort must meet actual pins and protected role floors", () => {
+  const input = batch(task("edit"));
+  for (const [provider, model] of [["deepseek", "deepseek-v4-pro"],
+    ["Abliterator", "Abliterator/deepseek-v4.1-flash-abliterated"]]) {
+    input.models = [{ provider, model, levels: ["low", "medium", "high", "xhigh", "max", "ultra"] }];
+    input.constraints = [{ id: "edit", pin: { model, provider, effort: "xhigh" } }];
+    assert.equal(route(input)[0].action, "blocked");
+    for (const effort of ["low", "high", "max"]) {
+      input.constraints[0].pin.effort = effort;
+      const [decision] = route({ ...input, tasks: [task("edit", "fact")] });
+      assert.deepEqual([decision.effort, decision.expectedEffort], [effort, effort]);
+    }
+    input.constraints = [{ id: "edit", pin: { model, provider, originalUser: true } }];
+    assert.equal(route({ ...input, tasks: [task("edit", "adversarial-finding")] })[0].action, "blocked");
+    assert.equal(route({ ...input, tasks: [task("edit", "finding")] })[0].action, "assign");
+    assert.equal(route({ ...input, tasks: [task("edit", "architecture")], constraints: [] })[0].action, "blocked");
+  }
+});
+
+test("native reserves future integration without blocking its own disjoint writing prerequisites", () => {
+  const ids = ["a", "b"];
+  const edits = ids.map(id => ({ ...task(id), effects: ["write"], resources: [id] }));
+  const input = batch(...edits, { ...task("check", "acceptance", ids), effects: ["write"],
+    outputs: ["acceptance", "integration"], resources: ids });
+  input.slots = 2;
+  input.standards = [{ ids, workload: "combined", check: "suite-v1" }];
+  const owner = { model: astra, effort: "high", worker: "integrator" };
+  const rule = { id: "check", owner };
+  input.constraints = [rule];
+  const choose = () => route(input, ({ workload }) => workload === "combined" ? metric(100, 100) : metric(10, 10));
+  assert.equal(choose().at(-1).reason, "active-integration-owner");
+  assert.ok(choose().slice(0, 2).every(d => d.reason === "writer-in-scope"));
+  owner.reserved = true;
+  assert.deepEqual(choose().map(d => [d.ids, d.action]), [[["a"], "assign"], [["b"], "assign"], [["check"], "defer"]]);
+  rule.attempts = [{ model: astra, outcome: "timeout" }];
+  assert.ok(choose().every(d => d.action !== "assign"));
+  delete rule.attempts;
+  input.results = [{ id: "check", check: "suite-v1", status: "passed" }];
+  assert.ok(choose().every(d => d.action !== "assign"));
+  input.results = ids.map(id => ({ id, check: "suite-v1", status: "passed" }));
+  assert.equal(choose().at(-1).reason, "confirm-integration-owner");
+  input.constraints.push({ id: "a", owner: { model: alternate, effort: "medium", worker: "writer" } });
+  assert.equal(choose().at(-1).reason, "writer-in-scope");
+  input.constraints.pop();
+  delete owner.reserved;
+  assert.equal(choose().at(-1).action, "retain");
+});
+
+test("native trusted quota provider restricts mapped effort without creating a grant or a provider pin match", () => {
+  const input = batch(task("edit"));
+  const model = "deepseek-flash";
+  input.models = [{ model, levels: ["medium", "xhigh"] }];
+  input.quota = { associations: [{ model, provider: "deepseek", ocxPool: "one", allowance: "one" }] };
+  const choose = () => route(input, undefined, quota(() => "balanced"))[0];
+  input.constraints = [{ id: "edit", pin: { effort: "xhigh" } }];
+  assert.equal(choose().action, "blocked");
+  input.constraints = [{ id: "edit", pin: { provider: "deepseek" } }];
+  assert.equal(choose().action, "blocked");
+  delete input.constraints;
+  input.access[0].providers = ["deepseek"];
+  assert.equal(choose().action, "blocked");
+  delete input.access[0].providers;
+  assert.equal(choose().expectedEffort, "high");
+});
+
+test("native deferred active writer still consumes its existing allowance during reconciliation", () => {
+  const input = batch(...[["a", "code"], ["b", "repair"], ["c", "tests"]].map(([id, output]) => ({
+    ...task(id, output), effects: ["write"], resources: [id === "c" ? "other" : "same"],
+  })));
+  input.constraints = [{ id: "a", owner: { worker: "active", model: astra, effort: "medium" } },
+    { id: "b", attempts: [{ model: astra, outcome: "timeout" }] }];
+  input.quota = pooled(input.models);
+  const lookup = ({ workload }) => ({ demand: { weekly: workload === "tests" ? 1 : 5 } });
+  const run = remaining => route(input, lookup, quota(() => "balanced", remaining));
+  assert.deepEqual(run(5).map(d => d.reason), ["writer-in-scope", "reconcile-attempt", "capacity"]);
+  assert.equal(run(6)[2].action, "assign");
+});
+
+test("native keeps one reservation when a retained group has ready and deferred writes", () => {
+  const edits = ["a", "b"].map(id => ({ ...task(id), effects: ["write"], resources: [id] }));
+  const input = batch(...edits, task("extra", "tests"));
+  const owner = { worker: "same", model: astra, effort: "medium" };
+  input.constraints = edits.map(({ id }) => ({ id, owner }));
+  Object.assign(input.access[0], { billing: "metered", budget: "meter", maximum: 6 });
+  input.budgets = [{ id: "meter", exclusive: true, limit: 6, committed: 0, reserved: 6,
+    reservations: [{ ...owner, ids: ["a", "b"], amount: 6 }] }];
+  assert.deepEqual(route(input).map(d => [d.ids, d.action]), [[["a", "b"], "retain"], [["extra"], "blocked"]]);
+  edits[1].dependencies = ["a"];
+  const status = () => route(input).map(d => [d.ids, d.action, d.reason]);
+  assert.deepEqual(status(), [[["a"], "retain", "existing-owner"], [["b"], "defer", "dependency"],
+    [["extra"], "blocked", "capacity"]]);
+  edits[1].dependencies = [];
+  input.tasks.push({ ...task("uncertain", "repair"), effects: ["write"], resources: ["b"] });
+  input.constraints.push({ id: "uncertain", attempts: [{ model: astra, outcome: "timeout" }] });
+  assert.deepEqual(status().slice(0, 2), [[["a"], "retain", "existing-owner"], [["b"], "defer", "writer-in-scope"]]);
+  edits[0].resources = ["b"];
+  assert.deepEqual(status()[0], [["a", "b"], "defer", "writer-in-scope"]);
+});

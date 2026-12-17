@@ -8,31 +8,35 @@ sufficient effort. Split deterministic integration from acceptance decisions.
 Apply [CLI limits](provider-handoffs.md#cli-limits).
 
 Group coupled work. Give each unit one owner, an acceptance check and a stop condition.
-The integration worker applies the same criteria to all providers.
-Allow one focused correction within scope, then return unresolved work to
-the coordinator. Preserve the independent review gate. Compare observed
+The integration worker checks all providers equally.
+Allow one focused correction, then return unresolved work to the coordinator.
+Preserve the independent review gate. Compare observed
 cost, elapsed time and accepted units per hour including retries and integration time.
 
 ## Host protocol
 
-On every client at every depth, the host calls tools. Node selects and verifies.
-Enforce the [harness boundary](worker-surfaces.md#harness-boundary). Never trial-spawn or auto-switch leads.
+Enforce the [harness boundary](worker-surfaces.md#harness-boundary). Never trial-spawn or switch leads automatically.
+Resolve `scripts/route.mjs` from Orchestrate (`../orchestrate/scripts/route.mjs` from Deliver).
+On stale paths, missing modules, empty output or protocol mismatch,
+resolve the whole skill from the client's current Railyard installation
+and continue. Consult the [plugin manager](../skills/doctor/references/plugins.md) if needed.
+Reconcile prior effects before retrying.
 
-1. Resolve `scripts/route.mjs` from the active Orchestrate skill. From Deliver
-   use `../orchestrate/scripts/route.mjs`. Send ready task facts and complete
-   trusted host evidence as version 1 JSON on stdin to `node "$router" select`.
-   Follow the [input schema](worker-inputs.md#selection). Omit prompts and
-   account lists. On stale paths, missing modules, empty output or protocol
-   mismatch, resolve the whole skill from the client's current Railyard
-   installation and continue there. If unclear, consult the
-   [plugin manager](../skills/doctor/references/plugins.md). Reconcile prior effects before retrying.
+Repository off wins. For new ordinary native Codex work at every depth,
+use [native v2](native-selection.md) only with `RAILYARD_CODEX_NATIVE=1` in
+the host environment. Otherwise use v1. Keep active protocols.
+[Stop and replace](provider-handoffs.md#changing-settings)
+workers when settings must change.
+
+### Version 1
+
+1. Send [task facts and trusted evidence](worker-inputs.md#selection) as version 1 JSON
+   to `node "$router" select` on stdin. Omit prompts and account lists.
 2. On `metadata`, relay all available rows and live launch capabilities
-   [for this client](worker-surfaces.md#launch) once. Include authorized
-   cross-harness CLI and CE adapters. Retry with `checked:true` and report remaining gaps.
-3. Before sharing context, match `binding`, `tool` and `model` to one
-   authorized launcher enforcing every returned restriction. Stop on any
-   ambiguity. For `assign`, invoke it once with `args` and the authorized
-   brief. Never add binding fields to the tool arguments. For `prepareOnly`,
+   [for this client](worker-surfaces.md#launch) once. Include authorized CLI and CE adapters. Retry with `checked:true` and report remaining gaps.
+3. Match `binding`, `tool` and `model` to one authorized launcher
+   enforcing every restriction. Stop on ambiguity. For `assign`, invoke
+   once with `args` and the authorized brief. Omit binding fields. For `prepareOnly`,
    allow only read-only preparation until verification. Immediate mutation
    requires a binding host guarantee.
 4. For `retain`, reconnect by ID. Use direct tools for `direct`. Confirm
@@ -43,7 +47,7 @@ Enforce the [harness boundary](worker-surfaces.md#harness-boundary). Never trial
    [runtime receipt](worker-inputs.md#verification) to `node "$router" verify`.
    Proceed only on `verified`. On `hold` or possible launch reconnect by ID.
    Never retry a refusal, uncertain effect or missing permission.
-   For failure, refusal or change use [handoff rules](provider-handoffs.md#changing-settings).
+   Apply [handoff rules](provider-handoffs.md#changing-settings).
 6. Share one snapshot. On exhaustion or overdue checks maintain the
    [recovery timer](quota-inputs.md#recovery) outside dispatch.
 

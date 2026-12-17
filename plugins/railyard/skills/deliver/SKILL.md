@@ -23,7 +23,8 @@ PR-only, and no-merge requests. For a push-only or PR-only endpoint, apply the
 before a new head can trigger automatic landing. Advice and investigation
 requests carry no publication authority. A child inherits the caller's
 endpoint and cannot expand it.
-Respect draft status, holds, branch rules and required human approvals.
+Open new PRs ready for review. Never create a draft PR or convert a PR
+to draft. Preserve existing drafts, holds, branch rules and required human approvals.
 
 ## Assigned lane
 
@@ -35,14 +36,16 @@ at each dispatch, follow-up, resume, repair and phase change.
 Use `route.mjs` and the [host protocol](../../references/provider-task-routing.md#host-protocol)
 for wrappers and nested workers separately. Keep the engine, watcher and publisher
 locks. Recheck the current owner before resuming or handing off.
+Apply [native v2](../../references/native-selection.md) to opted-in ordinary Codex children.
+Keep specialized review programs and CE engine selection on their existing paths.
 For Persistent [validate the brief](../../references/persistent.md) before launch or resume.
 Verify [publication authority](../../references/publication-authority.md) before
 each external write, including merge, release and deployment.
-At each blocker [resolve what you can](../orchestrate/references/readiness.md#before-asking-the-user).
+Use the [shared guidance](../orchestrate/references/readiness.md) without repeating intake.
 Report new dependencies or useful fleet placement to the coordinator.
 Never invoke Orchestrate from the assigned lane or redispatch the same work.
 Follow [worktree ownership](../../references/agent-coordination.md#worktree-ownership)
-for concurrent writers and [task rules](../../references/agent-coordination.md#user-visible-tasks)
+for each writing lane and [task rules](../../references/agent-coordination.md#user-visible-tasks)
 for permitted delegates.
 
 ## Stages
@@ -79,13 +82,14 @@ For `full` also keep receipts and the ledger and run [both passes](#end-of-pr-re
 
 Load [merge queues](../../references/merge-queues.md) when the repository
 configures Mergify or a GitHub merge queue, before the first publication.
-Verify its hold before every push to an auto-landing PR, on every endpoint.
+Let an authorized queue enforce required gates without a routine hold.
+Verify any necessary protection before each publication.
 
 ## One review and CI owner
 
 CE alone owns review settlement and CI. Keep the existing CE or LFG
 watcher. For a single PR use the [pipeline handoff](references/ce-call-adapter.md#watch-ownership).
-Assign unwatched PRs to `ce-babysit-pr` after releasing workflow-owned draft holds.
+Hand ready PRs without a watcher to `ce-babysit-pr` immediately.
 Include [repair instructions](references/ce-call-adapter.md#repairs-during-the-ce-watch)
 when starting the watcher. Send all findings and the
 [feedback policy](../../references/review-feedback-settlement.md) as a
@@ -105,10 +109,11 @@ Report findings only. CE still settles review and CI.
 
 ## Delivery tail
 
-After CE settles, the adapter verifies that only an optional reviewer
-remains, or a workflow-owned queue hold is released under
-[merge queues](../../references/merge-queues.md#holds) without waiting on
-CE, continue to the authorized endpoint. Stop before landing if scope excludes it.
+During the CE watch, apply [hold release rules](../../references/merge-queues.md#holds)
+before final settlement if a verified hold or queue condition prevents
+settlement. Continue the same watch. After CE settles or the adapter verifies
+that only an optional reviewer remains, continue to the authorized endpoint.
+Stop before landing if scope excludes it.
 
 For authorized landing follow [landing and consumer verification](references/landing.md).
 Recheck the head and permissions, prove the merge on the intended base,

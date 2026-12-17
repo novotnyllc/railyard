@@ -28,7 +28,7 @@ To publish the local change and stop before merge, follow up in the same chat.
 Open a PR for this fix. PR only, no merge.
 ```
 
-By default, Deliver runs repository checks and arranges an independent [review of the whole change](/delivery/gates/). Compound Engineering (CE) publishes the PR and owns feedback and CI. Expect the PR link and check results. In an auto-merge repository, a draft or hold keeps the change from landing.
+By default, Deliver runs repository checks and arranges an independent [review of the whole change](/delivery/gates/). Compound Engineering (CE) publishes the PR and owns feedback and CI. Expect the PR link and check results. New PRs open ready for review. For PR-only work, automatic merge must be prevented from the start. If the repository cannot guarantee that, Deliver stops before publishing and explains why.
 
 ## Finish delivery
 

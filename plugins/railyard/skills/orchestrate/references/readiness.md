@@ -1,27 +1,36 @@
-# Check readiness before starting
+# Starting and resuming work
 
-Trace the requested work through verification and any authorized delivery.
-Identify decisions, tools, accounts, API scopes, human prompts and approvals
-each step needs. Skip unrelated services. A local task may need no access.
+Trust documented behavior. Do the authorized work and check the result.
 
-Use existing answers and grants. Check the intended account and permissions
-on the actual execution host with authorized, non-mutating checks. Distinguish
-sign-in from permission for a particular action. Don't make a test write,
-trigger a paid operation or expand access to prove readiness.
+For a local edit, read the affected code, edit and run the relevant tests
+without an access probe or documentation lookup. If a test reports an
+unexpected option, investigate that mismatch and retry. Resolve specific
+ambiguities or undocumented steps as needed. For an authorized read, request
+the needed data directly.
 
-## Before asking the user
+## Before unattended work
 
-At intake and each new blocker, check instructions, prior decisions,
-documentation and authorized tools or tests. Resolve straightforward questions
-directly. Workers return remaining gaps and evidence to the coordinator.
+Before unattended work, ask only about blockers the user must resolve.
+Look ahead once through the authorized endpoint. Use existing decisions and
+grants. Group remaining questions about intent, scope, risk acceptance,
+permission, spending or human-only prompts and ask once. Identify the
+action, target, reason and scope.
 
-For an unresolved technical judgment within scope, the coordinator consults
-one [qualified reviewer](../../../references/agent-coordination.md#model-and-effort)
-before asking the user. Prefer the existing security reviewer for authentication,
-redirects, APIs or deployment tradeoffs. Apply the technical decision within
-scope. Reviewers cannot grant consent, accept risk or override requirements.
-Keep [independent review](../../../references/whole-candidate-review.md) separate
-from decisions the reviewer helped make.
+If a later release needs user consent, arrange it now through the secure
+interface. If already granted, skip the question. Never run a trial release.
+Flag unavoidable later prompts such as signing a final build. Preserve
+action-specific approvals at use. Pause only dependent steps and continue
+independent authorized work. On resume address only new or changed gaps.
+
+## At the action
+
+Check authority, account, privacy, irreversible effects, spending and known
+limits where they matter. Access alone grants no authority. Keep
+[publication checks](../../../references/publication-authority.md), tests
+and independent reviews in their owning stages. Respect denials across
+workers and routes. If a write or launch might have succeeded, reconcile by
+ID or destination. Resume the existing work or rule out duplication before
+retrying.
 
 Adapt the plan within an authorized deployment. Verify runtime port compatibility
 from the platform contract and tests. For routine recovery, proceed without asking again.
@@ -30,21 +39,6 @@ from the platform contract and tests. For routine recovery, proceed without aski
   it has no data, dependents or shared use.
 - Switch regions when cost, residency, compliance, functionality and owner
   constraints still hold. Respect explicit pins and holds throughout.
-
-Ask only for unresolved intent, material scope or policy choices, missing
-authority or spending approval, unresolved data risks or constraints, risk
-acceptance and human-only prompts.
-
-Ask once up front for the remaining decisions and narrow approvals available
-now. Identify the action, target, reason and scope. Arrange sign-in, unlock
-or API consent through the service's secure interface while the user is
-present. If nothing is missing, proceed silently. Flag later prompts such
-as a signature over a final build. Preserve [publication checks](../../../references/publication-authority.md)
-and action-specific approvals at use. Access alone grants no authority.
-
-While waiting, continue independent authorized work. Pause dependent steps
-until confirmed. Recheck changed or expired access and ask only for new gaps.
-Respect denials across workers and routes.
 
 ## When credentials are needed
 

@@ -10,6 +10,8 @@ import { fileURLToPath } from "node:url";
 import test from "node:test";
 import "./placement-cases.mjs";
 import "./routing-cases.mjs";
+import "./comparison-cases.mjs";
+import "./selection-data-cases.mjs";
 import "./blue-review.test.mjs";
 
 const pluginRoot = fileURLToPath(new URL("../../../", import.meta.url));
@@ -130,7 +132,7 @@ test("CLI, Swarm and remote workers cannot publish from a brief alone", () => {
     assert.match(adapter, /[Rr]eturn [^.]*to the designated publisher\. A brief alone cannot authorize publication\./, name);
     assert.match(adapter, /The publisher must verify \[publication authority\]\(\.\.\/\.\.\/\.\.\/references\/publication-authority\.md\) before any external write/, name);
     assert.doesNotMatch(adapter, /when the brief (grants|delegates)/, name);
-    if (name !== "remote-execution") assert.match(adapter, /Push-only excludes even a draft PR/, name);
+    if (name !== "remote-execution") assert.match(adapter, /Push-only excludes all PR creation/, name);
   }
 });
 
@@ -186,18 +188,18 @@ test("CE alone owns review settlement and CI, and PRs use ce-commit-push-pr", ()
   }
 });
 
-test("the maintainer owns delivery and isolates concurrent writers", () => {
+test("the maintainer owns delivery and isolates every writing lane", () => {
   assert.match(deliver, /Once assigned a shipping lane, act as its codebase maintainer.*Own scope, integration, verification, and completion/);
   for (const instructions of [deliver, orchestrate]) {
     assert.match(instructions, /agent-coordination\.md#worktree-ownership/);
   }
   const ownership = flat(read("references/agent-coordination.md").split("## Worktree ownership")[1].split("## ")[0]);
-  assert.match(ownership, /separate Git worktree and branch before edits.*shared checkout is fine for read-only work.*Assign one integration worker/);
-  assert.match(ownership, /If isolation is unavailable, serialize the writes/);
-  assert.match(ownership, /After the writer stops.*created by this task only when its output is verified as integrated.*untracked files, including ignored files/);
-  assert.match(ownership, /without force.*Preserve user-owned, active, unmerged, dirty, and untracked work.*Report the path and reason/);
+  assert.match(ownership, /each writing lane a separate Git worktree and branch before edits.*even for disjoint files.*shared checkout is fine for read-only work.*Assign one integration worker.*Block writes without isolation/);
+  assert.match(ownership, /After writers stop.*task-created worktrees and local and remote branches.*Recheck tips before deletion.*intended base.*merged PR head.*squash on base/);
+  assert.match(ownership, /unintegrated task-only tip only with explicit authorization.*verified obsolescence or supersession.*active, shared, user-owned, protected, dirty, untracked, ignored or uncertain.*without force.*Verify cleanup.*retained paths and reasons/);
+  assert.match(handoffs, /exclusive ownership.*reference only, without relaying history.*same lane may reuse its released worktree.*verifying its branch, tip and pending changes.*Defer cleanup/);
   const adapter = flat(read("skills/deliver/references/ce-call-adapter.md"));
-  assert.match(adapter, /agent-coordination\.md#worktree-ownership.*every CE stage that can write.*separate worktree and branch.*Serialize writes otherwise/);
+  assert.match(adapter, /agent-coordination\.md#worktree-ownership.*every CE stage that can write.*each writing lane.*separate worktree and branch.*Block writes without isolation/);
 });
 
 test("full review retains Thermos plus configured Codex review", () => {
@@ -453,11 +455,16 @@ test("all clients share one plan execution contract and coordinator", () => {
   assert.match(policy, /one PR, assign one delivery worker.*verify the combined change.*own publication.*without routing implementation again/i);
 });
 
-test("Orchestrate checks only required access after launch fit and before delegation", () => {
-  assert.match(orchestrate, /Recommend.*and stop.*Assess fit.*references\/readiness\.md.*obtain available approvals together now.*## Delegate/);
+test("unattended work surfaces known user-only blockers once and respects existing grants", () => {
+  assert.match(orchestrate, /Assess fit.*references\/readiness\.md.*before unattended work.*## Delegate/);
   const readiness = flat(read("skills/orchestrate/references/readiness.md"));
-  assert.match(readiness, /Skip unrelated services.*existing answers and grants.*non-mutating checks/);
-  assert.match(readiness, /Ask once up front.*Flag later prompts.*action-specific approvals at use.*continue independent authorized work/);
+  assert.ok(readiness.includes("Before unattended work, ask only about blockers the user must resolve."));
+  assert.match(readiness, /existing decisions and grants.*ask once.*release.*consent.*already granted.*skip the question.*never run a trial release/i);
+  assert.match(readiness, /action-specific approvals at use.*continue independent authorized work/i);
+});
+
+test("credentials stay with the authorized owner when needed", () => {
+  const readiness = flat(read("skills/orchestrate/references/readiness.md"));
   assert.match(readiness, /approved secret manager.*secure interface or protected stdin.*protected reference.*Never request or expose secrets.*command arguments/);
   assert.match(readiness, /one private named tmux session per host and security context for this Orchestrate run.*worker handoffs, idle waits, retries, review, delivery and resume/);
   assert.match(readiness, /Verify ownership before reattaching.*same authorized owner and shell.*service-account access.*approval up front before desktop sign-in/);
@@ -465,18 +472,26 @@ test("Orchestrate checks only required access after launch fit and before delega
   assert.match(readiness, /ongoing access.*initial approval.*Skip the timer.*service accounts.*original pane.*op-refresh\.mjs.*12-hour limit/);
 });
 
-test("resolve technical blockers and recover deployments within existing authority", () => {
+test("ordinary work uses documented behavior across stages and investigates actual mismatches", () => {
   const readiness = flat(read("skills/orchestrate/references/readiness.md"));
-  const briefs = read("references/agent-coordination.md").split("## Worker briefs and evidence")[1];
-  for (const source of [orchestrate, deliver, briefs]) {
-    assert.match(source, /readiness\.md#before-asking-the-user/);
+  const briefs = flat(read("references/agent-coordination.md").split("## Worker briefs and evidence")[1]);
+  for (const source of [orchestrate, deliver, briefs, flat(read("skills/deliver/references/ce-call-adapter.md"))]) {
+    assert.match(source, /readiness\.md/);
+    assert.doesNotMatch(source, /obtain available approvals together|recheck affected prerequisites|check readiness/i);
   }
-  assert.match(readiness, /each new blocker.*authorized tools or tests.*straightforward questions directly/);
-  assert.match(readiness, /unresolved technical judgment within scope.*one .*qualified reviewer.*existing security reviewer/);
-  assert.match(readiness, /cannot grant consent.*override requirements.*independent review.*separate/);
+  assert.ok(readiness.includes("Trust documented behavior. Do the authorized work and check the result."));
+  assert.match(readiness, /local edit.*relevant tests.*without an access probe or documentation lookup.*unexpected option.*investigate that mismatch.*retry/i);
+  assert.match(briefs, /stage only.*known constraints.*reuse current facts.*existing owners/i);
+  assert.doesNotMatch(readiness, /non-mutating checks|consults? one|qualified reviewer/);
+});
+
+test("external actions check authority and reconcile possible effects before retry", () => {
+  const readiness = flat(read("skills/orchestrate/references/readiness.md"));
+  assert.match(readiness, /authority.*privacy.*irreversible effects.*spend.*limits.*publication-authority\.md/);
+  assert.match(readiness, /write or launch.*ID or destination.*rule out duplication before retrying/i);
   assert.match(readiness, /authorized deployment.*runtime port compatibility.*Delete a failed resource.*this task created it.*no data, dependents or shared use/);
   assert.match(readiness, /without asking again.*Switch regions.*cost, residency, compliance, functionality and owner constraints.*pins and holds/);
-  assert.match(readiness, /Ask only for unresolved intent.*missing authority.*data risks.*human-only prompts/);
+  assert.match(readiness, /Respect denials across workers and routes/);
 });
 
 test("desktop refresh is scoped, quiet and bounded", { skip: process.platform === "win32" }, t => {
@@ -545,15 +560,9 @@ test("orchestrate is a thin router with on-demand adapters", () => {
   assert.match(queues, /remove that trigger label before removing `do-not-merge`/);
   assert.match(queues, /`batch_size > 1`/);
   assert.match(queues, /before the first publication/);
-  assert.match(queues, /On every endpoint, including authorized landing, before each push to an auto-landing PR.*A failed or uncertain hold blocks the push/);
-  assert.match(queues, /green entry checks.*Landing checks.*do not wait for them before release/);
   assert.match(queues, /Do not assume that alone means in-place validation/);
-  assert.match(queues, /While the workflow-owned hold is active.*exact current head SHA.*Do not wait for CE to settle a draft PR.*that the hold itself blocks/);
   assert.match(queues, /configured `railyard\.review` level requires.*For `checks`, passing repository checks suffice/);
-  assert.match(queues, /`ce-babysit-pr` skips draft PRs.*assigned delivery worker.*`ce-resolve-pr-feedback` directly.*only after releasing the hold/);
-  assert.match(flat(read("skills/deliver/references/ce-call-adapter.md")), /must not wait on CE settlement or on a merge protection the hold itself blocks.*`ce-babysit-pr` skips draft PRs.*only after releasing that hold/);
-  assert.match(deliver, /workflow-owned queue hold is released under \[merge queues\].*without waiting on CE/);
-  assert.match(deliver, /before the first publication\. Verify its hold before every push to an auto-landing PR/);
+  assert.match(queues, /only a hold this workflow applied.*landing authority/);
   assert.match(flat(swarm), /Before any `kill`, apply the .*worktree-ownership.*untracked or ignored files.*user-owned needs separate authorization/);
 });
 
@@ -885,9 +894,36 @@ test("push-only and PR-only publication preserve the user's merge boundary", () 
   const handoff = flat(read("skills/deliver/references/ce-call-adapter.md"));
   assert.match(handoff, /plain implementation, fix, or open-PR request for authorized repository work includes normal PR review, CI, and landing/);
   assert.match(handoff, /Apply the PR-only rules for an explicit no-merge request/);
-  assert.match(handoff, /Create a new auto-landing PR as a draft in the create operation/);
-  assert.match(handoff, /Before pushing, verify an effective draft or repository hold and confirm that the queue cannot land the current head/);
+  assert.match(handoff, /effective non-draft protection.*before.*automatic landing.*block the affected publication/i);
+  assert.match(handoff, /Never create first and label later/);
   assert.match(handoff, /Push-only does not create a PR/);
+});
+
+test("authorized queues open ready and assign CE immediately without a routine hold", () => {
+  const adapter = flat(read("skills/deliver/references/ce-call-adapter.md"));
+  const queues = flat(read("references/merge-queues.md"));
+  for (const guide of [deliver, adapter, queues]) {
+    assert.match(guide, /Open new PRs ready for review.*Never create a draft PR or convert a PR to draft/);
+    assert.doesNotMatch(guide, /create (?:the|a new).*?PR as a draft|--draft|ready --undo|workflow-owned draft hold/i);
+  }
+  assert.match(queues, /queue enforces.*required checks.*no routine hold on creation or repairs/i);
+  assert.match(queues, /Preserve existing drafts.*explicit authority/);
+  assert.match(adapter, /PR URL.*immediately.*ce-babysit-pr mode:pipeline.*if no CE watcher already owns it/);
+  assert.match(deliver, /CE alone owns review settlement and CI/);
+  assert.doesNotMatch(flat(read("references/review-feedback-settlement.md")), /released without waiting on CE/);
+});
+
+test("a late required protection still gates release when other CI is green and a write was denied", () => {
+  const queues = flat(read("references/merge-queues.md"));
+  assert.match(queues, /exact current head SHA.*0 unresolved review threads.*required approval/);
+  assert.match(queues, /macOS.*green.*Mergify Merge Protections.*pending.*wait.*same SHA/i);
+  assert.match(queues, /Only defer.*evidence.*hold itself.*merge_group/i);
+  assert.match(queues, /automatic denial.*never retry.*new explicit user approval/i);
+  assert.match(queues, /head changes.*repeat/i);
+  const adapter = flat(read("skills/deliver/references/ce-call-adapter.md"));
+  assert.match(adapter, /existing draft.*Automatic CE handoff skips drafts.*explicit authority.*fresh.*verified ready/);
+  assert.match(adapter, /During the watch.*proven hold-dependent or queue-only.*before final CE readiness.*every other review.*Continue the same watcher/);
+  assert.match(deliver, /During the CE watch.*before final settlement.*Continue the same watch.*After CE settles/);
 });
 
 function quota(args, data, now) {
@@ -1086,13 +1122,22 @@ test("request checkpoints flag reassessment without cancelling the worker", () =
   assert.equal(quota(["routine", "74"], {}).reassess, false);
 });
 
-test("compare matched cohort totals per accepted change, qualifying savings by quality", () => {
-  const baseline = { consumption: 200, accepted: 2 };
-  const current = { consumption: 90, accepted: 3 };
-  assert.deepEqual(quota(["compare"], { baseline, current, qualityPreserved: true }),
-    { savingsPercent: 70, minimumMet: true, targetMet: true });
-  assert.equal(quota(["compare"], { baseline, current }).minimumMet, false);
-  assert.equal(quota(["compare"], { baseline, current: { consumption: 1, accepted: 0 } }).savingsPercent, null);
+const cohort = { allowance: "shared", window: "weekly", complete: true, attributable: true };
+const comparison = {
+  baseline: { ...cohort, accepted: 2, observedQuotaPoints: 20, elapsedSeconds: 150 },
+  current: { ...cohort, accepted: 3, observedQuotaPoints: 9, elapsedSeconds: 120 },
+  qualityPreserved: true, comparable: true,
+};
+
+test("compare only attributable complete work at the same quality bar", () => {
+  const { baseline, current } = comparison;
+  for (const patch of [{ qualityPreserved: false }, { comparable: undefined },
+    { baseline: { ...baseline, complete: false } }, { current: { ...current, accepted: 0 } },
+    { current: { ...current, allowance: "other" } }, { current: { ...current, window: "5h" } },
+    { current: { ...current, attributable: false } }, { current: { ...current, observedQuotaPoints: -1 } },
+    { current: { ...current, observedQuotaPoints: undefined, consumption: 500 } }]) {
+    assert.deepEqual(quota(["compare"], { ...comparison, ...patch }), { reason: "insufficient-evidence" });
+  }
 });
 
 test("both sides of the handoff use the same execution policy", () => {
@@ -1117,14 +1162,18 @@ test("an active subscription listing never supplies provider pace or capacity", 
   assert.equal(quota(["capacity", "openai"], snapshot).weekly, null);
 });
 
-test("fractional consumption qualifies the reported percentage at the boundary", () => {
-  const measure = consumption => quota(["compare"], {
-    baseline: { consumption: 4.1, accepted: 1 }, current: { consumption, accepted: 1 }, qualityPreserved: true,
+test("report observed totals and relative quota per acceptance without leaking private fields", () => {
+  const current = { ...comparison.current, price: 400, source: "private", proxy: 700 };
+  assert.deepEqual(quota(["compare"], { ...comparison, current }), {
+    baseline: { accepted: 2, observedQuotaPoints: 20, elapsedSeconds: 150 },
+    current: { accepted: 3, observedQuotaPoints: 9, elapsedSeconds: 120 },
+    quotaChangePercent: -70,
   });
-  assert.deepEqual(measure(1.23), { savingsPercent: 70, minimumMet: true, targetMet: true });
-  assert.equal(measure(1.230001).targetMet, false);
-  assert.equal(measure(2.05).minimumMet, true);
-  assert.equal(measure(2.050001).minimumMet, false);
+  const baseline = { ...comparison.baseline, observedQuotaPoints: 0, elapsedSeconds: undefined };
+  assert.deepEqual(quota(["compare"], { ...comparison, baseline }), {
+    baseline: { accepted: 2, observedQuotaPoints: 0 },
+    current: { accepted: 3, observedQuotaPoints: 9, elapsedSeconds: 120 },
+  });
 });
 
 function persistent(brief, ...args) {
@@ -1419,7 +1468,7 @@ test("a suitable Neon High lead can route a rebase through delivery without taki
   assert.match(orchestrate, /Any suitable lead can apply prescribed worker routing and coordinate delivery/);
   assert.match(policy, /Any lead can assess its own fit.*keep Gemini 4 Neon High for a routine rebase through authorized delivery/);
   assert.match(policy, /Astra 6\.3 for discretionary model selection.*planning and design decisions.*Delegate those judgments to Astra workers/);
-  assert.match(policy, /route\.mjs.*verified result are routine coordination.*blocker for that unit.*continue independent work/);
+  assert.match(policy, /route\.mjs.*decision are routine coordination.*blocker for that unit.*continue independent work/);
   assert.doesNotMatch(policy + read("references/lead-relaunch.md"), /non-Astra lead|fixed Astra 6\.3 High handoff|Drop High to Medium/i);
 });
 
@@ -1470,4 +1519,29 @@ test("ordinary dispatch keeps client mechanics and exceptional paths conditional
       assert.ok(headings.some(h => h.replace(/^#+ /,"").toLowerCase().replace(/ /g,"-") === anchor), file + "#" + anchor);
     }
   }
+});
+
+test("native host guidance separates ordinary Codex calls from v1 verification and recovery", () => {
+  const native = flat(read("references/native-selection.md"));
+  const adapter = read("skills/deliver/references/ce-call-adapter.md");
+  for (const stage of [orchestrate, deliver, adapter, surfaces, handoffs]) assert.match(stage, /native-selection\.md/);
+  assert.match(providerRouting, /Repository off.*ordinary native Codex.*RAILYARD_CODEX_NATIVE=1.*host environment.*Version 1.*verify/);
+  assert.match(native, /special review programs, Persistent and original-context publication/);
+  assert.match(native, /list_agent_models.*Reuse the listing.*workspace.*access.*schema/);
+  assert.match(native, /spawn_agent.*returned `args`.*"fork_turns":"none".*"reasoning_effort":"medium".*"fork_turns":"all".*Never add model or effort overrides/);
+  assert.match(native, /applied call arguments, observed settings.*unknown.*tests for acceptance.*mandatory restriction/);
+  assert.match(handoffs, /outgoing worker.*successor.*directly through a permitted channel.*private, uncommitted lane checkpoint outside tracked code.*decisions, unresolved issues.*pending edits.*checks and results.*Exclude secrets.*reconstruct from actual state/);
+  assert.match(handoffs, /scope, results, failures or quota pressure.*interrupt_agent.*Verify it stopped.*tools, jobs, writes.*Never overlap owners.*remove only `owner`.*remaining checks.*fresh worker.*follow-up cannot change settings/);
+  assert.match(native, /Refresh a stale listing once.*distinct model at most once.*refusal.*timeout.*reconnect by ID/);
+});
+
+test("warm prefix reuse and mid-task quota stops preserve host and spending limits", () => {
+  const rules = flat(read("references/quota-aware-execution.md"));
+  const native = flat(read("references/native-selection.md"));
+  assert.match(rules, /mid-conversation changes.*local, never fleet-wide reservations/);
+  assert.match(rules, /stable prefixes, instructions and tool order.*Append deltas.*same eligible worker.*observed reuse.*cold rebuild.*Never promise a cache hit/);
+  assert.match(rules, /actual host supports it.*Codex native continuation cannot set effort.*single-agent.*configuration_update.*request-level effort unchanged.*thinking_level.*full prefix/);
+  assert.match(rules, /DeepSeek caching.*entire persisted prefixes.*prompt_cache_hit_tokens.*prompt_cache_miss_tokens.*host-native replay.*every turn.*Never export reasoning to handoffs/);
+  assert.match(handoffs, /confirmed mid-task exhaustion.*original limits.*Verify it stopped.*Reconcile.*without redoing completed work/);
+  assert.match(native, /trusted host evidence.*quota-stopped.*"released":true,"reconciled":true.*generic 429.*shared and family holds.*remaining budget.*Never add spend/);
 });

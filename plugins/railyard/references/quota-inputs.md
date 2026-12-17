@@ -5,17 +5,35 @@ checkpoints. Resolve the Node helper relative to this reference.
 
 ## Placement
 
-Pass available snapshots in `host.readings` to the [router](worker-inputs.md).
-Each row contains `allowance`, `source`, `observedAt` (UTC Unix seconds)
-and `windows` from an authorized host or reader. Use an opaque `account`
-scoped to the provider and tenant for direct routes. For OCX use opaque
-`ocxPool` and `provider` instead. Match the [route](worker-inputs.md#host-projection)
-and share one observation across aliases. Never reuse a key after a
-binding change. Omit missing observations. Preserve original timestamps.
+For [native v2](native-selection.md), pass optional `quota.associations`
+from the host. Each entry links an exact native `model` to a known
+`{ocxPool, provider, allowance}` triple. Omit unknown associations. Never
+build routes or discover models through a quota reader. Pass only trusted
+aggregate observations for these triples in `quota.readings`, for example
+
+```json
+{
+  "associations": [{"model":"provider/model","ocxPool":"gateway","provider":"provider","allowance":"shared"}],
+  "readings": [{"ocxPool":"gateway","provider":"provider","allowance":"shared","source":"ocx",
+    "observedAt":1800000000,"windows":{"weekly":{"remaining":80,"reset":1800003600}}}]
+}
+```
+
+For [v1](worker-inputs.md), pass available snapshots in `host.readings`.
+Match the [route](worker-inputs.md#host-projection). Use an opaque
+`account` scoped to provider and tenant for direct routes. For OCX use
+opaque `ocxPool` and `provider` instead.
+
+In both versions include `allowance`, `source`, `observedAt` (UTC Unix
+seconds) and `windows` from an authorized host or reader. Share an
+observation across aliases. Never reuse a key after a binding change.
+Omit missing observations. Preserve original timestamps.
 
 Use percent `remaining` and Unix `reset` seconds for `weekly`, applicable
 `5h` (both for direct Gemini) and `short` with duration `seconds`. Pass confirmed
-zero even without reset. For OCX `availability` use `remaining` 0 for
+zero even without reset. Keep OCX `family:<name>` limits and
+`availability:family:<name>` holds scoped to matching models.
+For OCX `availability` use `remaining` 0 for
 confirmed pool exhaustion or 1 for confirmed recovery. This signal
 controls a hold only. Never interpret it as a percentage.
 Report pauses and unrepresented limits as
@@ -30,9 +48,17 @@ If concurrent spend cannot be bounded, exclude the route.
 ## Recovery
 
 Use one background `node "$router" watch` per active host through the
-Codex background shell or Claude Code background Bash tool, or an authorized Swarm background shell. Pass the same
-host projection with `readings` removed and `readers` listing only authorized
-`{account, allowance}` or `{ocxPool, provider, allowance}` bindings. Start when `next` is non-null. Cancel and
+Codex background shell, Claude Code background Bash tool or an authorized
+Swarm background shell. Use the same input for `due` and `watch`.
+
+- In v2 send only `version:2`, `client:"codex"` and `quota` containing
+  `associations` and authorized aggregate `readers`. Include `quota.readings`
+  when saving observations via `due`.
+- In v1 reuse the host projection without `readings`, adding authorized
+  `host.readers`. Include `host.readings` when saving via `due`.
+
+List readers by `{ocxPool, provider, allowance}` or, for direct v1 routes,
+`{account, allowance}`. Start when `next` is non-null. Cancel and
 re-arm if the earliest deadline changes. Stop at session end. With no
 durable background tool report the gap and use `due` at active checkpoints.
 Never install a service. The foreground selector never launches a reader.
@@ -50,7 +76,7 @@ other authorized host meters.
   commands return leased `due` bindings. For each binding run the matching
   [read-only meter](#optional-readers) once outside dispatch. Check the
   actual serving binding and observation time before accepting a reading.
-  Pipe the normalized windows through `due` with `host.readings` to save
+  Pipe the normalized windows through `due` with `readings` to save
   them and handle any newly due bindings. Check `missing` and `overdue`.
 - The private SQLite snapshot lives under `~/.railyard/routing` or a trusted
   absolute `RAILYARD_ROUTING_HOME`. Use a private owner-only directory.
@@ -72,7 +98,7 @@ other authorized host meters.
 
 Outside dispatch use the host's existing authorized management connection
 to the serving OCX gateway. Verify the same trusted numeric loopback endpoint
-as the route. Strip uppercase and lowercase HTTP and HTTPS proxy variables
+as the serving pool. Strip uppercase and lowercase HTTP and HTTPS proxy variables
 and set
 `NO_PROXY=127.0.0.1,localhost` for the reader. Read passively with `GET /api/quota-pool` on Home
 or `GET /api/machine/hub-relay/api/quota-pool` on a linked Child.
@@ -121,23 +147,36 @@ zeros without reset. Keep diagnostics private.
 
 ## Measure per accepted change
 
-Compare like tasks by type, complexity and scope. Record routing decisions,
-outcomes, corrections, usage and requests by provider. Count each verified
-outcome once. Sum attributable Codex usage across coordination, children,
-failures, rejected work, independent review, integration, repairs and
-downstream rework. Deduplicate overlapping totals. Report alternate spend
-and elapsed time alongside. Prefer one metered unit. Label fixed-rate token
-estimates separately as proxies. Shared quota deltas cannot isolate concurrent work.
+Compare complete jobs with matching type, complexity, scope, follow-up
+period and quality bar. Count each acceptance once. Include coordination,
+children, failures, rejected attempts, review, integration, repairs and
+downstream rework. Record actual elapsed seconds when observed.
+
+Use one opaque `allowance` key unique to the serving pool and provider,
+and the same `window` on both sides (`weekly`, `5h`, `short` or the same
+`family:<name>`). Record observed consumption in percentage points.
+Deduplicate overlapping measurements. Never sum across windows or pools.
+Only mark usage `attributable` if isolated from other activity. Keep
+observations local and exclude prompts, output, paths, account identifiers,
+credentials and raw provider replies.
 
 Pipe a local aggregate to `node ../skills/orchestrate/scripts/quota.mjs compare`.
 
 ```json
-{"baseline":{"consumption":200,"accepted":2},"current":{"consumption":90,"accepted":3},"qualityPreserved":true}
+{
+  "baseline":{"allowance":"shared","window":"weekly","complete":true,"attributable":true,
+    "accepted":2,"observedQuotaPoints":20,"elapsedSeconds":150},
+  "current":{"allowance":"shared","window":"weekly","complete":true,"attributable":true,
+    "accepted":3,"observedQuotaPoints":9,"elapsedSeconds":120},
+  "comparable":true,"qualityPreserved":true
+}
 ```
 
-Savings equal one minus the ratio of consumption per accepted change.
-The minimum goal is 50%, target 70%. Set `qualityPreserved` only for
-comparable coverage, unchanged review and verification gates and no worse
-acceptance, rework, regressions or escaped defects over the same follow-up
-window. Report sample sizes and gaps. Incomplete usage or unknown quality
-cannot establish savings.
+Set `qualityPreserved` only with unchanged gates and no worse acceptance,
+rework, regressions or escaped defects. Report sample sizes, observed
+quota, elapsed time and material gaps. `quotaChangePercent` compares
+consumption per acceptance against a positive baseline. A negative value
+means lower usage. With `insufficient-evidence`, omit the comparison.
+Never project subscription bills, disclose price-based estimates or
+translate internal work estimates into usage. Report genuine metered
+charges separately under existing spending approvals.

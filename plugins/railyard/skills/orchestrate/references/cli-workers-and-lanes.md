@@ -190,7 +190,7 @@ or redispatching. Include the applicable instructions.
 3. Commit locally when authorized and return branch, head SHA and verification
    to the designated publisher. A brief alone cannot authorize publication.
    The publisher must verify [publication authority](../../../references/publication-authority.md)
-   before any external write. Push-only excludes even a draft PR.
+   before any external write. Push-only excludes all PR creation.
 
 Use a short initial wait for async shells and allow enough time for the unit
 within its limits. Wait on completion instead of polling logs.

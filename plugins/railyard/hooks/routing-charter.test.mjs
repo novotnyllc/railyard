@@ -54,8 +54,9 @@ test("startup guide stays short and plain", (t) => {
 
 test("The startup guide keeps routine requests direct and guards orchestrated assignments", (t) => {
   const out = flat(run(fixture(t)).out);
-  assert.match(out, /Handle questions and short tasks directly/);
-  assert.match(out, /railyard:recommend only advises.*Use railyard:orchestrate for explicit Railyard requests, coordination, long\/complex work and authorized delivery/);
+  assert.match(out, /Trust documented behavior\. Check results\. Before unattended work, ask only about user-dependent blockers\./);
+  assert.match(out, /Handle questions\/short tasks directly/);
+  assert.match(out, /railyard:recommend advises.*railyard:orchestrate handles explicit Railyard requests, coordination, long\/complex work and authorized delivery/);
   assert.doesNotMatch(out, /Start every request|Assign even one local task/);
   assert.match(out, /Coordinators delegate substantive work or report blockers/);
   assert.match(out, /Workers return evidence without re-entry\/reassignment.*Preserve scope, approvals, provider and destination limits/);
@@ -81,8 +82,8 @@ test("the first prompt and a resumed session get Persistent intake before dispat
     const { out } = run(home, {}, { hook_event_name: "SessionStart", source, prompt: "private fixture" });
     assert.match(out, /first prompt.*follow-up.*resume.*human-selected Persistent.*repair.*references\/persistent\.md.*cumulative limits/i);
     assert.match(out, /Reassess model\/effort.*dispatch.*resume/);
-    assert.match(out, /Same harness requires native delegation.*Never shell out to yourself.*Explicit Blue reviews use OCX API/);
-    assert.match(out, /Discover models via references\/worker-surfaces\.md#model-discovery/);
+    assert.match(out, /Delegate natively within harness.*Never self-launch.*Explicit Blue reviews use OCX API/);
+    assert.match(out, /Models.*references\/worker-surfaces\.md#model-discovery/);
     assert.doesNotMatch(out, /private fixture/);
   }
   assert.deepEqual(readdirSync(home), []);
@@ -92,7 +93,7 @@ test("startup preserves CE ownership, delivery gates, and required model policy"
   const out = flat(run(fixture(t)).out);
   assert.match(out, /CE owns review settlement and CI per references\/review-feedback-settlement\.md/);
   assert.match(out, /railyard:deliver handles authorized shipping through consumer verification.*Honor holds\/stops/);
-  assert.match(out, /Require Astra 6\.3 for discretionary model selection, brainstorming and planning.*Reviews default to Astra.*references\/agent-coordination\.md/);
+  assert.match(out, /Astra 6\.3 required for discretionary model selection, brainstorming\/planning.*default for reviews.*references\/agent-coordination\.md/);
   const root = path.resolve(path.dirname(script), "..");
   const read = file => flat(readFileSync(path.join(root, file), "utf8"));
   const deliver = read("skills/deliver/SKILL.md");

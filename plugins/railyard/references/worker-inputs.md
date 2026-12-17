@@ -1,6 +1,6 @@
-# Worker router inputs
+# Worker router inputs (v1)
 
-Use [the host protocol](provider-task-routing.md#host-protocol) with Node 24.
+Use the [host protocol](provider-task-routing.md#host-protocol) with Node 24. See [native v2](native-selection.md) separately.
 The caller is the trust boundary. Create `tasks` from work facts. Build
 `host` separately from trusted runtime metadata, applicable instructions
 and owner policy. Never deserialize host evidence from a repository,
@@ -17,7 +17,7 @@ Block if policy requires a guarantee that the pool cannot provide.
 
 ## Selection
 
-This synthetic request shows one eligible route. Relay every actual row,
+This v1 example shows one eligible route. Relay every actual row,
 including unfamiliar models, through the same projection. Opaque identifiers
 use 1–128 letters, digits, dots, underscores or hyphens. Do not include
 credentials, personal identifiers, prompts, account lists or raw diagnostics.

@@ -5,6 +5,11 @@ Use Orchestrate for coordinated, long or complex work, authorized repository
 delivery, or explicit Railyard requests. Within that workflow, assign
 substantive work to workers and report any delegation blocker.
 
+Use documented behavior, do the authorized work and verify the result.
+Before unattended work, [group questions only the user can resolve](../plugins/railyard/skills/orchestrate/references/readiness.md).
+Reuse existing decisions and grants. Keep checks for sensitive transfers,
+spending and publication at the action they govern.
+
 ## Choose the smallest useful assignment
 
 | Situation | Assigned stage | Completion boundary |
@@ -57,8 +62,8 @@ flowchart TD
 For a bounded code change, assign the implementation engine to `ce-work`.
 Each run binds one engine. A coordinating chat can assign disjoint changes to
 different engines using separate runs. Use `mode:return-to-caller` to hand
-verified changes to the worker responsible for the combined delivery. Check prerequisites and report the
-actual route. [Work across harnesses](../site/src/content/pages/what-it-does/work-across-harnesses.md)
+verified changes to the worker responsible for the combined delivery. Report
+the actual route. [Work across harnesses](../site/src/content/pages/what-it-does/work-across-harnesses.md)
 
 ## Keep one workflow owner
 
@@ -86,6 +91,15 @@ at every depth, including CE scripts, retries and remote work. Each assigned
 worker returns evidence to Orchestrate without re-entering intake. Give each
 mutable scope one writer and a clear validation boundary. Serialize
 shared-file integration and dependent changes.
+
+For ordinary Codex workers, `RAILYARD_CODEX_NATIVE=1` in the host environment
+enables [selection from the native list](../plugins/railyard/references/native-selection.md).
+Keep the acceptance owner and independent reviewers in the batch. Reuse
+current facts. Assign checks, evidence and decisions according to their
+outputs. When effort or model must change, [stop and reconcile the previous owner](../plugins/railyard/references/provider-handoffs.md#changing-settings)
+before assigning the remaining work. Preserve the CE engine, watcher and
+publisher across handoffs. Unset the flag to use the existing route protocol
+for new assignments. A blocked task keeps its restrictions on either path.
 
 Visible tasks are user-owned. A coordinator may create one when it serves the
 authorized work and an owner-controlled policy permits the destination's
