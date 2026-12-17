@@ -12,7 +12,8 @@ def assignment(aid, role="implementation", **fields):
 
 def usage(aid, thread, seq, kind="cumulative", i=None, c=None, o=None, **fields):
     return {"type": "usage", "assignment_id": aid, "thread_id": thread, "seq": seq, "kind": kind,
-            "input_tokens": i, "cached_input_tokens": c, "output_tokens": o, **fields}
+            "input_tokens": i, "cached_input_tokens": c, "output_tokens": o,
+            "turn_id": f"{thread}-{seq}", **fields}
 
 
 def row(result, aid):
@@ -30,7 +31,7 @@ class AssignmentReportTest(unittest.TestCase):
             assignment("a1"),  # reconnect repeats the assignment
             usage("a1", "t1", 1, i=100, c=0, o=10, model="m1"),
             usage("a1", "t1", 1, i=100, c=0, o=10, model="m1"),  # exact repeat
-            usage("a1", "t1", 2, i=100, c=0, o=10, model="m1"),  # same checkpoint, new seq
+            usage("a1", "t1", 2, i=100, c=0, o=10, model="m1", turn_id="t1-1"),  # same checkpoint, new seq
             usage("a1", "t1", 3, "context", i=9000, c=0, o=0),  # context size, not usage
             usage("a1", "t1", 4, i=300, c=150, o=30, model="m1", reasoning_tokens=15),
             usage("a1", "t2", 1, "delta", i=40, c=10, o=5, model="m1"),
@@ -42,6 +43,24 @@ class AssignmentReportTest(unittest.TestCase):
         self.assertEqual(tokens(r), (340, 130, 50, 35))
         self.assertEqual((r["model"], r["flags"]), ("m1", []))
         self.assertEqual(result["by_role"]["implementation"]["input_tokens"], 340)
+
+    def test_two_requests_in_one_turn_are_one_turn(self):
+        records = [
+            assignment("a1"),
+            usage("a1", "t1", 1, i=100, c=0, o=10, turn_id="u1"),
+            usage("a1", "t1", 2, i=250, c=100, o=30, turn_id="u1"),
+            assignment("a2"),
+            usage("a2", "t2", 1, "delta", i=5, c=0, o=1, turn_id="u1"),
+            usage("a2", "t2", 2, "delta", i=5, c=0, o=1, turn_id=None),
+        ]
+        result = report(records)
+        a1, a2 = row(result, "a1"), row(result, "a2")
+        self.assertEqual((a1["worker_starts"], a1["turns"], a1["usage_steps"]), (1, 1, 2))
+        self.assertEqual((tokens(a1), a1["flags"]), ((250, 100, 50, 30), []))
+        self.assertEqual((a2["turns"], a2["usage_steps"], a2["flags"]), (None, 2, ["turn_unknown"]))
+        self.assertEqual(tokens(a2), (10, 5, 5, 2))
+        self.assertIsNone(result["by_role"]["implementation"]["turns"])
+        self.assertEqual(result["by_role"]["implementation"]["usage_steps"], 4)
 
     def test_unknown_measures_are_null_at_every_level(self):
         records = [
@@ -136,7 +155,8 @@ class AssignmentReportTest(unittest.TestCase):
             usage("a", "t", 1, "delta", i=-1), usage("a", "t", 1, "delta", i=True),
             usage("a", "t", 1, "delta", i=1.0), usage("a", "t", True, "delta"),
             usage("a", "t", 1, "total"), usage("a", "t", 1, [secret]), usage("a", secret, 1),
-            usage("a", "t", 1, "delta", model=secret), usage("a", "t", 1, "delta", cache_source=0),
+            usage("a", "t", 1, "delta", model=secret), usage("a", "t", 1, "delta", turn_id=secret),
+            usage("a", "t", 1, "delta", turn_id=3), usage("a", "t", 1, "delta", cache_source=0),
             {"type": "note"}, {"type": [secret]}, [secret], secret,
         )
         for bad in bad_records:

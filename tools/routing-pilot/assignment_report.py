@@ -15,13 +15,13 @@ STATUSES = ("completed", "failed", "replaced")
 KINDS = ("cumulative", "delta", "context")
 ASSIGNMENT_KEYS = {"type", "assignment_id", "role", "status", "replaces",
                    "first_pass_accepted", "final_accepted", "elapsed_s", "quota"}
-USAGE_KEYS = {"type", "assignment_id", "thread_id", "seq", "kind", "input_tokens",
+USAGE_KEYS = {"type", "assignment_id", "thread_id", "seq", "turn_id", "kind", "input_tokens",
               "cached_input_tokens", "cache_source", "output_tokens",
               "reasoning_tokens", "model"}
 COUNTERS = ("input_tokens", "cached_input_tokens", "output_tokens")
-SUMS = ("worker_starts", "turns", "input_tokens", "first_uncached_input",
+SUMS = ("worker_starts", "turns", "usage_steps", "input_tokens", "first_uncached_input",
         "later_uncached_input", "output_tokens")
-TOKENS = SUMS[2:]
+TOKENS = SUMS[3:]
 OPAQUE = re.compile(r"[A-Za-z0-9._:-]{1,128}\Z")  # no path separators or spaces
 
 
@@ -43,7 +43,7 @@ def _check(record, number):
     usage = record["type"] == "usage"
     if set(record) - (USAGE_KEYS if usage else ASSIGNMENT_KEYS):
         raise bad("key")
-    for field in ("assignment_id", "thread_id", "replaces", "model"):
+    for field in ("assignment_id", "thread_id", "turn_id", "replaces", "model"):
         value = record.get(field)
         required = field == "assignment_id" or (usage and field == "thread_id")
         if value is None and not required:
@@ -77,6 +77,12 @@ def _thread(records, flag):
     out = dict.fromkeys(SUMS[1:], 0)
     unknown = set()
     previous = dict.fromkeys(COUNTERS, 0)
+    # One host turn can make many requests, so turns come only from turn IDs.
+    turn_ids = {record.get("turn_id") for record in records}
+    if None in turn_ids:
+        flag("turn_unknown")
+        unknown.add("turns")
+    out["turns"] = len(turn_ids)
     for position, record in enumerate(records):
         values = {name: record.get(name) for name in COUNTERS}
         if values["input_tokens"] is None:
@@ -107,7 +113,7 @@ def _thread(records, flag):
         if uncached is not None and uncached < 0:
             flag("cached_exceeds_input")
             uncached = None
-        out["turns"] += 1
+        out["usage_steps"] += 1
         bucket = "later_uncached_input" if position else "first_uncached_input"
         for name, value in (("input_tokens", step["input_tokens"]),
                             ("output_tokens", step["output_tokens"]), (bucket, uncached)):
