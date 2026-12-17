@@ -41,12 +41,13 @@ function charges(items) {
 }
 
 const common = { id: opaque, job: opaque, kind: opaque, at: integer };
-const settings = { applied: optional(pair), observed: optional(pair), owner: optional(opaque), context: optional(context) };
+const settings = { predicted: optional(pair), applied: optional(pair), observed: optional(pair),
+  owner: optional(opaque), context: optional(context) };
 const schemas = {
   start: record({ ...common, ...settings, workload: opaque, harness: opaque,
     check: s => opaque(s) && /-v\d+$/.test(s), consequence: one("visible", "silent", "unknown"),
     policy: one("A", "B", "C"), probability: p => quantity(p) && p > 0 && p <= 1,
-    version: optional(opaque), session: optional(opaque), task: optional(opaque), requested: pair, predicted: optional(pair),
+    version: optional(opaque), session: optional(opaque), task: optional(opaque), requested: pair,
     eligible: optional(list(pair)), excluded: optional(list(record({ pair, reason: opaque }))),
     settled: optional(one("owner", "open", "unknown")), verification: optional(one("detecting", "weak", "unknown")),
     action: optional(action), factor: optional(opaque),
@@ -141,8 +142,12 @@ export function projectJobs(jobs, merge, lookup) {
     const { start, close, checkpoints } = job;
     const observed = initial(job);
     if (job.followup?.defect === "serious" && !job.disposition) {
-      for (const pair of [start.requested, observed, ...checkpoints.map(c => c.observed ?? c.applied)]) {
-        if (pair) holds.push({ ...start, ...pair });
+      // Any alias of the affected setting may be offered again. Keep alternatives and
+      // shadow recommendations out of the hold, and use observations alone for estimates.
+      for (const event of [start, ...checkpoints]) {
+        for (const setting of [event.requested, event.predicted, event.applied, event.observed]) {
+          if (setting) holds.push({ ...start, ...setting });
+        }
       }
     }
     if (!observed) continue;

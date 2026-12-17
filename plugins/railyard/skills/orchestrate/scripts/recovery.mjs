@@ -19,8 +19,22 @@ export const bound = row => opaque(row?.allowance) && (row.ocxPool === undefined
   ? opaque(row.account)
   : opaque(row.ocxPool) && opaque(row.provider) && row.account === undefined && row.tenant === undefined);
 
+export const routingHome = () => process.env.RAILYARD_ROUTING_HOME ?? join(homedir(), ".railyard", "routing");
+
+// Without a UID we cannot verify ownership. Probe only for absence, never read the contents.
+export function absentSnapshot(name) {
+  const dir = routingHome();
+  if (!isAbsolute(dir)) return false;
+  try {
+    const stat = lstatSync(dir, { throwIfNoEntry: false });
+    return !stat || (stat.isDirectory() && !lstatSync(join(dir, name), { throwIfNoEntry: false }));
+  } catch { return false; }
+}
+
 function open() {
-  const dir = process.env.RAILYARD_ROUTING_HOME ?? join(homedir(), ".railyard", "routing");
+  // Undefined permits in-memory readings. Null means a stored hold cannot be ruled out.
+  if (!Number.isInteger(process.getuid?.())) return absentSnapshot("windows.db") ? undefined : null;
+  const dir = routingHome();
   if (!dir || !isAbsolute(dir)) return;
   try {
     mkdirSync(dir, { recursive: true, mode: 0o700 });
@@ -200,6 +214,7 @@ function transaction(host, now, claim, retryReadings) {
     }
     function view(binding) {
       if (!bound(binding)) return { mode: "unknown" };
+      if (db === null) return { mode: "unresolved-limit" };
       const key = pool(binding);
       if (!host.routes && binding.model !== undefined &&
           !host.associations.some(row => row.model === binding.model && pool(row) === key)) return { mode: "unknown" };
