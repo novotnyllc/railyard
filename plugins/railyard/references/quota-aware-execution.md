@@ -51,6 +51,32 @@ after actual work. Skip optional fan-out on a constrained allowance in
 reserve or finish mode. Respect exact pins under pressure. Unknown usage
 creates no budget or verified headroom.
 
+For native Antigravity models with a confirmed association, prefer reusing
+a fresh report already collected from the same gateway. Pass its exact
+`ocxPool` and parsed report to
+`route(input, "select", { providerQuota: { ocxPool, report } })`.
+
+For the CLI, start one read during preparation in the same trusted shell
+(Bash 4.1+ or zsh). Selection waits at most half a second for the pipe,
+then proceeds without the report. Do not sleep or write a report file.
+
+```sh
+exec {quota_fd}< <(env -u HTTP_PROXY -u HTTPS_PROXY -u http_proxy -u https_proxy NO_PROXY=127.0.0.1,localhost ocx provider quota --json 2>/dev/null)
+# Prepare the request and other inputs in parallel. Do not wait or pass the descriptor to a worker.
+node "$router" select --ocx-pool "$OCX_POOL" < request.json 3<&"$quota_fd"
+exec {quota_fd}<&-
+```
+
+The report stays outside the request and is never stored. Only the
+`antigravity-acp` report from `agy-acp:usage`, read under five minutes
+ago, applies. `Gem` covers `gemini-*`. `Cla` covers `claude-opus-*` and
+`claude-sonnet-*`. Both require the exact `antigravity-acp/` model prefix,
+provider and `ocxPool`. The reading only orders comparable choices.
+Against unknown capacity, a fresh balanced reading from any provider gets
+the same bounded edge in a tie when a compared choice has a reported window.
+It never holds, clears or authorizes. A missing, stale or malformed report
+leaves selection unchanged.
+
 With a [trusted forecast](quota-inputs.md#optional-native-forecast), assess
 each window through reset. Count inherited commitments and batch reservations
 once. Check demand before each rolling release. Forecast shortfalls favor
@@ -72,8 +98,13 @@ Never compare raw quota percentages across separate allowances.
 
 ## Check progress
 
-Include model, effort, justification for unusually high effort, acceptance
-check and first checkpoint in the brief. For Persistent run the [prompt
+Include model, effort, acceptance check and first checkpoint in the brief.
+Default ordinary coding to Medium. For High or higher add a short concrete
+reason naming the judgment, risk or reasoning gap beyond the next lower
+effort. Keep routine verification, support, rebases and settled edits
+separate from planning and independent review. Compare High with Medium and
+XHigh with High on matched acceptance, elapsed time and work, never public
+prices. For Persistent run the [prompt
 preflight](persistent.md) before selection and after each step or experiment.
 Reuse the owner, evidence and limits without adding a monitor.
 

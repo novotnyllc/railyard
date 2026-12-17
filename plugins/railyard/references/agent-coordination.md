@@ -58,7 +58,7 @@ Running `route.mjs` and following its decision are routine coordination.
 Report the blocker for that unit and continue independent work.
 Default to **high** for bounded decisions and independent review, **xhigh** for
 architecture, substantial plans and complex or adversarial reviews,
-**max** for exceptional difficulty with justification over high or xhigh.
+**max** for exceptional difficulty.
 Named Fable 5.2 reviews use Medium/High defaults.
 Apply [review policy](whole-candidate-review.md) and verify settings even
 for nested CE workers. Never substitute a model or lower effort under quota pressure.
@@ -69,6 +69,7 @@ publication can use Low. Separate acceptance decisions, which require Astra.
 Use [native v2](native-selection.md) effort rules when enabled.
 Otherwise set the lowest sufficient effort explicitly. Escalate reasoning gaps exposed by checks.
 Reassess before retrying at the same effort after transient failure.
+Justify High and above against the [next lower effort](quota-aware-execution.md#check-progress).
 
 | Effort | Fit |
 | --- | --- |
@@ -82,7 +83,7 @@ Check quota before costly runs or extensions. For v1 use [verified routes](provi
 for both the model and the launch tool. If a required model or effort is
 unavailable or unverified, stop and report the blocker before dispatch.
 For unsupported optional modes keep the selected engine and use supported
-ordinary effort with explicit checkpoints. Preserve the endpoint. Do not bypass CE with a direct CLI launch.
+ordinary effort with explicit checkpoints. Preserve the endpoint. Never bypass CE with a direct CLI launch.
 
 ## Worker briefs and evidence
 
@@ -94,7 +95,7 @@ Apply [shared guidance](../skills/orchestrate/references/readiness.md) and
 [Persistent preflight](persistent.md) when applicable. Require evidence.
 Workers and helpers never re-enter Orchestrate or redispatch the assignment.
 
-For every handoff (native and same-host too), send only the
+For every handoff (native and same-host), send only the
 context needed, never credentials. Caller authority and endpoint are upper
 bounds. Verify [publication authority](publication-authority.md) independently.
 Only the coordinator sequences dependencies. Workers cannot issue holds or
@@ -129,7 +130,7 @@ Task archival and process cleanup require separate authorization.
 ## When the coordinator has nothing else to do
 
 Yield only with guaranteed resumption on child events. In-turn notifications
-alone are insufficient. Otherwise wait with long timeouts, re-arming
+are insufficient. Otherwise wait with long timeouts, re-arming
 until complete. Timeout leaves work pending. Poll only for concrete recovery
 or when the carrier lacks events and waits, with a deadline and backoff.
 Retain ownership and verify artifacts before acceptance.

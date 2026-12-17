@@ -233,6 +233,42 @@ export function allowance(row, now, partial = false, model) {
   return unknown && (!partial || !index) ? undefined : modes[index];
 }
 
+// The same-gateway `ocx provider quota --json` report lists used percent per
+// Antigravity family. It only weights ranking. A hold, a clearance or a
+// stored reading never comes from it.
+export const agyProvider = "antigravity-acp";
+const agyLabels = { gemini: "Gem", "third-party": "Cla" };
+export function agyReport(data, now) {
+  const pools = new Map();
+  const matches = Array.isArray(data?.reports) ? data.reports.filter(r => r?.provider === agyProvider) : [];
+  const [report] = matches;
+  const rows = report?.quota?.customWindows;
+  const fresh = ms => Number.isSafeInteger(ms) && Math.floor(ms / 1000) <= now && now - Math.floor(ms / 1000) < 300;
+  if (matches.length !== 1 || report.source !== "agy-acp:usage" || !Array.isArray(rows) ||
+      !fresh(report.updatedAt) || !fresh(report.quota.updatedAt)) return pools;
+  // shortcut: the unlabeled window is read as five hours like the direct reading, revisit if the report states a duration.
+  for (const [family, label] of Object.entries(agyLabels)) {
+    const row = {};
+    const complete = [["5h", label, 18000], ["weekly", label + " (Weekly)", week]].every(([key, name, duration]) => {
+      const found = rows.filter(w => w?.label === name);
+      const { percent, resetAt } = found[0] ?? {};
+      if (found.length !== 1 || !Number.isFinite(percent) || percent < 0 || percent > 100) return false;
+      if (resetAt == null && percent === 0) {
+        row[key] = { remaining: 100, reset: null, unstarted: true };
+        return true;
+      }
+      if (!Number.isSafeInteger(resetAt)) return false;
+      const reset = Math.floor(resetAt / 1000);
+      if (reset <= now || reset > now + duration) return false;
+      row[key] = { remaining: 100 - percent, reset };
+      return true;
+    });
+    const mode = complete ? allowance(row, now) : undefined;
+    if (mode) pools.set(family, mode === "empty" ? modes.length - 1 : modes.indexOf(mode));
+  }
+  return pools;
+}
+
 const families = new Map([
   ["openai", "astra"], ["gemini", "neon"], ["anthropic", "opus"], ["flash", "flash"],
 ]);
@@ -290,7 +326,7 @@ function place(input) {
     const provider = priced
       ? peers.reduce((best, p) => costs.get(p) < costs.get(best) ? p : best)
       : peers[0];
-    const effort = provider !== "openai" || input.complex === true ? "high" : mechanical ? "low" : "medium";
+    const effort = input.complex === true ? "high" : mechanical ? "low" : "medium";
     return assign(provider, effort, priced ? mode + ", lowest incremental cost" : mode);
   }
   return stop("retain", "no verified headroom");

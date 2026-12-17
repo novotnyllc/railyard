@@ -1,9 +1,11 @@
 // This process consumes a trusted harness projection, never worker output.
 // Only the harness can call its tools or attest to an effective launch.
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { fstatSync, readFileSync } from "node:fs";
+import { Socket } from "node:net";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { json as readJson } from "node:stream/consumers";
 import { setTimeout as sleep } from "node:timers/promises";
 import { isDeepStrictEqual } from "node:util";
 import { repoConfig } from "../../../hooks/repo-config.js";
@@ -20,7 +22,8 @@ const clientCli = { codex: "codex", claude: "claude", antigravity: "agy" };
 const levels = ["low", "medium", "high", "xhigh", "max", "persistent"];
 const mechanical = ["access", "check", "lookup", "merge", "integration", "publish"];
 const required = ["selection", "brainstorm", "planning", "architecture", "design", "acceptance", "review", "adversarial"];
-const operations = [...mechanical, ...required, "implementation", "documentation", "tests", "repair", "debug", "adaptive"];
+const media = ["3d-modeling", "video-processing", "audio-processing"];
+const operations = [...mechanical, ...required, ...media, "implementation", "documentation", "tests", "repair", "debug", "adaptive"];
 const taskFields = ["id", "operation", "scope", "tools", "data", "endpoint", "dependencies", "checks", "conflict", "judgment"];
 const list = a => Array.isArray(a) && a.every(opaque);
 const only = (obj, fields) => Object.keys(obj).every(k => fields.includes(k));
@@ -51,8 +54,10 @@ function classify(t, pin) {
     return { locked, review, target: review && !t.conflict && !t.judgment ? reviewTarget(pin, floor) : floor,
       reason: t.judgment ?? t.conflict ?? op };
   }
-  if (t.conflict) return { target: "high", reason: t.conflict };
-  return { target: mechanical.includes(op) ? "low" : "medium", reason: op };
+  // Typed media processing requires Astra without raising the effort floor.
+  const lock = media.includes(op);
+  if (t.conflict) return { target: "high", reason: t.conflict, locked: lock };
+  return { target: mechanical.includes(op) ? "low" : "medium", reason: op, locked: lock };
 }
 
 function catalog(source) {
@@ -437,10 +442,30 @@ export async function route(input, command = "select", options = {}) {
   return { version, gaps, decisions, ...cache.info };
 }
 
+async function readOptionalFd3(timeoutMs = 500) {
+  const stat = fstatSync(3);
+  if (stat.isFile()) return JSON.parse(readFileSync(3, "utf8"));
+  if (!stat.isFIFO() && !stat.isSocket()) return undefined;
+  const input = new Socket({ fd: 3, readable: true, writable: false });
+  const timer = setTimeout(() => input.destroy(), timeoutMs);
+  try {
+    return await readJson(input);
+  } finally {
+    clearTimeout(timer);
+    input.destroy();
+  }
+}
+
 if (import.meta.main) {
   try {
     const input = process.argv[2] === "protocol" ? undefined : JSON.parse(readFileSync(0, "utf8"));
-    console.log(JSON.stringify(await route(input, process.argv[2])));
+    // select --ocx-pool <id> reads the same-gateway provider report the host pipes to descriptor 3.
+    const [, flag, ocxPool] = process.argv.slice(2);
+    if (flag !== undefined && (flag !== "--ocx-pool" || !ocxPool || process.argv.length > 5)) throw new Error("usage");
+    let report;
+    // A missing or unreadable report only loses the weighting.
+    try { if (flag) report = await readOptionalFd3(); } catch {}
+    console.log(JSON.stringify(await route(input, process.argv[2], flag ? { providerQuota: { ocxPool, report } } : {})));
   } catch (e) {
     console.log(JSON.stringify(blocked(e.code === "ERR_SQLITE_ERROR" ? "state-unavailable" : "invalid-request")));
   }

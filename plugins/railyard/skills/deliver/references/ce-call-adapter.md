@@ -32,6 +32,16 @@ on every dispatch, follow-up, resume and phase change.
 Set each worker's effort explicitly so a parent High or XHigh default
 does not carry into routine implementation or lookups.
 Honor user pins and locks.
+
+Route each CE stage by its output. Deduplicating settled findings or
+assembling reports is `integration` or `documentation` at Low or Medium.
+Use `finding` for independent findings. Reserve High for those findings,
+contested severity, acceptance or verdict decisions and give a concrete
+reason Medium falls short. Keep required stages, checks, provider locks
+and independence. Do not add workers just to split these tasks.
+Where CE permits, reuse saved evidence and cite changed ranges instead of
+copying full diffs into multiple prompts.
+
 Use `route.mjs` and the [host protocol](../../../references/provider-task-routing.md#host-protocol)
 for wrappers and nested workers separately. Keep the engine, watcher and publisher
 locks. Recheck the current owner before resuming or handing off.

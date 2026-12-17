@@ -578,6 +578,112 @@ test("adaptive effort earns its cost, preserves exact pins and collapses deploym
   assert.equal(trial(input, { evidence, lookup })[0].expectedEffort, undefined);
 });
 
+test("an optional stronger effort needs a matching reading on the lowest eligible effort of its model", () => {
+  const priorities = [undefined, "time", "work", "capability"];
+  for (const policy of ["B", "C"]) {
+    const pick = (lookup, extra = {}) => trial({ ...batch(task("edit")), ...extra }, { policy, lookup })[0];
+    const only = (effort, reading, model) => q => q.effort === effort && (!model || q.model === model) ? reading : undefined;
+    const work = { basis: "local-v1", work: 1 };
+    assert.equal(pick(only("xhigh", work), { priority: "work" }).effort, "medium");
+    assert.equal(pick(only("xhigh", { ...work, count: 4, capability: 1 }), { priority: "work" }).effort, "medium");
+    assert.equal(pick(only("high", { ...metric(1, 1), work: undefined }), { priority: "time" }).effort, "medium");
+    for (const priority of priorities) {
+      // Unrelated readings on two models establish no gain on either.
+      assert.equal(pick(only("high", work), { priority }).effort, "medium");
+      const split = q => q.model === astra ? only("high", work)(q) : only("medium", { ...work, work: 3 })(q);
+      assert.equal(pick(split, { priority }).effort, "medium");
+      // A model-only pin implies no effort.
+      const pinned = pick(only("high", work), { priority, constraints: [{ id: "edit", pin: { model: astra } }] });
+      assert.deepEqual([pinned.model, pinned.effort], [astra, "medium"]);
+      // An intermediate reading cannot admit a dominated stronger effort.
+      const ladder = q => ({ high: { ...work, work: 12 }, xhigh: { ...work, work: 36 } })[q.effort];
+      assert.equal(pick(ladder, { priority }).effort, "medium");
+    }
+    // A matching lower reading keeps the measured gain.
+    const gain = q => ({ medium: metric(20, 8), high: metric(10, 7) })[q.effort];
+    assert.equal(pick(gain).effort, "high");
+    assert.equal(pick(gain, { priority: "work" }).effort, "high");
+    // The upgrade stays measured when the lower effort misses a real deadline.
+    const late = q => q.model !== astra ? undefined : ({ medium: metric(20, 100), high: metric(30, 7) })[q.effort];
+    const timely = pick(late, { priority: "work", deadlineSeconds: 50 });
+    assert.deepEqual([timely.model, timely.effort], [astra, "high"]);
+    // A lone timing cannot win a deadline the lower effort is not known to miss.
+    const timing = { ...metric(1, 1), work: undefined };
+    for (const deadlineSeconds of [3600, 10000]) {
+      assert.equal(pick(only("xhigh", timing), { deadlineSeconds }).effort, "medium");
+      const costly = q => q.model !== astra ? undefined :
+        ({ medium: { basis: "local-v1", work: 1 }, xhigh: metric(36, 5) })[q.effort];
+      const pinned = pick(costly, { deadlineSeconds, priority: "work", constraints: [{ id: "edit", pin: { model: astra } }] });
+      assert.deepEqual([pinned.model, pinned.effort], [astra, "medium"]);
+    }
+    // Silent work excludes an unobserved base without admitting its lone stronger reading.
+    const input = batch(task("edit"));
+    const silent = q => q.model === astra ? only("xhigh", metric(1, 1))(q) : only("medium", metric(3, 3))(q);
+    const [quiet] = trial(input, { policy, lookup: silent, evidence: [{ ...evidenceFor(input.tasks[0]), consequence: "silent" }] });
+    assert.deepEqual([quiet.model, quiet.effort], [alternate, "medium"]);
+  }
+});
+
+test("a measured quota saving on the same windows justifies a stronger effort", () => {
+  const input = batch(task("edit"));
+  input.models = [{ model: astra, provider: "openai", levels: ["medium", "high"] }];
+  input.quota = { associations: [{ ...open, model: astra }] };
+  const weekly = { remaining: 40, observedAt: 1000, reset: 2200, seconds: 604800 };
+  const hours = { remaining: 30, observedAt: 1000, reset: 2100, seconds: 18000 };
+  const row = (window, reset, upcoming) => ({ ...open, window, observedAt: 1000, reset, refill: "fixed", upcoming });
+  const tight = [row("weekly", 2200, 25)];
+  for (const policy of ["B", "C"]) {
+    const pick = (demand, windows = { weekly }, forecast = tight) => trial(input, { policy, forecast,
+      lookup: q => ({ ...metric(5, 5), demand: demand[q.effort] }),
+      snapshot: { mode: () => "balanced", windows: () => windows } })[0].effort;
+    // The stronger effort removes a projected shortfall the lower one leaves.
+    assert.equal(pick({ medium: { weekly: 39 }, high: { weekly: 1 } }), "high");
+    // An equal draw on a tighter unrelated window does not hide the saving.
+    assert.equal(pick({ medium: { weekly: 39, "5h": 2 }, high: { weekly: 1, "5h": 2 } },
+      { weekly, "5h": hours }, [...tight, row("5h", 2100, 1)]), "high");
+    // No advantage, an unread debit on either effort and unmatched windows show no saving.
+    assert.equal(pick({ medium: { weekly: 39 }, high: { weekly: 39 } }), "medium");
+    assert.equal(pick({ medium: { weekly: 39 } }), "medium");
+    assert.equal(pick({ high: { weekly: 1 } }), "medium");
+    assert.equal(pick({}), "medium");
+    assert.equal(pick({ medium: { weekly: 39 }, high: { "5h": 1 } }, { weekly, "5h": hours }), "medium");
+    assert.equal(pick({ medium: { weekly: 39, "5h": 2 }, high: { weekly: 1 } }, { weekly, "5h": hours }), "medium");
+    // Ample quota leaves nothing to save.
+    assert.equal(pick({ medium: { weekly: 39 }, high: { weekly: 1 } }, { weekly: { ...weekly, remaining: 400 } }), "medium");
+  }
+});
+
+test("a base effort that misses the deadline with its check tail cannot remove a measured upgrade", () => {
+  const input = batch(task("edit"), task("check", "acceptance", ["edit"]));
+  input.models = [{ model: astra, provider: "openai", levels: ["medium", "high"] }];
+  input.deadlineSeconds = 10;
+  const lookup = q => q.workload !== "implementation" ? metric(5, 4) : q.effort === "medium" ? metric(5, 7) : undefined;
+  const high = { route: "native", model: astra, provider: "openai", effort: "high" };
+  for (const policy of ["B", "C"]) {
+    const jobs = jobHistory(attempt("path", astra, { mixed: false, rescued: false, work: 5, elapsed: 7 })
+      .map(e => e.kind === "start" ? { ...e, requested: high, observed: high, policy } : e));
+    const [edit] = trial(input, { policy, lookup, jobs });
+    assert.deepEqual([edit.action, edit.model, edit.effort], ["assign", astra, "high"]);
+    // Without the measured path the base still misses and nothing stronger is assumed.
+    assert.equal(trial(input, { policy, lookup })[0].action, "blocked");
+  }
+});
+
+test("typed media keeps Astra and still qualifies a measured stronger effort", () => {
+  const readings = { medium: metric(10, 15), high: metric(12, 5) };
+  for (const policy of ["B", "C"]) {
+    for (const tasks of [[task("clip", "video-processing")], [task("edit"), task("clip", "video-processing")]]) {
+      const pick = (lookup, extra) => trial({ ...batch(...tasks), ...extra }, { policy, lookup }).find(d => d.ids.includes("clip"));
+      const measured = q => q.model === astra ? readings[q.effort] : undefined;
+      const timely = pick(measured, { deadlineSeconds: 10 });
+      assert.deepEqual([timely.action, timely.model, timely.effort], ["assign", astra, "high"]);
+      // A lone stronger reading shows no gain and the model lock holds.
+      const lone = pick(q => q.model === astra && q.effort === "high" ? readings.high : undefined, { deadlineSeconds: 10 });
+      assert.deepEqual([lone.action, lone.model, lone.effort], ["assign", astra, "medium"]);
+    }
+  }
+});
+
 test("adaptive batch reserves checks and leaves the only fitting pool for its dependent job", () => {
   const snapshot = { mode: () => "balanced", windows: b => ({ weekly: { remaining: b.provider === "openai" ? 4 : 1 } }) };
   const lookup = ({ workload, model }) => ({ ...metric(model === astra ? 5 : 3, 1),

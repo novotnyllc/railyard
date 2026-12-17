@@ -1,5 +1,6 @@
 // Private host evidence only. This layer cannot add a route or issue a launch.
 import { createHash } from "node:crypto";
+import { isDeepStrictEqual } from "node:util";
 
 const number = n => Number.isFinite(n) && n >= 0;
 const quality = n => number(n) && n <= 1;
@@ -13,12 +14,42 @@ const lexical = (a, b) => a < b ? -1 : a > b ? 1 : 0;
 // rows and assumes no quota. Every group gets one draw however many aliases or
 // listing positions it has. Rows without usable identity keep listing order.
 const draw = parts => Number.parseInt(createHash("sha256").update(JSON.stringify(parts)).digest("hex").slice(0, 12), 16);
-export function spread(peers, batch) {
+export function spread(peers, batch, measured = peers.some(c => c.reported !== undefined)) {
   const owner = peers.every(c => typeof c.poolKey === "string") ? c => c.poolKey :
     peers.every(c => typeof c.provider === "string" && c.provider) ? c => "provider:" + c.provider : undefined;
   if (!owner) return [["spread", false], ["spread", false]];
-  return [["spread", c => draw([batch, groupId(c.group), owner(c)])],
+  // When this comparison includes a reported window, fresh measured headroom
+  // halves its owner draw against unknown capacity. The bound keeps every peer
+  // able to win, so one provider cannot take every tie. Each owner is weighted
+  // once, so sibling families on one allowance still draw by model.
+  const roomy = new Set(measured ? peers.filter(c => c.headroom === true).map(owner) : []);
+  return [["spread", c => (roomy.has(owner(c)) ? .5 : 1) * draw([batch, groupId(c.group), owner(c)])],
     ["spread", c => draw([batch, groupId(c.group), owner(c), c.route, c.model])]];
+}
+
+// Otherwise equal routine peers on verified pools share work by real pressure,
+// so a reserve band alone leaves the pressed pool a minority instead of none.
+// The key orders this comparison only. Holds, ledgers, splits and fan-out keep
+// the real pressure. Every peer needs complete actual windows, except one whose
+// matched report is verified unused. Reconciled use must match per own window.
+export function pressureShare(peers, batch, pressure) {
+  if (peers.length < 2 || !pressure) return;
+  const usage = c => {
+    const own = String(c.poolKey).slice(5) + ":";
+    // A measured zero is a reading. An unread window is absent.
+    const read = (c.charges ?? []).filter(([key, used]) => key.startsWith("[") && number(used));
+    return read.every(([key, used]) => !used || key.startsWith(own)) &&
+      Object.fromEntries(read.filter(([key]) => key.startsWith(own)).map(([key, used]) => [key.slice(own.length), used]));
+  };
+  const routine = c => c.route === "native" && typeof c.poolKey === "string" && number(c.poolLoad) &&
+    !fixed(c) && c.group.every(u => !u.constraint.pin) && ["low", "medium"].includes(c.expected ?? c.effort) &&
+    !c.forecast?.shortfall && pressure(c) >= 0 && pressure(c) <= 2 &&
+    (c.actual === true || (pressure(c) === 0 && c.reported === 0)) && usage(c);
+  const fit = c => [c.expected ?? c.effort, c.basis, c.work, c.elapsed, c.capability, c.count,
+    c.demand, usage(c), c.recent ?? 0, !!c.forecast?.expiring];
+  if (!peers.every(c => routine(c) && isDeepStrictEqual(fit(c), fit(peers[0]))) ||
+      new Set(peers.map(pressure)).size < 2) return;
+  return c => (c.poolLoad + draw([batch, groupId(c.group), c.poolKey]) / 2 ** 48) * (1 + pressure(c));
 }
 
 // Count batch assignments per verified pool, or per provider if any peer lacks one, before per model.
@@ -138,23 +169,62 @@ const fixed = c => c.integration || c.mandatory || c.group.some(({ locked, const
 const canLearn = c => c.group.every(({ evidence: e }) => e?.reversible === true &&
   e.independent === true && e.check === "detecting" && e.consequence === "visible");
 
-function eligible(choices, deadline) {
+const level = c => levels.indexOf(c.expected ?? c.effort);
+// A role floor, an exact setting and the next step for harder work are not
+// optional. A media model lock or a model-only pin implies no effort.
+const optional = c => c.stronger === true && !c.integration && !c.mandatory &&
+  !c.group.some(({ floored, constraint }) => floored || constraint.history || constraint.owner) &&
+  !c.group.every(u => u.evidence?.change === "harder" && levels.indexOf(c.effort) === levels.indexOf(u.target) + 1);
+const readings = [["work", "basis", 1], ["elapsed", "standard", 1], ["capability", "standard", -1]];
+// Judge each forecast on its own path. An unmeasured peer cannot discard another peer's projection.
+const usable = c => (c.group.length === 1 || c.basis) && c.forecast && !c.forecast.unknown;
+
+function eligible(choices, context) {
+  const deadline = context.input.deadlineSeconds;
   const safe = choices.filter(c => !c.held && !c.forecast?.blocked);
+  const late = c => !c.mandatory && number(c.elapsed) && c.elapsed > deadline;
   // Always compare quality before time. An inferior quick answer cannot
   // qualify by eliminating its stronger peer on the deadline.
-  const peers = safe.filter(b => !sample(b) || !safe.some(a => sample(a) && a.standard === b.standard &&
+  const superior = set => set.filter(b => !sample(b) || !set.some(a => sample(a) && a.standard === b.standard &&
     a.capability > b.capability && bound(a, -1) > bound(b, 1)));
+  // An optional stronger effort stays only with a measured gain over the
+  // lowest effort of its own setting that is neither inferior nor late. Lone,
+  // unrelated, intermediate or dominated readings leave before any ranking.
+  // A base that misses the deadline with its check tail is no comparison.
+  const timely = superior(safe).filter(c => !late(c) && (c.mandatory || meetsDeadline(c, context)));
+  // A lower measured debit also counts when it reduces a projected shortfall,
+  // or when the base draws on a pressed window and no window draws more.
+  // Both efforts must read the same windows. An unread debit is no comparison.
+  const saves = (a, c) => {
+    if (!usable(a) || !usable(c)) return false;
+    const [low, high] = [a, c].map(x => new Map(x.charges.filter(([key, used]) => key.startsWith("[") && number(used))));
+    const keys = [...low.keys()];
+    if (!keys.length || keys.length !== high.size || !keys.every(k => high.has(k))) return false;
+    return keys.some(k => high.get(k) < low.get(k)) && (c.forecast.shortfall < a.forecast.shortfall ||
+      (a.forecast.pressure > 0 && keys.every(k => high.get(k) <= low.get(k))));
+  };
+  const bases = new Map(safe.filter(optional).map(c => {
+    const lower = timely.filter(a => a.model === c.model && a.provider === c.provider &&
+      a.route === c.route && level(a) < level(c));
+    const floor = Math.min(...lower.map(level));
+    return [c, lower.filter(a => level(a) === floor)];
+  }));
+  const base = c => bases.get(c) ?? [];
+  const supported = safe.filter(c => !base(c).length || base(c).some(a => saves(a, c) || readings.some(([key, basis, sign]) =>
+    number(a[key]) && number(c[key]) && a[basis] && a[basis] === c[basis] && sign * c[key] < sign * a[key])));
+  const peers = superior(supported);
   const demonstrated = peers.some(c => sample(c) && c.capability > 0);
   if (choices[0]?.trace) {
     const qualified = new Set(peers);
-    for (const c of choices) if (!qualified.has(c)) c.trace.exclude(c, "capability");
+    for (const c of choices) {
+      if (!qualified.has(c)) c.trace.exclude(c, safe.includes(c) && !supported.includes(c) ? "effort-evidence" : "capability");
+    }
   }
-  return peers.filter(c => {
-    const late = !c.mandatory && number(c.elapsed) && c.elapsed > deadline;
-    if (!late && (fixed(c) || canLearn(c) || (sample(c) ? c.capability > 0 : !demonstrated))) return true;
-    c.trace?.exclude(c, late ? "deadline" : "evidence");
+  return [peers.filter(c => {
+    if (!late(c) && (fixed(c) || canLearn(c) || (sample(c) ? c.capability > 0 : !demonstrated))) return true;
+    c.trace?.exclude(c, late(c) ? "deadline" : "evidence");
     return false;
-  });
+  }), base];
 }
 
 // Compare a shared measured window only. Each alias spends the same
@@ -195,9 +265,10 @@ export function rankBy(peers, criteria, adaptive = false) {
   return ranked;
 }
 
-export function rankChoices(choices, { input, balance = new Map() }) {
+export function rankChoices(choices, context) {
+  const { input, balance = new Map() } = context;
   const { deadlineSeconds, priority } = input;
-  const candidates = eligible(choices, deadlineSeconds);
+  const [candidates, lowest] = eligible(choices, context);
   // A tiny coding-index gain can survive Pareto pruning despite much higher cost and latency.
   const premium = (a, b) => a > 0 && b / a >= 1.5 - Number.EPSILON;
   const peers = candidates.filter(b => {
@@ -211,15 +282,20 @@ export function rankChoices(choices, { input, balance = new Map() }) {
     return !marginal;
   });
   if (peers.length < 2) return peers;
+  // A surviving optional effort counts on a dimension only with a matching
+  // reading on its base effort, including a base that lacks other evidence.
+  const unproven = (c, key, basis) => lowest(c).length > 0 &&
+    !lowest(c).some(a => number(a[key]) && a[basis] === c[basis]);
+  const timed = c => number(c.elapsed) && !unproven(c, "elapsed", "standard");
   // Build one comparison order for the whole set. Pairwise skipping of
   // incomparable dimensions can cycle and reintroduce listing order.
   function metric(key, basis, sign = 1) {
-    const observed = peers.filter(c => number(c[key]) && c[basis]);
+    const observed = peers.filter(c => number(c[key]) && c[basis] && !unproven(c, key, basis));
     if (!observed.length || observed.some(c => c[basis] !== observed[0][basis])) return;
     // A lone observation is not a comparison. An explicit priority can
     // still prefer confirmed performance over a completely unknown one.
     if (observed.length < 2 && priority !== (key === "elapsed" ? "time" : key)) return;
-    return c => number(c[key]) && c[basis] ? sign * c[key] : Infinity;
+    return c => observed.includes(c) ? sign * c[key] : Infinity;
   }
   const metrics = {
     work: metric("work", "basis"),
@@ -227,8 +303,6 @@ export function rankChoices(choices, { input, balance = new Map() }) {
     capability: metric("capability", "standard", -1),
   };
   const whole = peers.every(c => c.group.length === 1 || c.basis);
-  // Judge each forecast on its own path. An unmeasured peer cannot discard another peer's projection.
-  const usable = c => (c.group.length === 1 || c.basis) && c.forecast && !c.forecast.unknown;
   const known = peers.every(usable);
   const demand = whole && sharedDemand(peers, balance);
   const draws = spread(peers, input.batch);
@@ -244,13 +318,17 @@ export function rankChoices(choices, { input, balance = new Map() }) {
     // Keep each usable forecast and reported pressure, including meter-only
     // readings. Only an unbound pool ranks as balanced. Admission and holds still apply.
     peers.some(c => c.binding) && (c => usable(c) ? c.forecast.pressure : c.binding ? c.pressure : 0);
+  // A fresh provider report can only raise ranking pressure on its own path.
+  const base = pressure;
+  const weighted = peers.some(c => number(c.reported))
+    ? c => Math.max(base ? base(c) : 0, c.reported ?? 0) : base;
   return rankBy(peers, [
-    ["deadline", number(deadlineSeconds) && (c => !number(c.elapsed) ? 1 : c.elapsed > deadlineSeconds ? 2 : 0)],
+    ["deadline", number(deadlineSeconds) && (c => !timed(c) ? 1 : c.elapsed > deadlineSeconds ? 2 : 0)],
     [priority === "time" ? "elapsed" : priority, metrics[priority]],
     // An unread peer cannot hide another peer's projected shortfall.
     ["shortfall", peers.some(usable) && (c => usable(c) ? c.forecast.shortfall : 0)],
-    ["pressure", pressure],
-    ["demand", pressure && peers.some(c => pressure(c) > 0) && demand],
+    ["pressure", pressureShare(peers, input.batch, weighted) ?? weighted],
+    ["demand", weighted && peers.some(c => weighted(c) > 0) && demand],
     ["work", metrics.work], ["elapsed", metrics.time],
     ["expiring", known && (c => -Number(c.forecast.expiring))],
     ["effort", c => levels.indexOf(c.expected ?? c.effort)],

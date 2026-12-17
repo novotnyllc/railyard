@@ -32,8 +32,8 @@ function place(fields) {
 
 const retain = ["retain", null, null, null];
 const blocked = ["blocked", null, null, null];
-const neon = ["assign", "gemini", "neon", "high"];
-const opus = ["assign", "anthropic", "opus", "high"];
+const neon = ["assign", "gemini", "neon", "medium"];
+const opus = ["assign", "anthropic", "opus", "medium"];
 
 test("#113 single Mergify instruction edit and #114 coupled cross-client policy stay with their owner", () => {
   assert.deepEqual(place({ task: "mechanical", small: true }), retain);
@@ -90,15 +90,19 @@ test("a verified Astra review can proceed without telemetry but respects explici
 });
 
 const flash = { provider: "flash", budgetFits: true };
-const flashChoice = ["assign", "flash", "flash", "high"];
+const flashChoice = ["assign", "flash", "flash", "medium"];
 
 test("verified accounts support the same independent tasks with or without windows", () => {
   for (const task of ["implementation", "tests", "mechanical"]) {
     const bid = { task, eligible: ["flash", "anthropic"], capacity: [anthropic, flash] };
-    assert.deepEqual(place(bid), flashChoice);
-    assert.deepEqual(place({ ...bid, capacity: [{ provider: "flash", weekly: window(80) }] }), flashChoice);
-    assert.deepEqual(place({ ...bid, capacity: [{ provider: "anthropic", budgetFits: true }] }), opus);
-    assert.deepEqual(place({ ...bid, eligible: ["anthropic"] }), opus);
+    // Every provider gets Low for mechanical checks, Medium for routine work and High only for complex work.
+    const fit = choice => choice.with(3, task === "mechanical" ? "low" : "medium");
+    assert.deepEqual(place(bid), fit(flashChoice));
+    assert.deepEqual(place({ ...bid, complex: true }), flashChoice.with(3, "high"));
+    assert.deepEqual(place({ ...bid, capacity: [{ provider: "flash", weekly: window(80) }] }), fit(flashChoice));
+    assert.deepEqual(place({ ...bid, capacity: [{ provider: "anthropic", budgetFits: true }] }), fit(opus));
+    assert.deepEqual(place({ ...bid, eligible: ["anthropic"], complex: true }), opus.with(3, "high"));
+    assert.deepEqual(place({ ...bid, eligible: ["anthropic"] }), fit(opus));
   }
   assert.deepEqual(place({ task: "review", eligible: ["flash"], capacity: [flash] }), blocked);
 });
