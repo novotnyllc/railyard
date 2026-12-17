@@ -101,6 +101,43 @@ test("a voluntary replacement must fit alongside its owner and mandatory metered
   }
 });
 
+test("voluntary replacement includes the mandatory review in the remaining deadline", () => {
+  for (const policy of ["B", "C"]) {
+    const { input, adaptive } = checkpoint(policy);
+    const choose = deadlineSeconds => selectNative({ ...input, deadlineSeconds }, {
+      adaptive, now: 100,
+      lookup: ({ workload, effort }) => ({ elapsed: workload === "review" ? 8 : effort === "high" ? 10 : 3 }),
+      snapshot: { mode: () => "balanced", windows: () => ({ weekly: { remaining: 100 } }) },
+    }).decisions[0];
+    assert.equal(choose(5).action, "retain");
+    assert.equal(choose(10).action, "retain");
+    assert.equal(choose(11).reason, "checkpoint-release");
+  }
+});
+
+test("a proposed successor reserves capacity through later previews and optional admissions", () => {
+  for (const policy of ["B", "C"]) {
+    const { input, adaptive } = checkpoint(policy);
+    input.tasks[0].resources = ["left"];
+    input.tasks.push({ ...task("other"), resources: ["right"] }, task("extra", "tests"));
+    input.constraints.push({ id: "other", owner: { ...input.constraints[0].owner, worker: "second" } });
+    adaptive.evidence.push({ ...adaptive.evidence[0], id: "other", job: "second" });
+    adaptive.handoffs.push({ ...adaptive.handoffs[0], id: "other", worker: "second", job: "second",
+      worktree: "other", branch: "other" });
+    const choose = remaining => selectNative(input, {
+      adaptive, now: 100,
+      lookup: ({ effort }) => ({ demand: { weekly: effort === "high" ? 1 : 3 } }),
+      snapshot: { mode: () => "balanced", windows: () => ({ weekly: { remaining } }) },
+    }).decisions;
+    const scarce = choose(5);
+    assert.equal(scarce.filter(d => d.reason === "checkpoint-release").length, 1);
+    assert.equal(scarce.filter(d => d.action === "retain").length, 1);
+    assert.equal(scarce.find(d => d.ids.includes("extra")).action, "blocked");
+    assert.equal(choose(8).filter(d => d.reason === "checkpoint-release").length, 2);
+    assert.equal(choose(11).find(d => d.ids.includes("extra")).action, "assign");
+  }
+});
+
 test("replacement preview respects an unavailable or capacity-consuming dependent reviewer", () => {
   for (const policy of ["B", "C"]) {
     const { input, adaptive } = checkpoint(policy);

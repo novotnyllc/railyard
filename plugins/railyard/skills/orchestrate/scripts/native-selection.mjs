@@ -4,7 +4,7 @@ import { canonical, opaque, pool, bound, snapshot as aggregateSnapshot } from ".
 import { selectionData } from "./selection-data.mjs";
 import { hostEvidence, guardDecision, nativeRestriction, researchOffer } from "./adaptive-guards.mjs";
 import { handoffFor, validAttempt, unresolved, attempted } from "./adaptive-handoff.mjs";
-import { comparisonFacts, heldPath, pathEstimate, rankChoices, planBatch } from "./adaptive-comparison.mjs";
+import { comparisonFacts, heldPath, meetsDeadline, pathEstimate, rankChoices, planBatch } from "./adaptive-comparison.mjs";
 import { forecastQuota } from "./quota-forecast.mjs";
 import { applies } from "./quota.mjs";
 
@@ -517,22 +517,30 @@ function compare(units, context, writers) {
       if (!choice || (unit.defer && !["dependency", "specialized-owner"].includes(unit.defer))) failCheck(unit);
     }
   }
+  const checks = [...groups.values()].filter(g => checker(g[0])).map(g => mandatory.get(g)).filter(Boolean);
   // Voluntary changes use the same ledger as optional work. Visit downstream
   // checks first so a checker awaiting release cannot protect a new start.
   for (const group of [...groups.values()].reverse()) {
     if (!mandatory.get(group)) continue;
     for (const unit of group) {
       if (!unit.constraint.owner || unit.defer || !unit.handoff?.comparison || unavailable.has(unit.task.id)) continue;
+      let replacement;
       const proposal = handoffFor(unit, unit.handoff, {
-        ...context, eligibleAlternative: (other, next) => context.eligibleAlternative(other, next, balance),
+        ...context,
+        eligibleAlternative(other, next) {
+          replacement = context.preview(other, next, balance, checks);
+          return !!replacement;
+        },
       });
-      if (proposal?.reason === "checkpoint-release") {
+      if (proposal?.reason === "checkpoint-release" && replacement) {
+        // Keep both the active owner and its proposed successor covered
+        // through later previews and optional admissions in this batch.
+        commit(replacement, balance);
         unit.defer = proposal.reason;
         failCheck(unit);
       }
     }
   }
-  const checks = [...groups.values()].filter(g => checker(g[0])).map(g => mandatory.get(g)).filter(Boolean);
   const optional = new Map();
   for (const unit of units) {
     const { task, constraint } = unit;
@@ -652,7 +660,7 @@ function evaluate(input, { lookup, snapshot, now = Math.floor(Date.now() / 1000)
   const context = { input, tasksById, aliases, standards, snapshot, now, adaptive, adaptiveMode: host.adaptiveMode,
     ...comparisonFacts(adaptive, lookup, expectedEffort) };
   const grantFor = task => access.find(a => a.scope === task.scope);
-  context.eligibleAlternative = (unit, next, balance) => {
+  context.preview = (unit, next, balance, checks) => {
     const { owner } = unit.constraint;
     if (!owner) return false;
     const current = expectedEffort(aliases.get(owner.model) ?? owner, owner.effort) ?? owner.effort;
@@ -660,8 +668,9 @@ function evaluate(input, { lookup, snapshot, now = Math.floor(Date.now() / 1000)
     const other = { ...unit, constraint: { ...unit.constraint, owner: undefined }, grant: grantFor(unit.task) };
     const result = qualify(other, rows, other.grant, context);
     if (!result.candidates) return false;
-    return choicesFor([{ ...other, ...result }], balance, context).some(c =>
-      c.route === "native" && c.model === next.model && (c.expected ?? c.effort) === next.effort);
+    return choicesFor([{ ...other, ...result }], balance, context).find(c =>
+      c.route === "native" && c.model === next.model && (c.expected ?? c.effort) === next.effort &&
+      meetsDeadline(c, { ...context, checks }));
   };
   for (const unit of ordered) {
     const { task, constraint } = unit;
