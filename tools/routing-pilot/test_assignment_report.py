@@ -62,6 +62,23 @@ class AssignmentReportTest(unittest.TestCase):
         self.assertIsNone(result["by_role"]["implementation"]["turns"])
         self.assertEqual(result["by_role"]["implementation"]["usage_steps"], 4)
 
+    def test_missing_checkpoint_with_and_without_reset(self):
+        records = [
+            assignment("reset"),
+            usage("reset", "t1", 1, i=100, c=0, o=5),
+            usage("reset", "t1", 2, c=0, o=7),  # input missing
+            usage("reset", "t1", 3, i=20, c=0, o=9),  # below the last known 100
+            assignment("grow"),
+            usage("grow", "t2", 1, i=100, c=0, o=5),
+            usage("grow", "t2", 2, c=0, o=7),
+            usage("grow", "t2", 3, i=120, c=0, o=9),
+        ]
+        result = report(records)
+        self.assertEqual(row(result, "reset")["flags"], ["counter_decrease", "missing_input"])
+        self.assertEqual(tokens(row(result, "reset")), (None,) * 4)
+        self.assertEqual(row(result, "grow")["flags"], ["missing_input"])
+        self.assertEqual(tokens(row(result, "grow")), (None, 100, None, 9))
+
     def test_unknown_measures_are_null_at_every_level(self):
         records = [
             assignment("ok", "review"),

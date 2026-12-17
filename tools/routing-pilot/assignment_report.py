@@ -77,6 +77,7 @@ def _thread(records, flag):
     out = dict.fromkeys(SUMS[1:], 0)
     unknown = set()
     previous = dict.fromkeys(COUNTERS, 0)
+    last_known = dict(previous)  # survives missing checkpoints so a later reset is still seen
     # One host turn can make many requests, so turns come only from turn IDs.
     turn_ids = {record.get("turn_id") for record in records}
     if None in turn_ids:
@@ -98,8 +99,8 @@ def _thread(records, flag):
         if record["kind"] == "cumulative":
             if position and values == previous:
                 continue  # the same checkpoint seen again after a reconnect
-            decreased = any(None not in (v, previous[k]) and v < previous[k]
-                            for k, v in values.items())
+            decreased = any(v is not None and v < last_known[k] for k, v in values.items())
+            last_known.update({k: v for k, v in values.items() if v is not None})
             if decreased:
                 # A reset and a glitch look the same, so nothing can be summed.
                 flag("counter_decrease")
