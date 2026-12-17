@@ -2103,3 +2103,23 @@ test("direct Antigravity gateway offers follow each model's own pool without a n
   assert.deepEqual(both.map(d => [d.ids, d.action, d.route, d.model]),
     [[[task.id], "defer", "gateway", neon.model], [["second"], "defer", "gateway", neon.model]]);
 });
+
+test("a known native forecast shortfall ranks behind a healthy direct gateway pool in trial", () => {
+  const task = { ...fact("research", "comparison"), data: "public", tools: [] };
+  const primary = { ocxPool: "one", provider: "openai", allowance: "common" };
+  const input = { ...native(task), models: [{ model: astra, provider: "openai", levels: ["medium"] }],
+    access: [{ scope: "shared", data: ["public"], tools: [] }], quota: { associations: [{ ...primary, model: astra }] } };
+  const healthy = { weekly: window(90, 100), "5h": window(90, 4) };
+  const gateway = { tool: "antigravity", offers: [{ model: "gemini-4-neon", effort: "medium" }],
+    usage: { observedAt: now - 10, pools: { gemini: healthy }, models: { "gemini-4-neon": "gemini" } },
+    authorized: true, verified: true, unattended: true, included: true, publicBrief: true, independent: true, toolsRestricted: true };
+  const snapshot = { mode: () => "balanced",
+    windows: () => ({ weekly: { remaining: 90, observedAt: now - 1, reset: now + 3000, seconds: 604800 } }) };
+  const select = forecast => selectNative(input, { now, snapshot, lookup: () => ({ demand: { weekly: 2 } }),
+    adaptive: { mode: "trial", policy: "B", probability: 1, jobs: jobHistory([]), forecast,
+      routes: [{ id: task.id, gateway }] } }).decisions[0];
+  const row = { ...primary, window: "weekly", observedAt: now - 1, reset: now + 3000, refill: "fixed" };
+  assert.equal(select([{ ...row, upcoming: 0 }]).action, "assign");
+  const pressed = select([{ ...row, upcoming: 90 }]);
+  assert.deepEqual([pressed.action, pressed.route, pressed.model], ["defer", "gateway", "gemini-4-neon"]);
+});

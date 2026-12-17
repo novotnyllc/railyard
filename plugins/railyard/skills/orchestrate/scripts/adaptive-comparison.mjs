@@ -213,11 +213,11 @@ export function rankChoices(choices, { input, balance = new Map() }) {
   // it is treated as neither empty nor free and known pools keep their order.
   const direct = peers.filter(c => c.route === "gateway");
   const floor = Math.min(...direct.map(c => c.pressure));
-  const bound = c => c.binding && c.charges.some(([key]) => key.startsWith("["));
+  const metered = c => c.binding && c.charges.some(([key]) => key.startsWith("["));
   const pressure = known ? c => c.forecast.pressure :
-    direct.length ? c => c.route === "gateway" || bound(c) ? c.pressure :
-      whole && c.forecast && !c.forecast.unknown ? c.forecast.pressure : floor :
-    peers.every(bound) && (c => c.pressure);
+    direct.length ? c => c.route === "gateway" ? c.pressure :
+      whole && c.forecast && !c.forecast.unknown ? c.forecast.pressure : metered(c) ? c.pressure : floor :
+    peers.every(metered) && (c => c.pressure);
   return rankBy(peers, [
     ["deadline", number(deadlineSeconds) && (c => !number(c.elapsed) ? 1 : c.elapsed > deadlineSeconds ? 2 : 0)],
     [priority === "time" ? "elapsed" : priority, metrics[priority]],
