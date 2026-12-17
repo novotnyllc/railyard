@@ -30,10 +30,13 @@ source lives under `plugins/railyard/`; everything else is documentation.
 Node 24, no package manager and no install step:
 
 ```sh
-node --test \
-  plugins/railyard/skills/orchestrate/scripts/delivery-contracts.test.mjs \
-  plugins/railyard/hooks/lean-hooks.test.mjs \
-  plugins/railyard/hooks/routing-charter.test.mjs
+for native in 0 1; do
+  RAILYARD_CODEX_NATIVE="$native" node --test \
+    plugins/railyard/skills/orchestrate/scripts/delivery-contracts.test.mjs \
+    plugins/railyard/hooks/lean-hooks.test.mjs \
+    plugins/railyard/hooks/routing-charter.test.mjs || exit 1
+done
+node --test tools/routing-pilot/adaptive-replay.test.mjs
 ```
 
 These are exactly the suites `.github/workflows/validate.yml` runs on Linux

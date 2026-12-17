@@ -28,6 +28,23 @@ the host environment. Otherwise use v1. Keep active protocols.
 [Stop and replace](provider-handoffs.md#changing-settings)
 workers when settings must change.
 
+### Evaluating native v2
+
+Use the guarded baseline unless the host has an approved evaluation.
+Apply the [native checks](native-selection.md) in every mode, including
+rollback. A blocked required review holds its dependent work. Keep unrelated
+jobs moving. Keep the current writer until [release](provider-handoffs.md#changing-settings)
+is confirmed and effects are reconciled.
+
+Compare [paths to acceptance](native-comparison.md) offline first. With
+[private outcomes](selection-data.md), charge every attempt, including
+abandoned work, rescue and assessment overhead, to the starting policy.
+Compare totals per acceptance within each allowance and reset window.
+Keep the baseline when quality, attribution or follow-up is uncertain.
+Replay shows how decisions change. Only an approved live comparison with
+independent checks can establish savings. Ordinary routing needs no external
+classifier, paid call or gateway.
+
 ### Version 1
 
 1. Send [task facts and trusted evidence](worker-inputs.md#selection) as version 1 JSON
