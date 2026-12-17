@@ -14,6 +14,10 @@ import "./comparison-cases.mjs";
 import "./adaptive-handoff-cases.mjs";
 import "./selection-data-cases.mjs";
 import "./blue-review.test.mjs";
+import "./forecast-regressions.test.mjs";
+import "./history-regressions.test.mjs";
+import "./owner-reservations.test.mjs";
+import "./review-independence.test.mjs";
 
 const pluginRoot = fileURLToPath(new URL("../../../", import.meta.url));
 const read = (relative) => readFileSync(path.join(pluginRoot, relative), "utf8");

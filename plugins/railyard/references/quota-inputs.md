@@ -47,8 +47,9 @@ If concurrent spend cannot be bounded, exclude the route.
 
 ## Optional native forecast
 
-For adaptive comparison the trusted host can pass `adaptive.forecast` to
-`selectNative` in its second argument. Keep forecasts out of the task,
+In the [trusted host](adaptive-host.md), preserve the approved policy and pass
+`await route(input, "select", { adaptive: { ...existingPolicy, forecast } })`.
+Only offline tests call `selectNative` directly. Keep forecasts out of the task,
 worker brief and quota cache. Use one entry per exact aggregate window.
 Match the current observation and reset in Unix seconds. Amounts are
 percentage points of this window only.

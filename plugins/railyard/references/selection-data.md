@@ -42,7 +42,8 @@ to `node "$data" merge` on stdin. Include unsuccessful work. A complete record c
 Use this optional host workflow for an approved native v2 observation or trial.
 Keep it off for ordinary baseline dispatch. Record each event separately on
 stdin with `node "$data" job`, or call `mergeJob(event)` from the trusted host.
-The selector never writes. Pipe the following JSON lines separately in order.
+Selection never writes job events or outcomes. The aggregate quota cache
+may initialize or update `windows.db`. Pipe these JSON lines separately in order.
 
 ```jsonl
 {"id":"s1","job":"j1","at":100,"kind":"start","policy":"B","probability":0.5,"workload":"implementation","check":"suite-v1","harness":"codex","consequence":"visible","requested":{"route":"native","provider":"example","model":"m","effort":"medium"}}
@@ -110,6 +111,15 @@ After the approved follow-up and analysis periods, run
 This removes only closed jobs whose latest event predates the cutoff and
 retains unresolved serious findings. No automatic expiry runs. Preserve
 active records and safety holds on rollback.
+
+### Hosts without ownership checks
+
+Without `process.getuid`, use baseline or rollback only when the host can
+confirm there is no `jobs-v1.json`. Existing or unreadable job history yields
+`job-history-unavailable`. Leave observation and live trials off. Offline
+replay remains available. Job capture, pruning, maintenance and persistent
+quota leases require verified owner-only storage. Honor current host holds
+and withhold affected work if an existing quota cache cannot be verified.
 
 ## Refresh benchmarks
 

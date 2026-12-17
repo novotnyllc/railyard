@@ -45,9 +45,11 @@ For each evidence row describe what is known. Omitted judgments are unknown.
 | `consequence` | `silent`, `visible`, `unknown` |
 | `context` | `warm`, `cold`, `unknown` |
 
-An open decision or contradiction holds dependent edits. A silent error
-or irreversible effect also requires a settled decision and a detecting
-check, even with a green suite. For example, a lost acknowledgment after
+An open decision or explicit `change: "conflict"` holds dependent edits.
+A contradiction reported only by a failed check holds consequential edits
+and raises the effort floor for visible, reversible edits to High.
+Silent errors and irreversible effects require both a settled decision
+and a detecting check, even with a green suite. A lost acknowledgment after
 a write requires a decision on idempotency and a check that observes
 exactly one committed effect. Reproject only current results after
 [checkpoint release](provider-handoffs.md#checkpoint-evidence).
