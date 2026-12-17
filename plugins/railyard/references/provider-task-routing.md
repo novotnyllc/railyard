@@ -28,6 +28,11 @@ the host environment. Otherwise use v1. Keep active protocols.
 [Stop and replace](provider-handoffs.md#changing-settings)
 workers when settings must change.
 
+When the host reports worker settings, compare them with the required
+model and effort. For inherited context, check the child's own metadata.
+A parent setting alone cannot confirm the child's effort. Reconcile any
+mismatch before continuing. Leave unreported settings unknown.
+
 ### Evaluating native v2
 
 Use the guarded baseline unless the host has an approved evaluation.
