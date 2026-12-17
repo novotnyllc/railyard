@@ -656,7 +656,7 @@ function compare(units, context, writers) {
     }
     add(unit);
     const group = membership.get(unit);
-    const [choice] = choicesFor(group, balance, context).filter(c => {
+    const [choice] = choicesFor(group, balance, { ...context, checks }).filter(c => {
       if (!adaptiveMode || meetsDeadline(c, { ...context, checks })) return true;
       c.trace?.exclude(c, "deadline");
       return false;
@@ -714,7 +714,7 @@ function compare(units, context, writers) {
     optional.set(key, membership.get(unit));
   }
   const planned = adaptiveMode && planBatch(optional.values(), balance, { ...context, checks },
-    (group, ledger) => choicesFor(group, ledger, context));
+    (group, ledger) => choicesFor(group, ledger, { ...context, checks }));
   return units.flatMap(unit => {
     if (unit.result) return { ids: [unit.task.id], operation: unit.operation, target: unit.target, ...unit.result };
     const group = membership.get(unit);
@@ -824,7 +824,7 @@ function evaluate(input, { lookup, snapshot, now = Math.floor(Date.now() / 1000)
     const other = { ...unit, constraint: { ...unit.constraint, owner: undefined }, grant: grantFor(unit.task) };
     const result = qualify(other, rows, other.grant, context);
     if (!result.candidates) return false;
-    return choicesFor([{ ...other, ...result }], balance, context).find(c =>
+    return choicesFor([{ ...other, ...result }], balance, { ...context, checks }).find(c =>
       c.route === "native" && c.model === next.model && (c.expected ?? c.effort) === next.effort &&
       meetsDeadline(c, { ...context, checks }));
   };
