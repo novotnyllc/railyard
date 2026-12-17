@@ -73,6 +73,7 @@ export function pathEstimate(group, context, candidate, binding, fallback) {
     if (key?.provider && ["visible", "silent"].includes(key.consequence)) return jobs.estimate(key);
   }
   const history = path(group);
+  const reserved = !!group[0].constraint.owner;
   if (!history) {
     if (group.length === 1) return fallback;
     // Retain known member charges as a lower bound. The forecast merges
@@ -81,18 +82,25 @@ export function pathEstimate(group, context, candidate, binding, fallback) {
     const parts = group.map(u => path([u]));
     if (!parts.some(Boolean)) return fallback;
     const deposits = parts.flatMap((part, i) => {
-      // Only a member without path evidence falls back to its own legacy
-      // windows. The grouped legacy sum would charge other members twice.
-      if (part || !binding) return part?.charges ?? [];
+      // The grouped legacy sum would charge other members twice. An
+      // existing owner keeps each reserved window absent from its path.
+      const known = part?.charges ?? [];
+      if (!binding || (part && !reserved)) return known;
       const { provider, ocxPool, allowance } = binding;
-      return Object.entries(fallback?.parts?.[i]?.demand ?? {}).filter(([, amount]) => number(amount))
+      const priced = new Set(known.filter(c => c.provider === provider && c.ocxPool === ocxPool &&
+        c.allowance === allowance).map(c => c.window));
+      const legacy = Object.entries(fallback?.parts?.[i]?.demand ?? {})
+        .filter(([window, amount]) => !priced.has(window) && number(amount))
         .map(([window, amount]) => ({ provider, ocxPool, allowance, window, amount }));
+      return [...known, ...legacy];
     });
     return { deposits };
   }
   // Whole path totals already include correction and fallback. Keep the exact
   // pool on every component, even if the first worker uses another allowance.
-  return { ...history, deposits: history.charges };
+  // For an active reservation, forecastQuota uses legacy demand only
+  // where no exact path charge exists. A measured zero still takes priority.
+  return { ...history, deposits: history.charges, demand: reserved ? fallback?.demand : undefined };
 }
 
 // Wilson 95% bounds, on the same quality standard only.
@@ -215,6 +223,17 @@ function checkTail(group, { input, tasksById, checks = [] }) {
   return tail;
 }
 
+// Use the same admission test for previewing a replacement and assigning
+// after release. A complete path already includes checks, but a missing or
+// stale estimate cannot make a known checker faster than its own duration.
+export function meetsDeadline(choice, context, tail) {
+  const { deadlineSeconds } = context.input;
+  if (!number(deadlineSeconds)) return true;
+  tail ??= checkTail(choice.group, context);
+  return tail <= deadlineSeconds &&
+    (choice.basis === "path-v1" || !number(choice.elapsed) || choice.elapsed + tail <= deadlineSeconds);
+}
+
 function reserve(balance, choice) {
   for (const [key, amount] of choice.charges) {
     if (number(amount)) balance.set(key, (balance.get(key) ?? 0) + amount);
@@ -236,13 +255,8 @@ export function planBatch(groups, balance, context, choicesFor) {
   const initial = new Map(), tails = new Map();
   function options(group, ledger) {
     const choices = choicesFor(group, ledger);
-    const { deadlineSeconds } = context.input;
-    const tail = tails.get(group) ?? 0;
-    // A complete time need not add checks again, but an absent or stale
-    // estimate cannot make a known checker faster than its own duration.
     return choices.filter(choice => {
-      const late = tail > deadlineSeconds || (choice.basis !== "path-v1" &&
-        number(choice.elapsed) && choice.elapsed + tail > deadlineSeconds);
+      const late = !meetsDeadline(choice, context, tails.get(group));
       const excluded = initial.has(group) && !initial.get(group).has(identity(choice));
       if (late || excluded) choice.trace?.exclude(choice, late ? "deadline" : "batch");
       return !late && !excluded;
