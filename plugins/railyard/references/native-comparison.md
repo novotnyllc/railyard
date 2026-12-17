@@ -63,7 +63,9 @@ concurrently even without history. For disjoint writes, list opaque
 `resources` per task inside the scope. Unknown or overlapping writes stay
 together or serialize. Preserve worktree isolation for concurrent writers.
 Return the same verified owner on each compatible ID to retain a grouped
-assignment. A passed check does not release a writer. Keep overlapping
+assignment. If only some IDs are ready, continue those IDs and defer
+the others under the same reservation. A passed check does not release
+a writer. Keep overlapping
 writes on hold until release and reconciliation, including after a timeout
 with no worker ID.
 

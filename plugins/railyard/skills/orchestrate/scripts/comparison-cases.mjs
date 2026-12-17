@@ -417,3 +417,24 @@ test("native deferred active writer still consumes its existing allowance during
   assert.deepEqual(run(5).map(d => d.reason), ["writer-in-scope", "reconcile-attempt", "capacity"]);
   assert.equal(run(6)[2].action, "assign");
 });
+
+test("native keeps one reservation when a retained group has ready and deferred writes", () => {
+  const edits = ["a", "b"].map(id => ({ ...task(id), effects: ["write"], resources: [id] }));
+  const input = batch(...edits, task("extra", "tests"));
+  const owner = { worker: "same", model: astra, effort: "medium" };
+  input.constraints = edits.map(({ id }) => ({ id, owner }));
+  Object.assign(input.access[0], { billing: "metered", budget: "meter", maximum: 6 });
+  input.budgets = [{ id: "meter", exclusive: true, limit: 6, committed: 0, reserved: 6,
+    reservations: [{ ...owner, ids: ["a", "b"], amount: 6 }] }];
+  assert.deepEqual(route(input).map(d => [d.ids, d.action]), [[["a", "b"], "retain"], [["extra"], "blocked"]]);
+  edits[1].dependencies = ["a"];
+  const status = () => route(input).map(d => [d.ids, d.action, d.reason]);
+  assert.deepEqual(status(), [[["a"], "retain", "existing-owner"], [["b"], "defer", "dependency"],
+    [["extra"], "blocked", "capacity"]]);
+  edits[1].dependencies = [];
+  input.tasks.push({ ...task("uncertain", "repair"), effects: ["write"], resources: ["b"] });
+  input.constraints.push({ id: "uncertain", attempts: [{ model: astra, outcome: "timeout" }] });
+  assert.deepEqual(status().slice(0, 2), [[["a"], "retain", "existing-owner"], [["b"], "defer", "writer-in-scope"]]);
+  edits[0].resources = ["b"];
+  assert.deepEqual(status()[0], [["a", "b"], "defer", "writer-in-scope"]);
+});

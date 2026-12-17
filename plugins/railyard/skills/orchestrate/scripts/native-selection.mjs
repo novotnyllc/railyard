@@ -426,10 +426,13 @@ function compare(groups, decisions, context) {
     const held = mandatory.has(group);
     const choice = held ? mandatory.get(group) : selectGroup(group, balance, context);
     if (!choice) return { ids: idsOf(group), operation: group[0].operation, target: group[0].target, ...blocked("capacity") };
-    const deferred = group.find(u => u.defer)?.defer ?? (choice.effort === "persistent" && "specialized-owner");
-    if (deferred) return { ids: idsOf(group), operation: group[0].operation, target: group[0].target,
-      action: "defer", reason: deferred };
-    if (held) return decision(choice);
+    if (held) {
+      // Reserve the whole assignment once, then report readiness for each subset.
+      const fallback = choice.effort === "persistent" ? "specialized-owner" : undefined;
+      return Array.from(Map.groupBy(group, u => u.defer ?? fallback), ([reason, units]) =>
+        reason ? { ids: idsOf(units), operation: units[0].operation, target: units[0].target, action: "defer", reason }
+          : decision({ ...choice, group: units }));
+    }
     const scope = group[0].task.scope;
     const pieces = !missing && split(group, choice, balance, context, checks.filter(c => c.group[0].task.scope === scope));
     const selected = pieces || [choice];
