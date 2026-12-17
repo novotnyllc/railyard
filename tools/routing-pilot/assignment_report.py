@@ -77,6 +77,7 @@ def _thread(records, flag):
     out = dict.fromkeys(SUMS[1:], 0)
     unknown = set()
     previous = dict.fromkeys(COUNTERS, 0)
+    last_known = dict(previous)  # survives missing checkpoints so a later reset is still seen
     # One host turn can make many requests, so turns come only from turn IDs.
     turn_ids = {record.get("turn_id") for record in records}
     if None in turn_ids:
@@ -98,8 +99,8 @@ def _thread(records, flag):
         if record["kind"] == "cumulative":
             if position and values == previous:
                 continue  # the same checkpoint seen again after a reconnect
-            decreased = any(None not in (v, previous[k]) and v < previous[k]
-                            for k, v in values.items())
+            decreased = any(v is not None and v < last_known[k] for k, v in values.items())
+            last_known.update({k: v for k, v in values.items() if v is not None})
             if decreased:
                 # A reset and a glitch look the same, so nothing can be summed.
                 flag("counter_decrease")
@@ -186,7 +187,7 @@ def report(records):
             if problem:
                 # Usage that cannot be split or trusted is counted for nobody.
                 flagger(aid)(problem)
-                unknown[aid].update(SUMS)
+                unknown[aid].update(SUMS + ("context_checkpoints",))
         if problem:
             unattributed["threads"] += 1
             unattributed["records"] += len(thread_records)
@@ -209,7 +210,9 @@ def report(records):
     for aid, row in rows.items():
         seen = models.get(aid, set())
         # Tokens go to a model only when every record of the assignment names the same one.
-        row["model"] = "unknown" if not seen or None in seen else seen.pop() if len(seen) == 1 else "mixed"
+        named = seen - {None}
+        row["model"] = ("mixed" if len(named) > 1 else
+                        "unknown" if not seen or None in seen else named.pop())
         if row["model"] == "mixed":
             flagger(aid)("model_mixed")
         if not row["worker_starts"] and not unknown[aid]:
