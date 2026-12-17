@@ -2,12 +2,12 @@
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
-import { chmodSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { mergeOutcome, refresh, selectionData } from "./selection-data.mjs";
+import { jobHistory, mergeJob, mergeOutcome, pruneJobs, refresh, selectionData } from "./selection-data.mjs";
 
 const cli = fileURLToPath(new URL("./selection-data.mjs", import.meta.url));
 const now = 1800000000, day = 86400;
@@ -222,4 +222,177 @@ test("a new rate version never mixes old and new work or loses acceptance histor
   assert.equal(second.count, 2);
   merge("expired", now + 9 * day);
   assert.equal(selectionData(now + 9 * day)(task).work, undefined);
+});
+
+const pair = { ...observed, provider: "example", route: "native" };
+const labels = { ...standard, consequence: "visible" };
+const query = { ...labels, ...pair };
+const start = { ...labels, id: "s", job: "j", at: now, kind: "start", policy: "B", probability: .5,
+  requested: pair, observed: pair };
+const weekly = { ...pool, window: "weekly" };
+const close = { id: "c", job: "j", at: now + 10, kind: "close", status: "accepted", rescued: false,
+  mixed: false, firstPass: true, elapsed: 10, work: 3, charges: [{ ...weekly, amount: 1 }] };
+const defect = { id: "f", job: "j", at: now + day, kind: "followup", defect: "serious" };
+const sequence = (i, ...events) => events.map(e => ({ ...e, id: e.id + i, job: e.job + i, at: e.at + i }));
+
+test("adaptive jobs keep rescues in the initial path across allowances and out of single-model history", t => {
+  home(t);
+  mergeOutcome(job);
+  const rescue = { ...close, mixed: true, rescued: true, firstPass: false,
+    charges: [{ ...weekly, part: "oversight", amount: 1 }, { ...weekly, part: "rescue", amount: 12 },
+      { ...weekly, provider: "other", amount: 4 }] };
+  for (const rescues of [3, 8]) {
+    const events = Array.from({ length: 10 }, (_, i) => sequence(i, start, i < rescues ? rescue :
+      { ...close, charges: [...close.charges, { ...weekly, provider: "other", amount: 4 }] })).flat();
+    const h = jobHistory(events);
+    const path = h.estimate(query);
+    assert.equal(path.starts, 10);
+    assert.equal(path.rescues, rescues);
+    assert.equal(path.accepted, 10);
+    assert.equal(path.charges.find(c => c.provider === "example").amount, rescues === 3 ? 4.6 : 10.6);
+    assert.equal(path.charges.find(c => c.provider === "other").amount, 4);
+    assert.equal(h.model(query).accepted, 10 - rescues);
+    for (const key of ["provider", "route", "model", "effort", "check", "consequence", "harness", "workload"]) {
+      assert.equal(h.estimate({ ...query, [key]: "other" }), undefined);
+      assert.equal(h.model({ ...query, [key]: "other" }), undefined);
+    }
+  }
+  assert.equal(selectionData(now)(task).count, 1);
+  assert.equal(jobHistory([]).estimate(query), undefined);
+  const unconfirmed = { ...close, rescued: undefined, charges: [{ ...weekly, part: "rescue", amount: 12 }] };
+  assert.equal(jobHistory([start, unconfirmed]).model(query), undefined);
+  assert.equal(jobHistory([{ ...start, observed: undefined }, close]).estimate(query), undefined);
+});
+
+test("job capture serializes idempotent close and follow-up across processes", async t => {
+  const dir = home(t);
+  mergeJob(start);
+  const write = async event => {
+    const child = spawn(process.execPath, [cli, "job"], { env: { RAILYARD_ROUTING_HOME: dir } });
+    child.stdin.end(JSON.stringify(event));
+    assert.deepEqual(await once(child, "exit"), [0, null]);
+  };
+  await Promise.all([1, 2].map(async () => { await write(close); await write(defect); }));
+  const h = jobHistory();
+  assert.equal(h.jobs.length, 1);
+  assert.equal(h.estimate(query).accepted, 1);
+  assert.equal(h.model(query).count, 1);
+  assert.equal(h.held(query), true);
+  assert.equal(h.held({ ...query, route: "cli" }), false);
+  assert.equal(h.jobs[0].followup.defect, "serious");
+  assert.throws(() => mergeJob({ ...close, status: "failed" }));
+  assert.throws(() => mergeJob({ ...close, id: "second" }));
+  assert.throws(() => mergeJob({ ...defect, id: "second", defect: "none" }));
+  assert.throws(() => mergeJob({ ...defect, id: "second", defect: "cleared" }));
+  assert.equal(jobHistory().held(query), true);
+  mergeJob({ job: "j", id: "review", kind: "disposition", at: defect.at + 1, independent: true, finding: defect.id });
+  assert.equal(jobHistory().held(query), false);
+  assert.equal(selectionData(now)(task), undefined);
+  assert.equal(JSON.parse(readFileSync(join(dir, "jobs-v1.json"))).events.length, 4);
+});
+
+test("explicit expiry keeps open jobs and independent serious holds outside the recent sample", t => {
+  home(t);
+  const event = (e, at) => ({ ...e, at });
+  [event(start, 1), event(close, 2), event(defect, 3), ...sequence(1, event(start, 1), event(close, 2)),
+    ...sequence(2, event(start, 1))].forEach(mergeJob);
+  assert.throws(() => pruneJobs(-1));
+  pruneJobs(10);
+  assert.deepEqual(jobHistory().jobs.map(j => j.start.job), ["j", "j2"]);
+  assert.equal(jobHistory().held({ ...query, provider: undefined, consequence: "unknown" }), true);
+  assert.equal(jobHistory().held({ ...query, consequence: "silent" }), false);
+  const many = jobHistory([{ ...start, consequence: "unknown" }, close, defect,
+    ...Array.from({ length: 40 }, (_, i) => sequence(i, start, close)).flat()]);
+  assert.equal(many.estimate(query).recent, 32);
+  assert.equal(many.held(query), true);
+  mergeJob({ kind: "disposition", id: "review", at: 11, job: "j", finding: defect.id, independent: true });
+  pruneJobs(10);
+  assert.equal(jobHistory().jobs.length, 2);
+  pruneJobs(12);
+  assert.equal(jobHistory().jobs.length, 1);
+});
+
+test("path costs count abandoned work and refusals once without penalizing model quality for refusal", () => {
+  const review = { ...weekly, part: "review", amount: 2, commitment: "check-1" };
+  const failed = { ...close, firstPass: false, status: "abandoned", abandoned: 1 };
+  const retained = { ...close, firstPass: false, corrections: 1, reviewerSeconds: 3,
+    charges: [{ ...weekly, part: "repair", amount: 3 }, review] };
+  const events = [start, retained, ...sequence(1, start, failed), ...sequence(2, start, { ...failed, status: "refused" })];
+  const h = jobHistory(events);
+  const path = h.estimate(query);
+  assert.deepEqual([path.count, path.starts, path.accepted, path.refusals, path.capability], [2, 3, 1, 1, .5]);
+  assert.equal(h.model(query).count, 2);
+  assert.equal(path.work, 9);
+  assert.equal(path.elapsed, 30);
+  assert.deepEqual(path.charges, [{ ...weekly, amount: 5 }, { ...weekly, amount: 2, commitment: "check-1" }]);
+  for (const charges of [undefined, [{ ...weekly, amount: null }], [{ ...weekly, window: "5h", amount: 1 }]]) {
+    const partial = jobHistory([...events, ...sequence(3, start, { ...close, charges, work: undefined })]).estimate(query);
+    assert.equal(partial.charges, undefined);
+    assert.equal(partial.work, undefined);
+  }
+  assert.equal(jobHistory([...events, ...sequence(3, start)]).estimate(query).charges, undefined);
+  for (const charges of [[review, review], [...close.charges, review], [{ ...review, amount: -1 }]]) {
+    assert.throws(() => jobHistory([start, { ...close, charges }]));
+  }
+});
+
+test("a material checkpoint separates applied arguments from initial observed settings", () => {
+  const alternate = { ...pair, effort: "high" };
+  const pending = { ...start, task: "edit", observed: undefined, eligible: [pair], excluded: [{ pair: alternate, reason: "role" }],
+    shadow: { action: "assign", requested: pair }, factor: "pressure", context: "cold" };
+  const checkpoint = { kind: "checkpoint", job: start.job, id: "a", at: now + 2, action: "started", applied: pair,
+    observed: alternate, cachedTokens: 0, retainedSession: false, reasoningContinuity: false, evidence: "observed" };
+  const next = { ...checkpoint, id: "b", action: "transfer", observed: pair, handoff: "released" };
+  const h = jobHistory([pending, checkpoint, next, { ...close, mixed: true }]);
+  assert.equal(h.estimate(query), undefined);
+  assert.equal(h.estimate({ ...query, ...alternate }).accepted, 1);
+  assert.equal(h.model({ ...query, ...alternate }), undefined);
+  assert.equal(h.jobs[0].checkpoints.length, 2);
+  assert.equal(h.jobs[0].start.task, "edit");
+  assert.throws(() => jobHistory([pending, next, checkpoint]));
+  assert.throws(() => jobHistory([pending, close, next]));
+  assert.throws(() => jobHistory([start, { ...close, id: start.id }]));
+});
+
+test("unsafe or interrupted capture cannot leak input, corrupt history or silently discard holds", t => {
+  const dir = home(t);
+  const file = join(dir, "jobs-v1.json");
+  assert.equal(jobHistory().held(query), false);
+  assert.deepEqual(readdirSync(dir), []);
+  chmodSync(dir, 0o755);
+  assert.throws(() => mergeJob(start));
+  chmodSync(dir, 0o700);
+  assert.deepEqual(readdirSync(dir), []);
+  mergeJob(start);
+  for (const event of [{ ...close, prompt: "secret" }, { ...close, job: "../secret" },
+    { ...close, charges: [{ ...weekly, amount: 1, account: "secret" }] },
+    { ...start, requested: { ...pair, model: "provider/../secret" } }]) {
+    const r = spawnSync(process.execPath, [cli, "job"], { input: JSON.stringify(event),
+      env: { RAILYARD_ROUTING_HOME: dir }, encoding: "utf8" });
+    assert.equal(r.status, 1);
+    assert.doesNotMatch(r.stderr + r.stdout, /secret|prompt|account/);
+  }
+  assert.equal(statSync(file).mode & 0o777, 0o600);
+  const prior = readFileSync(file, "utf8");
+  assert.doesNotMatch(prior, /prompt|secret|account|diagnostic|brief/);
+  const interrupt = "import fs from 'node:fs';import {syncBuiltinESMExports} from 'node:module';" +
+    "fs.renameSync=()=>{throw Error()};syncBuiltinESMExports()";
+  const r = spawnSync(process.execPath, ["--import", "data:text/javascript," + encodeURIComponent(interrupt), cli, "job"],
+    { input: JSON.stringify(close), env: { RAILYARD_ROUTING_HOME: dir } });
+  assert.equal(r.status, 1);
+  assert.equal(readFileSync(file, "utf8"), prior);
+  assert.equal(jobHistory().estimate(query).accepted, 0);
+  assert.ok(!readdirSync(dir).some(n => n.startsWith("jobs-v1.json.")));
+  for (const malformed of ["{", '{"version":1}', '{"version":1,"events":[{}]}']) {
+    writeFileSync(file, malformed);
+    assert.equal(jobHistory().estimate(query), undefined);
+    assert.equal(jobHistory().held(query), true);
+    assert.throws(() => mergeJob(close));
+    assert.equal(readFileSync(file, "utf8"), malformed);
+  }
+  rmSync(file);
+  symlinkSync(join(dir, "elsewhere"), file);
+  assert.throws(() => mergeJob(start));
+  assert.equal(jobHistory().unavailable, true);
+  assert.ok(!readdirSync(dir).includes("elsewhere"));
 });
