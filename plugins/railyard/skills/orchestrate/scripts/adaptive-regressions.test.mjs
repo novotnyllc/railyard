@@ -103,3 +103,16 @@ test("batch exchanges read each invariant history once per selection and recheck
     estimates = holds = lookups = 0;
   }
 });
+
+test("a grouped owner keeps its reservation on missing path costs and respects measured zero", () => {
+  const tasks = [task("a"), { ...task("b"), checks: ["legacy"] }, task("extra", [], "tests")];
+  const owner = { model: worker.model, provider: worker.provider, worker: "current", effort: "medium" };
+  const constraints = ["a", "b"].map(id => ({ id, owner }));
+  const lookup = ({ workload, check }) => ({ demand: { weekly: workload === "tests" ? 1 : check === "legacy" ? 6 : 2 } });
+  for (const [charge, remaining, action] of [[null, 8, "blocked"], [null, 9, "assign"], [0, 7, "assign"]]) {
+    const jobs = jobHistory(events({ charge }));
+    const decisions = select(tasks, { jobs, lookup, remaining, constraints });
+    assert.equal(decisions[0].action, "retain");
+    assert.equal(decisions.at(-1).action, action);
+  }
+});
