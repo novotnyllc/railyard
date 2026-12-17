@@ -73,7 +73,10 @@ export function pathEstimate(group, context, candidate, binding, fallback) {
     if (key?.provider && ["visible", "silent"].includes(key.consequence)) return jobs.estimate(key);
   }
   const history = path(group);
-  const reserved = !!group[0].constraint.owner;
+  // Preserve admission evidence for every active or required reservation,
+  // including future checkers that do not yet have a worker.
+  const reserved = group.some(u => u.constraint.owner || u.review || u.operation === "acceptance" ||
+    u.evidence?.commitment);
   if (!history) {
     if (group.length === 1) return fallback;
     // Retain known member charges as a lower bound. The forecast merges
@@ -82,8 +85,8 @@ export function pathEstimate(group, context, candidate, binding, fallback) {
     const parts = group.map(u => path([u]));
     if (!parts.some(Boolean)) return fallback;
     const deposits = parts.flatMap((part, i) => {
-      // The grouped legacy sum would charge other members twice. An
-      // existing owner keeps each reserved window absent from its path.
+      // The grouped legacy sum would charge other members twice. Keep
+      // each reservation for windows missing from that member’s path.
       const known = part?.charges ?? [];
       if (!binding || (part && !reserved)) return known;
       const { provider, ocxPool, allowance } = binding;
