@@ -47,6 +47,9 @@ test("an owner who cannot continue still consumes the shared allowance exactly o
   for (const control of policies) for (const restriction of [
     { routes: [{ id: "edit", native: [] }] }, { routes: [{ id: "edit", requireMcp: true }] },
     { evidence: [{ id: "edit", change: "conflict" }] }, { jobs },
+    // A matching history with an escaped defect has no measured window
+    // amounts. The known current reservation must still be honored.
+    { jobs, evidence: [{ id: "edit", consequence: "visible" }] },
   ]) {
     const choose = n => select(input, { ...control, ...restriction }, n, { implementation: 5 });
     const [edit, extra] = choose(5);
