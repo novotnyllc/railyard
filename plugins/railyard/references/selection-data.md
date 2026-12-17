@@ -37,6 +37,80 @@ to `node "$data" merge` on stdin. Include unsuccessful work. A complete record c
   infer quota from costs or include account identifiers. Omit unknown measurements.
   Do not send prompts, outputs, source paths or diagnostics.
 
+## Capture an adaptive job
+
+Use this optional host workflow for an approved native v2 observation or trial.
+Keep it off for ordinary baseline dispatch. Record each event separately on
+stdin with `node "$data" job`, or call `mergeJob(event)` from the trusted host.
+The selector never writes. Pipe the following JSON lines separately in order.
+
+```jsonl
+{"id":"s1","job":"j1","at":100,"kind":"start","policy":"B","probability":0.5,"workload":"implementation","check":"suite-v1","harness":"codex","consequence":"visible","requested":{"route":"native","provider":"example","model":"m","effort":"medium"}}
+{"id":"e1","job":"j1","at":101,"kind":"checkpoint","action":"started","observed":{"route":"native","provider":"example","model":"m","effort":"medium"},"evidence":"observed","cachedTokens":0}
+{"id":"c1","job":"j1","at":115,"kind":"close","status":"accepted","firstPass":false,"corrections":1,"reviewerSeconds":3,"mixed":false,"rescued":false,"elapsed":15,"charges":[{"ocxPool":"p","provider":"example","allowance":"shared","window":"weekly","amount":2}]}
+{"id":"f1","job":"j1","at":200,"kind":"followup","defect":"none"}
+```
+
+Use one opaque `job` ID across reconnects and a unique opaque `id` for each event
+across all jobs. Use Unix seconds in chronological order. Retry with the original
+ID and payload. A conflicting ID, second close, invalid order or unexpected field
+fails silently with nonzero status. Keep only opaque host labels and public
+catalog identifiers. Never put identities, filenames, prompts, diagnostic text,
+credentials, raw launch arguments or API prices into labels. See the exact
+[allowlist](../skills/orchestrate/scripts/job-history.mjs).
+
+- At `start`, keep the initial policy A, B or C and its assignment probability
+  in (0, 1]. Use a versioned check ending in `-v1`, `-v2`, etc. Consequence
+  is `visible`, `silent` or `unknown`. Include available opaque `task` and `session` IDs, policy
+  `version`, `settled`, `verification`, `owner`, `context`, `action` and deciding
+  `factor`. Record `eligible` settings, `excluded` entries with `pair` and
+  `reason`, and the optional observation `shadow` with B's action, requested
+  setting and factor. A setting always includes route, provider, model and
+  effort. A route label grants no authority.
+- Keep `requested`, `predicted`, `applied` and `observed` settings separate.
+  Only verified execution belongs in `observed`. Record the initial observation
+  at start or in the first `started` checkpoint. Record later material
+  `checkpoint` actions with their evidence, handoff result and available
+  settings. Capture `cachedTokens`, `retainedSession` and `reasoningContinuity`
+  independently. Omit unknown fields.
+- At `close`, use `accepted`, `failed`, `abandoned` or `refused`. Record
+  `attempts`, `abandoned` attempt count, `rescued`, `mixed`, first-pass and
+  correction evidence, reviewer seconds, optional normalized `work` and
+  wall-clock `elapsed` seconds including waits. Cover all attempts and checks.
+  Set `mixed:false` only when a single setting is confirmed.
+- For each exact aggregate pool, provider, allowance and window, provide one
+  total in percentage points, or disjoint `part` values for oversight,
+  implementation, repair, rescue, review and assessment. Attach the original
+  opaque `commitment` to a reserved check's charge. Never repeat that ID in
+  the same window. Use zero only for measured non-use. Omit a window or set
+  its amount to null for inseparable demand. This withholds that window
+  across the comparable starts. Keep overlapping windows separate.
+- Attach a `followup` with `unknown`, `none`, `minor` or `serious` to an
+  accepted job. A serious escape suspends the affected use until independent
+  disposition. Only the trusted host may record verified clearance as
+  `{"job":"j1","kind":"disposition","id":"r1","at":300,"finding":"f1","independent":true}`
+  where `finding` identifies the serious follow-up. Neither a later acceptance
+  nor a subsequent clean report clears the hold.
+
+`jobHistory()` reads the private snapshot. `jobHistory(events)` replays only
+supplied events, including an empty array for a cold start. Inspect `jobs` for
+policy outcomes. Query `held(task)`, `estimate(task)` and `model(task)` with
+workload, versioned check, harness, consequence and the four setting fields.
+`estimate` groups observed starts and divides complete costs by acceptances,
+including rescue and abandonment. Refusal contributes route evidence and cost
+only. Open work suppresses cost estimates. Recent use counts the last 32
+comparable starts. `model` uses only confirmed single-setting completions.
+Missing initial observations remain in policy evidence. This data stays
+separate from older estimates. A damaged snapshot yields no estimate and
+holds adaptive use pending recovery.
+
+Keep `jobs-v1.json` private. The 8 MiB snapshot uses serialized, atomic updates.
+After the approved follow-up and analysis periods, run
+`node "$data" prune-jobs "$before"` with the authorized Unix-seconds cutoff.
+This removes only closed jobs whose latest event predates the cutoff and
+retains unresolved serious findings. No automatic expiry runs. Preserve
+active records and safety holds on rollback.
+
 ## Refresh benchmarks
 
 After work, optionally invoke `node "$data" refresh` independently of dispatch.
