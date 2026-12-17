@@ -96,11 +96,15 @@ function derive(task, constraint, results) {
     conflict, satisfied: results.length === task.checks.length && results.every(r => r.status === "passed") };
 }
 
-function independent({ task, constraint }, constraints) {
+function independent({ task, constraint }, constraints, tasksById) {
   const { history, owner } = constraint;
-  return !history && !task.effects.length &&
-    task.outputs.every(name => ["finding", "adversarial-finding"].includes(name)) &&
-    (!owner || (owner.independent && !constraints.some(c => c.id !== task.id && c.owner?.worker === owner.worker)));
+  if (history || task.effects.length || task.outputs.some(name => !["finding", "adversarial-finding"].includes(name))) return false;
+  if (!owner) return true;
+  if (!owner.independent || constraints.some(c => c.id !== task.id && c.owner?.worker === owner.worker)) return false;
+  // Transferring a lane does not erase authorship of the work under review.
+  const inputs = prerequisites(task, tasksById);
+  return !constraints.some(c => inputs.has(c.id) && tasksById.get(c.id).effects.length &&
+    c.attempts?.some(a => a.outcome !== "not-started" && a.worker === owner.worker));
 }
 
 // Exact serving contracts only. This predicts effort, never a runtime observation.
@@ -665,7 +669,7 @@ function evaluate(input, { lookup, snapshot, now = Math.floor(Date.now() / 1000)
       unit.result = { action: "defer", reason: "dependency" };
       continue;
     }
-    if (unit.review && !independent(unit, constraints)) {
+    if (unit.review && !independent(unit, constraints, tasksById)) {
       unit.result = blocked("independent-review");
       continue;
     }
