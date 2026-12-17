@@ -53,7 +53,8 @@ function validConstraint(c) {
     (owner === undefined || (fields(owner, ["worker", "model", "provider", "effort", "independent"]) &&
       opaque(owner.worker) && setting(owner) && [undefined, true].includes(owner.independent))) &&
     (history === undefined || (fields(history, ["model", "provider", "effort"]) && setting(history) && !owner)) &&
-    Array.isArray(attempts) && attempts.every(a => fields(a, ["model", "outcome"]) && canonical(a.model) && opaque(a.outcome));
+    Array.isArray(attempts) && attempts.every(a => fields(a, a?.outcome === "quota-stopped" ?
+      ["model", "outcome", "released", "reconciled"] : ["model", "outcome"]) && canonical(a.model) && opaque(a.outcome));
 }
 
 function validAccess(a) {
@@ -103,7 +104,8 @@ function qualify(unit, rows, grant) {
   if (task.endpoint === "external") return blocked("publication-authority");
   if (engine && engine !== "codex") return blocked("engine-lock");
   if (!grant?.data.includes(task.data) || !task.tools.every(t => grant.tools.includes(t))) return blocked("permission");
-  if (attempts.some(a => a.outcome !== "not-started")) return blocked("reconcile-attempt");
+  if (attempts.some(a => a.outcome !== "not-started" &&
+      !(a.outcome === "quota-stopped" && a.released === true && a.reconciled === true))) return blocked("reconcile-attempt");
   if (pin.originalUser && !review) return blocked("role-conflict");
   const astra = locked && !pin.originalUser;
   if (astra && ((pin.model && pin.model !== "gpt-6.3-astra") || (pin.provider && pin.provider !== "openai"))) {

@@ -1637,3 +1637,61 @@ test("native documentation example reserves checker and review before applying t
   assert.deepEqual(selected.args, args);
   assert.deepEqual(checks.map(c => c.action), ["defer", "defer"]);
 });
+
+test("native quota stop requires release and reconciliation before continuing outstanding work", () => {
+  const input = native(fact("done"), { ...fact("remaining", "code"), effects: ["write"], dependencies: ["done"] });
+  input.results = [{ id: "done", check: "evidence", status: "passed" }];
+  const model = "new/model";
+  const rule = { id: "remaining", owner: { worker: "warm", model, effort: "medium" } };
+  input.constraints = [rule];
+  const next = () => selected(input)[1];
+  assert.equal(next().worker, "warm");
+  const stop = { model, outcome: "quota-stopped", released: true, reconciled: true };
+  rule.attempts = [stop];
+  assert.equal(next().action, "blocked");
+  delete rule.owner;
+  for (const change of [{ released: false }, { reconciled: false }, { released: "yes" }, { reconciled: undefined }]) {
+    rule.attempts = [{ ...stop, ...change }];
+    assert.equal(next().action, "blocked");
+  }
+  for (const outcome of ["429", "refusal", "denied", "timeout", "unknown"]) {
+    rule.attempts = [stop, { model: "other", outcome }];
+    assert.equal(next().action, "blocked");
+  }
+  rule.attempts = [stop];
+  const [done, replacement] = selected(input);
+  assert.equal(done.action, "reuse");
+  assert.deepEqual(replacement.args, { fork_turns: "none", model: astra, reasoning_effort: "medium" });
+  rule.owner = { worker: "successor", model: astra, effort: "medium" };
+  assert.equal(next().worker, "successor");
+  delete rule.owner;
+  rule.pin = { model };
+  assert.equal(next().action, "blocked");
+  delete rule.pin;
+  rule.engine = "claude";
+  assert.equal(next().action, "blocked");
+  delete rule.engine;
+  input.tasks[1].endpoint = "external";
+  assert.equal(next().action, "blocked");
+  input.tasks[1].endpoint = "local";
+  Object.assign(input.access[0], { billing: "metered", budget: "b", maximum: 5 });
+  input.budgets = [{ id: "b", exclusive: true, limit: 10, committed: 6, reserved: 0 }];
+  assert.equal(next().action, "blocked");
+});
+
+test("native quota stop preserves shared pool and family holds across aliases", t => {
+  for (const key of ["weekly", "family:astra"]) {
+    const dir = home(t);
+    const input = native(fact("a", "code"));
+    input.models = [{ model: astra, levels }, { model: "other/astra", levels }];
+    input.quota = { associations: input.models.map(({ model }) => ({ ...gateway, model })),
+      readings: [{ ...exhausted, windows: { [key]: window(0) } }] };
+    input.constraints = [{ id: "a", attempts: [{ model: astra, outcome: "quota-stopped", released: true, reconciled: true }] }];
+    const next = () => invoke(input, "select", { dir }).decisions[0];
+    assert.equal(next().action, "blocked");
+    delete input.quota.readings;
+    input.models.push({ model: "new/model", provider: "new", levels });
+    input.quota.associations.push({ ...gateway, provider: "new", allowance: "elsewhere", model: "new/model" });
+    assert.equal(next().args.model, "new/model");
+  }
+});

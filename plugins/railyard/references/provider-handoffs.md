@@ -102,8 +102,10 @@ can qualify for [one authorized reassignment](#one-authorized-reassignment).
 
 For [native v2](native-selection.md#recovery), reassess in both directions
 at checkpoints and whenever scope, results, failures or quota pressure
-change. Retain a suitable owner unless changing model or effort warrants
-the handoff. Stop on refusal. Never bypass restrictions by replacing a worker.
+change. Keep an eligible [warm owner](quota-aware-execution.md#manage-context)
+when justified. On confirmed mid-task exhaustion, checkpoint and move
+unfinished work to available capacity under the original limits. Stop on
+refusal. Never bypass restrictions by replacing a worker.
 
 1. Keep `owner` until release, even on `checkpoint-owner`. Have the outgoing
    worker leave its successor only needed context directly through a permitted
@@ -112,11 +114,12 @@ the handoff. Stop on refusal. Never bypass restrictions by replacing a worker.
    and pending edits, checks and results, remaining work, running jobs and
    effects, authority and limits. Exclude secrets and unrelated history.
    After abrupt interruption reconstruct from actual state.
-2. Stop the active worker with `interrupt_agent` by ID or its native
+2. If still running, stop the active worker with `interrupt_agent` by ID or its native
    equivalent. Verify it stopped. Reconcile tools, jobs, writes and other
    effects. If uncertain, reconnect and hold the successor. Never overlap owners.
-3. Once released, remove only `owner`, update facts and remaining checks,
-   and rerun selection. Preserve pins, attempts, permissions and CE locks.
+3. Once released, remove only `owner`, update attempts, facts and remaining checks,
+   and rerun selection. Preserve pins, permissions, publisher and CE locks.
+   Resume at the checkpoint without redoing completed work.
    Use a fresh worker with the new `args`. A follow-up cannot change settings.
    The coordinator transfers exclusive ownership and the authorized checkpoint
    reference only, without relaying history. A replacement in the same lane
