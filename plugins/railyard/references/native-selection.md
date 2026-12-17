@@ -20,6 +20,13 @@ independent pass. With no prior measurements, both native models qualify
 for the comparison. Keeping the first model available for checks favors
 the second for that assignment. Never invent a checker to influence a tie.
 
+For an existing [Persistent](persistent.md) Astra owner already responsible
+for read-only acceptance, report its exact `owner` with `effort:"persistent"`
+on the acceptance task alone. This reserves its capacity. When ready,
+`defer` with `specialized-owner` leaves continuation on the established
+Persistent path. Never infer that setting or use v2 to request, start,
+upgrade or transfer it.
+
 ```json
 {
   "version": 2, "client": "codex", "batch": "b1",

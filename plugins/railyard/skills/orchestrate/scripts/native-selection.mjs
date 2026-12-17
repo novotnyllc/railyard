@@ -42,7 +42,8 @@ function validTask(t) {
 
 function validConstraint(c) {
   const { pin, owner, history, engine, attempts = [] } = c;
-  const setting = s => canonical(s.model) && efforts.includes(s.effort) && (s.provider === undefined || opaque(s.provider));
+  const setting = s => canonical(s.model) && (s.provider === undefined || opaque(s.provider)) &&
+    (efforts.includes(s.effort) || (s === owner && s.model === "gpt-6.3-astra" && s.effort === "persistent"));
   return fields(c, ["id", "pin", "owner", "history", "engine", "review", "attempts"]) &&
     [undefined, "independent", "adversarial"].includes(c.review) &&
     (engine === undefined || opaque(engine)) &&
@@ -97,7 +98,7 @@ function independent({ task, constraint }, constraints) {
     (!owner || (owner.independent && !constraints.some(c => c.id !== task.id && c.owner?.worker === owner.worker)));
 }
 
-function qualify(unit, rows, grant) {
+function qualify(unit, rows, grant, aliases) {
   const { task, constraint, locked, review, target } = unit;
   const { owner, history, pin = {}, engine, attempts = [] } = constraint;
   if (task.endpoint === "external") return blocked("publication-authority");
@@ -110,11 +111,19 @@ function qualify(unit, rows, grant) {
     return blocked("role-conflict");
   }
 
+  // Account for an already active specialized checker without routing its continuation.
+  const specialized = owner?.effort === "persistent";
+  if (specialized && (task.effects.length || task.outputs.length !== 1 || unit.operation !== "acceptance")) {
+    return blocked("checkpoint-owner");
+  }
   const candidates = [];
   const exclusions = new Set();
   function eligible(row) {
     const { model, provider } = row;
-    if (astra && (model !== "gpt-6.3-astra" || (provider && provider !== "openai"))) return "role";
+    const binding = aliases.get(model);
+    if (binding === null || (binding && provider && binding.provider !== provider)) return "provider-conflict";
+    if (astra && (model !== "gpt-6.3-astra" || (provider && provider !== "openai") ||
+        (binding && binding.provider !== "openai"))) return "role";
     if ((pin.model && pin.model !== model) || (pin.provider && pin.provider !== provider)) return "pin";
     if (history && (history.model !== model || (history.provider && history.provider !== provider))) return "history";
     if ((grant.providers && !grant.providers.includes(provider)) ||
@@ -122,7 +131,7 @@ function qualify(unit, rows, grant) {
     if (attempts.some(a => a.model === model)) return "attempted";
     const effort = owner?.effort ?? history?.effort ?? pin.effort ??
       (target === "low" && !row.levels.includes(target) ? "medium" : target);
-    if ((pin.effort && pin.effort !== effort) || efforts.indexOf(effort) < efforts.indexOf(target) ||
+    if ((pin.effort && pin.effort !== effort) || (!specialized && efforts.indexOf(effort) < efforts.indexOf(target)) ||
         (!owner && !row.levels.includes(effort))) return "unsupported-effort";
     candidates.push({ model, provider, effort, preferred: row.default === effort });
   }
@@ -141,25 +150,45 @@ const keyFor = ids => JSON.stringify(ids.toSorted());
 const idsOf = group => group.map(unit => unit.task.id);
 const modes = ["balanced", "prefer-alternates", "reserve", "finish"];
 
+function groupKey({ task, constraint, locked, conflict, operation, target }) {
+  const { pin, history, attempts, engine, owner } = constraint;
+  if (locked || pin || history || attempts?.length || conflict) return task.id;
+  return JSON.stringify([task.scope, task.data, task.tools.toSorted(), task.effects, operation, target, engine,
+    owner?.worker, owner?.model, owner?.provider, owner?.effort]);
+}
+
+const unresolved = ({ attempts }) => attempts?.some(a => a.outcome !== "not-started" &&
+  !(a.outcome === "quota-stopped" && a.released === true && a.reconciled === true));
+
+const qualityBasis = basis => /^(?:parts:)?(?:local|attempt)-v1\b/.exec(basis)?.[0] ?? basis;
+
+// Compare the ends of 95% Wilson intervals before excluding a peer on observed quality.
+function bound95({ capability: p, count: n }, sign) {
+  const z = 1.96;
+  const offset = z * z / (4 * n);
+  return (p + 2 * offset + sign * z * Math.sqrt((p * (1 - p) + offset) / n)) / (1 + 4 * offset);
+}
+
 function frontier(choices, { priority, deadlineSeconds }) {
   const dimensions = ["pressure", "work", "elapsed", "capability"];
   const compare = (a, b, k) => k === "capability" ? b[k] - a[k] : a[k] - b[k];
   // Whole jobs, attempts and each benchmark index have different quality bases.
-  const eligible = choices.filter(b => !b.local || !choices.some(a =>
-    a.local === b.local && a.count && b.count && a.capability > b.capability));
+  const eligible = choices.filter(b => !b.count || !choices.some(a =>
+    a.standard === b.standard && a.count && a.capability > b.capability &&
+    (!b.capability || bound95(a, -1) > bound95(b, 1))));
+  const comparable = (a, b, k) => k === "pressure" || a.basis === b.basis ||
+    (k !== "work" && a.standard === b.standard);
   const peers = eligible.filter(b => !eligible.some(a => {
-    if (a.basis !== b.basis || dimensions.some(k => number(a[k]) !== number(b[k]))) return false;
-    const known = dimensions.filter(k => number(a[k]));
+    if (dimensions.some(k => number(a[k]) !== number(b[k]))) return false;
+    const known = dimensions.filter(k => number(a[k]) && comparable(a, b, k));
     return known.every(k => compare(a, b, k) <= 0) && known.some(k => compare(a, b, k) < 0);
   }));
-  const basis = peers[0].basis;
-  const metrics = dimensions.filter(k => peers.every(c =>
-    number(c[k]) && (k === "pressure" || (basis && c.basis === basis))));
+  const metrics = dimensions.filter(k => peers.every(c => number(c[k]) && comparable(c, peers[0], k)));
   const shared = peers.every(c => c.poolLoad !== undefined);
   const first = priority === "time" ? "elapsed" : priority;
   if (metrics.includes(first)) metrics.unshift(metrics.splice(metrics.indexOf(first), 1)[0]);
   return peers.toSorted((a, b) => {
-    if (deadlineSeconds && metrics.includes("elapsed")) {
+    if (deadlineSeconds !== undefined && metrics.includes("elapsed")) {
       const late = Number(a.elapsed > deadlineSeconds) - Number(b.elapsed > deadlineSeconds);
       if (late) return late;
     }
@@ -173,14 +202,21 @@ function frontier(choices, { priority, deadlineSeconds }) {
 }
 
 // A budget or a window belongs to the whole batch, including future required checks.
-function charges(input, grant, binding, snapshot, demand) {
+function charges(input, grant, binding, snapshot, demand, group) {
   const items = [];
   if (grant.billing === "metered") {
     const matches = input.budgets?.filter(b => b?.id === grant.budget);
     const budget = matches?.length === 1 && matches[0];
     if (budget?.exclusive !== true || !opaque(grant.budget) ||
         ![budget.limit, budget.reserved, budget.committed, grant.maximum].every(money) || !grant.maximum) return;
-    items.push(["budget:" + grant.budget, grant.maximum, budget.limit - budget.reserved - budget.committed]);
+    const owner = group?.[0].constraint.owner;
+    const records = budget.reservations ?? [];
+    if (!Array.isArray(records) || !records.every(r => money(r?.amount) && unique(r.ids)) ||
+        records.reduce((n, r) => n + r.amount, 0) > budget.reserved) return;
+    const carried = owner && records.find(r => r.worker === owner.worker && r.model === owner.model &&
+      r.effort === owner.effort && r.provider === owner.provider && keyFor(r.ids) === keyFor(idsOf(group)));
+    items.push(["budget:" + grant.budget, Math.max(0, grant.maximum - (carried?.amount ?? 0)),
+      budget.limit - budget.reserved - budget.committed]);
   }
   if (binding && snapshot) {
     const windows = snapshot.windows(binding);
@@ -198,40 +234,75 @@ function commit(choice, balance) {
   }
 }
 
-function selectGroup(group, balance, context, integration) {
-  const { input, lookup, snapshot, standards, aliases } = context;
-  const { task, operation, grant } = group[0];
-  const standard = standards.get(keyFor(idsOf(group))) ??
-    (group.length === 1 && task.checks.length === 1 ? { workload: operation, check: task.checks[0] } : null);
+function estimateGroup(group, { standards, lookup }, settings, integration) {
+  const standard = standards.get(keyFor(idsOf(group)));
+  if (group.length === 1) {
+    const { operation, task } = group[0];
+    const check = standard?.check ?? (task.checks.length === 1 ? task.checks[0] : undefined);
+    return check && lookup({ ...settings, workload: standard?.workload ?? operation, check });
+  }
+  if (integration) return standard && lookup({ ...settings, workload: "integration", check: standard.check });
+  const whole = standard && lookup({ ...settings, workload: standard.workload, check: standard.check });
+  // Use a whole observation or its parts for each window, never both.
+  const parts = group.map(unit => estimateGroup([unit], { standards, lookup }, settings));
+  const demand = {};
+  for (const part of parts) {
+    for (const [window, amount] of Object.entries(part?.demand ?? {})) {
+      if (number(amount)) demand[window] = (demand[window] ?? 0) + amount;
+    }
+  }
+  if (whole) return { ...whole, demand: { ...demand, ...whole.demand } };
+  const estimate = { demand };
+  const standardBasis = qualityBasis(parts[0]?.basis);
+  if (standardBasis && parts.every(p => qualityBasis(p?.basis) === standardBasis)) {
+    const sameUnits = parts.every(p => p.basis === parts[0].basis);
+    estimate.basis = "parts:" + (sameUnits ? parts[0].basis : standardBasis);
+    if (sameUnits && parts.every(p => number(p.work))) estimate.work = parts.reduce((sum, p) => sum + p.work, 0);
+    if (parts.every(p => number(p.elapsed))) estimate.elapsed = parts.reduce((sum, p) => sum + p.elapsed, 0);
+    if (parts.every(p => number(p.capability))) {
+      const weakest = parts.reduce((a, b) => a.capability <= b.capability ? a : b);
+      estimate.capability = weakest.capability;
+      estimate.count = weakest.count;
+    }
+  }
+  return estimate;
+}
+
+function selectGroup(group, balance, context, integration, mandatory = false) {
+  const { input, snapshot, aliases } = context;
+  const { grant } = group[0];
+  const shortfalls = new Set();
   const candidates = integration ? [integration] : group[0].candidates;
   const choices = [];
   for (const { model, provider, effort, preferred } of candidates) {
     const binding = aliases.get(model);
-    if (binding === null) continue;
-    if (binding && provider && binding.provider !== provider) continue;
     const mode = binding && snapshot?.mode(binding);
     if (["exhausted", "unresolved-limit"].includes(mode)) continue;
-    const pressure = modes.indexOf(mode);
-    const estimate = standard && lookup({
-      workload: integration ? "integration" : standard.workload, check: standard.check,
+    const pressure = Math.max(0, modes.indexOf(mode));
+    const estimate = estimateGroup(group, context, {
       harness: "codex", model, effort, ...(binding && { pool: binding }),
-    });
-    const items = charges(input, grant, binding, snapshot, estimate?.demand);
+    }, integration);
+    const items = charges(input, grant, binding, snapshot, estimate?.demand, integration ? undefined : group);
     if (!items) continue;
     const modelKey = "model:" + model;
     const poolKey = binding && "pool:" + pool(binding);
     items.push([modelKey, 1, Infinity]);
     if (poolKey) items.push([poolKey, 1, Infinity]);
-    if (items.some(([key, used, limit]) => {
+    const deficits = items.filter(([key, used, limit]) => {
       const available = limit - (balance.get(key) ?? 0);
       return used === null ? available <= 0 : used > available;
-    })) continue;
+    });
+    if (deficits.length) {
+      for (const [key] of deficits) shortfalls.add(key);
+      continue;
+    }
     const { basis, elapsed, work, capability, count } = estimate ?? {};
     choices.push({ model, provider, effort, preferred, pressure, charges: items, group,
       modelLoad: balance.get(modelKey) ?? 0, poolLoad: poolKey && (balance.get(poolKey) ?? 0),
-      basis, elapsed, work, capability, count, local: /^(local|attempt)-v1\b/.exec(basis)?.[1] });
+      basis, elapsed, work, capability, count, standard: qualityBasis(basis) });
   }
   if (choices.length) return frontier(choices, input);
+  if (mandatory) for (const key of shortfalls) balance.set(key, Infinity);
 }
 
 // Ready pieces have no unresolved dependencies. Checks can depend on one another.
@@ -266,7 +337,18 @@ function split(group, whole, balance, context, checks) {
   if (group.length < 2 || !slots || slots < 2 || !whole.basis || !number(whole.work)) return;
   const writes = group.filter(u => u.task.effects.length);
   if (writes.some(u => !u.task.resources?.length) || !unique(writes.flatMap(u => u.task.resources))) return;
-  const owner = checks.find(c => c.group[0].operation === "acceptance");
+  const owner = checks.find(c => {
+    const { task, operation, constraint } = c.group[0];
+    if (!constraint.owner || c.effort === "persistent") return false;
+    if (operation !== "acceptance" || task.data !== group[0].task.data ||
+        !group[0].task.tools.every(tool => task.tools.includes(tool))) return false;
+    if (writes.length && (!task.outputs.includes("integration") || !task.effects.includes("write"))) return false;
+    const dependencies = new Set(task.dependencies);
+    for (const id of dependencies) {
+      for (const dep of context.tasksById.get(id).dependencies) dependencies.add(dep);
+    }
+    return group.every(u => dependencies.has(u.task.id));
+  });
   if (!owner) return;
   const proposed = new Map(balance);
   const pieces = [];
@@ -300,24 +382,31 @@ function decision(choice) {
 }
 
 function compare(groups, decisions, context) {
-  const balance = new Map(), mandatory = new Map(), checks = [];
+  const balance = new Map(), mandatory = new Map();
   let missing = context.missingCheck;
-  for (const group of groups.values()) {
-    if (!checker(group[0]) && !group[0].constraint.owner) continue;
-    const choice = selectGroup(group, balance, context);
+  // Existing workers are committed. Reserve required checks before any new optional work.
+  const required = [...groups.values()].filter(g => g[0].constraint.owner || checker(g[0]));
+  required.sort((a, b) => Number(!!b[0].constraint.owner) - Number(!!a[0].constraint.owner));
+  for (const group of required) {
+    const choice = selectGroup(group, balance, context, undefined, true);
     mandatory.set(group, choice);
     if (!choice) {
       missing = true;
       continue;
     }
     commit(choice, balance);
-    if (checker(group[0])) checks.push(choice);
   }
+  // Capacity priority does not change dependency order for timing.
+  const checks = [...groups.values()].filter(g => checker(g[0])).map(g => mandatory.get(g)).filter(Boolean);
   return decisions.flatMap(group => {
     if (!Array.isArray(group)) return group;
     const held = mandatory.has(group);
     const choice = held ? mandatory.get(group) : selectGroup(group, balance, context);
     if (!choice) return { ids: idsOf(group), operation: group[0].operation, target: group[0].target, ...blocked("capacity") };
+    if (group[0].waiting) return { ids: idsOf(group), operation: group[0].operation, target: group[0].target,
+      action: "defer", reason: "dependency" };
+    if (choice.effort === "persistent") return { ids: idsOf(group), operation: group[0].operation, target: group[0].target,
+      action: "defer", reason: "specialized-owner" };
     if (held) return decision(choice);
     const scope = group[0].task.scope;
     const pieces = !missing && split(group, choice, balance, context, checks.filter(c => c.group[0].task.scope === scope));
@@ -347,9 +436,10 @@ export function selectNative(input, { lookup, snapshot } = {}) {
     standards.set(keyFor(s.ids), s);
   }
   for (const a of Array.isArray(input.quota?.associations) ? input.quota.associations : []) {
-    if (!fields(a, ["model", "provider", "allowance", "ocxPool"]) || !canonical(a.model) || !a.ocxPool || !bound(a)) continue;
+    if (!canonical(a?.model) || !a.ocxPool || !bound(a)) continue;
     const prior = aliases.get(a.model);
-    aliases.set(a.model, prior === null || (prior && pool(prior) !== pool(a)) ? null : a);
+    const { model, provider, allowance, ocxPool } = a;
+    aliases.set(model, prior === null || (prior && pool(prior) !== pool(a)) ? null : { model, provider, allowance, ocxPool });
   }
   const rules = new Map();
   for (const c of constraints) {
@@ -379,19 +469,24 @@ export function selectNative(input, { lookup, snapshot } = {}) {
 
   const rows = catalog(models);
   const groups = new Map(), complete = new Set(), writers = [];
-  for (const { task, constraint, satisfied } of ordered) {
-    if (!satisfied && task.effects.length && constraint.owner) writers.push({ key: task.id, task });
+  for (const unit of ordered) {
+    const { task, constraint } = unit;
+    if (task.effects.length && (constraint.owner || unresolved(constraint))) writers.push({ key: groupKey(unit), task });
   }
   const decisions = [];
   let missingCheck = false;
   for (const unit of ordered) {
-    const { task, operation, target, locked, satisfied, constraint } = unit;
+    const { task, operation, target, satisfied, constraint } = unit;
     const { id, scope } = task;
     const waiting = !task.dependencies.every(dep => complete.has(dep));
     const skip = outcome => {
       if (outcome.action === "blocked" && checker(unit)) missingCheck = true;
       decisions.push({ ids: [id], operation, target, ...outcome });
     };
+    if (unresolved(constraint)) {
+      skip(blocked("reconcile-attempt"));
+      continue;
+    }
     if (waiting && (!checker(unit) || satisfied)) {
       skip({ action: "defer", reason: "dependency" });
       continue;
@@ -400,10 +495,10 @@ export function selectNative(input, { lookup, snapshot } = {}) {
       skip(blocked("independent-review"));
       continue;
     }
-    const { owner, pin, history, attempts, engine } = constraint;
+    const { owner } = constraint;
     // A passed check cannot override known evidence of an unqualified owner.
     const grant = access.find(a => a.scope === scope);
-    const result = satisfied && !owner ? null : qualify(unit, rows, grant);
+    const result = satisfied && !owner ? null : qualify(unit, rows, grant, aliases);
     if (result?.action === "blocked") {
       skip(result);
       continue;
@@ -413,25 +508,23 @@ export function selectNative(input, { lookup, snapshot } = {}) {
       skip({ action: "reuse", reason: "checks-passed" });
       continue;
     }
-    const key = locked || owner || pin || history || attempts?.length || unit.conflict ? id :
-      JSON.stringify([scope, task.data, task.tools.toSorted(), task.effects, operation, target, engine]);
-    if (task.effects.length && writers.some(w => w.task.scope === scope && w.key !== key &&
+    const key = groupKey(unit);
+    if (!waiting && task.effects.length && writers.some(w => w.task.scope === scope && w.key !== key &&
         (!task.resources?.length || !w.task.resources?.length || task.resources.some(r => w.task.resources.includes(r))))) {
       skip({ action: "defer", reason: "writer-in-scope" });
       continue;
     }
-    if (task.effects.length && !owner) writers.push({ key, task });
+    if (!waiting && task.effects.length && !owner) writers.push({ key, task });
     if (!groups.has(key)) {
       groups.set(key, []);
-      if (waiting) skip({ action: "defer", reason: "dependency" });
-      else decisions.push(groups.get(key));
+      decisions.push(groups.get(key));
     }
-    groups.get(key).push({ ...unit, grant, ...result });
+    groups.get(key).push({ ...unit, waiting, grant, ...result });
   }
   const now = Math.floor(Date.now() / 1000);
   if (groups.size) lookup ??= selectionData(now);
   if (aliases.size) snapshot ??= aggregateSnapshot(input.quota, now);
-  const decisionsByGroup = compare(groups, decisions, { input, aliases, standards, lookup, snapshot, missingCheck });
+  const decisionsByGroup = compare(groups, decisions, { input, tasksById, aliases, standards, lookup, snapshot, missingCheck });
   const result = { version: 2, batch: input.batch, decisions: decisionsByGroup };
   if (snapshot?.info) {
     const { next, overdue, missing, cached, retryReadings } = snapshot.info;

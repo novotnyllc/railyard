@@ -1454,6 +1454,8 @@ test("native protects required reviewers and active writers through checkpoints"
   pair.constraints[1].owner = { ...owner, independent: true, worker: "other", effort: "medium" };
   assert.deepEqual(selected(pair).map(d => d.action), ["reuse", "blocked"]);
   input.results = [{ id: "fix", check: "evidence", status: "passed" }];
+  assert.equal(selected(input)[0].action, "defer");
+  input.constraints.pop();
   assert.equal(selected(input)[0].action, "assign");
   input.constraints[0].owner.worker = "separate";
   const retained = selected(input)[2];
@@ -1619,6 +1621,7 @@ echo '${JSON.stringify(refill(now + 3600))}'
     assert.equal(first.decisions[0].action, "blocked");
     assert.equal(first.next, options.time);
     delete input.quota.readings;
+    input.quota.associations[0].metadata = "optional";
     assert.equal(invoke(input, "select", options).decisions[0].action, "blocked");
     assert.ok(!existsSync(join(dir, "counter")));
     const recovery = { version: 2, client: "codex", quota: input.quota };

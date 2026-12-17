@@ -11,11 +11,17 @@ coordinate cannot count as an implementer.
 Reserve those checks and current owners once before considering additional
 assignments. Keep the scope, effort and independence of each required pass.
 A known hold excludes the affected setting. Never move a pin for capacity.
-Keep unrelated work moving.
+If an existing commitment leaves too little for a required check, report
+`blocked/capacity` on that check even before its dependencies finish. Stop
+new commitments against the short balance. Keep other allowances usable
+and preserve current owners through release.
 
 Use the optional `quota.associations` already known to the host. Bind each
 exact `model` to its `ocxPool`, `provider` and `allowance`. No account lists
-or inferred providers. Charge attributable demand separately to every
+or inferred providers. Ignore extra metadata on a known association.
+Reject contradictory provider evidence. Treat unknown pressure as balanced
+for ranking only. Never assume any quantity is available.
+Charge attributable demand separately to every
 applicable window, sharing its remaining balance across aliases. Never add
 overlapping windows or convert work to quota. Recompute after actual work.
 
@@ -24,12 +30,20 @@ separately approved metered work, use `billing:"metered"`, `budget` and
 `maximum` on the grant plus a matching `budgets` record with `id`,
 `limit`, `reserved`, `committed` and `exclusive:true`. Use integer units,
 include retries and reserve the maximum for each assignment. The budget
-owner carries reservations into later batches. Unknown usage cannot grant
-new spending authority.
+owner carries the same budget into later batches. To credit a retained
+worker, include a `reservations` array on that budget. Give each entry the
+exact `ids`, `worker`, `model`, `effort`, known `provider` and integer `amount`
+already included in `reserved`. Only the matching assignment can use that
+amount. Charge any uncovered maximum. Never transfer credit to a retry or
+a replacement. Unknown usage cannot grant new spending authority.
 
 Compare results for the exact workload, check standard, Codex harness,
 observed model and effort. Preserve better demonstrated acceptance on
-equivalent work. Drop a dominated option only when comparable evidence
+equivalent work. Within the same local job or attempt standard, exclude
+a peer with no successes when another has succeeded, or with a lower
+acceptance rate when their 95% Wilson intervals do not overlap. A rate
+version affects only work comparisons. Compare elapsed seconds and
+acceptance separately. Drop a dominated option only when comparable evidence
 shows it loses on at least one dimension and wins on none. Compare
 shared dimensions across the remaining options. Prefer lower subscription
 pressure, less total work, less elapsed time and higher capability, in that
@@ -48,6 +62,10 @@ Common scope groups compatible work. Independent required lanes can run
 concurrently even without history. For disjoint writes, list opaque
 `resources` per task inside the scope. Unknown or overlapping writes stay
 together or serialize. Preserve worktree isolation for concurrent writers.
+Return the same verified owner on each compatible ID to retain a grouped
+assignment. A passed check does not release a writer. Keep overlapping
+writes on hold until release and reconciliation, including after a timeout
+with no worker ID.
 
 An optional `standards` array can identify comparable observations for the
 exact `ids` in a group or an individual piece. Each entry has `ids`,
@@ -58,7 +76,13 @@ coordination and repair. For the split, use each piece plus the acceptance
 owner's `integration` observation under the group check for the extra handoff,
 repeated context, scheduling, tests and integration. Count required
 acceptance and independent passes separately, once each. Never count the
-same observation as both whole and part.
+same observation as both whole and part. Without a whole observation,
+use compatible member estimates and sum known demand per window.
+
+Require a current acceptance owner whose dependencies cover every piece
+directly or transitively. Verify scope, data and tools. For writes require
+the integrator's `integration` output and write permission. Never assign
+additional integration work to a specialized checker.
 
 Supply `slots` only for known parallel capacity. Consider one split along
 independent task boundaries. Compare total work to acceptance and the
