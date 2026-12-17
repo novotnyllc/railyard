@@ -6,6 +6,9 @@ import { existsSync, cpSync, readFileSync, mkdtempSync, mkdirSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
+import { route as hostRoute } from "./route.mjs";
+import { jobHistory } from "./selection-data.mjs";
+import { selectNative } from "./native-selection.mjs";
 
 const helper = join(import.meta.dirname, "route.mjs");
 const now = 1800000000;
@@ -41,10 +44,19 @@ function home(t) {
 }
 
 function invoke(input, command = "select", { dir, time = now, file = helper, meter, path = "", args = [], optIn = input?.version === 2 ? "1" : process.env.RAILYARD_CODEX_NATIVE } = {}) {
-  const run = spawnSync(process.execPath, ["--import", "data:text/javascript,Date.now=()=>" + time * 1000, file, command, ...args], {
-    input: JSON.stringify(input), encoding: "utf8", timeout: 5000, cwd: dir,
-    env: { PATH: path, RAILYARD_CODEX_NATIVE: optIn ?? undefined, HOME: dir ?? tmpdir(), RAILYARD_ROUTING_HOME: dir ?? "", RAILYARD_OCX_READER: meter },
-  });
+  // Missing history is a cold start. An invalid routing home can conceal a
+  // safety hold. Give each stateless v2 invocation a private empty directory.
+  const scratch = !dir && input?.version === 2 && mkdtempSync(join(tmpdir(), "router-state-"));
+  let run;
+  try {
+    run = spawnSync(process.execPath, ["--import", "data:text/javascript,Date.now=()=>" + time * 1000, file, command, ...args], {
+      input: JSON.stringify(input), encoding: "utf8", timeout: 5000, cwd: dir,
+      env: { PATH: path, RAILYARD_CODEX_NATIVE: optIn ?? undefined, HOME: dir ?? tmpdir(),
+        RAILYARD_ROUTING_HOME: dir ?? (scratch || ""), RAILYARD_OCX_READER: meter },
+    });
+  } finally {
+    if (scratch) rmSync(scratch, { recursive: true, force: true });
+  }
   assert.equal(run.status, 0, run.stderr);
   assert.doesNotMatch(run.stdout + run.stderr, /private@example/);
   return JSON.parse(run.stdout);
@@ -1740,5 +1752,204 @@ test("native keeps requested DeepSeek arguments and never launches an unadjustab
     assert.equal(blocked.action, "blocked");
     assert.equal("args" in blocked, false);
     if (!levels.length) assert.equal(blocked.reason, "no-adjustable-effort");
+  }
+});
+
+const policies = [{}, { mode: "baseline" }, { mode: "observe" }, { mode: "rollback" },
+  ...["A", "B", "C"].map(policy => ({ mode: "trial", policy, probability: 0.5 }))];
+const hostSelect = (input, adaptive, extra) => selectNative(input, { now, lookup: () => undefined, adaptive, ...extra });
+
+test("guarded native modes protect transitive prerequisites before combining related tasks", async t => {
+  const prior = process.env.RAILYARD_CODEX_NATIVE;
+  process.env.RAILYARD_CODEX_NATIVE = "1";
+  t.after(() => {
+    if (prior === undefined) delete process.env.RAILYARD_CODEX_NATIVE;
+    else process.env.RAILYARD_CODEX_NATIVE = prior;
+  });
+  const input = native(fact("edit", "code"), fact("free", "code"),
+    { ...fact("tests", "tests"), dependencies: ["edit"] },
+    { ...fact("review", "finding"), dependencies: ["tests"] });
+  const pin = { model: "missing", provider: "new", originalUser: true };
+  input.constraints = [{ id: "review", pin }];
+  for (const policy of policies) {
+    const adaptive = { ...policy, jobs: jobHistory([]) };
+    const run = async () => (await hostRoute(input, "select", { now, adaptive, lookup: () => undefined })).decisions;
+    const [edit, free, waiting, review] = await run();
+    assert.equal(edit.reason, "required-check-unavailable");
+    assert.equal(review.action, "blocked");
+    for (const d of [edit, waiting, review]) assert.ok(!d.args);
+    assert.deepEqual(free.ids, ["free"]);
+    assert.ok(free.args);
+    pin.model = "new/model";
+    const available = await run();
+    assert.deepEqual(available[0].ids, ["edit", "free"]);
+    assert.ok(available[0].args);
+    assert.equal(available.at(-1).action, "defer");
+    pin.model = "missing";
+  }
+});
+
+test("guarded capacity failure preserves the current writer and unrelated assignments", () => {
+  const input = native(fact("active", "code"), fact("edit", "code"), fact("free", "code"),
+    { ...fact("check", "acceptance"), dependencies: ["edit", "active"] });
+  input.constraints = [{ id: "active", owner: { worker: "existing", model: "new/model", effort: "medium" } }];
+  input.quota = { associations: [{ model: astra, ...gateway }] };
+  const snapshot = { mode: () => "balanced", windows: () => ({ weekly: { remaining: 1 } }) };
+  const lookup = () => ({ demand: { weekly: 2 } });
+  for (const adaptive of policies) {
+    const [active, edit, free, check] = hostSelect(input, adaptive, { snapshot, lookup }).decisions;
+    assert.equal(active.worker, "existing");
+    assert.equal(edit.action, "blocked");
+    assert.equal(free.action, "assign");
+    assert.equal(check.reason, "capacity");
+  }
+});
+
+test("guarded native evidence can stop a misleading green edit, never authorize it", () => {
+  const task = { ...fact("edit", "code"), effects: ["write"] };
+  const input = native(task);
+  input.results = [{ id: "edit", check: "evidence", status: "passed" }];
+  const settled = { id: "edit", settled: "owner", check: "detecting", independent: true,
+    consequence: "silent", reversible: false, context: "unknown" };
+  for (const policy of policies) {
+    const choose = row => hostSelect(input, { ...policy, evidence: [row] }).decisions[0];
+    assert.equal(choose(settled).action, "reuse");
+    assert.equal(choose({ ...settled, settled: "open" }).reason, "decision-required");
+    assert.equal(choose({ ...settled, check: "weak" }).reason, "detecting-check-required");
+    assert.equal(choose({ ...settled, change: "conflict" }).action, "defer");
+  }
+  const c = { mode: "trial", policy: "C", probability: 1 };
+  const choose = (primary, answer) => hostSelect(input, { ...c, evidence: [primary], advice: [answer] }).decisions[0];
+  assert.equal(choose({ ...settled, settled: "open" }, settled).action, "defer");
+  assert.equal(choose(settled, { id: "edit", check: "weak" }).action, "defer");
+  assert.equal(choose(settled, { id: "edit", refused: true }).action, "blocked");
+  assert.equal(choose(settled, { id: "edit", model: astra }).action, "reuse");
+  for (const evidence of [[settled, settled], [{ id: "alien" }], [{ ...settled, policy: "A" }]]) {
+    assert.equal(hostSelect(input, { evidence }).action, "blocked");
+  }
+  for (const injected of [{ adaptive: c }, { policy: "A" }, { evidence: [settled] },
+    { tasks: [{ ...task, evidence: settled }] }, { constraints: [{ id: "edit", mode: "trial" }] }]) {
+    assert.equal(hostSelect({ ...input, ...injected }, {}).action, "blocked");
+  }
+});
+
+test("guarded native routes intersect each member and reject interactive or conflicting proof", () => {
+  const input = native(fact("a", "code"), fact("b", "code"));
+  input.models[1].provider = "openai";
+  const proof = { model: astra, provider: "openai", operations: ["implementation"], unattended: true, verified: true };
+  const select = rows => hostSelect(input, { routes: [{ id: "b", native: rows }] }).decisions;
+  assert.deepEqual(select([proof]).map(d => [d.ids, d.model]), [[["a", "b"], astra]]);
+  const other = { ...proof, model: "new/model", provider: "new" };
+  const routes = [{ id: "a", native: [proof] }, { id: "b", native: [other] }];
+  assert.equal(hostSelect(input, { routes }).decisions[0].reason, "no-common-setting");
+  for (const rows of [[], [proof, proof], [{ ...proof, unattended: false }], [{ ...proof, operations: [] }],
+    [{ ...proof, provider: "new" }], [{ ...proof, verified: false }]]) {
+    const [allowed, blocked] = select(rows);
+    assert.equal(allowed.action, "assign");
+    assert.equal(blocked.action, "blocked");
+  }
+  input.constraints = [{ id: "b", owner: { model: astra, provider: "other", effort: "medium", worker: "active" } }];
+  assert.equal(hostSelect(input, {}).decisions[1].reason, "checkpoint-owner");
+});
+
+test("guarded host-only CLI is an independent public offer with no native launch arguments", async t => {
+  const prior = process.env.RAILYARD_CODEX_NATIVE;
+  process.env.RAILYARD_CODEX_NATIVE = "1";
+  t.after(() => {
+    if (prior === undefined) delete process.env.RAILYARD_CODEX_NATIVE;
+    else process.env.RAILYARD_CODEX_NATIVE = prior;
+  });
+  const task = { ...fact("research", "comparison"), data: "public", tools: [] };
+  const input = native(task);
+  input.access[0].data.push("public");
+  const cli = { model: "neon", provider: "example", effort: "medium", tool: "agy", authorized: true,
+    verified: true, unattended: true, included: true, publicBrief: true, independent: true, toolsRestricted: true };
+  const select = async (changes = {}, fields = {}) => {
+    const adaptive = { routes: [{ id: task.id, native: [], cli, ...changes }], jobs: jobHistory([]) };
+    const result = await hostRoute({ ...input, tasks: [{ ...task, ...fields }] }, "select", { adaptive });
+    return result.decisions[0];
+  };
+  const offer = await select();
+  assert.equal(offer.reason, "host-cli");
+  assert.equal(offer.route, "cli");
+  assert.equal(offer.args, undefined);
+  for (const changes of [{ refused: true, native: undefined }, { requireMcp: true }, { cli: { ...cli, tool: "codex" } },
+    { cli: { ...cli, verified: false } }, { cli: { ...cli, authorized: false } }]) {
+    assert.equal((await select(changes)).action, "blocked");
+  }
+  for (const change of [{ data: "private" }, { effects: ["write"] }, { tools: ["repo"] }, { outputs: ["code"] }]) {
+    assert.equal((await select({}, change)).action, "blocked");
+  }
+});
+
+test("guarded observation stays private and a recorded trial cannot silently change allocation", () => {
+  const task = { ...fact("edit", "code"), checks: ["suite-v1"] };
+  const input = native(task);
+  const evidence = [{ id: task.id, job: "job", consequence: "visible" }];
+  const requested = { model: "new/model", provider: "new", route: "native", effort: "medium" };
+  const start = { id: "start", job: "job", at: now, kind: "start", policy: "B", probability: 0.5,
+    workload: "implementation", check: "suite-v1", harness: "codex", consequence: "visible", requested, observed: requested };
+  const jobs = jobHistory([start]);
+  let observed;
+  const baseline = hostSelect(input, { evidence, jobs });
+  const result = hostSelect(input, { mode: "observe", evidence, jobs }, { observe: row => { observed = row; } });
+  assert.deepEqual(result, baseline);
+  assert.equal(observed.decisions[0].action, "assign");
+  assert.ok(!observed.decisions[0].args);
+  const trial = { mode: "trial", evidence, jobs, policy: "B", probability: 0.5 };
+  assert.equal(hostSelect(input, trial).decisions[0].action, "assign");
+  for (const change of [{ policy: "A" }, { probability: 1 }]) {
+    assert.equal(hostSelect(input, { ...trial, ...change }).decisions[0].reason, "assignment-changed");
+  }
+  const unrelated = jobHistory([{ ...start, task: "unrelated" }]);
+  assert.equal(hostSelect(input, { ...trial, jobs: unrelated }).decisions[0].reason, "assignment-changed");
+  const second = { ...input, tasks: [task, { ...task, id: "other" }] };
+  assert.equal(hostSelect(second, { ...trial, evidence: [...evidence, { id: "other", job: "job" }] }).action, "blocked");
+  const hold = jobHistory([start, { id: "done", job: "job", at: now, kind: "close", status: "accepted" },
+    { id: "defect", job: "job", at: now, kind: "followup", defect: "serious" }]);
+  input.constraints = [{ id: "edit", pin: { model: requested.model } }];
+  for (const policy of policies) {
+    assert.equal(hostSelect(input, { ...policy, evidence, jobs: hold }).decisions[0].action, "blocked");
+  }
+});
+
+test("guarded host distinguishes an absent private history from an unreadable hold", t => {
+  const dir = home(t);
+  const input = native(fact("edit", "code"));
+  assert.equal(invoke(input, "select", { dir }).decisions[0].action, "assign");
+  writeFileSync(join(dir, "jobs-v1.json"), "{", { mode: 0o600 });
+  assert.deepEqual(invoke(input, "select", { dir }), { action: "blocked", reason: "job-history-unavailable" });
+});
+
+test("guarded native held owner still reserves funds until a confirmed stop", () => {
+  const input = native(fact("active", "code"), fact("extra", "tests"));
+  input.constraints = [{ id: "active", owner: { worker: "worker", model: "new/model", effort: "medium" } }];
+  Object.assign(input.access[0], { billing: "metered", budget: "cap", maximum: 5 });
+  input.budgets = [{ id: "cap", limit: 5, committed: 0, reserved: 0, exclusive: true }];
+  const [active, extra] = hostSelect(input, { routes: [{ id: "active", refused: true }] }).decisions;
+  assert.equal(active.reason, "refusal");
+  assert.equal(active.action, "blocked");
+  assert.equal(extra.reason, "capacity");
+});
+
+test("guarded consequential edits require renewed judgment after a contradictory result", () => {
+  const input = native({ ...fact("sync", "code"), effects: ["write"], checks: ["update-interleaving"] });
+  input.results = [{ id: "sync", check: "update-interleaving", status: "failed", conflict: "contradiction" }];
+  for (const mode of policies) {
+    const choose = changes => hostSelect(input, { ...mode, evidence: [{ id: "sync", settled: "owner",
+      check: "detecting", consequence: "silent", ...changes }] }).decisions[0];
+    for (const changes of [{}, { change: "resolved" }, { reversible: false, consequence: "visible" }]) {
+      const held = choose(changes);
+      assert.equal(held.action, "defer");
+      assert.equal(held.reason, "decision-required");
+      assert.ok(!held.model && !held.args);
+    }
+    input.tasks[0].checks.push("earlier");
+    input.results.unshift({ id: "sync", check: "earlier", status: "failed", conflict: "reasoning" });
+    assert.equal(choose({}).reason, "decision-required");
+    input.tasks[0].checks.pop();
+    input.results.shift();
+    const routine = choose({ reversible: true, consequence: "visible" });
+    assert.deepEqual([routine.action, routine.effort], ["assign", "high"]);
   }
 });
