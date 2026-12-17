@@ -120,9 +120,10 @@ other authorized host meters.
   absolute `RAILYARD_ROUTING_HOME`. Use a private owner-only directory.
   If `cached:false`, retain hard limits and schedules in trusted host
   state and report unavailable shared recovery. With `retryReadings:true`
-  another writer prevented a save. Carry the exact pending observations
-  into every selection, including all holds, and retry persistence outside
-  dispatch at the next active checkpoint until saved. Preserve original
+  another writer or a read-only cache prevented a save. Carry the exact
+  pending observations into every selection, including all holds, and retry
+  persistence outside dispatch at the next active checkpoint once the cache
+  is writable, without a busy loop, until saved. Preserve original
   timestamps. If a background save fails, merge the normalized `pending`
   readings into trusted host state and retry them via `due`. The reported
   recovery count and deadline reflect committed data. Never discard a known hold.

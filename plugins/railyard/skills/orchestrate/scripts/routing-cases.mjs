@@ -2,7 +2,7 @@ import { DatabaseSync } from "node:sqlite";
 import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 import { spawnSync, spawn } from "node:child_process";
-import { existsSync, cpSync, readFileSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
+import { chmodSync, existsSync, cpSync, readFileSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -747,6 +747,23 @@ test("a concurrent writer cannot stall the group or erase a newly observed hold"
   assert.equal(invoke(input, "select", { dir }).cached, true);
   delete input.host.readings;
   assert.equal(one(input, { dir }).action, "blocked");
+});
+
+test("a read-only quota cache still applies fresh readings and stored holds", {
+  skip: process.platform === "win32" || process.getuid?.() === 0,
+}, t => {
+  const dir = home(t);
+  const input = request(undefined, [astra, "other"]);
+  input.host.readings = [reading({ weekly: window(0) })];
+  assert.equal(one(input, { dir }).model, "other");
+  chmodSync(join(dir, "windows.db"), 0o400);
+  input.host.readings = [reading({ weekly: window(0) }, "a1")];
+  const result = invoke(input, "select", { dir });
+  assert.equal(result.decisions[0].action, "blocked");
+  assert.equal(result.retryReadings, true);
+  assert.equal(result.cached, false);
+  delete input.host.readings;
+  assert.equal(one(input, { dir }).model, "other");
 });
 
 test("confirmed zero survives malformed meter dates and missing short-window duration", t => {

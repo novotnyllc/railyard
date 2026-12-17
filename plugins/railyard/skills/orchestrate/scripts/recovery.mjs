@@ -168,9 +168,10 @@ export function snapshot(host, now, claim = false) {
   try {
     return transaction(host, now, claim, false);
   } catch (error) {
-    if (error.errcode !== 5 || claim || !host.readings?.length) throw error;
-    // SQLITE_BUSY. Merge the current readings with the committed state
-    // without acquiring a write lease or discarding a newly observed hold.
+    // SQLITE_BUSY, or SQLITE_READONLY and its extended codes (e.g. a sandboxed
+    // caller). Merge the current readings with the committed state without
+    // acquiring a write lease or discarding a newly observed hold.
+    if ((error.errcode !== 5 && (error.errcode & 0xff) !== 8) || claim || !host.readings?.length) throw error;
     return transaction(host, now, false, true);
   }
 }
