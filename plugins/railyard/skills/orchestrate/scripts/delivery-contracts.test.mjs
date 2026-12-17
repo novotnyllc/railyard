@@ -1099,13 +1099,22 @@ test("request checkpoints flag reassessment without cancelling the worker", () =
   assert.equal(quota(["routine", "74"], {}).reassess, false);
 });
 
-test("compare matched cohort totals per accepted change, qualifying savings by quality", () => {
-  const baseline = { consumption: 200, accepted: 2 };
-  const current = { consumption: 90, accepted: 3 };
-  assert.deepEqual(quota(["compare"], { baseline, current, qualityPreserved: true }),
-    { savingsPercent: 70, minimumMet: true, targetMet: true });
-  assert.equal(quota(["compare"], { baseline, current }).minimumMet, false);
-  assert.equal(quota(["compare"], { baseline, current: { consumption: 1, accepted: 0 } }).savingsPercent, null);
+const cohort = { allowance: "shared", window: "weekly", complete: true, attributable: true };
+const comparison = {
+  baseline: { ...cohort, accepted: 2, observedQuotaPoints: 20, elapsedSeconds: 150 },
+  current: { ...cohort, accepted: 3, observedQuotaPoints: 9, elapsedSeconds: 120 },
+  qualityPreserved: true, comparable: true,
+};
+
+test("compare only attributable complete work at the same quality bar", () => {
+  const { baseline, current } = comparison;
+  for (const patch of [{ qualityPreserved: false }, { comparable: undefined },
+    { baseline: { ...baseline, complete: false } }, { current: { ...current, accepted: 0 } },
+    { current: { ...current, allowance: "other" } }, { current: { ...current, window: "5h" } },
+    { current: { ...current, attributable: false } }, { current: { ...current, observedQuotaPoints: -1 } },
+    { current: { ...current, observedQuotaPoints: undefined, consumption: 500 } }]) {
+    assert.deepEqual(quota(["compare"], { ...comparison, ...patch }), { reason: "insufficient-evidence" });
+  }
 });
 
 test("both sides of the handoff use the same execution policy", () => {
@@ -1130,14 +1139,18 @@ test("an active subscription listing never supplies provider pace or capacity", 
   assert.equal(quota(["capacity", "openai"], snapshot).weekly, null);
 });
 
-test("fractional consumption qualifies the reported percentage at the boundary", () => {
-  const measure = consumption => quota(["compare"], {
-    baseline: { consumption: 4.1, accepted: 1 }, current: { consumption, accepted: 1 }, qualityPreserved: true,
+test("report observed totals and relative quota per acceptance without leaking private fields", () => {
+  const current = { ...comparison.current, price: 400, source: "private", proxy: 700 };
+  assert.deepEqual(quota(["compare"], { ...comparison, current }), {
+    baseline: { accepted: 2, observedQuotaPoints: 20, elapsedSeconds: 150 },
+    current: { accepted: 3, observedQuotaPoints: 9, elapsedSeconds: 120 },
+    quotaChangePercent: -70,
   });
-  assert.deepEqual(measure(1.23), { savingsPercent: 70, minimumMet: true, targetMet: true });
-  assert.equal(measure(1.230001).targetMet, false);
-  assert.equal(measure(2.05).minimumMet, true);
-  assert.equal(measure(2.050001).minimumMet, false);
+  const baseline = { ...comparison.baseline, observedQuotaPoints: 0, elapsedSeconds: undefined };
+  assert.deepEqual(quota(["compare"], { ...comparison, baseline }), {
+    baseline: { accepted: 2, observedQuotaPoints: 0 },
+    current: { accepted: 3, observedQuotaPoints: 9, elapsedSeconds: 120 },
+  });
 });
 
 function persistent(brief, ...args) {
