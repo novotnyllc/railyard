@@ -1578,3 +1578,62 @@ test("native host withholds replacement until checkpoint release in either direc
   rule.pin = { model: astra, effort: "xhigh" };
   assert.deepEqual(selected(input)[0].args, up.args);
 });
+
+test("native selection uses observed complete outcomes and ignores unreported settings", t => {
+  const dir = home(t);
+  const input = native(fact("a", "code"));
+  input.models.reverse();
+  delete input.models[1].default;
+  const choose = () => invoke(input, "select", { dir }).decisions[0];
+  assert.equal(choose().model, astra);
+  function record(id, model, work, effort) {
+    const result = spawnSync(process.execPath, [join(import.meta.dirname, "selection-data.mjs"), "merge"], {
+      env: { RAILYARD_ROUTING_HOME: dir }, encoding: "utf8", timeout: 5000,
+      input: JSON.stringify({ id, kind: "job", workload: "implementation", check: "evidence",
+        harness: "codex", observed: { model, effort }, accepted: true, repaired: false, work, elapsed: 5 }),
+    });
+    assert.equal(result.status, 0, result.stderr);
+  }
+  record("first", astra, 20, "medium");
+  record("unknown", "new/model", 1);
+  assert.equal(choose().model, astra);
+  record("second", "new/model", 10, "medium");
+  assert.equal(choose().args.model, "new/model");
+  assert.doesNotMatch(JSON.stringify(choose()), /elapsed|work|demand|price|cost|proxy|savings/);
+});
+
+test("native due and watch share cached holds and call the aggregate reader only at recovery", t => {
+  for (const command of ["due", "watch"]) {
+    const dir = home(t);
+    const input = native(fact("a", "code"));
+    input.constraints = [{ id: "a", pin: { model: astra } }];
+    input.quota = { associations: [{ ...gateway, model: astra }], readings: [exhausted],
+      readers: [{ ...gateway, adapter: "ocx", until: now + 7200 }] };
+    const meter = join(dir, "meter");
+    writeFileSync(meter, `#!/bin/sh
+echo read >> counter
+echo '${JSON.stringify(refill(now + 3600))}'
+`, { mode: 0o700 });
+    const options = { dir, meter, time: now + 3600 };
+    const first = invoke(input, "select", { dir, meter });
+    assert.equal(first.decisions[0].action, "blocked");
+    assert.equal(first.next, options.time);
+    delete input.quota.readings;
+    assert.equal(invoke(input, "select", options).decisions[0].action, "blocked");
+    assert.ok(!existsSync(join(dir, "counter")));
+    const recovery = { version: 2, client: "codex", quota: input.quota };
+    assert.equal(invoke(recovery, command, options).recovered, 1);
+    assert.equal(invoke(input, "select", options).decisions[0].args.model, astra);
+    assert.equal(readFileSync(join(dir, "counter"), "utf8"), "read\n");
+  }
+});
+
+test("native documentation example reserves checker and review before applying the actual call", () => {
+  const guide = readFileSync(join(import.meta.dirname, "../../../references/native-selection.md"), "utf8");
+  const [input, call] = [...guide.matchAll(/```json\n([\s\S]*?)\n```/g)].map(m => JSON.parse(m[1]));
+  const [selected, ...checks] = invoke(input).decisions;
+  const { task_name, message, ...args } = call;
+  assert.equal(task_name, selected.ids[0]);
+  assert.deepEqual(selected.args, args);
+  assert.deepEqual(checks.map(c => c.action), ["defer", "defer"]);
+});

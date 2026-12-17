@@ -1,6 +1,7 @@
 // Only the host supplies restrictions and observations. The work describes deliverables.
 import { isDeepStrictEqual } from "node:util";
-import { canonical, opaque, pool, bound } from "./recovery.mjs";
+import { canonical, opaque, pool, bound, snapshot as aggregateSnapshot } from "./recovery.mjs";
+import { selectionData } from "./selection-data.mjs";
 import { applies } from "./quota.mjs";
 
 const efforts = ["low", "medium", "high", "xhigh", "max"];
@@ -326,7 +327,7 @@ function compare(groups, decisions, context) {
   });
 }
 
-export function selectNative(input, { lookup = () => ({}), snapshot } = {}) {
+export function selectNative(input, { lookup, snapshot } = {}) {
   const { tasks, models = [], access = [], constraints = [], results = [] } = input;
   if (input.version !== 2 || input.client !== "codex" || !opaque(input.batch) ||
       !fields(input, ["version", "batch", "client", "tasks", "models", "access", "constraints", "results",
@@ -336,7 +337,8 @@ export function selectNative(input, { lookup = () => ({}), snapshot } = {}) {
       !Array.isArray(constraints) || !Array.isArray(results)) return blocked("invalid-request");
   const tasksById = new Map(tasks.map(t => [t.id, t]));
   const standards = new Map(), aliases = new Map();
-  if (!Array.isArray(input.standards ?? []) || !Array.isArray(input.budgets ?? []) ||
+  if ((input.quota !== undefined && !fields(input.quota, ["associations", "readers", "readings"])) ||
+      !Array.isArray(input.standards ?? []) || !Array.isArray(input.budgets ?? []) ||
       !Array.isArray(input.quota?.associations ?? []) || ![undefined, "time", "capability", "work"].includes(input.priority) ||
       (input.slots !== undefined && (!money(input.slots) || !input.slots)) ||
       (input.deadlineSeconds !== undefined && !number(input.deadlineSeconds))) return blocked("invalid-request");
@@ -427,6 +429,14 @@ export function selectNative(input, { lookup = () => ({}), snapshot } = {}) {
     }
     groups.get(key).push({ ...unit, grant, ...result });
   }
-  return { version: 2, batch: input.batch,
-    decisions: compare(groups, decisions, { input, aliases, standards, lookup, snapshot, missingCheck }) };
+  const now = Math.floor(Date.now() / 1000);
+  if (groups.size) lookup ??= selectionData(now);
+  if (aliases.size) snapshot ??= aggregateSnapshot(input.quota, now);
+  const decisionsByGroup = compare(groups, decisions, { input, aliases, standards, lookup, snapshot, missingCheck });
+  const result = { version: 2, batch: input.batch, decisions: decisionsByGroup };
+  if (snapshot?.info) {
+    const { next, overdue, missing, cached, retryReadings } = snapshot.info;
+    Object.assign(result, { next, overdue, missing, cached, retryReadings });
+  }
+  return result;
 }

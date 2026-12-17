@@ -16,7 +16,7 @@ const batch = (...tasks) => ({
 const metric = (work, elapsed, accepted = 10) => ({
   basis: "local-v1", count: 10, accepted, capability: accepted / 10, work, elapsed,
 });
-const route = (input, lookup, snapshot) => selectNative(input, { lookup, snapshot }).decisions;
+const route = (input, lookup = () => undefined, snapshot) => selectNative(input, { lookup, snapshot }).decisions;
 
 test("native frontier compares work through acceptance, quality and time, falling back to native fit", () => {
   const input = batch(task("work"));

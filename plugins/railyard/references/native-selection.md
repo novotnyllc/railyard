@@ -14,18 +14,33 @@ native Codex assignments. Keep existing v1 assignments, other clients,
 special review programs, Persistent and original-context publication on
 their established paths. Never use v1 to circumvent a blocked decision.
 
+Include the real acceptance owner and each required review before selecting
+optional workers. The example reserves the current checker and a later
+independent pass. With no prior measurements, both native models qualify
+for the comparison. Keeping the first model available for checks favors
+the second for that assignment. Never invent a checker to influence a tie.
+
 ```json
 {
   "version": 2, "client": "codex", "batch": "b1",
   "tasks": [
     {"id":"facts", "scope":"project", "outputs":["comparison"], "effects":[],
      "data":"private", "tools":["repo"], "endpoint":"local",
-     "dependencies":[], "checks":["citations"]}
+     "dependencies":[], "checks":["citations"]},
+    {"id":"accept", "scope":"project", "outputs":["acceptance"], "effects":[],
+     "data":"private", "tools":["repo"], "endpoint":"local",
+     "dependencies":["facts"], "checks":["accuracy"]},
+    {"id":"review", "scope":"project", "outputs":["adversarial-finding"], "effects":[],
+     "data":"private", "tools":["repo"], "endpoint":"local",
+     "dependencies":["facts"], "checks":["independence"]}
   ],
+  "constraints": [{"id":"accept", "owner":{"worker":"current-checker",
+    "model":"gpt-6.3-astra", "effort":"high", "provider":"openai"}}],
   "models": [
+    {"model":"gpt-6.3-astra", "levels":["medium","high","xhigh"], "default":"medium", "provider":"openai"},
     {"model":"example/next", "levels":["low","medium"], "default":"medium", "provider":"example"}
   ],
-  "access": [{"scope":"project", "data":["private"], "tools":["repo"], "providers":["example"]}]
+  "access": [{"scope":"project", "data":["private"], "tools":["repo"], "providers":["openai","example"]}]
 }
 ```
 
@@ -114,8 +129,10 @@ Each entry in `decisions` groups task `ids` with `operation`, `target`,
 `action` and `reason`. `reuse` accepts passed checks. `defer` waits for a
 dependency or another writer. `blocked` stops that unit. `retain` keeps
 the named `worker`. `assign` selects a new worker. Both return intended
-`model` and `effort`. Tied choices favor the native default effort match,
-then listing order. Settings confer no authority to launch or publish.
+`model` and `effort`. See [assignment comparison](native-comparison.md)
+for capacity reservations, grouping, quality and tie-breaking. Settings
+confer no authority to launch or publish. At acceptance, use
+[optional local outcomes and maintenance](selection-data.md) where available.
 
 ## Native call
 
@@ -150,6 +167,11 @@ conflict, reconcile the result and correct the invocation. Never accept
 a violation of a mandatory restriction.
 
 ## Recovery
+
+When quota associations are available, preserve the recovery timer and
+follow [aggregate quota inputs](quota-inputs.md). Pass only `version:2`,
+`client:"codex"` and `quota` to `due` or `watch`. Selection never calls
+the reader. A missing estimate cannot remove a hold.
 
 Preserve `attempts` per task across retries and listing changes. After a
 definite technical non-start record the exact model with `outcome:"not-started"`
