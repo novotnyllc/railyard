@@ -201,7 +201,7 @@ const modes = ["balanced", "prefer-alternates", "reserve", "finish"];
 function groupKey({ task, constraint, locked, conflict, operation, target, evidence, handoff, routes }) {
   const { pin, history, attempts, engine, owner } = constraint;
   if (locked || pin || history || attempts?.length || conflict || handoff || evidence.commitment || routes?.cli || routes?.refused) return task.id;
-  return JSON.stringify([task.scope, task.data, task.tools.toSorted(), task.effects, operation, target, engine, evidence.job,
+  return JSON.stringify([task.scope, task.data, task.tools.toSorted(), task.effects, operation, target, engine, owner ? undefined : evidence.job,
     owner?.worker, owner?.model, owner?.provider, owner?.effort]);
 }
 
@@ -319,19 +319,19 @@ function intersect(group) {
   return group[0].candidates.filter(c => peers.every(options => options.has(key(c))));
 }
 
-function choicesFor(group, balance, context, integration, mandatory = false) {
+function choicesFor(group, balance, context, integration, mandatory = false, claim) {
   const { input, snapshot, aliases, adaptiveMode, adaptive, now } = context;
-  const { grant } = group[0];
+  const { grant = {} } = group[0];
   const shortfalls = new Set();
-  const candidates = integration ? [integration] : intersect(group);
+  const candidates = claim ? [claim] : integration ? [integration] : intersect(group);
   const choices = [];
   for (const candidate of candidates) {
     const { model, provider, effort, expected, preferred, route } = candidate;
     const binding = route === "native" ? aliases.get(model) : undefined;
-    if (heldPath(group, context, candidate, binding) ||
-        (integration && group.some(u => nativeRestriction(u, candidate)))) continue;
+    if (!claim && heldPath(group, context, candidate, binding)) continue;
+    if (integration && group.some(u => nativeRestriction(u, candidate))) continue;
     const mode = binding && snapshot?.mode(binding);
-    if (["exhausted", "unresolved-limit"].includes(mode)) continue;
+    if (!claim && ["exhausted", "unresolved-limit"].includes(mode)) continue;
     const pressure = Math.max(0, modes.indexOf(mode));
     const legacy = route === "native" ? estimateGroup(group, context, {
       harness: "codex", model, effort: expected ?? effort, ...(binding && { pool: binding }),
@@ -355,6 +355,9 @@ function choicesFor(group, balance, context, integration, mandatory = false) {
     const poolKey = binding && "pool:" + pool(binding);
     items.push([modelKey, 1, Infinity]);
     if (poolKey) items.push([poolKey, 1, Infinity]);
+    // A rejected active owner still consumes its existing reservation. A
+    // debit has no settings and must never enter ranking or execution.
+    if (claim) return [{ charges: items }];
     const deficits = items.filter(([key, used, limit]) => {
       const available = limit - (balance.get(key) ?? 0);
       return used === null ? available <= 0 : used > available;
@@ -466,6 +469,13 @@ function decision(choice) {
           reason: owner ? "existing-owner" : constraint.pin ? "pin" : conflict ?? choice.adaptiveReason ?? operation }) };
 }
 
+function ownerDebit(group, balance, context) {
+  const { model, provider, effort } = group[0].constraint.owner;
+  const expected = expectedEffort(context.aliases.get(model) ?? { model, provider }, effort);
+  return choicesFor(group, balance, context, undefined, true,
+    { model, provider, effort, expected, route: "native" })[0];
+}
+
 function compare(units, context, writers) {
   const { tasksById, adaptiveMode } = context;
   const balance = new Map(), mandatory = new Map(), unavailable = new Set();
@@ -488,14 +498,38 @@ function compare(units, context, writers) {
       if (unit.result.action !== "reuse") failCheck(unit);
     } else if (unit.constraint.owner || checker(unit)) add(unit);
   }
-  const required = [...groups.values()];
-  required.sort((a, b) => Number(!!b[0].constraint.owner) - Number(!!a[0].constraint.owner));
-  for (const group of required) {
-    const choice = selectGroup(group, balance, context, undefined, true);
+  // A changed permission, conflicting result or serious defect stops
+  // continuation without releasing the owner's already committed resources.
+  // Keep full claim IDs for carried reservations even if a member is held.
+  const active = Map.groupBy(units.filter(u => u.constraint.owner && !u.constraint.owner.reserved &&
+    u.result?.action !== "reuse"), groupKey);
+  const required = new Map([...groups, ...active]);
+  const ordered = [...required].sort(([, a], [, b]) => Number(!!b[0].constraint.owner) - Number(!!a[0].constraint.owner));
+  for (const [key, claim] of ordered) {
+    const group = groups.get(key);
+    const partial = group?.length !== claim.length;
+    const choice = group && selectGroup(group, partial ? new Map(balance) : balance, context, undefined, true);
+    const debit = active.has(key) && (!choice || partial) ? ownerDebit(claim, balance, context) : choice;
+    if (debit) commit(debit, balance);
+    if (!group) continue;
     mandatory.set(group, choice);
-    if (choice) commit(choice, balance);
     for (const unit of group) {
       if (!choice || (unit.defer && !["dependency", "specialized-owner"].includes(unit.defer))) failCheck(unit);
+    }
+  }
+  // Voluntary changes use the same ledger as optional work. Visit downstream
+  // checks first so a checker awaiting release cannot protect a new start.
+  for (const group of [...groups.values()].reverse()) {
+    if (!mandatory.get(group)) continue;
+    for (const unit of group) {
+      if (!unit.constraint.owner || unit.defer || !unit.handoff?.comparison || unavailable.has(unit.task.id)) continue;
+      const proposal = handoffFor(unit, unit.handoff, {
+        ...context, eligibleAlternative: (other, next) => context.eligibleAlternative(other, next, balance),
+      });
+      if (proposal?.reason === "checkpoint-release") {
+        unit.defer = proposal.reason;
+        failCheck(unit);
+      }
     }
   }
   const checks = [...groups.values()].filter(g => checker(g[0])).map(g => mandatory.get(g)).filter(Boolean);
@@ -617,7 +651,7 @@ function evaluate(input, { lookup, snapshot, now = Math.floor(Date.now() / 1000)
   if (aliases.size) snapshot ??= aggregateSnapshot(input.quota, now);
   const context = { input, tasksById, aliases, standards, lookup, snapshot, now, adaptive, adaptiveMode: host.adaptiveMode };
   const grantFor = task => access.find(a => a.scope === task.scope);
-  context.eligibleAlternative = (unit, next) => {
+  context.eligibleAlternative = (unit, next, balance) => {
     const { owner } = unit.constraint;
     if (!owner) return false;
     const current = expectedEffort(aliases.get(owner.model) ?? owner, owner.effort) ?? owner.effort;
@@ -625,7 +659,7 @@ function evaluate(input, { lookup, snapshot, now = Math.floor(Date.now() / 1000)
     const other = { ...unit, constraint: { ...unit.constraint, owner: undefined }, grant: grantFor(unit.task) };
     const result = qualify(other, rows, other.grant, context);
     if (!result.candidates) return false;
-    return choicesFor([{ ...other, ...result }], new Map(), context).some(c =>
+    return choicesFor([{ ...other, ...result }], balance, context).some(c =>
       c.route === "native" && c.model === next.model && (c.expected ?? c.effort) === next.effort);
   };
   for (const unit of ordered) {
@@ -634,7 +668,10 @@ function evaluate(input, { lookup, snapshot, now = Math.floor(Date.now() / 1000)
       if (unit.review) unit.target = "xhigh";
       else if (!unit.locked) unit.target = "high";
     }
-    const handoff = handoffFor(unit, unit.handoff, context);
+    unit.grant = grantFor(task);
+    // Validate release and stop evidence now. Evaluate voluntary replacement
+    // only once all mandatory reservations and dependent gates are known.
+    const handoff = handoffFor(unit, unit.handoff, { ...context, eligibleAlternative: () => false });
     if (handoff?.released) unit.satisfied = false;
     const unresolvedAttempt = unresolved(constraint, handoff);
     const decisionGuard = guardDecision(unit);
@@ -671,7 +708,6 @@ function evaluate(input, { lookup, snapshot, now = Math.floor(Date.now() / 1000)
     }
     // A passing result can neither predate its inputs nor override an invalid owner.
     const satisfied = unit.satisfied && !waiting && !guard;
-    unit.grant = grantFor(task);
     const result = satisfied && !owner ? null : qualify(unit, rows, unit.grant, context);
     if (result?.action === "blocked") {
       unit.result = guard?.action === "blocked" ? guard : result;
