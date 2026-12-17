@@ -6,7 +6,7 @@ import { hostEvidence, guardDecision, nativeRestriction, researchOffer, gatewayO
 import { handoffFor, validAttempt, unresolved, attempted } from "./adaptive-handoff.mjs";
 import { comparisonFacts, groupLoad, heldPath, meetsDeadline, pathEstimate, rankBy, rankChoices, planBatch, spread } from "./adaptive-comparison.mjs";
 import { forecastQuota } from "./quota-forecast.mjs";
-import { agyPool, applies } from "./quota.mjs";
+import { agyPool, agyProvider, agyReport, applies } from "./quota.mjs";
 
 const efforts = ["low", "medium", "high", "xhigh", "max"];
 const dataClasses = ["public", "private", "regulated"];
@@ -235,7 +235,9 @@ function bound95({ capability: p, count: n }, sign) {
 
 function frontier(choices, { priority, deadlineSeconds, batch }) {
   const dimensions = ["pressure", "work", "elapsed", "capability"];
-  const compare = (a, b, k) => k === "capability" ? b[k] - a[k] : a[k] - b[k];
+  // A fresh provider report weights pressure without changing the verified hold.
+  const value = (c, k) => k === "pressure" ? Math.max(c[k], c.reported ?? 0) : c[k];
+  const compare = (a, b, k) => k === "capability" ? b[k] - a[k] : value(a, k) - value(b, k);
   // Whole jobs, attempts and each benchmark index have different quality bases.
   const eligible = choices.filter(b => !b.count || !choices.some(a =>
     a.standard === b.standard && a.count && a.capability > b.capability &&
@@ -266,7 +268,7 @@ function frontier(choices, { priority, deadlineSeconds, batch }) {
   const draws = spread(peers, batch);
   return rankBy(peers, [
     ["deadline", deadlineSeconds !== undefined && metrics.includes("elapsed") && (c => Number(c.elapsed > deadlineSeconds))],
-    ...metrics.map(key => [key, c => key === "capability" ? -c[key] : c[key]]),
+    ...metrics.map(key => [key, c => key === "capability" ? -c[key] : value(c, key)]),
     ["effort", c => efforts.indexOf(c.expected ?? c.effort)],
     ["pool-load", groupLoad(peers)],
     draws[0],
@@ -404,6 +406,14 @@ function choicesFor(group, balance, context, integration, mandatory = false, cla
       continue;
     }
     const pressure = Math.max(0, modes.indexOf(mode));
+    const { reported: report } = context;
+    // Only the confirmed association on the reporting gateway reads its family window.
+    const family = binding && report && binding.provider === agyProvider && binding.ocxPool === report.ocxPool
+      && model.startsWith(agyProvider + "/") ? agyPool(model.slice(agyProvider.length + 1)) : null;
+    const reported = family ? report.pools.get(family) : undefined;
+    // Every fresh balanced reading counts the same for any provider. The draw
+    // applies it only when a peer in that comparison has a reported window.
+    const headroom = Math.max(pressure, reported ?? 0) === 0 && (mode === "balanced" || reported === 0);
     const legacy = route === "native" ? estimateGroup(group, context, {
       harness: "codex", model, effort: expected ?? effort, ...(binding && { pool: binding }),
     }, integration) : undefined;
@@ -467,7 +477,8 @@ function choicesFor(group, balance, context, integration, mandatory = false, cla
       continue;
     }
     const { basis, elapsed, work, capability, count } = estimate ?? {};
-    choices.push({ model, provider, effort, expected, preferred, pressure, charges: items, group, trace,
+    choices.push({ model, provider, effort, expected, preferred, pressure, reported, headroom,
+      charges: items, group, trace,
       binding, route, mandatory, integration: !!integration, demand, recent: estimate?.recent, forecast,
       modelLoad: balance.get(modelKey) ?? 0, poolLoad: poolKey && (balance.get(poolKey) ?? 0), poolKey,
       providerLoad: providerKey && (balance.get(providerKey) ?? 0),
@@ -729,7 +740,7 @@ export function selectNative(input, options = {}) {
   return evaluate(input, options, false);
 }
 
-function evaluate(input, { lookup, snapshot, now = Math.floor(Date.now() / 1000), adaptive = {}, observe, trace }, shadow) {
+function evaluate(input, { lookup, snapshot, now = Math.floor(Date.now() / 1000), adaptive = {}, observe, trace, providerQuota }, shadow) {
   const { tasks, models = [], access = [], constraints = [], results = [] } = input;
   if (input.version !== 2 || input.client !== "codex" || !opaque(input.batch) ||
       !fields(input, ["version", "batch", "client", "tasks", "models", "access", "constraints", "results",
@@ -788,7 +799,10 @@ function evaluate(input, { lookup, snapshot, now = Math.floor(Date.now() / 1000)
   const complete = new Set(), writers = [];
   lookup ??= selectionData(now);
   if (aliases.size) snapshot ??= aggregateSnapshot(input.quota, now);
-  const context = { input, tasksById, aliases, standards, snapshot, now, adaptive, adaptiveMode: host.adaptiveMode,
+  // Trusted host option. Never read from the request, the cache or the ledger.
+  const reported = opaque(providerQuota?.ocxPool)
+    ? { ocxPool: providerQuota.ocxPool, pools: agyReport(providerQuota.report, now) } : undefined;
+  const context = { input, tasksById, aliases, standards, snapshot, now, adaptive, adaptiveMode: host.adaptiveMode, reported,
     ...comparisonFacts(adaptive, lookup, expectedEffort) };
   const grantFor = task => access.find(a => a.scope === task.scope);
   context.preview = (unit, next, balance, checks) => {
@@ -882,7 +896,7 @@ function evaluate(input, { lookup, snapshot, now = Math.floor(Date.now() / 1000)
     }
   }
   if (adaptive.mode === "observe" && (tracing || typeof observe === "function")) {
-    const other = evaluate(input, { lookup, snapshot, now, trace,
+    const other = evaluate(input, { lookup, snapshot, now, trace, providerQuota,
       adaptive: { ...adaptive, mode: "trial", policy: "B", probability: 1 } }, true);
     if (typeof observe === "function") observe(other);
   }

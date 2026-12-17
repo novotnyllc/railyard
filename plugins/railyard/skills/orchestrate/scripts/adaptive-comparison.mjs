@@ -17,7 +17,12 @@ export function spread(peers, batch) {
   const owner = peers.every(c => typeof c.poolKey === "string") ? c => c.poolKey :
     peers.every(c => typeof c.provider === "string" && c.provider) ? c => "provider:" + c.provider : undefined;
   if (!owner) return [["spread", false], ["spread", false]];
-  return [["spread", c => draw([batch, groupId(c.group), owner(c)])],
+  // When this comparison includes a reported window, fresh measured headroom
+  // halves its owner draw against unknown capacity. The bound keeps every peer
+  // able to win, so one provider cannot take every tie.
+  const measured = peers.some(c => c.reported !== undefined);
+  const weight = c => measured && c.headroom === true ? .5 : 1;
+  return [["spread", c => weight(c) * draw([batch, groupId(c.group), owner(c)])],
     ["spread", c => draw([batch, groupId(c.group), owner(c), c.route, c.model])]];
 }
 
@@ -244,13 +249,17 @@ export function rankChoices(choices, { input, balance = new Map() }) {
     // Keep each usable forecast and reported pressure, including meter-only
     // readings. Only an unbound pool ranks as balanced. Admission and holds still apply.
     peers.some(c => c.binding) && (c => usable(c) ? c.forecast.pressure : c.binding ? c.pressure : 0);
+  // A fresh provider report can only raise ranking pressure on its own path.
+  const base = pressure;
+  const weighted = peers.some(c => number(c.reported))
+    ? c => Math.max(base ? base(c) : 0, c.reported ?? 0) : base;
   return rankBy(peers, [
     ["deadline", number(deadlineSeconds) && (c => !number(c.elapsed) ? 1 : c.elapsed > deadlineSeconds ? 2 : 0)],
     [priority === "time" ? "elapsed" : priority, metrics[priority]],
     // An unread peer cannot hide another peer's projected shortfall.
     ["shortfall", peers.some(usable) && (c => usable(c) ? c.forecast.shortfall : 0)],
-    ["pressure", pressure],
-    ["demand", pressure && peers.some(c => pressure(c) > 0) && demand],
+    ["pressure", weighted],
+    ["demand", weighted && peers.some(c => weighted(c) > 0) && demand],
     ["work", metrics.work], ["elapsed", metrics.time],
     ["expiring", known && (c => -Number(c.forecast.expiring))],
     ["effort", c => levels.indexOf(c.expected ?? c.effort)],

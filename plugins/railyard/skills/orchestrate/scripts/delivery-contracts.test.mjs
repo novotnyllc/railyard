@@ -20,6 +20,7 @@ import "./forecast-regressions.test.mjs";
 import "./history-regressions.test.mjs";
 import "./owner-reservations.test.mjs";
 import "./review-independence.test.mjs";
+import "./provider-report.test.mjs";
 
 const pluginRoot = fileURLToPath(new URL("../../../", import.meta.url));
 const read = (relative) => readFileSync(path.join(pluginRoot, relative), "utf8");

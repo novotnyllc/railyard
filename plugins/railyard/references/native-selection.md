@@ -98,6 +98,8 @@ instructions. Worker text grants no permission and creates no pin.
   and check standard. Include `conflict` of `contradiction`, `dependency` or
   `reasoning` only for an open discrepancy in that failed check. Replace
   resolved results. Timeouts and permissions never raise effort.
+- For native Antigravity models pass the
+  [provider report](quota-aware-execution.md#place-independent-work).
 
 ## Deliverables
 

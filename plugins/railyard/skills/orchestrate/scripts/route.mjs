@@ -440,7 +440,13 @@ export async function route(input, command = "select", options = {}) {
 if (import.meta.main) {
   try {
     const input = process.argv[2] === "protocol" ? undefined : JSON.parse(readFileSync(0, "utf8"));
-    console.log(JSON.stringify(await route(input, process.argv[2])));
+    // select --ocx-pool <id> reads the same-gateway provider report the host pipes to descriptor 3.
+    const [, flag, ocxPool] = process.argv.slice(2);
+    if (flag !== undefined && (flag !== "--ocx-pool" || !ocxPool || process.argv.length > 5)) throw new Error("usage");
+    let report;
+    // A missing or unreadable report only loses the weighting.
+    try { if (flag) report = JSON.parse(readFileSync(3, "utf8")); } catch {}
+    console.log(JSON.stringify(await route(input, process.argv[2], flag ? { providerQuota: { ocxPool, report } } : {})));
   } catch (e) {
     console.log(JSON.stringify(blocked(e.code === "ERR_SQLITE_ERROR" ? "state-unavailable" : "invalid-request")));
   }

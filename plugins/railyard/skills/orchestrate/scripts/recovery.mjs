@@ -41,8 +41,14 @@ function open() {
     const stat = lstatSync(dir);
     if (!stat.isDirectory() || (stat.mode & 0o077) || stat.uid !== process.getuid?.()) return;
   } catch { return; }
-  const db = new DatabaseSync(join(dir, "windows.db"));
-  db.exec("CREATE TABLE IF NOT EXISTS snapshots (binding TEXT PRIMARY KEY, value TEXT NOT NULL)");
+  // Concurrent cold starts wait briefly for the first one to create the table.
+  const db = new DatabaseSync(join(dir, "windows.db"), { timeout: 250 });
+  try {
+    db.exec("CREATE TABLE IF NOT EXISTS snapshots (binding TEXT PRIMARY KEY, value TEXT NOT NULL)");
+  } catch (error) {
+    db.close();
+    throw error;
+  }
   return db;
 }
 

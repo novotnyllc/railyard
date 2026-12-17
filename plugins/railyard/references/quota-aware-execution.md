@@ -51,6 +51,29 @@ after actual work. Skip optional fan-out on a constrained allowance in
 reserve or finish mode. Respect exact pins under pressure. Unknown usage
 creates no budget or verified headroom.
 
+When native Antigravity models are listed with a confirmed association,
+pipe the same-gateway provider report to descriptor 3 of the normal
+selection and name that association's exact `ocxPool`. In zsh or bash this
+writes no report file.
+
+```sh
+node "$router" select --ocx-pool "$OCX_POOL" < request.json \
+  3< <(env -u HTTP_PROXY -u HTTPS_PROXY -u http_proxy -u https_proxy \
+    NO_PROXY=127.0.0.1,localhost ocx provider quota --json 2>/dev/null)
+```
+
+A host that imports `route` passes the parsed report as
+`route(input, "select", { providerQuota: { ocxPool, report } })`.
+The report stays outside the request and is never stored. Only the
+`antigravity-acp` report from `agy-acp:usage`, read under five minutes
+ago, applies. `Gem` covers `gemini-*`. `Cla` covers `claude-opus-*` and
+`claude-sonnet-*`. Both require the exact `antigravity-acp/` model prefix,
+provider and `ocxPool`. The reading only orders comparable choices.
+Against unknown capacity, a fresh balanced reading from any provider gets
+the same bounded edge in a tie when a compared choice has a reported window.
+It never holds, clears or authorizes. A missing, stale or malformed report
+leaves selection unchanged.
+
 With a [trusted forecast](quota-inputs.md#optional-native-forecast), assess
 each window through reset. Count inherited commitments and batch reservations
 once. Check demand before each rolling release. Forecast shortfalls favor
