@@ -9,8 +9,8 @@ and prior results without repeating intake. Return new stages, placement and sco
 the Orchestrate coordinator.
 
 Pass [worktree ownership](../../../references/agent-coordination.md#worktree-ownership)
-to every CE stage that can write, including LFG. Give each concurrent writer
-in a repository a separate worktree and branch. Serialize writes otherwise.
+to every CE stage that can write, including LFG. Give each writing lane
+a separate worktree and branch. Block writes without isolation.
 
 Apply the [harness boundary](../../../references/worker-surfaces.md#harness-boundary)
 to every CE and LFG launch. Require native delegation within the current
@@ -32,6 +32,8 @@ on every dispatch, follow-up, resume and phase change.
 Use `route.mjs` and the [host protocol](../../../references/provider-task-routing.md#host-protocol)
 for wrappers and nested workers separately. Keep the engine, watcher and publisher
 locks. Recheck the current owner before resuming or handing off.
+Apply [native v2](../../../references/native-selection.md) to opted-in ordinary Codex children.
+Keep specialized review programs and CE engine selection on their existing paths.
 Pass both settings into CE stages and explicitly prohibit automatic cross-model review peers.
 Apply the same role and provider restrictions to every CE engine worker
 and nested helper. If unsupported, report the blocker before dispatch.

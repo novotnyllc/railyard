@@ -14,8 +14,8 @@ authorizes neither execution nor publication.
 Keep the current chat as the user's coordinator. Assign research,
 implementation, integration, and verification to workers even for a single unit.
 Map dependencies, shared contracts and runtime resources. Group coupled work.
-Parallelize independent units within capacity. Give concurrent writers a
-[worktree and branch](#worktree-ownership) each and verify the base commit
+Parallelize independent units within capacity. Give each writing lane a
+[worktree and branch](#worktree-ownership) and verify the base commit
 before edits. Include needed facts from untracked plans.
 
 Apply [CE implementation routing](../skills/deliver/references/ce-call-adapter.md#implementation-engine).
@@ -43,8 +43,7 @@ decomposition. For sustained coordination check [Persistent](persistent.md#selec
 Apply user and harness restrictions at every depth.
 
 Before every dispatch, follow-up, resume and phase change, even with the
-same worker, reassess model and effort. Set both explicitly for retries,
-repairs, wrappers and helpers too. Use [safe handoffs](provider-handoffs.md#changing-settings)
+same worker, reassess model and effort. Apply both to retries, repairs, wrappers and helpers. Use [safe handoffs](provider-handoffs.md#changing-settings)
 when inherited values differ. Brief-only workers cannot publish.
 Before assigning a fresh worker check the checkpoint, running jobs and publisher authority.
 
@@ -55,9 +54,8 @@ explicit model named by the original user for a specific review
 [overrides](worker-inputs.md#host-projection) that default for that pass.
 Preserve independence, effort, access and separate gates.
 
-Running `route.mjs` and following
-its verified result are routine coordination. For missing routes,
-report the specific blocker for that unit and continue independent work.
+Running `route.mjs` and following its decision are routine coordination.
+Report the blocker for that unit and continue independent work.
 Use **high** for bounded decisions and independent review, **xhigh** for
 architecture, substantial plans and complex or adversarial reviews,
 **max** for exceptional difficulty with justification over high or xhigh.
@@ -65,12 +63,11 @@ Apply [review policy](whole-candidate-review.md) and verify settings even
 for nested CE workers. Never substitute a model or lower effort under quota pressure.
 
 When the model is open, honor explicit choices, native inheritance and
-CE's engine selection. Run the [worker router](provider-task-routing.md#bounded-workers)
-on the current operation. Prescribed integration, access checks and mechanical
+CE's engine selection. Run the [worker router](provider-task-routing.md#bounded-workers). Prescribed integration, access checks and mechanical
 publication can use Low. Separate acceptance decisions, which require Astra.
-Use the lowest sufficient effort. Raise it for
-reasoning gaps exposed by checks. Retain the same effort after a transient
-failure only if still appropriate.
+Use [native v2](native-selection.md) effort rules when enabled.
+Otherwise use the lowest sufficient effort. Raise it for reasoning gaps
+exposed by checks. Keep the same effort after transient failure only if appropriate.
 
 | Effort | Fit |
 | --- | --- |
@@ -80,7 +77,7 @@ failure only if still appropriate.
 | **Ultra** | Automatic parallel delegation before the coordinator splits complex work |
 | **Persistent** | Sustained work with repeatable feedback, one owner, acceptance checks and a stop condition |
 
-Check quota before costly runs or extensions. Use [verified routes](provider-task-routing.md#reuse-verified-routes)
+Check quota before costly runs or extensions. For v1 use [verified routes](provider-task-routing.md#reuse-verified-routes)
 for both the model and the launch tool. If a required model or effort is
 unavailable or unverified, stop and report the blocker before dispatch.
 For unsupported optional modes keep the selected engine and use supported
@@ -110,22 +107,21 @@ gap without sharing data. Preserve required tests and measurements.
 
 ## Worktree ownership
 
-Give concurrent writers in one repository a separate Git worktree and branch
-before edits, even for disjoint files. A shared checkout is fine for read-only
-work. Specify owned and forbidden paths. Assign one integration worker to
-combine verified results before publication.
+Give each writing lane a separate Git worktree and branch before edits,
+even for disjoint files. A shared checkout is fine for read-only work.
+Specify owned and forbidden paths. Assign one integration worker.
+Verify path, branch and base. Keep worktrees and evidence outside temporary
+directories. Reuse suitable harness worktrees or use `compound-engineering:ce-worktree`.
+Block writes without isolation.
 
-Keep worktrees and durable evidence outside temporary directories. Reuse
-suitable harness worktrees or use `compound-engineering:ce-worktree` where
-available. Verify path, branch and base. If isolation is unavailable,
-serialize the writes.
-
-After the writer stops, remove a worktree created by this task only when its
-output is verified as integrated and it has no changes or untracked files,
-including ignored files. Use Git or harness cleanup without force. Preserve
-user-owned, active, unmerged, dirty, and untracked work. Report the path and
-reason for every retained task worktree. Task archival and process cleanup
-require separate authorization.
+After writers stop, clean task-created worktrees and local and remote branches.
+Recheck tips before deletion. Verify integration into the intended base.
+For squashes match the merged PR head and confirm the squash on base.
+Delete an unintegrated task-only tip only with explicit authorization
+and verified obsolescence or supersession. Preserve active, shared, user-owned, protected, dirty,
+untracked, ignored or uncertain work. Remove worktrees without force.
+Verify cleanup. Report retained paths and reasons.
+Task archival and process cleanup require separate authorization.
 
 ## When the coordinator has nothing else to do
 
