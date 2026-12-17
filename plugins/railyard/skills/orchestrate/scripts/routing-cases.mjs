@@ -40,10 +40,10 @@ function home(t) {
   return dir;
 }
 
-function invoke(input, command = "select", { dir, time = now, file = helper, meter, path = "", args = [] } = {}) {
+function invoke(input, command = "select", { dir, time = now, file = helper, meter, path = "", args = [], optIn = input?.version === 2 ? "1" : process.env.RAILYARD_CODEX_NATIVE } = {}) {
   const run = spawnSync(process.execPath, ["--import", "data:text/javascript,Date.now=()=>" + time * 1000, file, command, ...args], {
     input: JSON.stringify(input), encoding: "utf8", timeout: 5000, cwd: dir,
-    env: { PATH: path, HOME: dir ?? tmpdir(), RAILYARD_ROUTING_HOME: dir ?? "", RAILYARD_OCX_READER: meter },
+    env: { PATH: path, RAILYARD_CODEX_NATIVE: optIn ?? undefined, HOME: dir ?? tmpdir(), RAILYARD_ROUTING_HOME: dir ?? "", RAILYARD_OCX_READER: meter },
   });
   assert.equal(run.status, 0, run.stderr);
   assert.doesNotMatch(run.stdout + run.stderr, /private@example/);
@@ -1477,4 +1477,104 @@ test("native selects only inherited settings that meet the work and honors scope
   assert.equal(alternative.model, astra);
   assert.equal(ambiguous.action, "blocked");
   assert.equal(pinned.action, "blocked");
+});
+
+test("native host uses the environment for new Codex assignments and honors repository off first", t => {
+  const dir = home(t);
+  const input = native(fact("a"));
+  writeFileSync(join(dir, ".env"), "RAILYARD_CODEX_NATIVE=1");
+  for (const optIn of [null, "0", "true", ""]) {
+    assert.deepEqual(invoke(undefined, "protocol", { dir, optIn }), { version: 1 });
+    assert.equal(invoke(input, "select", { dir, optIn }).action, "blocked");
+    assert.equal(invoke(request(), "select", { dir, optIn }).version, 1);
+  }
+  assert.deepEqual(invoke(undefined, "protocol", { dir, optIn: "1" }), { version: 2 });
+  assert.equal(invoke(request(), "select", { dir, optIn: "1" }).version, 1);
+  const git = join(dir, ".git");
+  mkdirSync(git);
+  writeFileSync(join(git, "railyard-off"), git);
+  for (const optIn of ["1", "0"]) {
+    assert.equal(invoke(undefined, "protocol", { dir, optIn }).reason, "repository-off");
+    assert.equal(invoke(input, "select", { dir, optIn }).reason, "repository-off");
+    assert.equal(invoke(request(), "select", { dir, optIn }).reason, "repository-off");
+  }
+});
+
+test("native host applies exact spawn_agent arguments, keeps owners and reassesses changed work", () => {
+  const input = native(fact("a", "comparison"));
+  const [fresh] = selected(input);
+  assert.deepEqual(fresh.args, { fork_turns: "none", model: "new/model", reasoning_effort: "medium" });
+  const owner = { worker: "w", model: fresh.model, effort: fresh.effort };
+  input.constraints = [{ id: "a", owner }];
+  const [active] = selected(input);
+  assert.equal(active.worker, owner.worker);
+  assert.ok(!("args" in active));
+  input.tasks[0].outputs.push("design");
+  assert.equal(selected(input)[0].reason, "checkpoint-owner");
+  input.constraints = [];
+  assert.deepEqual(selected(input)[0].args, { fork_turns: "none", model: astra, reasoning_effort: "high" });
+  input.constraints = [{ id: "a", history: { model: astra, effort: "high" } }];
+  assert.deepEqual(selected(input)[0].args, { fork_turns: "all" });
+  // A passing output check needs no launch receipt or observed settings.
+  input.results = [{ id: "a", check: "evidence", status: "passed" }];
+  assert.equal(selected(input)[0].action, "reuse");
+});
+
+test("native host preserves attempts and authority across a stale listing refresh", () => {
+  const input = native(fact("a", "comparison"));
+  const [{ model }] = selected(input);
+  const attempt = { model, outcome: "not-started" };
+  const rule = { id: "a", attempts: [attempt] };
+  input.constraints = [rule];
+  input.models[1] = { model: "replacement", levels };
+  assert.equal(selected(input)[0].args.model, "replacement");
+  rule.pin = { model };
+  assert.equal(selected(input)[0].action, "blocked");
+  delete rule.pin;
+  for (const outcome of ["refusal", "denied", "timeout", "infrastructure"]) {
+    attempt.outcome = outcome;
+    const [held] = selected(input);
+    assert.equal(held.action, "blocked");
+    assert.ok(!("args" in held));
+  }
+  attempt.outcome = "not-started";
+  rule.attempts.push({ model: "replacement", outcome: "not-started" });
+  assert.equal(selected(input)[0].action, "blocked");
+});
+
+test("native host rejects v1 routes and direct host input for quota recovery", () => {
+  for (const command of ["due", "watch"]) {
+    for (const quota of [{ associations: [], routes: [] }, { readers: [{ account: "direct" }] }]) {
+      const input = { version: 2, client: "codex", quota };
+      assert.equal(invoke(input, command).reason, "invalid-request");
+    }
+  }
+});
+
+test("native host withholds replacement until checkpoint release in either direction", () => {
+  const input = native(fact("a", "code"));
+  input.tasks[0].effects = ["write"];
+  input.tasks[0].checks.push("remaining");
+  input.results = [{ id: "a", check: "evidence", status: "passed" }];
+  const [{ model, effort }] = selected(input);
+  const rule = { id: "a", engine: "codex", owner: { worker: "first", model, effort } };
+  input.constraints = [rule];
+  input.tasks[0].outputs = ["architecture"];
+  const [held] = selected(input);
+  assert.equal(held.reason, "checkpoint-owner");
+  assert.ok(!held.args);
+  // After the native interrupt, keep ownership until outstanding effects are reconciled.
+  assert.equal(selected(input)[0].action, "blocked");
+  delete rule.owner;
+  const [up] = selected(input);
+  assert.deepEqual(up.args, { fork_turns: "none", model: astra, reasoning_effort: "xhigh" });
+  rule.owner = { worker: "second", model: up.model, effort: up.effort };
+  input.tasks[0].outputs = ["tests"];
+  const [pending] = selected(input);
+  assert.equal(pending.action, "retain");
+  assert.ok(!pending.args);
+  delete rule.owner;
+  assert.deepEqual(selected(input)[0].args, { fork_turns: "none", model, reasoning_effort: "medium" });
+  rule.pin = { model: astra, effort: "xhigh" };
+  assert.deepEqual(selected(input)[0].args, up.args);
 });

@@ -6,6 +6,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { isDeepStrictEqual } from "node:util";
+import { repoConfig } from "../../../hooks/repo-config.js";
 import { selectNative } from "./native-selection.mjs";
 import { pooledSlug } from "./catalog.mjs";
 import { canonical, opaque, pool, bound, snapshot, recover } from "./recovery.mjs";
@@ -373,22 +374,48 @@ function verify({ decision: d, revision, session, worker, receipt: r }) {
   return { action: "verified", id: d.id, route: d.route, worker };
 }
 
+const now = () => Math.floor(Date.now() / 1000);
+
+async function recovery(host, command) {
+  if (command === "watch") {
+    const { next, cached } = snapshot(host, now()).info;
+    if (!cached || next === null) return blocked("no-timer");
+    await sleep(Math.max(1, (next - now()) * 1000));
+  }
+  return recover(host, now);
+}
+
 async function route(input, command = "select") {
-  if (input?.version === 2 && command === "select") return selectNative(input);
+  if (command !== "verify" && repoConfig().off) return blocked("repository-off");
+  const native = process.env.RAILYARD_CODEX_NATIVE === "1";
+  if (command === "protocol") return { version: native ? 2 : 1 };
+  if (input?.version === 2) {
+    if (!native) return blocked("native-disabled");
+    if (command === "due" || command === "watch") {
+      const { quota } = input;
+      if (input.client !== "codex" || !only(input, ["version", "client", "quota"]) ||
+          !Array.isArray(quota?.associations) || !only(quota, ["associations", "readings", "readers"])) {
+        return blocked("invalid-request");
+      }
+      return recovery(quota, command);
+    }
+    if (command !== "select") return blocked("protocol-mismatch");
+    const result = selectNative(input);
+    if (!result.decisions) return result;
+    const inherited = new Set(input.constraints?.filter(c => c.history).map(c => c.id));
+    for (const decision of result.decisions) {
+      if (decision.action !== "assign") continue;
+      decision.args = inherited.has(decision.ids[0]) ? { fork_turns: "all" } :
+        { fork_turns: "none", model: decision.model, reasoning_effort: decision.effort };
+    }
+    return result;
+  }
   if (input?.version !== version) return blocked("protocol-mismatch");
   if (command === "verify") return verify(input);
   const { tasks, host } = input;
   if (!only(input, ["tasks", "host", "version"]) || !Array.isArray(host?.routes) ||
       typeof host.client !== "string" || !Object.hasOwn(clientCli, host.client) || !opaque(host.revision)) return blocked("invalid-request");
-  const now = () => Math.floor(Date.now() / 1000);
-  if (command === "due" || command === "watch") {
-    if (command === "watch") {
-      const { next, cached } = snapshot(host, now()).info;
-      if (!cached || next === null) return blocked("no-timer");
-      await sleep(Math.max(1, (next - now()) * 1000));
-    }
-    return recover(host, now);
-  }
+  if (command === "due" || command === "watch") return recovery(host, command);
   if (command !== "select" || !Array.isArray(tasks) || !tasks.length || !tasks.every(valid) ||
       new Set(tasks.map(t => t.id)).size !== tasks.length) return blocked("invalid-request");
   const cache = snapshot(host, now());
@@ -405,7 +432,7 @@ async function route(input, command = "select") {
 
 if (import.meta.main) {
   try {
-    const input = JSON.parse(readFileSync(0, "utf8"));
+    const input = process.argv[2] === "protocol" ? undefined : JSON.parse(readFileSync(0, "utf8"));
     console.log(JSON.stringify(await route(input, process.argv[2])));
   } catch (e) {
     console.log(JSON.stringify(blocked(e.code === "ERR_SQLITE_ERROR" ? "state-unavailable" : "invalid-request")));

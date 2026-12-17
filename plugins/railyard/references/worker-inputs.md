@@ -1,4 +1,4 @@
-# Worker router inputs
+# Worker router inputs (v1)
 
 Use the [host protocol](provider-task-routing.md#host-protocol) with Node 24. See [native v2](native-selection.md) separately.
 The caller is the trust boundary. Create `tasks` from work facts. Build

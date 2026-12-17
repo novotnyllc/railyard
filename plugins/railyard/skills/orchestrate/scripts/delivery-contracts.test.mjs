@@ -186,18 +186,18 @@ test("CE alone owns review settlement and CI, and PRs use ce-commit-push-pr", ()
   }
 });
 
-test("the maintainer owns delivery and isolates concurrent writers", () => {
+test("the maintainer owns delivery and isolates every writing lane", () => {
   assert.match(deliver, /Once assigned a shipping lane, act as its codebase maintainer.*Own scope, integration, verification, and completion/);
   for (const instructions of [deliver, orchestrate]) {
     assert.match(instructions, /agent-coordination\.md#worktree-ownership/);
   }
   const ownership = flat(read("references/agent-coordination.md").split("## Worktree ownership")[1].split("## ")[0]);
-  assert.match(ownership, /separate Git worktree and branch before edits.*shared checkout is fine for read-only work.*Assign one integration worker/);
-  assert.match(ownership, /If isolation is unavailable, serialize the writes/);
-  assert.match(ownership, /After the writer stops.*created by this task only when its output is verified as integrated.*untracked files, including ignored files/);
-  assert.match(ownership, /without force.*Preserve user-owned, active, unmerged, dirty, and untracked work.*Report the path and reason/);
+  assert.match(ownership, /each writing lane a separate Git worktree and branch before edits.*even for disjoint files.*shared checkout is fine for read-only work.*Assign one integration worker.*Block writes without isolation/);
+  assert.match(ownership, /After writers stop.*task-created worktrees and local and remote branches.*Recheck tips before deletion.*intended base.*merged PR head.*squash on base/);
+  assert.match(ownership, /unintegrated task-only tip only with explicit authorization.*verified obsolescence or supersession.*active, shared, user-owned, protected, dirty, untracked, ignored or uncertain.*without force.*Verify cleanup.*retained paths and reasons/);
+  assert.match(handoffs, /exclusive ownership.*reference only, without relaying history.*same lane may reuse its released worktree.*verifying its branch, tip and pending changes.*Defer cleanup/);
   const adapter = flat(read("skills/deliver/references/ce-call-adapter.md"));
-  assert.match(adapter, /agent-coordination\.md#worktree-ownership.*every CE stage that can write.*separate worktree and branch.*Serialize writes otherwise/);
+  assert.match(adapter, /agent-coordination\.md#worktree-ownership.*every CE stage that can write.*each writing lane.*separate worktree and branch.*Block writes without isolation/);
 });
 
 test("full review retains Thermos plus configured Codex review", () => {
@@ -1432,7 +1432,7 @@ test("a suitable Neon High lead can route a rebase through delivery without taki
   assert.match(orchestrate, /Any suitable lead can apply prescribed worker routing and coordinate delivery/);
   assert.match(policy, /Any lead can assess its own fit.*keep Gemini 4 Neon High for a routine rebase through authorized delivery/);
   assert.match(policy, /Astra 6\.3 for discretionary model selection.*planning and design decisions.*Delegate those judgments to Astra workers/);
-  assert.match(policy, /route\.mjs.*verified result are routine coordination.*blocker for that unit.*continue independent work/);
+  assert.match(policy, /route\.mjs.*decision are routine coordination.*blocker for that unit.*continue independent work/);
   assert.doesNotMatch(policy + read("references/lead-relaunch.md"), /non-Astra lead|fixed Astra 6\.3 High handoff|Drop High to Medium/i);
 });
 
@@ -1483,4 +1483,18 @@ test("ordinary dispatch keeps client mechanics and exceptional paths conditional
       assert.ok(headings.some(h => h.replace(/^#+ /,"").toLowerCase().replace(/ /g,"-") === anchor), file + "#" + anchor);
     }
   }
+});
+
+test("native host guidance separates ordinary Codex calls from v1 verification and recovery", () => {
+  const native = flat(read("references/native-selection.md"));
+  const adapter = read("skills/deliver/references/ce-call-adapter.md");
+  for (const stage of [orchestrate, deliver, adapter, surfaces, handoffs]) assert.match(stage, /native-selection\.md/);
+  assert.match(providerRouting, /Repository off.*ordinary native Codex.*RAILYARD_CODEX_NATIVE=1.*host environment.*Version 1.*verify/);
+  assert.match(native, /special review programs, Persistent and original-context publication/);
+  assert.match(native, /list_agent_models.*Reuse the listing.*workspace.*access.*schema/);
+  assert.match(native, /spawn_agent.*returned `args`.*"fork_turns":"none".*"reasoning_effort":"medium".*"fork_turns":"all".*Never add model or effort overrides/);
+  assert.match(native, /applied call arguments, observed settings.*unknown.*tests for acceptance.*mandatory restriction/);
+  assert.match(handoffs, /outgoing worker.*successor.*directly through a permitted channel.*private, uncommitted lane checkpoint outside tracked code.*decisions, unresolved issues.*pending edits.*checks and results.*Exclude secrets.*reconstruct from actual state/);
+  assert.match(handoffs, /scope, results, failures or quota pressure.*interrupt_agent.*Verify it stopped.*tools, jobs, writes.*Never overlap owners.*remove only `owner`.*remaining checks.*fresh worker.*follow-up cannot change settings/);
+  assert.match(native, /Refresh a stale listing once.*distinct model at most once.*refusal.*timeout.*reconnect by ID/);
 });
