@@ -72,7 +72,8 @@ test("shadow compares additional efforts without overwriting live evidence", () 
     lookup: ({ model, effort }) => ({ basis: "local-v1", work: model === "b" && effort === "high" ? 1 : 3 }) });
   assert.equal(live.decisions[0].effort, "medium");
   assert.equal(shadow.effort, "high");
-  assert.deepEqual(traces.map(t => [t.factor, t.eligible.length]), [["tie", 2], ["work", 4]]);
+  assert.deepEqual(traces.map(t => [t.factor, t.eligible.length]), [["tie", 2], ["work", 3]]);
+  assert.deepEqual(traces[1].excluded, [{ pair: { ...pair("a"), effort: "high" }, reason: "effort-evidence" }]);
 });
 
 test("unknown settings and noncanonical labels stay private, and request JSON cannot opt in", () => {

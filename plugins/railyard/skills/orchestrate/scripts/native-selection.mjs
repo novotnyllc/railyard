@@ -181,7 +181,7 @@ function qualify(unit, rows, grant, { aliases, adaptiveMode, now }) {
     const exact = owner?.effort ?? history?.effort ?? pin.effort;
     const floor = target === "low" && !owner && !row.levels.includes(target) ? "medium" : target;
     const requested = [exact ?? floor];
-    if (adaptiveMode && !locked && !exact) {
+    if (adaptiveMode && !unit.floored && !exact) {
       requested.push(...efforts.slice(efforts.indexOf(floor) + 1, -1));
     }
     const seen = new Set();
@@ -247,6 +247,7 @@ function frontier(choices, { priority, deadlineSeconds, batch }) {
     a.standard === b.standard && a.count && a.capability > b.capability &&
     (!b.capability || bound95(a, -1) > bound95(b, 1))));
   const shared = pressureShare(eligible, batch, real);
+  const measured = eligible.some(c => c.reported !== undefined);
   const comparable = (a, b, k) => k === "pressure" || a.basis === b.basis ||
     (k !== "work" && a.standard === b.standard);
   const peers = eligible.filter(b => !eligible.some(a => {
@@ -270,7 +271,7 @@ function frontier(choices, { priority, deadlineSeconds, batch }) {
       trace.decide = () => factor ?? "dominance";
     }
   }
-  const draws = spread(peers, batch);
+  const draws = spread(peers, batch, measured);
   return rankBy(peers, [
     ["deadline", deadlineSeconds !== undefined && metrics.includes("elapsed") && (c => Number(c.elapsed > deadlineSeconds))],
     ...metrics.map(key => [key, c => key === "capability" ? -c[key] : value(c, key)]),
