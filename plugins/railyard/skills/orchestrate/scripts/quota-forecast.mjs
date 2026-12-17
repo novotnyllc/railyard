@@ -84,10 +84,10 @@ function reserve(item, rows, balance, charges, commitment) {
     }
   }
   const markerFor = id => "commitment:" + item.key + ":" + id;
-  for (const { commitment: id, amount } of item.costs) {
+  for (const { commitment: id, amount, pending } of item.costs) {
     // Historical labels describe past work. Only an explicit current
     // obligation can create a reservation or use one from this batch.
-    if (id && (id === commitment || carried.has(id) || balance.has(markerFor(id)))) {
+    if (id && (id === commitment || pending || carried.has(id) || balance.has(markerFor(id)))) {
       proposed.set(id, Math.max(proposed.get(id) ?? 0, amount));
     } else used += amount;
   }
@@ -112,7 +112,7 @@ function reserve(item, rows, balance, charges, commitment) {
 }
 
 export function forecastQuota({ snapshot, binding, demand, balance = new Map(), forecast, now,
-  aliases = new Map(), deposits, commitment, admissionOnly = false }) {
+  aliases = new Map(), deposits, commitment, pendingCheck, admissionOnly = false }) {
   const charges = [], windows = new Map(), unused = new Set();
   const primary = aggregate(binding) ? pool(binding) : undefined;
   let blocked = false, unknown = !primary, expiring = false;
@@ -152,7 +152,8 @@ export function forecastQuota({ snapshot, binding, demand, balance = new Map(), 
     const item = windows.get(id);
     if (!item) { unknown = true; continue; }
     const fallback = primary === pool(d) ? commitment : undefined;
-    item.costs.push({ amount: d.amount, commitment: d.commitment ?? fallback });
+    item.costs.push({ amount: d.amount, commitment: d.commitment ?? fallback,
+      pending: d.commitment && pendingCheck?.(d) });
   }
   if (primary) {
     // Missing expected windows cannot produce an expiration preference.
