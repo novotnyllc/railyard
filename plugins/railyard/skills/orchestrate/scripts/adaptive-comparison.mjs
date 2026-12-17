@@ -16,7 +16,7 @@ const draw = parts => Number.parseInt(createHash("sha256").update(JSON.stringify
 export function spread(peers, batch) {
   const owner = peers.every(c => typeof c.poolKey === "string") ? c => c.poolKey :
     peers.every(c => typeof c.provider === "string" && c.provider) ? c => "provider:" + c.provider : undefined;
-  if (!owner) return [];
+  if (!owner) return [["spread", false], ["spread", false]];
   return [["spread", c => draw([batch, groupId(c.group), owner(c)])],
     ["spread", c => draw([batch, groupId(c.group), owner(c), c.route, c.model])]];
 }
@@ -227,24 +227,27 @@ export function rankChoices(choices, { input, balance = new Map() }) {
     capability: metric("capability", "standard", -1),
   };
   const whole = peers.every(c => c.group.length === 1 || c.basis);
-  const known = whole && peers.every(c => c.forecast && !c.forecast.unknown);
+  const usable = c => whole && c.forecast && !c.forecast.unknown;
+  const known = peers.every(usable);
   const demand = whole && sharedDemand(peers, balance);
+  const draws = spread(peers, input.batch);
   // A gateway offer carries its own verified direct reading and has no ledger.
   // A peer with unknown pressure ties with the least pressed direct pool, so
   // it is treated as neither empty nor free and known pools keep their order.
   const direct = peers.filter(c => c.route === "gateway");
   const floor = Math.min(...direct.map(c => c.pressure));
   const metered = c => c.binding && c.charges.some(([key]) => key.startsWith("["));
-  // An unread native pool likewise ties with the least pressed metered pool.
-  const least = Math.min(...peers.filter(metered).map(c => c.pressure));
   const pressure = known ? c => c.forecast.pressure :
     direct.length ? c => c.route === "gateway" ? c.pressure :
       whole && c.forecast && !c.forecast.unknown ? c.forecast.pressure : metered(c) ? c.pressure : floor :
-    peers.some(metered) && (c => metered(c) ? c.pressure : least);
+    // Keep each usable forecast and reported pressure, including meter-only
+    // readings. Only an unbound pool ranks as balanced. Admission and holds still apply.
+    peers.some(c => c.binding) && (c => usable(c) ? c.forecast.pressure : c.binding ? c.pressure : 0);
   return rankBy(peers, [
     ["deadline", number(deadlineSeconds) && (c => !number(c.elapsed) ? 1 : c.elapsed > deadlineSeconds ? 2 : 0)],
     [priority === "time" ? "elapsed" : priority, metrics[priority]],
-    ["shortfall", known && (c => c.forecast.shortfall)],
+    // An unread peer cannot hide another peer's projected shortfall.
+    ["shortfall", peers.some(usable) && (c => usable(c) ? c.forecast.shortfall : 0)],
     ["pressure", pressure],
     ["demand", pressure && peers.some(c => pressure(c) > 0) && demand],
     ["work", metrics.work], ["elapsed", metrics.time],
@@ -253,9 +256,10 @@ export function rankChoices(choices, { input, balance = new Map() }) {
     ["route", c => Number(c.route !== "native")],
     ["demand", demand],
     ["pool-load", groupLoad(peers)],
-    ["model-load", c => c.modelLoad],
     ["recent", peers.every(canLearn) && (c => c.recent ?? 0)],
-    ...spread(peers, input.batch),
+    draws[0],
+    ["model-load", c => c.modelLoad],
+    draws[1],
   ], true);
 }
 

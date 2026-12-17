@@ -629,7 +629,8 @@ test("adaptive uses the tightest shared window without treating unknown pressure
   assert.equal(trial(input, { lookup, snapshot })[0].model, alternate);
   assert.equal(trial({ ...input, priority: "work" }, { lookup, snapshot })[0].model, astra);
   input.quota.associations.pop();
-  assert.equal(trial(input, { lookup, snapshot })[0].model, astra);
+  // An unread pool ranks as balanced (native-comparison.md), so it beats a pool in reserve without gaining quota.
+  assert.equal(trial(input, { lookup, snapshot })[0].model, alternate);
 });
 
 test("adaptive moves one earlier assignment without reintroducing weak or late peers", () => {
@@ -763,5 +764,63 @@ test("one batch spreads separate tasks by provider before model when a pool is u
   for (const run of [(input, snapshot) => route(input, undefined, snapshot), adaptive]) {
     assert.deepEqual(tally(run(make(bound), busy)), { anthropic: 6, google: 6 });
     assert.deepEqual(tally(run(make())), { openai: 4, anthropic: 4, google: 4 });
+  }
+});
+
+test("an unread pool ranks as balanced beside a pool asking for alternates", () => {
+  const make = () => ({ ...batch(task("edit")), models: [{ model: astra, provider: "openai", levels: ["medium"] },
+    { model: "gemini-4-neon", provider: "google", levels: ["medium"] }],
+    quota: { associations: [{ ...open, model: astra }] } });
+  const busy = quota(b => b.provider === "openai" ? "prefer-alternates" : "balanced");
+  assert.deepEqual(shares(make, input => route(input, undefined, busy)), { google: 90 });
+  for (const policy of ["A", "B", "C"]) {
+    assert.deepEqual(shares(make, input => trial(input, { snapshot: busy, policy })), { google: 90 }, policy);
+  }
+  // An exhausted verified pool stays held when the other pool is unread.
+  const held = quota(b => b.provider === "openai" ? "exhausted" : "balanced");
+  const solo = () => ({ ...make(), constraints: [{ id: "edit", pin: { model: astra } }] });
+  assert.deepEqual(shares(solo, input => trial(input, { snapshot: held })), { blocked: 90 });
+});
+
+test("an extra alias in one pool does not win that pool the odd assignment", () => {
+  const make = aliased => () => ({ ...batch(task("a"), task("b"), task("c")),
+    tasks: ["a", "b", "c"].map(id => ({ ...task(id), scope: id })),
+    access: ["a", "b", "c"].map(scope => ({ scope, tools: ["repo"], data: ["private"] })),
+    models: [{ model: astra, provider: "openai", levels: ["medium"] },
+      ...(aliased ? [{ model: "gpt-6.3", provider: "openai", levels: ["medium"] }] : []),
+      { model: "claude-opus-5-5", provider: "anthropic", levels: ["medium"] }],
+    quota: { associations: [{ ...open, model: astra }, { ...open, model: "gpt-6.3" },
+      { ...other, model: "claude-opus-5-5" }] } });
+  const pools = decisions => decisions.map(d => d.model === "claude-opus-5-5" ? "two" : "one").join();
+  for (const run of [route, ...["A", "B", "C"].map(policy => input => trial(input, { policy }))]) {
+    for (let i = 0; i < 30; i++) {
+      const plain = make(false)(), crowded = make(true)();
+      plain.batch = crowded.batch = "odd" + i;
+      assert.equal(pools(run(crowded)), pools(run(plain)));
+    }
+  }
+});
+
+test("meter-only pressure and projected shortfalls survive an unread peer", () => {
+  const three = () => ({ ...twoPools(task("edit")), models: [astra, alternate, "gemini-4-neon"]
+    .map((model, i) => ({ model, provider: ["openai", "anthropic", "google"][i], levels: ["medium"] })) });
+  // A meter-only reading in finish mode loses to a balanced weekly pool.
+  const meter = { mode: b => b.provider === "openai" ? "finish" : "balanced",
+    windows: b => b.provider === "openai" ? {} : { weekly: { remaining: 80 } } };
+  const pair = () => ({ ...three(), models: three().models.slice(0, 2) });
+  for (const policy of ["B", "C"]) {
+    const picks = new Set(Array.from({ length: 90 }, (_, i) =>
+      trial({ ...pair(), batch: "m" + i }, { snapshot: meter, policy })[0].model));
+    assert.deepEqual([...picks], [alternate], policy);
+  }
+  // A known shortfall on one pool stays visible when an unbound slower peer joins.
+  const snapshot = { mode: () => "balanced", windows: b => ({ weekly: { remaining: b.provider === "openai" ? 80 : 40,
+    observedAt: 1000, reset: 2200, seconds: 604800 } }) };
+  const forecast = [open, other].map(pool => ({ ...pool, window: "weekly", observedAt: 1000, reset: 2200,
+    refill: "fixed", upcoming: pool === open ? 81 : 0 }));
+  const lookup = ({ model }) => model === "gemini-4-neon" ? metric(10, 10) : { ...metric(3, 3), demand: { weekly: 1 } };
+  for (const make of [pair, three]) {
+    const picked = trial(make(), { lookup, snapshot, forecast })[0];
+    assert.equal(picked.model, alternate, String(make.name));
   }
 });
