@@ -1,0 +1,258 @@
+// Private host evidence only. This layer cannot add a route or issue a launch.
+const number = n => Number.isFinite(n) && n >= 0;
+const quality = n => number(n) && n <= 1;
+const levels = ["low", "medium", "high", "xhigh", "max"];
+const groupId = group => JSON.stringify(group.map(u => u.task.id).toSorted());
+const identity = c => JSON.stringify([c.model, c.provider, c.route, c.expected ?? c.effort, c.effort]);
+const lexical = (a, b) => a < b ? -1 : a > b ? 1 : 0;
+
+function stratum(group, context, candidate, binding, memberCheck) {
+  const { task, operation, evidence } = group[0];
+  const standard = !memberCheck && context.standards.get(groupId(group));
+  const check = memberCheck ?? standard?.check ?? (group.length === 1 && task.checks.length === 1 ? task.checks[0] : undefined);
+  const provider = candidate.provider ?? binding?.provider;
+  if (!check || !/-v\d+$/.test(check)) return;
+  const consequence = evidence?.consequence ?? "unknown";
+  return { workload: standard?.workload ?? operation, check, provider, harness: "codex",
+    route: candidate.route ?? "native", model: candidate.model, effort: candidate.expected ?? candidate.effort,
+    consequence: group.every(u => u.evidence?.consequence === consequence) ? consequence : "unknown" };
+}
+
+export function heldPath(group, context, candidate, binding) {
+  const jobs = context.adaptive?.jobs;
+  if (!jobs) return false;
+  if (jobs.unavailable || typeof jobs.held !== "function" || typeof jobs.estimate !== "function") return true;
+  const key = stratum(group, context, candidate, binding);
+  // A group must not conceal a suspended member. Missing labels cannot clear a known hold.
+  if (key && jobs.held(key)) return true;
+  if (group.length > 1) return group.some(u => heldPath([u], context, candidate, binding));
+  if (key?.workload === group[0].operation && group[0].task.checks.length === 1 &&
+      key.check === group[0].task.checks[0]) return false;
+  return group[0].task.checks.some(check => {
+    const member = stratum(group, context, candidate, binding, check);
+    return member && jobs.held(member);
+  });
+}
+
+export function pathEstimate(group, context, candidate, binding, fallback) {
+  const jobs = context.adaptive?.jobs;
+  if (!jobs) return fallback;
+  function path(units) {
+    const key = stratum(units, context, candidate, binding);
+    if (key?.provider && ["visible", "silent"].includes(key.consequence)) return jobs.estimate(key);
+  }
+  const history = path(group);
+  if (!history) {
+    if (group.length === 1) return fallback;
+    // Retain known member charges as a lower bound. The forecast merges
+    // repeated commitments. Member results cannot establish whole-group
+    // quality or elapsed time, since coordination and checks can overlap.
+    const parts = group.map(u => path([u]));
+    if (!parts.some(Boolean)) return fallback;
+    return { deposits: parts.flatMap(p => p?.charges ?? []) };
+  }
+  // Whole path totals already include correction and fallback. Keep the exact
+  // pool on every component, even if the first worker uses another allowance.
+  return { ...history, deposits: history.charges };
+}
+
+// Wilson 95% bounds, on the same quality standard only.
+function bound({ count: n, capability: p }, sign) {
+  const z = 1.96;
+  const offset = z * z / (4 * n);
+  return (p + 2 * offset + sign * z * Math.sqrt((p * (1 - p) + offset) / n)) / (1 + 4 * offset);
+}
+
+const sample = c => c.standard && Number.isSafeInteger(c.count) && c.count > 0 && quality(c.capability);
+const fixed = c => c.integration || c.mandatory || c.group.some(({ locked, constraint }) =>
+  locked || constraint.pin?.model || constraint.history || constraint.owner);
+const canLearn = c => c.group.every(({ evidence: e }) => e?.reversible === true &&
+  e.independent === true && e.check === "detecting" && e.consequence === "visible");
+
+function eligible(choices, deadline) {
+  const safe = choices.filter(c => !c.held && !c.forecast?.blocked);
+  // Always compare quality before time. An inferior quick answer cannot
+  // qualify by eliminating its stronger peer on the deadline.
+  const peers = safe.filter(b => !sample(b) || !safe.some(a => sample(a) && a.standard === b.standard &&
+    a.capability > b.capability && bound(a, -1) > bound(b, 1)));
+  const demonstrated = peers.some(c => sample(c) && c.capability > 0);
+  return peers.filter(c => (c.mandatory || !(number(c.elapsed) && c.elapsed > deadline)) &&
+    (fixed(c) || canLearn(c) || (sample(c) ? c.capability > 0 : !demonstrated)));
+}
+
+// Compare a shared measured window only. Each alias spends the same
+// balance. Never sum overlapping percentages or compare different units.
+function sharedDemand(peers, balance) {
+  const windows = peers.map(c => new Map(c.charges.filter(([key]) => key.startsWith("["))
+    .map(([key, used, limit]) => [key, { used, remaining: limit - (balance.get(key) ?? 0) }])));
+  const common = [...windows[0].keys()].filter(k => windows.every(w => number(w.get(k)?.used)));
+  if (!common.length) return;
+  const scarcity = key => Math.min(...windows.map(w => w.get(key).remaining));
+  const [tightest] = common.sort((a, b) => scarcity(a) - scarcity(b) || lexical(a, b));
+  const demand = new Map(peers.map((c, i) => [c, windows[i].get(tightest).used]));
+  return c => demand.get(c);
+}
+
+export function rankChoices(choices, { input, balance = new Map() }) {
+  const { deadlineSeconds, priority } = input;
+  const peers = eligible(choices, deadlineSeconds);
+  if (peers.length < 2) return peers;
+  // Build one comparison order for the whole set. Pairwise skipping of
+  // incomparable dimensions can cycle and reintroduce listing order.
+  function metric(key, basis, sign = 1) {
+    const observed = peers.filter(c => number(c[key]) && c[basis]);
+    if (!observed.length || observed.some(c => c[basis] !== observed[0][basis])) return;
+    // A lone observation is not a comparison. An explicit priority can
+    // still prefer confirmed performance over a completely unknown one.
+    if (observed.length < 2 && priority !== (key === "elapsed" ? "time" : key)) return;
+    return c => number(c[key]) && c[basis] ? sign * c[key] : Infinity;
+  }
+  const metrics = {
+    work: metric("work", "basis"),
+    time: metric("elapsed", "standard"),
+    capability: metric("capability", "standard", -1),
+  };
+  const whole = peers.every(c => c.group.length === 1 || c.basis);
+  const known = whole && peers.every(c => c.forecast && !c.forecast.unknown);
+  const demand = whole && sharedDemand(peers, balance);
+  const pressure = known ? c => c.forecast.pressure :
+    peers.every(c => c.binding && c.charges.some(([key]) => key.startsWith("["))) && (c => c.pressure);
+  const order = [
+    number(deadlineSeconds) && (c => !number(c.elapsed) ? 1 : c.elapsed > deadlineSeconds ? 2 : 0),
+    metrics[priority],
+    known && (c => c.forecast.shortfall),
+    pressure,
+    pressure && peers.some(c => pressure(c) > 0) && demand,
+    metrics.work, metrics.time,
+    known && (c => -Number(c.forecast.expiring)),
+    c => levels.indexOf(c.expected ?? c.effort),
+    c => Number(c.route === "cli"),
+    demand,
+    peers.every(c => number(c.poolLoad)) && (c => c.poolLoad),
+    c => c.modelLoad,
+    peers.every(canLearn) && (c => c.recent ?? 0),
+  ].filter(Boolean);
+  function compare(a, b) {
+    for (const value of order) {
+      const diff = value(a) - value(b);
+      if (diff) return diff;
+    }
+    return 0;
+  }
+  const ranked = peers.toSorted((a, b) => compare(a, b) || lexical(identity(a), identity(b)));
+  if (ranked.length > 1 && compare(ranked[0], ranked[1]) === 0) {
+    ranked[0] = { ...ranked[0], adaptiveReason: "insufficient-evidence" };
+  }
+  return ranked;
+}
+
+// Only legacy step measurements need the separate check tail. A path
+// measured through acceptance already includes its own wait and review.
+// With missing timings this is only a lower bound for rejecting known misses.
+function checkTail(group, { input, checks = [] }) {
+  const done = new Map(group.map(u => [u.task.id, 0]));
+  const workers = new Map();
+  const lanes = Array(Math.min(input.slots ?? checks.length, checks.length)).fill(0);
+  let tail = 0;
+  for (const check of checks) {
+    const { task, constraint } = check.group[0];
+    const parents = task.dependencies.filter(id => done.has(id));
+    if (!parents.length) continue;
+    const worker = constraint.owner?.worker;
+    const start = Math.max(lanes[0], workers.get(worker) ?? 0, ...parents.map(id => done.get(id)));
+    const end = start + (number(check.elapsed) ? check.elapsed : 0);
+    lanes[0] = end;
+    lanes.sort((a, b) => a - b);
+    done.set(task.id, end);
+    if (worker) workers.set(worker, end);
+    tail = Math.max(tail, end);
+  }
+  return tail;
+}
+
+function reserve(balance, choice) {
+  for (const [key, amount] of choice.charges) {
+    if (number(amount)) balance.set(key, (balance.get(key) ?? 0) + amount);
+  }
+}
+
+function flexibility(choices) {
+  // More effort levels on the same single allowance do not make a job
+  // more flexible. Compare each distinct set of finite resources once.
+  return new Set(choices.map(c => JSON.stringify(c.charges.filter(([, , limit]) => Number.isFinite(limit))
+    .map(([key]) => key).sort()))).size;
+}
+
+// Greedy placement with at most one prior job displaced per failed fit.
+// The caller has already committed owners and all mandatory checks.
+export function planBatch(groups, balance, context, choicesFor) {
+  const planned = new Map();
+  let spent = new Map(balance);
+  const initial = new Map();
+  function options(group, ledger) {
+    const choices = choicesFor(group, ledger);
+    const { deadlineSeconds } = context.input;
+    const tail = number(deadlineSeconds) ? checkTail(group, context) : 0;
+    return choices.filter(c => (!initial.has(group) || initial.get(group).has(identity(c))) &&
+      (c.basis === "path-v1" || !number(deadlineSeconds) ||
+        (tail <= deadlineSeconds && (!number(c.elapsed) || c.elapsed + tail <= deadlineSeconds))));
+  }
+  const order = Array.from(groups, group => {
+    const choices = options(group, spent);
+    initial.set(group, new Set(choices.map(identity)));
+    return { group, id: groupId(group), flexibility: flexibility(choices), count: choices.length, first: choices[0] };
+  }).sort((a, b) => a.flexibility - b.flexibility || a.count - b.count || lexical(a.id, b.id));
+
+  function moveOne(group) {
+    for (const [donor, current] of planned) {
+      if (initial.get(donor).size < 2) continue;
+      // Do not remove a payment another path may have counted on. A
+      // positive shared commitment stays reserved through the whole batch.
+      if (current.charges.some(([key]) => key.startsWith("commitment:"))) continue;
+      const free = new Map(balance);
+      for (const [other, choice] of planned) if (other !== donor) reserve(free, choice);
+      for (const fit of options(group, free)) {
+        const next = new Map(free);
+        reserve(next, fit);
+        const alternate = options(donor, next).find(c => identity(c) !== identity(current) &&
+          (!number(context.input.deadlineSeconds) || !number(current.elapsed) || number(c.elapsed)) &&
+          (!sample(current) || (sample(c) && c.standard === current.standard && c.capability >= current.capability)));
+        if (!alternate) continue;
+        reserve(next, alternate);
+        planned.set(donor, alternate);
+        planned.set(group, fit);
+        spent = next;
+        return;
+      }
+    }
+  }
+
+  for (const { group, count, first } of order) {
+    if (!count) continue;
+    const best = planned.size ? options(group, spent)[0] : first;
+    if (best) {
+      reserve(spent, best);
+      planned.set(group, best);
+    } else moveOne(group);
+  }
+  return planned;
+}
+
+// A voluntary change requires measured, non-overlapping estimates of
+// remaining work on one common constrained window, including cold setup.
+// The host retains sole ownership and still has to stop and reconcile.
+export function compareRemaining({ owner, replacement, handoff, context, deadlineSeconds }) {
+  if (!["warm", "cold"].includes(context) || handoff?.reuse !== "measured" ||
+      !quality(owner?.capability) || !quality(replacement?.capability) ||
+      replacement.capability < owner.capability) return false;
+  const fields = ["demand", "work", "elapsed"];
+  if (!fields.every(k => [owner, replacement, handoff].every(c => number(c[k])))) return false;
+  const total = key => replacement[key] + handoff[key];
+  if (!fields.every(k => number(total(k)))) return false;
+  if (deadlineSeconds !== undefined) {
+    if (!number(deadlineSeconds) || total("elapsed") > deadlineSeconds) return false;
+    if (owner.elapsed > deadlineSeconds) return true;
+  }
+  for (const k of fields) if (total(k) !== owner[k]) return total(k) < owner[k];
+  return false;
+}
