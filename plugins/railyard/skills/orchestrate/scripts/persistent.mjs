@@ -4,6 +4,7 @@ import { isDeepStrictEqual } from "node:util";
 
 const present = value => typeof value === "string" && value.trim().length > 0;
 const positive = value => Number.isSafeInteger(value) && value > 0;
+const unixTime = value => positive(value) && value <= 9_999_999_999;
 const key = change => change.trim().toLowerCase();
 
 const optimizationFields = ["metric", "direction", "target", "baseline"];
@@ -28,7 +29,7 @@ function assess(brief) {
   }
   if (execution || brief.deadline !== undefined) {
     const { deadline } = brief;
-    if (!positive(deadline) || deadline > 9_999_999_999) missing.push("deadline");
+    if (!unixTime(deadline)) missing.push("deadline");
     else if (deadline <= Date.now() / 1000) return { decision: "stop", reason: "deadline" };
   }
   if (!positive(maxAttempts)) missing.push("maxAttempts");
@@ -91,8 +92,10 @@ function repair({ brief, evidence, role }) {
     const absent = (field === "baseline" && brief[field] === null) ||
       (field === "deadline" && brief[field] === null && known !== undefined) ||
       (field !== "deadline" && typeof brief[field] === "string" && !brief[field].trim());
-    const original = absent ? undefined : brief[field];
-    if (known !== undefined && original !== undefined && !isDeepStrictEqual(original, known)) {
+    let original = absent ? undefined : brief[field];
+    // A shorter user cap binds the whole job. Keep the earliest valid cutoff, even if it has passed.
+    if (field === "deadline" && unixTime(original) && unixTime(known)) original = Math.min(original, known);
+    else if (known !== undefined && original !== undefined && !isDeepStrictEqual(original, known)) {
       return { decision: "blocked", conflict: field };
     }
     const value = original === undefined && field !== "trials" ? known : original;
@@ -126,7 +129,12 @@ function repair({ brief, evidence, role }) {
       "Stop on target, failed checks, limits, stalled progress or blockers. Never repeat completed proof. " +
       "Return evidence and recheck before continuing.";
   const { best, attemptsLeft, stalled } = result;
-  const prompt = instruction + "\n" + JSON.stringify({ ...plan, best, attemptsLeft, stalled });
+  const left = Math.max(0, Math.floor(plan.deadline - Date.now() / 1000));
+  const time = unixTime(plan.deadline)
+    ? ` About ${left < 60 ? `${left} s` : `${Math.floor(left / 60)} min`} left for all remaining work, checks and handoff. ` +
+      `Stop by ${new Date(plan.deadline * 1000).toISOString()}.`
+    : "";
+  const prompt = instruction + time + "\n" + JSON.stringify({ ...plan, best, attemptsLeft, stalled });
   return { ...result, repaired, prompt };
 }
 
@@ -141,10 +149,14 @@ function preflight(input) {
 }
 
 // Only the coordinator follows the current picker. Verify each worker separately.
-// The host must enforce the absolute deadline across all attempts and descendants.
+// A human-selected, already active Persistent session may honor an ordinary user cap cooperatively.
+// New autonomous launches and explicit hard-cancellation requirements need host-enforced cutoffs.
 function select(input) {
   const { role, destination } = input ?? {};
   const coordinator = role === "coordinator";
+  // Attests only the current session. Any set hardCancellation other than false fails closed.
+  const cooperative = input?.intake?.reasoningEffort === "persistent" && input.humanSelected === true &&
+    [undefined, false].includes(input.hardCancellation);
   const ordinary = { decision: "bounded", reason: "coordination" };
   if (coordinator && input.brief === undefined) return ordinary;
   if ((!coordinator && role !== "owner") || !input.brief) return { decision: "blocked", reason: "assignment" };
@@ -155,7 +167,7 @@ function select(input) {
     if (input.intake?.reasoningEffort !== "persistent" || input.workerFeedback !== true ||
         result.reason === "task") return ordinary;
     if (result.decision === "measure-once") return { decision: "bounded", reason: "delegate-baseline" };
-    if (result.decision === "persistent" && destination?.enforcesTreeDeadline !== true) {
+    if (result.decision === "persistent" && !cooperative && destination?.enforcesTreeDeadline !== true) {
       return { decision: "bounded", reason: "tree-deadline" };
     }
   }
@@ -163,12 +175,15 @@ function select(input) {
   if (!baseline && result.decision !== "persistent") return result;
   const { deadline } = result.repaired;
   if (!positive(deadline)) return { decision: "bounded", reason: "deadline" };
-  if (destination?.enforcesDeadline !== true || (!baseline && destination.verifiedAstraPersistent !== true)) {
+  // A baseline is a new ordinary launch, so the active session's attestation does not transfer.
+  if (((baseline || !cooperative) && destination?.enforcesDeadline !== true) ||
+      (!baseline && destination?.verifiedAstraPersistent !== true)) {
     return { decision: "bounded", reason: "route-or-timeout" };
   }
   const remainingMs = deadline * 1000 - Date.now();
   if (remainingMs <= 0) return { decision: "stop", reason: "deadline" };
-  return { ...result, effort: baseline ? "ordinary" : "persistent", deadline, remainingMs };
+  return { ...result, effort: baseline ? "ordinary" : "persistent", deadline, remainingMs,
+    cutoff: cooperative && !baseline ? "cooperative" : "enforced" };
 }
 
 let input;

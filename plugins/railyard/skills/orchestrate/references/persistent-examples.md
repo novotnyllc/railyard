@@ -2,7 +2,8 @@
 
 Use the [preflight and selection rules](../../../references/persistent.md).
 Replace sample values with verified facts. All launches require an actual
-deadline, a verified cutoff and the destination fields for selection.
+deadline and the destination fields for selection. New autonomous launches
+and hard cancellation also require a verified enforced cutoff.
 
 ## Optimization
 

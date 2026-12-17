@@ -1349,7 +1349,12 @@ test("Persistent repairs a finite execution brief without inventing time, scope 
   assert.equal(check({ authorized: false }).decision, "blocked");
   assert.equal(check({ longOptimization: true }).decision, "blocked");
   assert.equal(check({}, { target: 99 }).decision, "blocked");
-  assert.equal(check({}, { deadline: deadline + 60 }).conflict, "deadline");
+  assert.equal(check({}, { deadline: deadline + 60 }).repaired.deadline, deadline);
+  assert.equal(check({ deadline: deadline + 60 }, { deadline }).repaired.deadline, deadline);
+  assert.equal(check({}, { deadline: 1 }).reason, "deadline");
+  assert.equal(check({ deadline: "soon" }, { deadline }).conflict, "deadline");
+  assert.match(first.prompt, /About (9|10) min left.*Stop by \d{4}-\d\d-\d\dT/);
+  assert.match(check({ deadline: Math.floor(Date.now() / 1000) + 30 }).prompt, /About [23]\d s left/);
   assert.equal(check({}, { maxAttempts: 10 }).conflict, "maxAttempts");
   assert.equal(persistent({ intake: {}, brief: first.repaired }).prompt, undefined);
 });
@@ -1405,7 +1410,17 @@ test("select checks the execution owner independently of the coordinator", () =>
   assert.equal(select({ brief: measure, destination: { enforcesDeadline: false } }).prompt, undefined);
   assert.equal(select({ brief: { ...brief, baseline: null } }).prompt, undefined);
   assert.equal(select({ brief: { ...brief, deadline: 1 } }).decision, "stop");
-  assert.equal(select({ evidence: { deadline: deadline + 1 } }).decision, "blocked");
+  assert.equal(select({ evidence: { deadline: deadline - 60 } }).deadline, deadline - 60);
+  assert.equal(select({ evidence: { deadline: 1 } }).reason, "deadline");
+  assert.equal(result.cutoff, "enforced");
+  const active = { intake: { reasoningEffort: "persistent" }, humanSelected: true,
+    destination: { verifiedAstraPersistent: true } };
+  assert.equal(select(active).cutoff, "cooperative");
+  for (const fields of [{ humanSelected: undefined }, { hardCancellation: true }, { hardCancellation: "yes" },
+    { hardCancellation: null }, { intake: { reasoningEffort: "high" } }, { brief: measure }]) {
+    assert.equal(select({ ...active, ...fields }).reason, "route-or-timeout");
+  }
+  assert.equal(select({ ...active, hardCancellation: false }).cutoff, "cooperative");
   assert.equal(select({ brief: { ...brief, authorized: false } }).decision, "blocked");
 });
 
@@ -1450,7 +1465,12 @@ test("Persistent coordination needs host selection, adaptive delegation and a te
   assert.equal(select({ brief: { ...brief, baseline: brief.target } }).reason, "target");
   assert.equal(select({ brief: { ...brief, deadline: 1 }, intake: {} }).reason, "deadline");
   assert.equal(select({ brief: { ...brief, authorized: false }, intake: {} }).decision, "blocked");
-  assert.equal(select({ evidence: { deadline: deadline + 1 } }).decision, "blocked");
+  assert.equal(select({ evidence: { deadline: deadline + 1 } }).deadline, deadline);
+  const cooperative = select({ humanSelected: true, destination: { verifiedAstraPersistent: true } });
+  assert.equal(cooperative.cutoff, "cooperative");
+  assert.match(cooperative.prompt, /^Delegate /);
+  assert.equal(select({ humanSelected: true, hardCancellation: true,
+    destination: { verifiedAstraPersistent: true } }).reason, "tree-deadline");
 
   const execution = JSON.parse(rules.split("```json\n")[3].split("\n```")[0]);
   const trial = (change, outcome = "stalled") => ({ change, outcome, passed: true });
