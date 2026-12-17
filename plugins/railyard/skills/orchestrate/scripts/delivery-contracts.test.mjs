@@ -1520,6 +1520,7 @@ test("warm prefix reuse and mid-task quota stops preserve host and spending limi
   assert.match(rules, /mid-conversation changes.*local, never fleet-wide reservations/);
   assert.match(rules, /stable prefixes, instructions and tool order.*Append deltas.*same eligible worker.*observed reuse.*cold rebuild.*Never promise a cache hit/);
   assert.match(rules, /actual host supports it.*Codex native continuation cannot set effort.*single-agent.*configuration_update.*request-level effort unchanged.*thinking_level.*full prefix/);
+  assert.match(rules, /DeepSeek caching.*entire persisted prefixes.*prompt_cache_hit_tokens.*prompt_cache_miss_tokens.*host-native replay.*every turn.*Never export reasoning to handoffs/);
   assert.match(handoffs, /confirmed mid-task exhaustion.*original limits.*Verify it stopped.*Reconcile.*without redoing completed work/);
   assert.match(native, /trusted host evidence.*quota-stopped.*"released":true,"reconciled":true.*generic 429.*shared and family holds.*remaining budget.*Never add spend/);
 });

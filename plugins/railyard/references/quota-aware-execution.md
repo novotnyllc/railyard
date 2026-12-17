@@ -94,6 +94,15 @@ when settings must change there. API capabilities alone grant no access.
   support on the active surface.
 - Changing [Gemini 4](https://ai.google.dev/gemini-api/docs/caching#cache-invalidators)
   `thinking_level` invalidates the full prefix.
+- Direct [DeepSeek caching](https://api-docs.deepseek.com/guides/kv_cache)
+  is best effort. Match entire persisted prefixes at input/output boundaries,
+  learned common prefixes or fixed token intervals. Check `usage.prompt_cache_hit_tokens`
+  and `usage.prompt_cache_miss_tokens`. With tools, [thinking mode](https://api-docs.deepseek.com/guides/thinking_mode)
+  requires host-native replay of prior `reasoning_content` from every turn,
+  even those without a tool call. Without tools the API ignores it.
+  Never export reasoning to handoffs. Direct requests for `medium` and
+  `xhigh` both map to `high`. Distinguish requested and effective effort.
+  Do not assume reuse across effort or model changes or third-party serving.
 
 At roughly 120k+ tokens, stay warm near completion
 or when estimates or handoff fidelity are uncertain. Compact only if future
