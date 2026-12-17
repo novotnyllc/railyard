@@ -227,7 +227,8 @@ export function rankChoices(choices, { input, balance = new Map() }) {
     capability: metric("capability", "standard", -1),
   };
   const whole = peers.every(c => c.group.length === 1 || c.basis);
-  const usable = c => whole && c.forecast && !c.forecast.unknown;
+  // Judge each forecast on its own path. An unmeasured peer cannot discard another peer's projection.
+  const usable = c => (c.group.length === 1 || c.basis) && c.forecast && !c.forecast.unknown;
   const known = peers.every(usable);
   const demand = whole && sharedDemand(peers, balance);
   const draws = spread(peers, input.batch);
@@ -239,7 +240,7 @@ export function rankChoices(choices, { input, balance = new Map() }) {
   const metered = c => c.binding && c.charges.some(([key]) => key.startsWith("["));
   const pressure = known ? c => c.forecast.pressure :
     direct.length ? c => c.route === "gateway" ? c.pressure :
-      whole && c.forecast && !c.forecast.unknown ? c.forecast.pressure : metered(c) ? c.pressure : floor :
+      usable(c) ? c.forecast.pressure : metered(c) ? c.pressure : floor :
     // Keep each usable forecast and reported pressure, including meter-only
     // readings. Only an unbound pool ranks as balanced. Admission and holds still apply.
     peers.some(c => c.binding) && (c => usable(c) ? c.forecast.pressure : c.binding ? c.pressure : 0);
