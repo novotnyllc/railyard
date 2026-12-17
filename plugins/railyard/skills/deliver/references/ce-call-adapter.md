@@ -29,6 +29,9 @@ publication.
 
 Reassess [model and effort](../../../references/agent-coordination.md#model-and-effort)
 on every dispatch, follow-up, resume and phase change.
+Set each worker's effort explicitly so a parent High or XHigh default
+does not carry into routine implementation or lookups.
+Honor user pins and locks.
 Use `route.mjs` and the [host protocol](../../../references/provider-task-routing.md#host-protocol)
 for wrappers and nested workers separately. Keep the engine, watcher and publisher
 locks. Recheck the current owner before resuming or handing off.
@@ -60,7 +63,9 @@ project publishing requirement. For `light` pass the last reviewed head
 if known, review result and checks.
 An existing independent CE review can satisfy the same scope. One repair
 batch gets one focused review before its push. Material changes to design or
-risk and unknown review coverage call for a fresh whole-change review. Only
+risk and unknown review coverage call for a fresh whole-change review.
+Follow [review reuse](../../../references/whole-candidate-review.md#reusing-review-work)
+for interrupted or repeated reviews. Only
 `full` requires the exact-candidate receipt and delivery ledger. With
 `checks`, run the repository checks. If the stage cannot honor the selected
 policy, stop before it publishes.

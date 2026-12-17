@@ -34,6 +34,8 @@ and candidate. Run the repository's checks on that candidate.
   complete cumulative change-set against the integration base. Reuse a completed
   independent CE review covering that candidate and scope. Otherwise run
   independent CE code review with CE selecting depth and specialists.
+  For CE lite use one reviewer who also reports. Add a role only for a
+  distinct risk no other role covers, and skip duplicate signoff.
   If available, include Ponytail Review questions about load, coverage
   and complexity in the same review brief. Reserve paired Thermos passes
   for requested specialist or full review.
@@ -41,7 +43,8 @@ and candidate. Run the repository's checks on that candidate.
   defects and verify fixes and affected behavior in one focused pass.
   Rework failed checks on ship blockers, including security and data-loss
   risks, until resolved. Record safe, separable residuals in the PR.
-- **Routine feedback repairs.** Review the repair batch against the previously
+- **Routine feedback repairs.** Group routine repairs into one batch. Review
+  the repair batch against the previously
   reviewed published head, including changed interactions, failure paths
   and tests relevant to the affected behavior. Follow [settlement](review-feedback-settlement.md)
   and push the verified batch once.
@@ -51,6 +54,18 @@ and candidate. Run the repository's checks on that candidate.
 
 Keep the reviewed head and check results in the handoff. Light review
 requires no hash-bound receipt or delivery ledger.
+
+## Reusing review work
+
+- Reuse an exact complete review with the same base, head, scope and
+  coverage. Reuse a matching plan review the same way when CE allows it.
+- After a rate-limit (429) interruption, resume only the verified missing
+  stage when CE supports resume and the base, head, scope, coverage and
+  artifacts still match. Otherwise rerun that review. Never mark
+  incomplete evidence complete or discard it.
+- Give reviewers the same common evidence in the same tool order. Cite
+  diff and log ranges once and append later changes. Each reviewer keeps
+  independent read access to the candidate.
 
 ## Full review
 

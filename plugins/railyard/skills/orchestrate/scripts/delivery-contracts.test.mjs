@@ -285,6 +285,30 @@ test("default light review covers first publication and focuses subsequent repai
   assert.match(readFileSync(path.join(pluginRoot, "../../AGENTS.md"), "utf8"), /whole-candidate-review\.md/);
 });
 
+test("review reuse and effort routing avoid repeated work without weakening review", () => {
+  const gate = flat(read("references/whole-candidate-review.md"));
+  const reuse = flat(read("references/whole-candidate-review.md").match(/## Reusing review work\n([\s\S]*?)\n## /)?.[1] ?? "");
+  assert.match(gate, /CE lite use one reviewer who also reports.*distinct risk.*skip duplicate signoff/);
+  assert.match(gate, /independent CE code review with CE selecting depth/);
+  assert.match(gate, /Group routine repairs into one batch/);
+  assert.match(reuse, /exact complete review with the same base, head, scope and coverage/);
+  assert.match(reuse, /matching plan review.*when CE allows/);
+  assert.match(reuse, /429.*resume only the verified missing stage when CE supports resume.*base, head, scope, coverage and artifacts still match.*Otherwise rerun/);
+  assert.match(reuse, /Never mark incomplete evidence complete or discard it/);
+  assert.match(reuse, /same common evidence in the same tool order.*diff and log ranges once and append later changes.*independent read access/);
+  assert.match(gate, /## Full review[\s\S]*full-review\.md/);
+  const adapter = flat(read("skills/deliver/references/ce-call-adapter.md"));
+  assert.match(adapter, /effort explicitly so a parent High or XHigh default does not carry/);
+  assert.match(adapter, /whole-candidate-review\.md#reusing-review-work/);
+  const effort = flat(read("references/agent-coordination.md"));
+  assert.match(effort, /set the lowest sufficient effort explicitly\. Escalate reasoning gaps exposed by checks/);
+  assert.match(effort, /\*\*Low\*\* \| Mechanical edits, lookups.*\*\*Medium\*\* \| Routine implementation with strong checks/);
+  assert.match(effort, /Separate acceptance decisions/);
+  assert.match(effort, /Reassess before retrying/);
+  const quota = flat(read("references/quota-aware-execution.md"));
+  assert.match(quota, /Never prefer or penalize a provider by name.*comparable qualified workers.*aggregate spare capacity.*expire at reset, after required obligations and within existing gates.*Unknown readings are not spare capacity.*Keep provider locks/);
+});
+
 test("full review continues to investigate the complete candidate across lifecycles", () => {
   const gate = flat(read("references/full-review.md"));
   assert.match(gate, /complete cumulative change-set/);

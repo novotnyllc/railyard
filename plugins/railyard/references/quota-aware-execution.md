@@ -37,6 +37,12 @@ telemetry. Exclude pauses, exhausted windows, unresolved binding limits
 and unauthorized spend. Unknown pressure ranks with balanced, ahead of
 prefer-alternates. Use the tightest known applicable window.
 
+Treat providers equally. Never prefer or penalize a provider by name.
+Among comparable qualified workers, use aggregate spare capacity that
+would otherwise expire at reset, after required obligations and within
+existing gates. Unknown readings are not spare capacity. Keep provider
+locks where required.
+
 For [native v2](native-selection.md) compare whole assignments at equal
 quality. Reserve the acceptance owner and each required independent check
 first. For each applicable window deduct attributable demand once for
