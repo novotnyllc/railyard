@@ -497,15 +497,17 @@ test("adaptive choices remain stable, learn on reversible assignments and preser
   assert.equal(first.reason, "insufficient-evidence");
   input.models.reverse();
   assert.deepEqual(trial(input)[0], first);
+  // The tie draw picks the first model. Learning then moves to the untried peer.
+  const untried = first.model === astra ? alternate : astra;
   const events = attempt("one", first.model, {});
-  assert.equal(trial(input, { jobs: jobHistory(events) })[0].model, alternate);
+  assert.equal(trial(input, { jobs: jobHistory(events) })[0].model, untried);
   const defect = { id: "found", job: "one", kind: "followup", at: 3, defect: "serious" };
   const jobs = jobHistory([...events, defect]);
   const grouped = twoPools(task("a"), task("b"));
   grouped.tasks[0].checks.push("extra-v1");
   grouped.tasks[1].checks = ["another-v1"];
   for (const policy of ["A", "B", "C"]) {
-    assert.equal(trial(grouped, { jobs, policy })[0].model, alternate);
+    assert.equal(trial(grouped, { jobs, policy })[0].model, untried);
   }
   const pin = { id: "edit", pin: { model: first.model, effort: "medium" } };
   assert.equal(trial({ ...input, constraints: [pin] }, { jobs })[0].action, "blocked");
@@ -671,4 +673,95 @@ test("adaptive deadlines include serialized checkers and leave complete path tot
   assert.equal(trial({ ...input, slots: 2 }, { lookup })[0].action, "assign");
   const jobs = jobHistory(attempt("measured", astra, { elapsed: 9 }));
   assert.equal(trial({ ...input, slots: 1 }, { lookup, jobs })[0].action, "assign");
+});
+
+// Equivalent work on identified providers spreads by batch draw. Aliases,
+// listing order and a default effort buy no extra share.
+const crowded = ["gpt-6.3", "gpt-6.3-codex", "gpt-6.3-mini"];
+const providers = [
+  ...[astra, ...crowded].map(model => ({ model, provider: "openai", levels: ["medium", "high"], default: "medium" })),
+  { model: "claude-opus-5-5", provider: "anthropic", levels: ["medium", "high"] },
+  { model: "gemini-4-neon", provider: "google", levels: ["medium", "high"] },
+];
+const providerOf = model => providers.find(m => m.model === model).provider;
+function shares(make, run = route, n = 90) {
+  const counts = {};
+  for (let i = 0; i < n; i++) {
+    const input = make();
+    input.batch = "b" + i;
+    const [choice] = run(input);
+    const key = choice.action === "assign" ? providerOf(choice.model) : choice.action;
+    counts[key] = (counts[key] ?? 0) + 1;
+  }
+  return counts;
+}
+const spreadBatch = (...tasks) => ({ ...batch(...tasks), models: structuredClone(providers) });
+const partly = () => ({ ...spreadBatch(task("edit")), quota: { associations: [
+  ...[astra, ...crowded].map(model => ({ ...open, model })), { ...other, model: "claude-opus-5-5" }] } });
+
+test("equivalent identified providers share automatic work without alias or order advantage", () => {
+  for (const make of [() => spreadBatch(task("edit")), partly]) {
+    const counts = shares(make);
+    for (const p of ["openai", "anthropic", "google"]) assert.ok(counts[p] >= 18, JSON.stringify(counts));
+    const adaptive = shares(make, trial);
+    for (const p of ["openai", "anthropic", "google"]) assert.ok(adaptive[p] >= 18, JSON.stringify(adaptive));
+  }
+  // Reordering or reconnecting with the same batch reproduces every decision.
+  for (const make of [() => spreadBatch(task("edit"), task("other")), partly]) {
+    const input = make();
+    const expected = route(input);
+    assert.deepEqual(route({ ...input, models: input.models.toReversed() }), expected);
+    assert.deepEqual(route({ ...input, models: [...input.models.slice(2), ...input.models.slice(0, 2)] }), expected);
+    assert.deepEqual(route(structuredClone(input)), expected);
+    assert.deepEqual(trial({ ...input, models: input.models.toReversed() }), trial(input));
+  }
+  // Rows without a provider keep the legacy listing order.
+  const legacy = batch(task("edit"));
+  assert.equal(route(legacy)[0].model, astra);
+  assert.equal(route({ ...legacy, models: legacy.models.toReversed() })[0].model, alternate);
+});
+
+test("pressure, demonstrated fit, pins and required roles outrank the spread", () => {
+  // A constrained bound pool yields to the others, including an unbound provider treated as balanced.
+  for (const [busy, idle] of [["openai", "anthropic"], ["anthropic", "openai"]]) {
+    const snapshot = quota(b => b.provider === busy ? "prefer-alternates" : "balanced");
+    const counts = shares(partly, input => route(input, undefined, snapshot));
+    assert.equal(counts[busy], undefined, JSON.stringify(counts));
+    assert.ok(counts[idle] >= 18 && counts.google >= 18, JSON.stringify(counts));
+  }
+  // Clearly better acceptance on the same check beats spare capacity elsewhere.
+  const snapshot = quota(b => b.provider === "anthropic" ? "prefer-alternates" : "balanced");
+  const fit = ({ model }) => metric(10, 10, providerOf(model) === "anthropic" ? 10 : 3);
+  assert.deepEqual(shares(partly, input => route(input, fit, snapshot)), { anthropic: 90 });
+  const pinned = () => ({ ...partly(), constraints: [{ id: "edit", pin: { model: "gemini-4-neon" } }] });
+  assert.deepEqual(shares(pinned), { google: 90 });
+  const counts = {};
+  for (let i = 0; i < 30; i++) {
+    const [choice] = route({ ...spreadBatch(task("review", "finding")), batch: "r" + i });
+    counts[choice.model] = (counts[choice.model] ?? 0) + 1;
+  }
+  assert.deepEqual(counts, { [astra]: 30 });
+});
+
+test("one batch spreads separate tasks by provider before model when a pool is unbound", () => {
+  const scopes = Array.from({ length: 12 }, (_, i) => "s" + i);
+  const make = quota => ({ version: 2, batch: "crowd", client: "codex", ...(quota && { quota }),
+    tasks: scopes.map(scope => ({ ...task(scope), scope })),
+    access: scopes.map(scope => ({ scope, tools: ["repo"], data: ["private"] })),
+    models: [{ model: astra, provider: "openai", levels: ["medium"] },
+      ...["claude-fable-5", "claude-opus-5-5"].map(model => ({ model, provider: "anthropic", levels: ["medium"] })),
+      { model: "gemini-4-neon", provider: "google", levels: ["medium"] }] });
+  const bound = { associations: [{ ...open, model: astra },
+    ...["claude-fable-5", "claude-opus-5-5"].map(model => ({ ...other, model }))] };
+  const busy = quota(b => b.provider === "openai" ? "prefer-alternates" : "balanced");
+  const tally = decisions => decisions.reduce((n, d) => {
+    const p = d.model === astra ? "openai" : d.model.startsWith("claude") ? "anthropic" : "google";
+    return { ...n, [p]: (n[p] ?? 0) + 1 };
+  }, {});
+  const adaptive = (input, snapshot) => selectNative(input, { snapshot, lookup: () => undefined,
+    adaptive: { mode: "trial", policy: "B", probability: 0.5, evidence: input.tasks.map(evidenceFor) }, now: 1000 }).decisions;
+  for (const run of [(input, snapshot) => route(input, undefined, snapshot), adaptive]) {
+    assert.deepEqual(tally(run(make(bound), busy)), { anthropic: 6, google: 6 });
+    assert.deepEqual(tally(run(make())), { openai: 4, anthropic: 4, google: 4 });
+  }
 });

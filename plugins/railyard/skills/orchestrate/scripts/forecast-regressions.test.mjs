@@ -13,12 +13,12 @@ const measured = (charges, setting = pair) => jobHistory([
 ]);
 const weekly = (amount, part = "total", pool = primary) => ({ ...pool, window: "weekly", part, amount });
 
-function decisions({ ids = ["edit"], grouped = false, remaining = 7, jobs, forecast, commitment, observe, alternate,
+function decisions({ ids = ["edit"], grouped = false, remaining = 7, jobs, forecast, commitment, observe, alternate, batch = "test",
   mode = "trial", policy = "B", lookup = () => undefined } = {}) {
   const tasks = ids.map(id => ({ id, scope: grouped ? "project" : id, endpoint: "local", data: "private", tools: [],
     outputs: ["code"], dependencies: [], effects: [], checks: ["suite-v1"] }));
   const input = {
-    version: 2, client: "codex", batch: "test", tasks,
+    version: 2, client: "codex", batch, tasks,
     access: [...new Set(tasks.map(t => t.scope))].map(scope => ({ scope, tools: [], data: ["private"] })),
     models: [{ model: pair.model, provider: primary.provider, levels: ["medium"] }],
     quota: { associations: [{ ...primary, model: pair.model }, { ...secondary, model: "other" }] },
@@ -74,13 +74,20 @@ test("carried obligations constrain every live policy and the observation shadow
 test("guarded A retains its comparison order after reserving known obligations", () => {
   const forecast = [primary, secondary].map(pool => ({ ...pool, window: "weekly", observedAt: 1000, reset: 2200,
     refill: "fixed", upcoming: pool === primary ? 20 : 0, commitments: [{ id: "carried", amount: 1 }] }));
-  const options = { forecast, alternate: true, lookup: () => ({ demand: { weekly: 1 } }) };
-  assert.equal(decisions({ ...options, policy: "A" })[0].model, pair.model);
-  assert.equal(decisions({ ...options, mode: "rollback" })[0].model, pair.model);
-  const shadows = [];
-  const observe = result => shadows.push(result.decisions[0].model);
-  assert.equal(decisions({ ...options, mode: "observe", observe })[0].model, pair.model);
-  assert.deepEqual(shadows, ["other"]);
+  // The pools tie under A, so the batch draw decides. Obligations must not change that order.
+  const winners = new Set();
+  for (const batch of ["test", "b1", "b2", "b3", "b4", "b5"]) {
+    const options = { forecast, alternate: true, batch, lookup: () => ({ demand: { weekly: 1 } }) };
+    const order = decisions({ ...options, forecast: undefined, policy: "A" })[0].model;
+    winners.add(order);
+    assert.equal(decisions({ ...options, policy: "A" })[0].model, order);
+    assert.equal(decisions({ ...options, mode: "rollback" })[0].model, order);
+    const shadows = [];
+    const observe = result => shadows.push(result.decisions[0].model);
+    assert.equal(decisions({ ...options, mode: "observe", observe })[0].model, order);
+    assert.deepEqual(shadows, ["other"]);
+  }
+  assert.ok(winners.has(pair.model), "pressure must not decide A");
 });
 
 test("a current review is charged once whether its prerequisite is active or new", () => {

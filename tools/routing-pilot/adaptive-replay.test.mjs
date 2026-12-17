@@ -8,17 +8,18 @@ const run = replay();
 const row = name => run.rows.find(r => r.name === name);
 const weekly = "pool/openai/all/weekly";
 
-test("frozen v0.38.0 and guarded A rotate through eleven winners while B and C are stable", () => {
+// Guarded A now draws equivalent peers by batch and verified pool, so catalog order no longer picks its winner.
+test("frozen v0.38.0 rotates through eleven winners while guarded A, B and C are stable", () => {
   assert.deepEqual(replay(), run);
   assert.equal(run.reference, "8fae807cf709614958041a1e2044c46c3d8ac3e6");
   const rotations = run.rows.filter(r => r.job === "rotation");
   assert.equal(run.summary.catalogTies, 16);
   for (const policy of ["raw", "A", "B", "C"]) {
     const winners = new Set(rotations.map(r => r[policy].model));
-    assert.equal(winners.size, ["raw", "A"].includes(policy) ? 11 : 1);
+    assert.equal(winners.size, policy === "raw" ? 11 : 1);
     assert.ok(rotations.every(r => r[policy].action === "assign" && r[policy].effort === "medium"));
   }
-  assert.ok(rotations.every(r => !r.baselineChanged && !r.differsBC));
+  assert.ok(rotations.every(r => !r.differsBC) && rotations.some(r => r.baselineChanged));
   assert.equal(rotations.reduce((sum, r) => sum + r.calls, 0), 1);
   assert.equal(run.summary.missingOutcomes, run.rows.length);
   assert.equal(run.summary.liveCalls, 0);
