@@ -94,6 +94,14 @@ illustrative. They establish no live savings.
   duplicate predicted settings on that [deployment](native-selection.md#provider-effort).
   A prediction never confirms execution. Reassess from the original floor
   after resolution. Max still needs an explicit qualifying request.
+- A Pareto frontier can include costly upgrades with small gains. For the
+  same implementation, route, provider, model and [coding index](selection-data.md),
+  skip higher effort for a gain under 0.5 points out of 100 when **both**
+  average API cost and elapsed time rise at least 50%, even under capability
+  priority. This policy threshold applies only to comparable coding proxies.
+  Keep exact pins. Never infer review quality or subscription savings from
+  [coding scores](https://artificialanalysis.ai/agents/coding-agents) or
+  [general model rankings](https://artificialanalysis.ai/leaderboards/models).
 - Honor the deadline and explicit priority. Include dependent checks in
   timing when comparing separate steps. A complete elapsed path already
   includes review. A known late optional path cannot displace a timely one.

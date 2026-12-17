@@ -649,7 +649,11 @@ test("Worker routing respects the destination's effort options and actual capaci
   assert.match(policy, /When the model is open.*native inheritance and CE's engine selection.*provider-task-routing\.md#bounded-workers.*integration.*Low.*acceptance decisions.*Astra/);
   assert.match(policy, /high.*bounded decisions and independent review.*xhigh.*architecture, substantial plans and complex or adversarial reviews.*max.*exceptional difficulty/);
   assert.match(policy, /Default every review, including adversarial passes, to Astra 6\.3.*explicit model named by the original user for a specific review.*for that pass.*independence, effort, access.*nested CE workers.*Never substitute a model or lower effort/);
-  assert.match(flat(read("references/whole-candidate-review.md")), /independent reviewer even for Astra builds.*Astra 6\.3 unless the original user explicitly names a model for that pass.*prohibit automatic cross-model peers.*xhigh or max/);
+  const review = flat(read("references/whole-candidate-review.md"));
+  assert.match(review, /independent reviewer even for Astra builds.*Astra 6\.3 unless the original user explicitly names a model for that pass.*prohibit automatic cross-model peers/);
+  assert.match(review, /Fable 5\.2 review.*Medium.*bounded pass.*High.*adversarial pass.*preserve stronger requests/);
+  assert.match(providerRouting, /Never turn a model-only request or preference into an effort pin/);
+  assert.match(flat(read("references/native-selection.md")), /mockup implementing an existing design.*Medium/);
   assert.match(coordination, /^\| \*\*Ultra\*\* \| .*parallel.*coordinator/m);
   assert.match(coordination, /^\| \*\*Persistent\*\* \| .*repeatable feedback.*acceptance checks.*stop condition/m);
   assert.match(policy, /both the model and the launch tool/);

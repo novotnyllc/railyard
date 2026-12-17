@@ -520,6 +520,34 @@ test("adaptive choices remain stable, learn on reversible assignments and preser
   }
 });
 
+test("adaptive coding comparisons skip a small frontier gain at a large cost and time premium", () => {
+  const input = batch(task("mockup"));
+  input.models = [{ model: alternate, levels: ["medium", "high", "xhigh"] }];
+  assert.equal(route(input)[0].effort, "medium");
+  input.priority = "capability";
+  const rows = {
+    medium: { capability: .5304, work: 2.89, elapsed: 908 },
+    high: { capability: .5824, work: 7.51, elapsed: 1879 },
+    xhigh: { capability: .5847, work: 15.47, elapsed: 3195 },
+  };
+  const lookup = ({ effort }) => ({ basis: "aa-coding-fixture", ...rows[effort] });
+  const choose = policy => trial(input, { policy, lookup })[0].effort;
+  for (const policy of ["B", "C"]) {
+    assert.equal(choose(policy), "high");
+    input.constraints = [{ id: "mockup", pin: { effort: "xhigh" } }];
+    assert.equal(choose(policy), "xhigh");
+    delete input.constraints;
+    const original = rows.xhigh;
+    for (const change of [{ capability: .60 }, { work: undefined }, { elapsed: 1900 }]) {
+      rows.xhigh = { ...original, ...change };
+      assert.equal(choose(policy), "xhigh");
+    }
+    rows.xhigh = original;
+    const local = q => ({ ...lookup(q), basis: "local-v1", count: 10000 });
+    assert.equal(trial(input, { policy, lookup: local })[0].effort, "xhigh");
+  }
+});
+
 test("adaptive effort earns its cost, preserves exact pins and collapses deployment aliases", () => {
   const input = batch(task("edit"));
   input.models = [{ model: alternate, provider: "example", levels: ["medium", "high", "xhigh", "max"] }];

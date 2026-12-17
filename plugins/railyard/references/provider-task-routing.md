@@ -4,7 +4,8 @@
 
 Consider every compatible route, including unfamiliar models. Prefer native
 transport within an allowance after fit, pressure and cost. Use the lowest
-sufficient effort. Split deterministic integration from acceptance decisions.
+sufficient effort. Never turn a model-only request or preference into an effort pin.
+Split deterministic integration from acceptance decisions.
 Apply [CLI limits](provider-handoffs.md#cli-limits).
 
 Group coupled work under one owner with an acceptance check and a stop condition.
