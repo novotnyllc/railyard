@@ -259,6 +259,17 @@ test("native selection exposes only applicable fresh aggregate balances, without
   assert.deepEqual(snapshot({ associations: [other] }, at).windows(other), {});
 });
 
+test("native credit meters preserve fresh aggregate pressure without adding a numeric balance", t => {
+  privateCache(t);
+  const meter = "meter:" + "a".repeat(64);
+  const readings = [observed({ [meter]: { remaining: 1, reset: null } })];
+  const view = snapshot({ associations, readings }, at);
+  assert.equal(view.mode(sonnet), "finish");
+  assert.equal(view.mode(sonnet), snapshot({ routes: associations }, at).mode(sonnet));
+  assert.deepEqual(view.windows(sonnet), {});
+  assert.equal(snapshot({ associations }, at + 300).mode(sonnet), "unknown");
+});
+
 test("native reads reject direct and unrelated data and retain known restrictions", t => {
   privateCache(t);
   const direct = { account: "direct", allowance: "shared", model: sonnet.model };

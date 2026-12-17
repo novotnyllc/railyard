@@ -1544,13 +1544,31 @@ test("native host preserves attempts and authority across a stale listing refres
   assert.equal(selected(input)[0].action, "blocked");
 });
 
-test("native host rejects v1 routes and direct host input for quota recovery", () => {
+test("native host rejects v1 routes and missing associations for quota recovery", () => {
   for (const command of ["due", "watch"]) {
     for (const quota of [{ associations: [], routes: [] }, { readers: [{ account: "direct" }] }]) {
       const input = { version: 2, client: "codex", quota };
       assert.equal(invoke(input, command).reason, "invalid-request");
     }
   }
+});
+
+test("native due leaves an overdue aggregate hold untouched with only a direct reader", t => {
+  const dir = home(t);
+  const meter = join(dir, "meter");
+  writeFileSync(meter, "#!/bin/sh\necho read >> counter\n", { mode: 0o700 });
+  const input = native(fact("a", "code"));
+  input.constraints = [{ id: "a", pin: { model: astra } }];
+  input.quota = { associations: [{ ...gateway, model: astra }], readings: [exhausted],
+    readers: [{ account: "direct", allowance: gateway.allowance }] };
+  assert.equal(invoke(input, "select", { dir, meter }).decisions[0].action, "blocked");
+  delete input.quota.readings;
+  const options = { dir, meter, time: now + 3601 };
+  const due = invoke({ version: 2, client: "codex", quota: input.quota }, "due", options);
+  assert.deepEqual([due.overdue, due.missing, due.due, due.recovered], [1, 1, [], 0]);
+  const held = invoke(input, "select", options);
+  assert.deepEqual([held.overdue, held.decisions[0].action], [1, "blocked"]);
+  assert.equal(existsSync(join(dir, "counter")), false);
 });
 
 test("native host withholds replacement until checkpoint release in either direction", () => {

@@ -98,6 +98,12 @@ test("native compares complete optional splits, including scheduling, repair and
   metrics.right = metric(24 + 8, 14);
   assert.equal(count({ slots: 1 }), 1);
   assert.equal(count({ constraints: [] }), 1);
+  const integration = metrics.integration;
+  for (const capability of [0.01, undefined]) {
+    metrics.integration = { ...integration, count: 100, accepted: 1, capability };
+    assert.equal(count(), 1);
+  }
+  metrics.integration = integration;
   for (const dependencies of [[], ["a"], ["a", "b"]]) {
     input.tasks[2].dependencies = dependencies;
     const groups = route(input, lookup).filter(d => d.operation === "implementation");
@@ -351,4 +357,63 @@ test("native mapped effort must meet actual pins and protected role floors", () 
     assert.equal(route({ ...input, tasks: [task("edit", "finding")] })[0].action, "assign");
     assert.equal(route({ ...input, tasks: [task("edit", "architecture")], constraints: [] })[0].action, "blocked");
   }
+});
+
+test("native reserves future integration without blocking its own disjoint writing prerequisites", () => {
+  const ids = ["a", "b"];
+  const edits = ids.map(id => ({ ...task(id), effects: ["write"], resources: [id] }));
+  const input = batch(...edits, { ...task("check", "acceptance", ids), effects: ["write"],
+    outputs: ["acceptance", "integration"], resources: ids });
+  input.slots = 2;
+  input.standards = [{ ids, workload: "combined", check: "suite-v1" }];
+  const owner = { model: astra, effort: "high", worker: "integrator" };
+  const rule = { id: "check", owner };
+  input.constraints = [rule];
+  const choose = () => route(input, ({ workload }) => workload === "combined" ? metric(100, 100) : metric(10, 10));
+  assert.equal(choose().at(-1).reason, "active-integration-owner");
+  assert.ok(choose().slice(0, 2).every(d => d.reason === "writer-in-scope"));
+  owner.reserved = true;
+  assert.deepEqual(choose().map(d => [d.ids, d.action]), [[["a"], "assign"], [["b"], "assign"], [["check"], "defer"]]);
+  rule.attempts = [{ model: astra, outcome: "timeout" }];
+  assert.ok(choose().every(d => d.action !== "assign"));
+  delete rule.attempts;
+  input.results = [{ id: "check", check: "suite-v1", status: "passed" }];
+  assert.ok(choose().every(d => d.action !== "assign"));
+  input.results = ids.map(id => ({ id, check: "suite-v1", status: "passed" }));
+  assert.equal(choose().at(-1).reason, "confirm-integration-owner");
+  input.constraints.push({ id: "a", owner: { model: alternate, effort: "medium", worker: "writer" } });
+  assert.equal(choose().at(-1).reason, "writer-in-scope");
+  input.constraints.pop();
+  delete owner.reserved;
+  assert.equal(choose().at(-1).action, "retain");
+});
+
+test("native trusted quota provider restricts mapped effort without creating a grant or a provider pin match", () => {
+  const input = batch(task("edit"));
+  const model = "deepseek-flash";
+  input.models = [{ model, levels: ["medium", "xhigh"] }];
+  input.quota = { associations: [{ model, provider: "deepseek", ocxPool: "one", allowance: "one" }] };
+  const choose = () => route(input, undefined, quota(() => "balanced"))[0];
+  input.constraints = [{ id: "edit", pin: { effort: "xhigh" } }];
+  assert.equal(choose().action, "blocked");
+  input.constraints = [{ id: "edit", pin: { provider: "deepseek" } }];
+  assert.equal(choose().action, "blocked");
+  delete input.constraints;
+  input.access[0].providers = ["deepseek"];
+  assert.equal(choose().action, "blocked");
+  delete input.access[0].providers;
+  assert.equal(choose().expectedEffort, "high");
+});
+
+test("native deferred active writer still consumes its existing allowance during reconciliation", () => {
+  const input = batch(...[["a", "code"], ["b", "repair"], ["c", "tests"]].map(([id, output]) => ({
+    ...task(id, output), effects: ["write"], resources: [id === "c" ? "other" : "same"],
+  })));
+  input.constraints = [{ id: "a", owner: { worker: "active", model: astra, effort: "medium" } },
+    { id: "b", attempts: [{ model: astra, outcome: "timeout" }] }];
+  input.quota = pooled(input.models);
+  const lookup = ({ workload }) => ({ demand: { weekly: workload === "tests" ? 1 : 5 } });
+  const run = remaining => route(input, lookup, quota(() => "balanced", remaining));
+  assert.deepEqual(run(5).map(d => d.reason), ["writer-in-scope", "reconcile-attempt", "capacity"]);
+  assert.equal(run(6)[2].action, "assign");
 });

@@ -100,8 +100,9 @@ function inspect(state, { provider, model }, now, aggregate) {
     if (record?.remaining === 0) return { mode: "exhausted" };
     if (availability(key) || !record || record.conflict || now - record.observedAt >= 300) continue;
     if (aggregate) {
-      if (key.startsWith("meter:") || record.observedAt > now || (record.reset !== null && record.reset <= now)) continue;
-      balances[key] = { remaining: record.remaining };
+      if (record.observedAt > now || (record.reset !== null && record.reset <= now)) continue;
+      // Meter readings indicate pressure without authorizing a spendable balance.
+      if (!key.startsWith("meter:")) balances[key] = { remaining: record.remaining };
     }
     fresh[key] = record;
   }

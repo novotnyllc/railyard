@@ -127,7 +127,8 @@ applicable restrictions. Never accept these from a worker.
   outputs only, no writes, a fresh reviewer per pass and no inherited history.
 - `owner` has `worker`, `model`, `effort` and known `provider`. A continuing
   reviewer also needs `independent:true`. Preserve existing ownership
-  through a checkpoint. For a required full-history fork use `history`
+  through a checkpoint. Use `reserved:true` only for a [future writing
+  integrator](native-comparison.md#grouping-and-timing). For a required full-history fork use `history`
   with the inherited settings instead of an owner. Match current CE
   `engine` locks. Only `codex` can run here.
 - `attempts` carries `model` and `outcome` per attempt. Only a definite
@@ -149,7 +150,9 @@ Keep `effort` and the native arguments as requested. For these exact
 provider and model pairs, `expectedEffort` predicts the serving level for
 role floors, exact effort pins, effort comparisons and matching observed
 outcomes. A required XHigh cannot use a route that maps XHigh to High.
-Never record a prediction as an observation.
+Never record a prediction as an observation. A trusted quota association
+can constrain effort when the row omits the provider. It cannot qualify a
+provider pin or supply permission.
 
 - [Abliterator](https://abliterator.ai/docs/codex) with
   `Abliterator/deepseek-v4.1-flash-abliterated` maps

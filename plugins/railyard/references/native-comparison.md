@@ -80,9 +80,23 @@ same observation as both whole and part. Without a whole observation,
 use compatible member estimates and sum known demand per window.
 
 Require a current acceptance owner whose dependencies cover every piece
-directly or transitively. Verify scope, data and tools. For writes require
-the integrator's `integration` output and write permission. Never assign
-additional integration work to a specialized checker.
+directly or transitively. Verify scope, data and tools. Every piece and
+the extra integration step must meet the unsplit quality floor. Never
+assign additional integration work to a specialized checker.
+
+For parallel writes, give the future acceptance owner the `integration`
+output, write permission, dependencies and `owner.reserved:true` before
+any integration attempt or result. This reserves capacity while allowing
+its prerequisites to write. When `confirm-integration-owner` appears,
+verify the prerequisite writers have released their resources, confirm
+actual ownership and remove the flag before continuing. A reservation
+alone cannot launch or resume a worker.
+
+By default an owner holds an active write claim even while deferred.
+For `active-integration-owner`, reconcile the current writer before
+release. Never relabel an active or uncertain writer as a reservation.
+`reconcile-owner` means the reservation conflicts with the task or
+execution evidence.
 
 Supply `slots` only for known parallel capacity. Consider one split along
 independent task boundaries. Compare total work to acceptance and the
