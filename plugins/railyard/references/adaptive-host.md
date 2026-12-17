@@ -74,8 +74,9 @@ interactive-only access excludes that entry. Recheck all
 owns verification and the current grants. An omitted list means the host
 has already qualified its native transport for that task.
 
-When an MCP route is required set `requireMcp: true`. The optional bridge is
-disabled, so neither native nor CLI substitution qualifies. For a separately
+When an MCP route is required set `requireMcp: true`. Neither native nor
+CLI substitution qualifies. Only a [gateway offer](#direct-antigravity-gateway)
+can serve that task. For a separately
 approved standalone public comparison with no tools, dependencies, history
 or writes, the host may project a first-party `cli` entry. Include exact
 `model`, `provider`, `effort`, `tool` (`agy` or `claude`) and attest
@@ -84,6 +85,47 @@ or writes, the host may project a first-party `cli` entry. Include exact
 with `reason: "host-cli"` and no native arguments. Only the existing
 [authorized host tool](provider-handoffs.md#cli-limits) can handle that
 offer. Recheck its identity, allowance and permission first.
+
+### Direct Antigravity gateway
+
+Optional. With the registered `antigravity` MCP tools verified and explicitly
+authorized, the host may add `gateway` to the same kind of task as a `cli` entry.
+
+```js
+{ id, requireMcp: true, gateway: { tool: "antigravity",
+  offers: [{ model: "gemini-4-neon", effort: "medium" }, { model: "claude-opus-5-5", effort: "medium" }],
+  usage: { observedAt, ...helperOutput },
+  authorized: true, verified: true, unattended: true, included: true,
+  independent: true, publicBrief: true, toolsRestricted: true } }
+```
+
+The host owns every tool call. The selector never starts the tool or
+reserves capacity.
+
+1. Call `list_models()` once. It returns `models` as `[{id, name}]` and
+   `defaultModel`, plus `model`, `effort` and `efforts` for the selected model.
+   For each candidate call `list_models({model: id})` and offer only that
+   reply's `efforts`, one offer per exact ID and effort. Omit fixed IDs that
+   list no efforts. Never add these IDs to `models`, `native` or quota
+   associations.
+2. Run [`quota.mjs antigravity`](quota-inputs.md#optional-readers) once with
+   every candidate ID. Its `models` entry must name the pool for each offer. Pass its JSON as `usage` with `observedAt`, the UTC Unix
+   second the host ran it. Each offer uses only its own pool. A reading older
+   than five minutes, a missing or flagged pool, an unknown model or an empty
+   weekly or `5h` window excludes that offer.
+3. Select. Usable offers rank by pressure with any other eligible choice.
+   Pins still apply. A chosen offer returns `defer` with
+   `reason: "host-gateway"`, `route: "gateway"`, the model and effort, and no
+   native arguments.
+4. Call `research({public: true, model, prompt, effort})` with exactly that
+   pair and the approved public brief. It closes its session by default.
+   Verify the returned `model` and `effort` match and `closed` is true. Call
+   `close_session({sessionId})` only for a session that was kept open.
+5. Never resend a prompt that was sent or whose delivery is unknown. After a
+   refusal never substitute another model, route or worker.
+
+Record the job under route `gateway` and provider `antigravity`, never
+Google, Anthropic or an OCX pool.
 
 ## Private observation example
 

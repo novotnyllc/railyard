@@ -1993,3 +1993,133 @@ test("guarded consequential edits require renewed judgment after a contradictory
     assert.deepEqual([routine.action, routine.effort], ["assign", "high"]);
   }
 });
+test("direct Antigravity gateway offers follow each model's own pool without a native launch", () => {
+  const task = { ...fact("research", "comparison"), data: "public", tools: [] };
+  const input = native(task);
+  input.access[0].data.push("public");
+  const fresh = { weekly: window(80, 100), "5h": window(90, 4) };
+  const pressed = { ...fresh, weekly: window(30, 100) };
+  const empty = { ...fresh, "5h": { remaining: 0, reset: null } };
+  const neon = { model: "gemini-4-neon", effort: "medium" }, opus = { model: "claude-opus-5-5", effort: "medium" };
+  const catalog = ["gemini-4-neon", "gemini-4-carbon", "gemini-4-hydrogen", "gemini-pro-orchestrator-neon",
+    "gemini-pro-orchestrator-carbon", "gemini-pro-orchestrator-argon", "claude-opus-5-5", "claude-sonnet-5-5"]
+    .flatMap(model => ["low", "medium", "high"].map(effort => ({ model, effort })));
+  const gateway = { tool: "antigravity", offers: [neon, opus], authorized: true,
+    verified: true, unattended: true, included: true, publicBrief: true, independent: true, toolsRestricted: true };
+  const usage = (gemini, third, observedAt = now - 10) => ({ observedAt, pools: { gemini, "third-party": third },
+    models: Object.fromEntries(catalog.map(({ model }) => [model, model.startsWith("gemini-") ? "gemini" : "third-party"])) });
+  let mode = {};
+  const select = (changes, row = {}, request = {}) => hostSelect({ ...input, ...request },
+    { ...mode, routes: [{ id: task.id, native: [], gateway: { ...gateway, ...changes }, ...row }], jobs: jobHistory([]) }).decisions[0];
+  const chosen = (...pools) => select({ usage: usage(...pools) });
+
+  // Trial ranking sees the same per-pool exhaustion and pressure, with every advertised pair offered.
+  for (mode of [{}, { mode: "trial", policy: "B", probability: 1 }]) {
+    for (const [pools, family] of [[[empty, fresh], /^claude-/], [[fresh, empty], /^gemini-/],
+      [[pressed, fresh], /^claude-/], [[fresh, pressed], /^gemini-/]]) {
+      const wide = select({ usage: usage(...pools), offers: catalog });
+      assert.deepEqual([wide.action, wide.route, wide.args], ["defer", "gateway", undefined]);
+      assert.match(wide.model, family);
+      assert.equal(chosen(...pools).model, family.test(opus.model) ? opus.model : neon.model);
+    }
+    assert.equal(chosen(empty, empty).action, "blocked");
+  }
+  mode = {};
+  const traces = [];
+  hostSelect(input, { routes: [{ id: task.id, native: [], gateway: { ...gateway, usage: usage(empty, fresh) } }],
+    jobs: jobHistory([]) }, { trace: row => traces.push(row) });
+  assert.deepEqual(traces[0].eligible, [{ route: "gateway", provider: "antigravity", ...opus }]);
+  assert.deepEqual(traces[0].excluded.filter(row => row.pair.route === "gateway"),
+    [{ pair: { route: "gateway", provider: "antigravity", ...neon }, reason: "exhausted" }]);
+
+  const offer = chosen(empty, fresh);
+  assert.deepEqual([offer.action, offer.reason, offer.route, offer.model, offer.effort, offer.args],
+    ["defer", "host-gateway", "gateway", opus.model, "medium", undefined]);
+  assert.equal(chosen(fresh, empty).model, neon.model);
+  assert.equal(chosen(fresh, { ...fresh, weekly: window(0, 100) }).model, neon.model);
+  assert.equal(chosen(pressed, fresh).model, opus.model);
+  assert.equal(chosen(fresh, pressed).model, neon.model);
+  const unstarted = { remaining: 100, reset: null, unstarted: true };
+  assert.equal(chosen({ ...fresh, "5h": unstarted }, empty).model, neon.model);
+  assert.equal(chosen({ ...fresh, "5h": { remaining: 100, reset: null } }, empty).action, "blocked");
+  const pin = { constraints: [{ id: task.id, pin: { model: neon.model } }] };
+  assert.equal(select({ usage: usage(pressed, fresh) }, {}, pin).model, neon.model);
+  assert.equal(select({ usage: usage(empty, fresh) }, {}, pin).action, "blocked");
+
+  // Required MCP admits only the gateway. A usable CLI or native listing never substitutes.
+  const cli = { ...gateway, model: "neon", provider: "example", effort: "medium", tool: "agy" };
+  delete cli.offers;
+  assert.equal(select({ usage: usage(fresh, fresh) }, { requireMcp: true, native: undefined }).reason, "host-gateway");
+  assert.equal(select({ usage: usage(empty, empty) }, { requireMcp: true, native: undefined, cli }).action, "blocked");
+  assert.equal(select({ usage: usage(empty, empty) }, { cli }).reason, "host-cli");
+
+  for (const changes of [{}, { usage: usage(empty, empty) }, { usage: usage(fresh, fresh, now - 300) },
+    { usage: usage(fresh, fresh, now + 1) }, { usage: usage(null, { ...fresh, unavailable: true }) },
+    { usage: usage({ weekly: fresh.weekly }, { ...fresh, weekly: window(80, 200) }) },
+    { usage: usage(fresh, fresh), offers: [{ model: "gpt-6", effort: "medium" }] },
+    { usage: usage(fresh, fresh), offers: [{ model: neon.model, effort: "turbo" }] },
+    { usage: usage(fresh, fresh), tool: "other" }, { usage: usage(fresh, fresh), verified: false },
+    { usage: usage(fresh, fresh), authorized: false }]) {
+    assert.equal(select(changes).action, "blocked");
+  }
+  assert.equal(select({ usage: usage(fresh, fresh) }, { refused: true }).action, "blocked");
+  for (const change of [{ data: "private" }, { effects: ["write"] }, { tools: ["repo"] }, { outputs: ["code"] }]) {
+    assert.equal(select({ usage: usage(fresh, fresh) }, {}, { tasks: [{ ...task, ...change }] }).action, "blocked");
+  }
+  for (const changes of [{ offers: [neon, neon] }, { offers: [] }, { usage: [] }, { provider: "anthropic" }]) {
+    assert.equal(hostSelect(input, { routes: [{ id: task.id, gateway: { ...gateway, ...changes } }] }).reason, "invalid-host");
+  }
+
+  // The helper's lookup must agree for the offered ID. Explicit dependence closes the shared gate.
+  for (const models of [undefined, {}, { [neon.model]: null, [opus.model]: null },
+    { [neon.model]: "third-party", [opus.model]: "gemini" }]) {
+    assert.equal(select({ usage: { ...usage(fresh, fresh), models } }).action, "blocked");
+  }
+  const dependent = [{ id: task.id, independent: false }];
+  const guarded = extra => hostSelect(input, { ...extra, jobs: jobHistory([]),
+    routes: [{ id: task.id, native: [], gateway: { ...gateway, usage: usage(fresh, fresh) } }] }).decisions[0];
+  assert.equal(guarded({}).reason, "host-gateway");
+  assert.equal(guarded({ evidence: dependent }).action, "blocked");
+  assert.equal(guarded({ mode: "trial", policy: "C", probability: 1, advice: dependent }).action, "blocked");
+
+  // An unmetered CLI peer has unknown pressure. It must not hide a nearly empty direct pool.
+  mode = { mode: "trial", policy: "B", probability: 1 };
+  const nearlyEmpty = usage({ ...fresh, weekly: window(90, 100) }, { ...fresh, weekly: window(3, 100) });
+  assert.equal(select({ usage: nearlyEmpty }).model, neon.model);
+  assert.notEqual(select({ usage: nearlyEmpty }, { cli: { ...cli, model: "zz-cli" } }).model, opus.model);
+  mode = {};
+
+  // Equal pools share a batch by pool, so six Gemini IDs cannot crowd out two Claude IDs.
+  const carbon = { model: "gemini-4-carbon", effort: "medium" };
+  const spread = hostSelect({ ...input, tasks: [task, { ...task, id: "second" }] }, { jobs: jobHistory([]),
+    routes: [task.id, "second"].map(id => ({ id, native: [],
+      gateway: { ...gateway, offers: [neon, carbon, opus], usage: usage(fresh, fresh) } })) }).decisions;
+  assert.deepEqual(spread.map(d => d.model), [neon.model, opus.model]);
+
+  // Each offered task stays its own job and never borrows the other's native listing.
+  const other = { ...task, id: "second" };
+  const both = hostSelect({ ...input, tasks: [task, other] }, { jobs: jobHistory([]), routes: [task, other].map(({ id }) =>
+    ({ id, native: [], gateway: { ...gateway, usage: usage(fresh, empty) } })) }).decisions;
+  assert.deepEqual(both.map(d => [d.ids, d.action, d.route, d.model]),
+    [[[task.id], "defer", "gateway", neon.model], [["second"], "defer", "gateway", neon.model]]);
+});
+
+test("a known native forecast shortfall ranks behind a healthy direct gateway pool in trial", () => {
+  const task = { ...fact("research", "comparison"), data: "public", tools: [] };
+  const primary = { ocxPool: "one", provider: "openai", allowance: "common" };
+  const input = { ...native(task), models: [{ model: astra, provider: "openai", levels: ["medium"] }],
+    access: [{ scope: "shared", data: ["public"], tools: [] }], quota: { associations: [{ ...primary, model: astra }] } };
+  const healthy = { weekly: window(90, 100), "5h": window(90, 4) };
+  const gateway = { tool: "antigravity", offers: [{ model: "gemini-4-neon", effort: "medium" }],
+    usage: { observedAt: now - 10, pools: { gemini: healthy }, models: { "gemini-4-neon": "gemini" } },
+    authorized: true, verified: true, unattended: true, included: true, publicBrief: true, independent: true, toolsRestricted: true };
+  const snapshot = { mode: () => "balanced",
+    windows: () => ({ weekly: { remaining: 90, observedAt: now - 1, reset: now + 3000, seconds: 604800 } }) };
+  const select = forecast => selectNative(input, { now, snapshot, lookup: () => ({ demand: { weekly: 2 } }),
+    adaptive: { mode: "trial", policy: "B", probability: 1, jobs: jobHistory([]), forecast,
+      routes: [{ id: task.id, gateway }] } }).decisions[0];
+  const row = { ...primary, window: "weekly", observedAt: now - 1, reset: now + 3000, refill: "fixed" };
+  assert.equal(select([{ ...row, upcoming: 0 }]).action, "assign");
+  const pressed = select([{ ...row, upcoming: 90 }]);
+  assert.deepEqual([pressed.action, pressed.route, pressed.model], ["defer", "gateway", "gemini-4-neon"]);
+});

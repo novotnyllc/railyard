@@ -2,11 +2,11 @@
 import { isDeepStrictEqual } from "node:util";
 import { canonical, opaque, pool, bound, snapshot as aggregateSnapshot } from "./recovery.mjs";
 import { selectionData } from "./selection-data.mjs";
-import { hostEvidence, guardDecision, nativeRestriction, researchOffer } from "./adaptive-guards.mjs";
+import { hostEvidence, guardDecision, nativeRestriction, researchOffer, gatewayOffers } from "./adaptive-guards.mjs";
 import { handoffFor, validAttempt, unresolved, attempted } from "./adaptive-handoff.mjs";
 import { comparisonFacts, heldPath, meetsDeadline, pathEstimate, rankBy, rankChoices, planBatch } from "./adaptive-comparison.mjs";
 import { forecastQuota } from "./quota-forecast.mjs";
-import { applies } from "./quota.mjs";
+import { agyPool, applies } from "./quota.mjs";
 
 const efforts = ["low", "medium", "high", "xhigh", "max"];
 const dataClasses = ["public", "private", "regulated"];
@@ -125,7 +125,7 @@ function expectedEffort({ provider, model }, effort) {
   }
 }
 
-function qualify(unit, rows, grant, { aliases, adaptiveMode }) {
+function qualify(unit, rows, grant, { aliases, adaptiveMode, now }) {
   const { task, constraint, locked, review, target } = unit;
   const { owner, history, pin = {}, engine, attempts = [] } = constraint;
   if (task.endpoint === "external") return blocked("publication-authority");
@@ -156,6 +156,7 @@ function qualify(unit, rows, grant, { aliases, adaptiveMode }) {
   }
   function eligible(row) {
     const { model, provider, route = "native" } = row;
+    if (row.unusable) return row.unusable;
     // An absent listing does not invalidate an owner. Contradictory
     // provider identity on a listed deployment requires reconciliation.
     if (owner && !specialized && rows.has(model)) {
@@ -197,13 +198,14 @@ function qualify(unit, rows, grant, { aliases, adaptiveMode }) {
       }
       seen.add(effective);
       candidates.push({ model, provider, effort, expected, route, preferred: row.default === effort,
-        stronger: !exact && effort !== floor });
+        stronger: !exact && effort !== floor, quotaMode: row.quotaMode });
     }
     if (!seen.size) return failure;
   }
   for (const row of owner ? [owner] : rows.values()) consider(row);
   const offer = researchOffer(unit, grant);
   if (offer) consider(offer);
+  for (const row of gatewayOffers(unit, grant, now)) consider(row);
   if (!candidates.length) return blocked(owner ? "checkpoint-owner" : [...exclusions].join(",") || "missing-listing");
   return { candidates };
 }
@@ -217,7 +219,7 @@ const modes = ["balanced", "prefer-alternates", "reserve", "finish"];
 
 function groupKey({ task, constraint, locked, conflict, operation, target, evidence, handoff, routes }) {
   const { pin, history, attempts, engine, owner } = constraint;
-  if (locked || pin || history || attempts?.length || conflict || handoff || evidence.commitment || routes?.cli || routes?.refused) return task.id;
+  if (locked || pin || history || attempts?.length || conflict || handoff || evidence.commitment || routes?.cli || routes?.gateway || routes?.refused) return task.id;
   return JSON.stringify([task.scope, task.data, task.tools.toSorted(), task.effects, operation, target, engine, owner ? undefined : evidence.job,
     owner?.worker, owner?.model, owner?.provider, owner?.effort]);
 }
@@ -394,7 +396,7 @@ function choicesFor(group, balance, context, integration, mandatory = false, cla
       trace?.exclude(candidate, "held");
       continue;
     }
-    const mode = binding && snapshot?.mode(binding);
+    const mode = route === "gateway" ? candidate.quotaMode : binding && snapshot?.mode(binding);
     if (!claim && ["exhausted", "unresolved-limit"].includes(mode)) {
       trace?.exclude(candidate, mode);
       continue;
@@ -445,7 +447,7 @@ function choicesFor(group, balance, context, integration, mandatory = false, cla
       items.push(...forecast.charges);
     }
     const modelKey = route + ":" + model;
-    const poolKey = binding && "pool:" + pool(binding);
+    const poolKey = route === "gateway" ? "pool:gateway:" + agyPool(model) : binding && "pool:" + pool(binding);
     items.push([modelKey, 1, Infinity]);
     if (poolKey) items.push([poolKey, 1, Infinity]);
     // A rejected active owner still consumes its existing reservation. A
@@ -558,8 +560,8 @@ function decision(choice) {
   const { constraint, target, conflict, operation } = group[0];
   const { owner } = constraint;
   return { ids: idsOf(group), operation, target, model, effort, ...(choice.expected && { expectedEffort: choice.expected }),
-    ...(choice.route === "cli"
-      ? { action: "defer", reason: "host-cli", route: "cli" }
+    ...(choice.route !== "native"
+      ? { action: "defer", reason: "host-" + choice.route, route: choice.route }
       : { action: owner ? "retain" : "assign", ...(owner && { worker: owner.worker }),
           reason: owner ? "existing-owner" : constraint.pin ? "pin" : conflict ?? choice.adaptiveReason ?? operation }) };
 }

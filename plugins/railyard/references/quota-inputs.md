@@ -177,8 +177,24 @@ No provider CLI is required. For recovery, pipe the same projection to
 `node ../skills/orchestrate/scripts/quota.mjs reading <provider>` for any provider on OCX.
 Use that provider's exact ID even for a single subscription. Keep the
 gateway, provider and allowance separate from direct CLI routes.
-For a direct Antigravity Gemini Models assignment
-only, use `agy usage --json 2>/dev/null | node ../skills/orchestrate/scripts/quota.mjs reading gemini`.
+For direct Antigravity assignments only (CLI or registered MCP), run
+`agy usage --json 2>/dev/null | node ../skills/orchestrate/scripts/quota.mjs antigravity <model-id>...`.
+Take one snapshot per current account and share it across a dispatch batch.
+Refresh after five minutes or a reset, on exhaustion or rate-limit evidence
+and on a binding change. A confirmed stop holds until a fresh recovery
+reading. A snapshot is an observation, never a reservation. Add no polling.
+It returns `pools.gemini` and `pools["third-party"]` windows plus `models`,
+mapping each advertised ID to its pool. Gemini and its Orchestrator IDs
+share one pool. Claude Opus and Sonnet share the other. Bucket IDs decide
+the pool, never display names. For a v1 direct route use a separate
+`allowance` per pool, that pool as `windows` and the exact `source`
+`antigravity-usage`. Skip routes with a null pool or model. A full unused
+window has a null reset and `unstarted: true`. Only a fresh reading with
+that source on an `agy` or `swarm` route can release a weekly or `5h` hold
+this way. Pass the output with its observation time to a
+[gateway offer](adaptive-host.md#direct-antigravity-gateway).
+Never apply either pool to OCX, direct Anthropic or direct OpenAI routes.
+`reading gemini` still returns the Gemini pool alone.
 In PowerShell invoke the reader with `& $env:RAILYARD_OCX_READER` and
 replace `2>/dev/null` with `2>$null`. Preserve confirmed
 zeros without reset. Keep diagnostics private.

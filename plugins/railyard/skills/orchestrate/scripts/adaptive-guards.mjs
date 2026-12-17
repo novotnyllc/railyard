@@ -1,5 +1,6 @@
 // Trusted host evidence is deliberately separate from tasks and launch arguments.
 import { canonical, opaque } from "./recovery.mjs";
+import { agyPool, allowance } from "./quota.mjs";
 
 const fields = (row, names) => row && typeof row === "object" && !Array.isArray(row) &&
   Object.keys(row).every(name => names.includes(name));
@@ -17,7 +18,14 @@ const assessment = row => Object.entries(assessments).every(([key, domain]) =>
 const optionalId = id => id === undefined || opaque(id);
 const identified = (row, ids) => ids.has(row?.id);
 const unique = rows => Array.isArray(rows) && new Set(rows.map(row => row?.id)).size === rows.length;
-const validRoute = row => fields(row, ["id", "refused", "requireMcp", "native", "cli"]) &&
+const attested = ["authorized", "verified", "unattended", "included", "independent", "publicBrief", "toolsRestricted"];
+const validGateway = g => fields(g, ["tool", "offers", "usage", ...attested]) && opaque(g.tool) &&
+  Array.isArray(g.offers) && g.offers.length > 0 &&
+  g.offers.every(o => fields(o, ["model", "effort"]) && canonical(o.model) && opaque(o.effort)) &&
+  new Set(g.offers.map(o => o.model + " " + o.effort)).size === g.offers.length &&
+  (g.usage === undefined || fields(g.usage, ["observedAt", "pools", "models"]));
+const validRoute = row => fields(row, ["id", "refused", "requireMcp", "native", "cli", "gateway"]) &&
+  (row.gateway === undefined || validGateway(row.gateway)) &&
   [row.refused, row.requireMcp].every(flag => flag === undefined || typeof flag === "boolean") &&
   (row.native === undefined || (Array.isArray(row.native) &&
     row.native.every(r => fields(r, ["model", "provider", "operations", "unattended", "verified"]) &&
@@ -101,14 +109,35 @@ export function nativeRestriction({ routes, operation }, row) {
   if (!matched[0].operations.includes(operation)) return "operation";
 }
 
-// This is an offer for the existing host tool. It never qualifies a native fork.
-export function researchOffer({ task, constraint, routes, operation, locked }, grant) {
-  const cli = routes?.cli;
-  if (!cli || routes.requireMcp || locked || operation !== "research" || task.outputs.length !== 1 ||
-      task.data !== "public" || task.tools.length || task.effects.length || task.dependencies.length ||
-      constraint.owner || constraint.history || constraint.engine || constraint.attempts?.length ||
-      grant.billing === "metered" || !["agy", "claude"].includes(cli.tool) ||
-      !["authorized", "verified", "unattended", "included", "independent", "publicBrief", "toolsRestricted"]
-        .every(key => cli[key] === true)) return;
+// These are offers for existing host tools. They never qualify a native fork.
+function offerable({ task, constraint, operation, locked, evidence }, grant, offer) {
+  return !locked && operation === "research" && evidence?.independent !== false && task.outputs.length === 1 &&
+    task.data === "public" && !task.tools.length && !task.effects.length && !task.dependencies.length &&
+    !constraint.owner && !constraint.history && !constraint.engine && !constraint.attempts?.length &&
+    grant.billing !== "metered" && attested.every(key => offer[key] === true);
+}
+
+export function researchOffer(unit, grant) {
+  const cli = unit.routes?.cli;
+  if (!cli || unit.routes.requireMcp || !["agy", "claude"].includes(cli.tool) || !offerable(unit, grant, cli)) return;
   return { model: cli.model, provider: cli.provider, levels: [cli.effort], route: "cli" };
+}
+
+// The registered direct Antigravity tool. Each model is judged by its own
+// pool from one usage reading. No pool is shared with native or OCX routes.
+export function gatewayOffers(unit, grant, now) {
+  const gateway = unit.routes?.gateway;
+  if (gateway?.tool !== "antigravity" || !offerable(unit, grant, gateway)) return [];
+  const { observedAt, pools, models } = gateway.usage ?? {};
+  const fresh = Number.isSafeInteger(observedAt) && observedAt <= now && now - observedAt < 300;
+  return gateway.offers.map(({ model, effort }) => {
+    // The helper's own lookup for this advertised ID must agree before its pool is trusted.
+    const name = models && Object.hasOwn(models, model) && models[model] === agyPool(model) ? models[model] : null;
+    const windows = fresh && name && pools && Object.hasOwn(pools, name) ? pools[name] : undefined;
+    const mode = fields(windows, ["weekly", "5h"]) && windows.weekly && windows["5h"]
+      ? allowance(windows, now) : undefined;
+    // Attribute this route to Antigravity only, whichever pool serves the model.
+    return { model, provider: "antigravity", levels: [effort], route: "gateway", quotaMode: mode,
+      unusable: mode === "empty" ? "exhausted" : mode ? undefined : "quota-unknown" };
+  });
 }

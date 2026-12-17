@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { recover, snapshot } from "./recovery.mjs";
+import { agySource, recover, snapshot } from "./recovery.mjs";
 import { forecastQuota } from "./quota-forecast.mjs";
 import { allowance, pooledReading } from "./quota.mjs";
 
@@ -495,4 +495,30 @@ test("contradictory refill behavior preserves the measured ceiling without a pre
   assert.equal(result.unknown, true);
   assert.equal(result.expiring, false);
   assert.equal(result.blocked, true);
+});
+
+test("only a fresh direct Antigravity usage reading releases a hold with an unstarted full window", t => {
+  privateCache(t);
+  const agy = { account: "agy", provider: "antigravity", model: "gemini-4-neon", tool: "agy" };
+  const full = { remaining: 100, reset: null, unstarted: true };
+  let count = 0;
+  function mode(value = full, { routes = [agy], source = agySource, age = 10, key = "5h" } = {}) {
+    const allowance = "pool" + count++;
+    const bound = routes.map(route => ({ ...route, allowance }));
+    const { account, ocxPool, provider } = bound[0];
+    const read = (windows, observedAt) => snapshot({ routes: bound, readings: [{ allowance, source, observedAt, windows,
+      ...(ocxPool ? { ocxPool, provider } : { account }) }] }, now).mode(bound[0]);
+    assert.equal(read({ weekly: window(80, 100), [key]: { remaining: 0, reset: null } }, now - 600), "exhausted");
+    return read({ weekly: window(80, 100), [key]: value }, now - age);
+  }
+  assert.equal(mode(), "balanced");
+  assert.equal(mode({ remaining: 100 }), "balanced");
+  assert.equal(mode(full, { routes: [{ ...agy, tool: "swarm", model: "claude-sonnet-5-5" }] }), "balanced");
+  const held = [[full, { age: 500 }], [full, { source: "meter" }], [full, { key: "short" }],
+    [full, { routes: [{ ...agy, model: "gpt-6.3-astra", tool: "spawn_agent", provider: "openai" }] }],
+    [full, { routes: [{ ...agy, model: "claude-opus-5-5", tool: "claude", provider: "anthropic" }] }],
+    [full, { routes: [{ ...agy, account: undefined, ocxPool: "gateway" }] }],
+    [full, { routes: [agy, { ...agy, model: "claude-opus-5-5" }] }],
+    [{ ...full, unstarted: false }], [{ ...full, reset: "soon" }], [{ ...full, remaining: 99 }], [{ ...full, remaining: "100" }]];
+  for (const [value, options] of held) assert.equal(mode(value, options), "exhausted", JSON.stringify([value, options]));
 });
