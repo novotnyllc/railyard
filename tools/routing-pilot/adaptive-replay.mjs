@@ -99,18 +99,18 @@ function assess(record, cached, input, decision) {
 
 const sameChoice = (a, b) => a.action === b.action && a.model === b.model && a.effort === b.effort;
 
-export function replay() {
+export function replay(choose = select) {
   const fixtures = cases();
   if (digest(fixtures) !== checksum) throw Error("Frozen reference inputs changed");
   const seen = new Set();
   const rows = fixtures.map(f => {
     const { name } = f, job = parent(name);
     const raw = historical.get(name);
-    const A = select(f, "baseline");
-    const B = select(f, "trial", "B");
+    const A = choose(f, "baseline");
+    const B = choose(f, "trial", "B");
     const { status, calls, advice } = assess(records[job], seen.has(job), f.input, B);
     seen.add(job);
-    const C = advice ? select(f, "trial", "C", advice) : B;
+    const C = choose(f, "trial", "C", advice);
     const label = { ...routine, ...labels[job] };
     const wrongDescription = !!advice && !advice.refused && Object.keys(bounded).some(k => advice[k] !== label[k]);
     const tie = job === "rotation" && f.input.models.filter(m => m.default === A.effort).length > 1;
