@@ -89,7 +89,7 @@ separately, unset `RAILYARD_AA_FEED`.
 | --- | --- |
 | Plan a fix for dropped webhook retries. | A plan you can review before any edits. |
 | Fix the retry bug and add a regression test. Local only. | Local edits and test results, with no push. |
-| Fix the bug and open a PR. PR only, no merge. | A reviewable PR held against automatic merge. |
+| Fix the bug and open a PR. PR only, no merge. | A ready PR protected against automatic merge, or a blocker if protection cannot be guaranteed. |
 | Fix dropped retries and verify the worker after deployment. | The merged change, checks and evidence from the deployed worker, or the specific blocker. |
 
 For authorized repository work, a plain implementation, fix, or open-PR

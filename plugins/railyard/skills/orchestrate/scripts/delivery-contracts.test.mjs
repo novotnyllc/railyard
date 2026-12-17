@@ -132,7 +132,7 @@ test("CLI, Swarm and remote workers cannot publish from a brief alone", () => {
     assert.match(adapter, /[Rr]eturn [^.]*to the designated publisher\. A brief alone cannot authorize publication\./, name);
     assert.match(adapter, /The publisher must verify \[publication authority\]\(\.\.\/\.\.\/\.\.\/references\/publication-authority\.md\) before any external write/, name);
     assert.doesNotMatch(adapter, /when the brief (grants|delegates)/, name);
-    if (name !== "remote-execution") assert.match(adapter, /Push-only excludes even a draft PR/, name);
+    if (name !== "remote-execution") assert.match(adapter, /Push-only excludes all PR creation/, name);
   }
 });
 
@@ -560,15 +560,9 @@ test("orchestrate is a thin router with on-demand adapters", () => {
   assert.match(queues, /remove that trigger label before removing `do-not-merge`/);
   assert.match(queues, /`batch_size > 1`/);
   assert.match(queues, /before the first publication/);
-  assert.match(queues, /On every endpoint, including authorized landing, before each push to an auto-landing PR.*A failed or uncertain hold blocks the push/);
-  assert.match(queues, /green entry checks.*Landing checks.*do not wait for them before release/);
   assert.match(queues, /Do not assume that alone means in-place validation/);
-  assert.match(queues, /While the workflow-owned hold is active.*exact current head SHA.*Do not wait for CE to settle a draft PR.*that the hold itself blocks/);
   assert.match(queues, /configured `railyard\.review` level requires.*For `checks`, passing repository checks suffice/);
-  assert.match(queues, /`ce-babysit-pr` skips draft PRs.*assigned delivery worker.*`ce-resolve-pr-feedback` directly.*only after releasing the hold/);
-  assert.match(flat(read("skills/deliver/references/ce-call-adapter.md")), /must not wait on CE settlement or on a merge protection the hold itself blocks.*`ce-babysit-pr` skips draft PRs.*only after releasing that hold/);
-  assert.match(deliver, /workflow-owned queue hold is released under \[merge queues\].*without waiting on CE/);
-  assert.match(deliver, /before the first publication\. Verify its hold before every push to an auto-landing PR/);
+  assert.match(queues, /only a hold this workflow applied.*landing authority/);
   assert.match(flat(swarm), /Before any `kill`, apply the .*worktree-ownership.*untracked or ignored files.*user-owned needs separate authorization/);
 });
 
@@ -900,9 +894,36 @@ test("push-only and PR-only publication preserve the user's merge boundary", () 
   const handoff = flat(read("skills/deliver/references/ce-call-adapter.md"));
   assert.match(handoff, /plain implementation, fix, or open-PR request for authorized repository work includes normal PR review, CI, and landing/);
   assert.match(handoff, /Apply the PR-only rules for an explicit no-merge request/);
-  assert.match(handoff, /Create a new auto-landing PR as a draft in the create operation/);
-  assert.match(handoff, /Before pushing, verify an effective draft or repository hold and confirm that the queue cannot land the current head/);
+  assert.match(handoff, /effective non-draft protection.*before.*automatic landing.*block the affected publication/i);
+  assert.match(handoff, /Never create first and label later/);
   assert.match(handoff, /Push-only does not create a PR/);
+});
+
+test("authorized queues open ready and assign CE immediately without a routine hold", () => {
+  const adapter = flat(read("skills/deliver/references/ce-call-adapter.md"));
+  const queues = flat(read("references/merge-queues.md"));
+  for (const guide of [deliver, adapter, queues]) {
+    assert.match(guide, /Open new PRs ready for review.*Never create a draft PR or convert a PR to draft/);
+    assert.doesNotMatch(guide, /create (?:the|a new).*?PR as a draft|--draft|ready --undo|workflow-owned draft hold/i);
+  }
+  assert.match(queues, /queue enforces.*required checks.*no routine hold on creation or repairs/i);
+  assert.match(queues, /Preserve existing drafts.*explicit authority/);
+  assert.match(adapter, /PR URL.*immediately.*ce-babysit-pr mode:pipeline.*if no CE watcher already owns it/);
+  assert.match(deliver, /CE alone owns review settlement and CI/);
+  assert.doesNotMatch(flat(read("references/review-feedback-settlement.md")), /released without waiting on CE/);
+});
+
+test("a late required protection still gates release when other CI is green and a write was denied", () => {
+  const queues = flat(read("references/merge-queues.md"));
+  assert.match(queues, /exact current head SHA.*0 unresolved review threads.*required approval/);
+  assert.match(queues, /macOS.*green.*Mergify Merge Protections.*pending.*wait.*same SHA/i);
+  assert.match(queues, /Only defer.*evidence.*hold itself.*merge_group/i);
+  assert.match(queues, /automatic denial.*never retry.*new explicit user approval/i);
+  assert.match(queues, /head changes.*repeat/i);
+  const adapter = flat(read("skills/deliver/references/ce-call-adapter.md"));
+  assert.match(adapter, /existing draft.*Automatic CE handoff skips drafts.*explicit authority.*fresh.*verified ready/);
+  assert.match(adapter, /During the watch.*proven hold-dependent or queue-only.*before final CE readiness.*every other review.*Continue the same watcher/);
+  assert.match(deliver, /During the CE watch.*before final settlement.*Continue the same watch.*After CE settles/);
 });
 
 function quota(args, data, now) {

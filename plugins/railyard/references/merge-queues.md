@@ -9,46 +9,53 @@ precedence over this page.
 
 ## Holds
 
-An automatic queue can land a PR as soon as it looks ready, including a head
-pushed after review. On every endpoint, including authorized landing, before
-each push to an auto-landing PR, including the push that creates it, verify
-an effective draft or hold so the queue cannot land that head before it is
-verified. If none is in place, create the PR as a draft or apply the
-repository's hold, such as `do-not-merge`, as a workflow-owned hold. A failed
-or uncertain hold blocks the push. Push-only and PR-only endpoints add the
-[publication hold rules](../skills/deliver/references/ce-call-adapter.md#merge-authorization-at-publication),
-which keep the hold until the user grants landing authority.
+Open new PRs ready for review. Never create a draft PR or convert a PR
+to draft. Preserve existing drafts. Changing an existing PR to ready
+requires explicit authority for that transition. Leave a maintainer-applied,
+user-requested, external, or uncertain-owner hold in place. Never release
+someone else's hold on the strength of general landing authority.
 
-Once landing is authorized, a hold this workflow applied is a temporary step,
-not a stopping point:
+Before publication and every repair push, verify the intended base, queue
+rules and required gates. Keep [pre-push review](whole-candidate-review.md)
+and repository checks. When landing is authorized and the queue enforces
+the required checks and approvals, use no routine hold on creation or repairs.
+Hand the ready PR
+directly to CE for review settlement and CI. Preserve its existing watcher.
 
-1. While the workflow-owned hold is active, the delivery worker verifies
-   the exact current head SHA: 0 unresolved review threads, the review the
-   configured `railyard.review` level requires, no outstanding
-   changes-requested review, any repository-required approval, and green
-   entry checks. For `full` and `light`, require independent sign-off under the
-   [pre-push review policy](whole-candidate-review.md). For `checks`,
-   passing repository checks suffice; do not wait for a sign-off that level
-   never produces. Entry checks are the required checks
-   that run on the PR head before queue entry. Then release the hold. Do not
-   wait for CE to settle a draft PR, or for a merge protection or queue
-   condition that the hold itself blocks, such as Mergify's draft or
-   `do-not-merge` conditions; releasing the hold clears them, the PR enters
-   the queue, and CE, if watching, settles from there. Landing checks, such
-   as GitHub `merge_group` checks or Mergify queue conditions, run only after
-   entry; do not wait for them before release. A landing-check failure
-   returns the PR for a repair push under the hold above.
-   `ce-babysit-pr` skips draft PRs, so never hand it a PR under a
-   workflow-owned draft hold. While that hold is active, the assigned
-   delivery worker repairs failing entry checks and resolves review threads,
-   calling `ce-resolve-pr-feedback` directly
-   for feedback if useful. It publishes each repair under the selected
-   review policy and re-verifies the new head before release. Hand off to
-   `ce-babysit-pr`, if used, only after releasing the hold.
-2. Mark ready only a draft this workflow created, and remove only a hold
-   label this workflow added.
-3. Leave a maintainer-applied, user-requested, external, or uncertain-owner
-   hold in place, including during batch releases.
+For narrower endpoints or when protection is needed, apply the
+[publication hold rules](../skills/deliver/references/ce-call-adapter.md#merge-authorization-at-publication).
+Verify an effective non-draft safeguard before the PR or a new head can
+auto-land. A label added after creation can lose that race. If the
+safeguard cannot be guaranteed, block the affected publication.
+
+### Releasing an existing hold
+
+Remove only a hold this workflow applied and only with current landing
+authority. Before release, refresh the exact current head SHA, base rules,
+checks, approvals and CE findings. Verify 0 unresolved review threads,
+no changes requested, every required approval and the review the configured
+`railyard.review` level requires. For `full` and `light` require independent
+sign-off. For `checks`, passing repository checks suffice for the local
+review policy. If the head changes, repeat verification on the new head.
+
+Wait for every required check that can run while held. Check the required
+context, source and commit, even on an existing draft. If macOS is green
+but the base requires `Mergify Merge Protections` and that check is pending,
+wait for its result on the same SHA. It can succeed while the PR is still
+a draft. A pending or absent result alone proves no dependency on a hold.
+
+Only defer a landing condition with evidence from the configured rules
+or current run that the hold itself prevents it or that it runs exclusively
+after queue entry, such as a `merge_group` job. Keep CE as the sole
+settlement owner. When such a condition prevents settlement, verify all
+other gates during the watch and release an authorized workflow hold or
+enqueue the reviewed head before final CE readiness. Follow the remaining
+checks with the same watcher. If the dependency or
+check status is uncertain, keep the hold and investigate.
+
+After an automatic denial, report the rejected action and reason. Never
+retry it through any route without new explicit user approval. Continue
+safe monitoring. A later successful check does not authorize a retry.
 
 ## Landing
 
@@ -59,6 +66,7 @@ rules and observe it land. A race or refusal calls for a fresh PR read.
 
 ## Label order
 
+Apply this order only to labels the workflow owns and may change.
 When a workflow gates CI on a trigger label (for example a `ci` label under
 `pull_request: types: [labeled]`), remove that trigger label before removing
 `do-not-merge`. Otherwise the queue's own label changes can re-trigger the
@@ -77,7 +85,7 @@ can skip `always()` cleanup jobs.
 
 ## Batching
 
-- With `batch_size > 1`, release workflow-owned holds together on
+- With `batch_size > 1`, synchronize any already authorized hold releases on
   file-disjoint approved PRs inside the queue's batch wait window, so they
   enter one batch. Keep self-hosted runner concurrency within host memory.
 - With `batch_size: 1`, the queue checks one PR at a time; let it serialize.

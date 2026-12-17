@@ -107,41 +107,45 @@ request for authorized repository work includes normal PR review, CI, and
 landing. Use the actual repository privileges and merge rules. Honor required
 approvals, holds, and any explicit narrower endpoint.
 
-For a push-only or PR-only endpoint, inspect the repository's automatic
-landing rules before every publish. Apply the PR-only rules for an explicit
-no-merge request. Create a new auto-landing PR as a draft
-in the create operation. If the user requests a ready PR, apply and verify
-the repository hold while it is still a draft before marking it ready. For
-an existing auto-landing PR, apply a repository hold if needed. Before
-pushing, verify an effective draft or repository hold and confirm that the
-queue cannot land the current head. A failed or uncertain hold blocks
-publication. Preserve the hold until the user grants landing authority.
-Push-only does not create a PR.
+Open new PRs ready for review. Never create a draft PR or convert a PR
+to draft. Pass this restriction to every publishing stage, including
+LFG and stack updates. Preserve existing drafts and external holds.
+When landing is authorized and the queue enforces the required gates,
+let it run without adding a routine hold.
 
-With landing authorized, a workflow-owned draft or `do-not-merge` hold must
-not wait on CE settlement or on a merge protection the hold itself blocks.
-While the hold is active, the delivery worker verifies 0 unresolved review
-threads, the review the configured `railyard.review` level requires, any
-repository-required approval, and green entry CI for the exact head SHA,
-then releases the hold under
-[merge queues](../../../references/merge-queues.md#holds) so merge
-protections clear and the PR enters the queue. CE, if used, settles after
-release. Because `ce-babysit-pr` skips draft PRs, never hand it a PR under a
-workflow-owned draft hold. Until release, the owning workflow repairs
-failing entry CI and resolves review threads itself, using
-`ce-resolve-pr-feedback` directly for feedback if useful, publishes each
-repair under the selected review policy, and re-verifies the new head. Start
-`ce-babysit-pr`, if used, only after releasing that hold.
+Push-only does not create a PR. Apply the PR-only rules for an explicit
+no-merge request. For these endpoints or any required hold, verify
+effective non-draft protection before a push or PR creation can trigger
+automatic landing. For new PRs verify a pre-existing rule or a guaranteed
+atomic safeguard at creation. Never create first and label later. For
+existing PRs verify any required hold is effective before pushing. If
+protection is unavailable or uncertain, block the affected publication.
+Keep the hold until landing is authorized and the
+[release checks](../../../references/merge-queues.md#holds) pass.
+Follow [publication authority](../../../references/publication-authority.md)
+on denial. Do not retry without new explicit user approval.
 
 ## Watch ownership
 
+For an existing draft, preserve its state. Automatic CE handoff skips drafts.
+Report the hold, monitor runnable checks and keep any CE owner. To mark it
+ready, require explicit authority for that action and fresh
+[release checks](../../../references/merge-queues.md#holds). Preserve all
+other holds. Hand off immediately once verified ready.
+
 For a single PR delivered directly through CE, use
 `ce-commit-push-pr mode:pipeline`. Once the publisher returns the PR URL
-and any workflow-owned draft hold is released, run `ce-babysit-pr mode:pipeline <pr-url> posture:target` if no CE watcher
+for a ready PR, immediately run `ce-babysit-pr mode:pipeline <pr-url> posture:target` if no CE watcher
 already owns it. This uses CE’s bounded feedback and CI loop without adding
 an interactive quiet period after readiness. Inspect the returned disposition.
-At each returned disposition, including a timeout or failed check, apply the
-settlement policy's optional-review rule before continuing the watch. If only
+During the watch and at each disposition, including a timeout or failed
+check, identify any proven hold-dependent or queue-only condition. If
+it alone prevents settlement, apply the [release checks](../../../references/merge-queues.md#holds)
+before final CE readiness. Verify every other review, check, approval,
+head and authority requirement. Only then release an authorized workflow
+hold or enqueue the reviewed head as permitted. Continue the same watcher
+through the remaining checks. Apply the settlement policy's optional-review
+rule before continuing the watch. If only
 an optional reviewer remains and fresh GitHub evidence confirms eligibility
 on the current head, finish the watcher’s pending PR-description refresh
 and stop its repair delegates and wake source before enqueueing. Recheck
