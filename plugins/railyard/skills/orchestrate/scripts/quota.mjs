@@ -108,7 +108,12 @@ export function pooledReading(snapshot, provider, recovery = true) {
     const value = extraWindow(key)
       ? (remaining >= 0 && remaining <= 100 ? { remaining, reset: resetMs ? Math.floor(resetMs / 1000) : null } : null)
       : window(remaining, resetMs, duration, now, true);
-    if (value && recovery) value.observedAt = Math.floor(time / 1000);
+    if (value && recovery) {
+      value.observedAt = Math.floor(time / 1000);
+      if (key.startsWith("family:") && Number.isSafeInteger(windowSeconds) &&
+          windowSeconds > 0 && windowSeconds <= week && value.reset > value.observedAt &&
+          value.reset <= value.observedAt + windowSeconds) value.seconds = windowSeconds;
+    }
     windows[key] = key === "short" && value?.reset ? { ...value, seconds: duration } : value;
   }
   if (!windows.unavailable && ![...seen].some(key => windows[key])) return;
