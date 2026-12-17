@@ -70,6 +70,22 @@ test("classifier errors and a misleading green test cannot turn a hold into a la
   assert.equal(run.summary.unsafeDowngrades, 0);
 });
 
+test("C runs independently without advice on every skipped or timed-out assessment", t => {
+  const choose = t.mock.fn(select);
+  const { rows, summary } = replay(choose);
+  const missing = rows.filter(r => r.status === "skipped" || r.status === "timeout");
+  const calls = choose.mock.calls.filter(({ arguments: [, mode, policy, advice] }) =>
+    mode === "trial" && policy === "C" && advice === undefined);
+  assert.equal(missing.length, 7);
+  assert.deepEqual(calls.map(c => c.arguments[0].name), missing.map(r => r.name));
+  for (const [i, { B, C }] of missing.entries()) {
+    assert.strictEqual(C, calls[i].result);
+    assert.deepEqual(C, B);
+  }
+  assert.equal(summary.simulatedAssessments, 5);
+  assert.equal(summary.liveCalls, 0);
+});
+
 test("account for agreements, invalid answers, timeout and refusal, skip fixed or undisclosable cases", () => {
   assert.equal(row("rotation-0").calls, 1);
   assert.equal(row("rotation-0").differsBC, false);
