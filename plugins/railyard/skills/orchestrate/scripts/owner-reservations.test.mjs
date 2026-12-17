@@ -1,0 +1,118 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { selectNative } from "./native-selection.mjs";
+import { jobHistory } from "./selection-data.mjs";
+
+const model = "worker", provider = "example";
+const owner = { worker: "current", model, provider, effort: "medium" };
+const astra = "gpt-6.3-astra";
+const trial = policy => ({ mode: "trial", policy, probability: 0.5 });
+const policies = [{}, { mode: "observe" }, ...["A", "B", "C"].map(trial), { mode: "rollback" }];
+const task = (id, output = "code", dependencies = []) => ({
+  id, scope: "repo", data: "private", tools: ["git"], endpoint: "local", checks: ["suite-v1"],
+  effects: output === "code" ? ["write"] : [], outputs: [output], dependencies,
+});
+function batch(...tasks) {
+  const models = [{ model, provider, levels: ["medium", "high"] },
+    { model: astra, provider: "openai", levels: ["high"] }];
+  return {
+    version: 2, client: "codex", batch: "batch", tasks, models,
+    access: [{ scope: "repo", data: ["private"], tools: ["git"] }],
+    constraints: [{ id: "edit", owner: { ...owner } }],
+    quota: { associations: models.map(({ model, provider }) =>
+      ({ model, provider, ocxPool: "shared", allowance: "weekly" })) },
+  };
+}
+function meter(input, limit, reserved = 0, reservations = []) {
+  Object.assign(input.access[0], { billing: "metered", budget: "budget", maximum: 5 });
+  input.budgets = [{ id: "budget", limit, reserved, reservations, committed: 0, exclusive: true }];
+}
+
+const select = (input, adaptive, remaining = 100, usage = {}) => selectNative(input, {
+  adaptive, now: 100,
+  lookup: ({ workload }) => ({ demand: { weekly: usage[workload] ?? 1 } }),
+  snapshot: { mode: () => "balanced", windows: () => ({ weekly: { remaining } }) },
+}).decisions;
+
+test("an owner who cannot continue still consumes the shared allowance exactly once", () => {
+  const input = batch(task("edit"), task("extra", "tests"));
+  input.models.pop();
+  const requested = { model, provider, route: "native", effort: "medium" };
+  const jobs = jobHistory([
+    { kind: "start", id: "start", job: "prior", at: 1, workload: "implementation", check: "suite-v1",
+      harness: "codex", consequence: "visible", policy: "A", probability: 1, requested, observed: requested },
+    { kind: "close", id: "close", job: "prior", at: 2, status: "accepted" },
+    { kind: "followup", id: "escaped", job: "prior", at: 3, defect: "serious" },
+  ]);
+  for (const control of policies) for (const restriction of [
+    { routes: [{ id: "edit", native: [] }] }, { routes: [{ id: "edit", requireMcp: true }] },
+    { evidence: [{ id: "edit", change: "conflict" }] }, { jobs },
+  ]) {
+    const choose = n => select(input, { ...control, ...restriction }, n, { implementation: 5 });
+    const [edit, extra] = choose(5);
+    assert.ok(["blocked", "defer"].includes(edit.action));
+    assert.equal(extra.action, "blocked");
+    assert.equal(choose(6)[1].action, "assign");
+  }
+});
+
+test("one verified writing owner can retain related jobs and carry a single exact reservation", () => {
+  const input = batch(task("edit"), task("more"), task("other", "tests"));
+  input.constraints.push({ id: "more", owner: { ...owner } });
+  const evidence = [{ id: "edit", job: "j1" }, { id: "more", job: "j2" }];
+  meter(input, 10, 5, [{ ...owner, amount: 5, ids: ["edit", "more"] }]);
+  for (const control of policies) {
+    const [retained, extra] = select(input, { ...control, evidence });
+    assert.deepEqual(retained.ids, ["edit", "more"]);
+    assert.equal(retained.action, "retain");
+    assert.equal(extra.action, "assign");
+    const restricted = select(input, { ...control, evidence, routes: [{ id: "more", native: [] }] });
+    assert.equal(restricted.find(d => d.ids.includes("more")).action, "blocked");
+    assert.equal(restricted.find(d => d.ids.includes("other")).action, "assign");
+  }
+});
+
+function checkpoint(policy) {
+  const input = batch(task("edit"), task("review", "finding", ["edit"]));
+  input.constraints[0].owner.effort = "high";
+  const path = n => ({ work: n, elapsed: n, demand: n, capability: 1 });
+  const adaptive = {
+    ...trial(policy),
+    evidence: [{ id: "edit", job: "job", settled: "owner", check: "detecting", context: "warm",
+      consequence: "visible", change: "resolved", independent: true, reversible: true }],
+    handoffs: [{ id: "edit", job: "job", worker: "current", revision: "rev", checkpoint: "checkpoint",
+      change: "new", grant: "grant", worktree: "tree", branch: "branch", base: "base", tip: "tip", edits: "edits",
+      event: "resolved", comparison: { next: { model, effort: "medium" }, owner: path(10),
+        replacement: path(3), handoff: { work: 1, elapsed: 1, demand: 1, reuse: "measured" } } }],
+  };
+  return { input, adaptive };
+}
+
+test("a voluntary replacement must fit alongside its owner and mandatory metered checks", () => {
+  for (const policy of ["B", "C"]) {
+    const { input, adaptive } = checkpoint(policy);
+    meter(input, 10);
+    assert.equal(select(input, adaptive)[0].action, "retain");
+    meter(input, 15);
+    assert.equal(select(input, adaptive)[0].reason, "checkpoint-release");
+  }
+});
+
+test("replacement preview respects an unavailable or capacity-consuming dependent reviewer", () => {
+  for (const policy of ["B", "C"]) {
+    const { input, adaptive } = checkpoint(policy);
+    input.quota.associations[0].provider = input.models[0].provider = input.constraints[0].owner.provider = "openai";
+    const usage = { implementation: 0, review: 5 };
+    const choose = remaining => selectNative(input, {
+      adaptive, now: 100,
+      lookup: ({ workload, effort }) => ({ demand: { weekly: effort === "medium" ? 1 : usage[workload] } }),
+      snapshot: { mode: () => "balanced", windows: () => ({ weekly: { remaining } }) },
+    }).decisions;
+    assert.equal(choose(5)[0].action, "retain");
+    assert.equal(choose(6)[0].reason, "checkpoint-release");
+    input.constraints.push({ id: "review", pin: { model: "missing", provider, originalUser: true } });
+    const [edit, review] = choose(6);
+    assert.equal(review.action, "blocked");
+    assert.equal(edit.action, "retain");
+  }
+});
