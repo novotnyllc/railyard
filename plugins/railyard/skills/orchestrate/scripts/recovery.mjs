@@ -86,9 +86,10 @@ function update(row, state, now) {
     const valid = extraWindow(key) ? timestamp(reset) && reset > observedAt : timestamp(duration) && duration <= 604800 &&
       timestamp(reset) && reset > observedAt && reset <= observedAt + duration;
     // Pool availability is a binary hold. Only a newer affirmative reading clears it.
-    // A direct meter may report a full, unstarted window without a reset.
+    // The direct Antigravity reader marks a full, unstarted window without a reset.
+    const unstarted = !row.ocxPool && remaining === 100 && values[key].unstarted === true;
     if (verdict ? remaining !== 0 && remaining !== 1 : remaining && !valid && !(reset === null &&
-        (extraWindow(key) || (!row.ocxPool && remaining === 100)))) continue;
+        (extraWindow(key) || unstarted))) continue;
     const cadence = row.ocxPool && ["fixed", "rolling"].includes(refill) ? refill : undefined;
     const span = valid && (!extraWindow(key) || (key.startsWith("family:") &&
       timestamp(duration) && duration <= 604800 && reset <= observedAt + duration)) ? duration : undefined;
@@ -106,7 +107,8 @@ function update(row, state, now) {
         continue;
       }
     }
-    const record = { source, observedAt, remaining, seconds: span, refill: cadence, reset: valid ? reset : null };
+    const record = { source, observedAt, remaining, seconds: span, refill: cadence, reset: valid ? reset : null,
+      ...(unstarted && !valid && { unstarted }) };
     if (!remaining) {
       if (verdict) record.inferredAt = inferredAt;
       record.last = observedAt;

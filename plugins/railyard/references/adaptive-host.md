@@ -74,8 +74,9 @@ interactive-only access excludes that entry. Recheck all
 owns verification and the current grants. An omitted list means the host
 has already qualified its native transport for that task.
 
-When an MCP route is required set `requireMcp: true`. The optional bridge is
-disabled, so neither native nor CLI substitution qualifies. For a separately
+When an MCP route is required set `requireMcp: true`. Neither native nor
+CLI substitution qualifies. Only a [gateway offer](#direct-antigravity-gateway)
+can serve that task. For a separately
 approved standalone public comparison with no tools, dependencies, history
 or writes, the host may project a first-party `cli` entry. Include exact
 `model`, `provider`, `effort`, `tool` (`agy` or `claude`) and attest
@@ -84,6 +85,33 @@ or writes, the host may project a first-party `cli` entry. Include exact
 with `reason: "host-cli"` and no native arguments. Only the existing
 [authorized host tool](provider-handoffs.md#cli-limits) can handle that
 offer. Recheck its identity, allowance and permission first.
+
+### Direct Antigravity gateway
+
+Optional. With the registered `antigravity` MCP tools verified and explicitly
+authorized, the host may add `gateway` to the same kind of task as a `cli` entry.
+
+```js
+{ id, requireMcp: true, gateway: { tool: "antigravity",
+  offers: [{ model: "gemini-4-neon", effort: "medium" }, { model: "claude-opus-5-5", effort: "medium" }],
+  usage: { observedAt, ...helperOutput },
+  authorized: true, verified: true, unattended: true, included: true,
+  independent: true, publicBrief: true, toolsRestricted: true } }
+```
+
+List exact model and effort pairs from `list_models`. Never add these
+IDs to `models`, `native` or quota associations. `helperOutput` is the JSON from one
+[`quota.mjs antigravity`](quota-inputs.md#optional-readers) run and `observedAt` is
+when the host ran it, in UTC Unix seconds. Each offer uses only its own pool.
+A reading older than five minutes, a missing or flagged pool, an unknown
+model or an empty weekly or `5h` window excludes that offer. Remaining offers
+rank by pressure with any other eligible choice. Pins still apply. A selected
+offer returns `defer` with `reason: "host-gateway"`, `route: "gateway"`, the
+model and effort, and no native arguments. The host then calls `research`
+with exactly that pair and the public brief, and `close_session` afterwards.
+Record the job under route `gateway` and provider `antigravity`, never
+Google, Anthropic or an OCX pool. The selector never starts the tool
+or reserves capacity.
 
 ## Private observation example
 

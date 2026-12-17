@@ -208,8 +208,12 @@ export function rankChoices(choices, { input, balance = new Map() }) {
   const whole = peers.every(c => c.group.length === 1 || c.basis);
   const known = whole && peers.every(c => c.forecast && !c.forecast.unknown);
   const demand = whole && sharedDemand(peers, balance);
+  // A gateway offer carries its own verified direct reading and has no ledger.
+  const direct = c => c.route === "gateway";
   const pressure = known ? c => c.forecast.pressure :
-    peers.every(c => c.binding && c.charges.some(([key]) => key.startsWith("["))) && (c => c.pressure);
+    whole && peers.some(direct) && peers.every(c => direct(c) || (c.forecast && !c.forecast.unknown))
+      ? c => direct(c) ? c.pressure : c.forecast.pressure :
+    peers.every(c => direct(c) || (c.binding && c.charges.some(([key]) => key.startsWith("[")))) && (c => c.pressure);
   return rankBy(peers, [
     ["deadline", number(deadlineSeconds) && (c => !number(c.elapsed) ? 1 : c.elapsed > deadlineSeconds ? 2 : 0)],
     [priority === "time" ? "elapsed" : priority, metrics[priority]],
@@ -219,7 +223,7 @@ export function rankChoices(choices, { input, balance = new Map() }) {
     ["work", metrics.work], ["elapsed", metrics.time],
     ["expiring", known && (c => -Number(c.forecast.expiring))],
     ["effort", c => levels.indexOf(c.expected ?? c.effort)],
-    ["route", c => Number(c.route === "cli")],
+    ["route", c => Number(c.route !== "native")],
     ["demand", demand],
     ["pool-load", peers.every(c => number(c.poolLoad)) && (c => c.poolLoad)],
     ["model-load", c => c.modelLoad],

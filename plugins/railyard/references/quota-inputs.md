@@ -183,7 +183,9 @@ once per sign-in. It returns `pools.gemini` and `pools["third-party"]` windows
 plus `models`, mapping each advertised ID to its pool. Gemini and its
 Orchestrator IDs share one pool. Claude Opus and Sonnet share the other.
 Use a separate `allowance` per pool as that route's reading `windows`.
-Skip routes with a null pool or model. A full window can have a null reset.
+Skip routes with a null pool or model. A full unused window has a null reset
+and `unstarted: true`. Only this reader sets that marker. Pass the output
+with its observation time to a [gateway offer](adaptive-host.md#direct-antigravity-gateway).
 Never apply either pool to OCX, direct Anthropic or direct OpenAI routes.
 `reading gemini` still returns the Gemini pool alone.
 In PowerShell invoke the reader with `& $env:RAILYARD_OCX_READER` and

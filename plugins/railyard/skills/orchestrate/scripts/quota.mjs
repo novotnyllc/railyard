@@ -142,7 +142,7 @@ function agyWindows(buckets, recovery, prefix) {
     if (rows.length !== 1) return null;
     const { remaining_fraction: fraction, reset_time: reset } = rows[0];
     // An unused window reports no reset. Keep the full balance without inventing a schedule.
-    if (fraction === 1 && reset === undefined) return { remaining: 100, reset: null };
+    if (fraction === 1 && reset === undefined) return { remaining: 100, reset: null, unstarted: true };
     return window(Number.isFinite(fraction) ? fraction * 100 : undefined, utc(reset), duration, Date.now(), recovery);
   }
   const result = { weekly: bucket("weekly", week), "5h": bucket("5h", 5 * 3600) };
@@ -154,7 +154,7 @@ function agyWindows(buckets, recovery, prefix) {
 // One direct Antigravity sign-in serves two aggregate pools. Provider bucket
 // IDs identify each pool. Display names and descriptions are not evidence.
 const agyPools = { gemini: "gemini", "third-party": "3p" };
-const agyPool = model => model.startsWith("gemini-") ? "gemini"
+export const agyPool = model => model.startsWith("gemini-") ? "gemini"
   : /^claude-(?:opus|sonnet)-/.test(model) ? "third-party" : null;
 
 export function antigravity(snapshot, models = []) {
@@ -213,8 +213,8 @@ export function allowance(row, now, partial = false, model) {
   for (const [key, duration] of limits) {
     const { remaining, reset } = row[key] ?? {};
     if (remaining === 0) return "empty";
-    // A full window that has not started carries no pressure.
-    if (remaining === 100 && reset === null) continue;
+    // Only the direct Antigravity reader marks a full window that has not started.
+    if (remaining === 100 && reset === null && row[key].unstarted === true) continue;
     if (!Number.isSafeInteger(duration) || duration <= 0 || duration > week ||
         !Number.isFinite(remaining) || remaining < 0 || remaining > 100 ||
         !Number.isSafeInteger(reset) || reset <= now || reset > now + duration) {

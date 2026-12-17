@@ -1570,7 +1570,7 @@ test("Antigravity usage yields both direct pools by bucket ID with model lookup"
   const ids = ["gemini-4-neon", "gemini-pro-orchestrator-argon", "claude-opus-5-5", "claude-sonnet-5-5", "gpt-6", "neon"];
   const read = (...models) => quota(["antigravity", ...models], snapshot, now);
   const depleted = { weekly: { remaining: 50, reset: at }, "5h": { remaining: 0, reset: null } };
-  const fresh = { weekly: { remaining: 75, reset: at }, "5h": { remaining: 100, reset: null } };
+  const fresh = { weekly: { remaining: 75, reset: at }, "5h": { remaining: 100, reset: null, unstarted: true } };
   assert.deepEqual(read(...ids), { pools: { gemini: depleted, "third-party": fresh }, models: {
     "gemini-4-neon": "gemini", "gemini-pro-orchestrator-argon": "gemini",
     "claude-opus-5-5": "third-party", "claude-sonnet-5-5": "third-party", "gpt-6": null, neon: null } });
