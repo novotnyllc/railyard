@@ -314,3 +314,41 @@ test("native counts an existing Persistent Astra acceptance owner without launch
     assert.equal(selectNative({ ...input, constraints: [{ id: "judge", ...constraint }] }).action, "blocked");
   }
 });
+
+test("native effort translation uses only exact provider and model pairs and comparable observed settings", () => {
+  const input = batch(task("edit"));
+  const direct = { provider: "deepseek", model: "deepseek-flash", levels: ["low", "medium", "high", "xhigh", "max"] };
+  const bridged = { ...direct, model: "Abliterator/deepseek-v4.1-flash-abliterated", provider: "Abliterator" };
+  for (const [row, expected] of [[direct, "high"], [{ ...direct, model: "deepseek-v4-pro" }, "high"],
+    [bridged, "medium"], [{ ...bridged, provider: "deepseek" }], [{ ...direct, model: "other/deepseek-flash" }],
+    [{ ...direct, provider: "other" }], [{ ...direct, provider: undefined }]]) {
+    input.models = [row];
+    const queries = [];
+    const [chosen] = route(input, q => { queries.push(q); });
+    assert.deepEqual([chosen.effort, chosen.expectedEffort, queries[0].effort], ["medium", expected, expected ?? "medium"]);
+    assert.equal("observed" in chosen, false);
+  }
+  input.models = [direct, bridged];
+  assert.equal(route(input)[0].model, bridged.model);
+  const lookup = ({ model, effort }) => model === direct.model && effort === "high" ? metric(1, 2) : metric(8, 9);
+  assert.equal(route(input, lookup)[0].model, direct.model);
+});
+
+test("native mapped effort must meet actual pins and protected role floors", () => {
+  const input = batch(task("edit"));
+  for (const [provider, model] of [["deepseek", "deepseek-v4-pro"],
+    ["Abliterator", "Abliterator/deepseek-v4.1-flash-abliterated"]]) {
+    input.models = [{ provider, model, levels: ["low", "medium", "high", "xhigh", "max", "ultra"] }];
+    input.constraints = [{ id: "edit", pin: { model, provider, effort: "xhigh" } }];
+    assert.equal(route(input)[0].action, "blocked");
+    for (const effort of ["low", "high", "max"]) {
+      input.constraints[0].pin.effort = effort;
+      const [decision] = route({ ...input, tasks: [task("edit", "fact")] });
+      assert.deepEqual([decision.effort, decision.expectedEffort], [effort, effort]);
+    }
+    input.constraints = [{ id: "edit", pin: { model, provider, originalUser: true } }];
+    assert.equal(route({ ...input, tasks: [task("edit", "adversarial-finding")] })[0].action, "blocked");
+    assert.equal(route({ ...input, tasks: [task("edit", "finding")] })[0].action, "assign");
+    assert.equal(route({ ...input, tasks: [task("edit", "architecture")], constraints: [] })[0].action, "blocked");
+  }
+});

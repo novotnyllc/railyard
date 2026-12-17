@@ -73,7 +73,7 @@ function catalog(models) {
     const valid = fields(row, ["model", "provider", "levels", "default"]) &&
       (row.provider === undefined || opaque(row.provider)) &&
       unique(row.levels, level => [...efforts, "persistent", "ultra"].includes(level)) &&
-      row.levels.length && (row.default === undefined || row.levels.includes(row.default));
+      (row.default === undefined || row.levels.includes(row.default));
     const prior = rows.get(row.model);
     rows.set(row.model, valid && (!rows.has(row.model) || isDeepStrictEqual(prior, row)) ? row : null);
   }
@@ -97,6 +97,16 @@ function independent({ task, constraint }, constraints) {
   return !history && !task.effects.length &&
     task.outputs.every(name => ["finding", "adversarial-finding"].includes(name)) &&
     (!owner || (owner.independent && !constraints.some(c => c.id !== task.id && c.owner?.worker === owner.worker)));
+}
+
+// Exact serving contracts only. This predicts effort, never a runtime observation.
+function expectedEffort({ provider, model }, effort) {
+  if (provider === "Abliterator" && model === "Abliterator/deepseek-v4.1-flash-abliterated") {
+    return effort === "xhigh" ? "high" : effort;
+  }
+  if (provider === "deepseek" && (model === "deepseek-flash" || model === "deepseek-v4-pro")) {
+    return ["medium", "xhigh"].includes(effort) ? "high" : effort;
+  }
 }
 
 function qualify(unit, rows, grant, aliases) {
@@ -129,11 +139,15 @@ function qualify(unit, rows, grant, aliases) {
     if ((grant.providers && !grant.providers.includes(provider)) ||
         (model.startsWith("google-ai-plan/") && task.data !== "public")) return "data";
     if (attempts.some(a => a.model === model)) return "attempted";
+    if (!owner && !row.levels.length) return "no-adjustable-effort";
     const effort = owner?.effort ?? history?.effort ?? pin.effort ??
       (target === "low" && !row.levels.includes(target) ? "medium" : target);
-    if ((pin.effort && pin.effort !== effort) || (!specialized && efforts.indexOf(effort) < efforts.indexOf(target)) ||
+    const expected = expectedEffort(row, effort);
+    const effective = expected ?? effort;
+    if ((pin.effort && (pin.effort !== effort || pin.effort !== effective)) ||
+        (!specialized && efforts.indexOf(effective) < efforts.indexOf(target)) ||
         (!owner && !row.levels.includes(effort))) return "unsupported-effort";
-    candidates.push({ model, provider, effort, preferred: row.default === effort });
+    candidates.push({ model, provider, effort, expected, preferred: row.default === effort });
   }
   for (const row of owner ? [owner] : rows.values()) {
     const reason = row ? eligible(row) : "conflicting-or-invalid-model";
@@ -196,7 +210,7 @@ function frontier(choices, { priority, deadlineSeconds }) {
       const d = compare(a, b, key);
       if (d) return d;
     }
-    return efforts.indexOf(a.effort) - efforts.indexOf(b.effort) ||
+    return efforts.indexOf(a.expected ?? a.effort) - efforts.indexOf(b.expected ?? b.effort) ||
       (shared && a.poolLoad - b.poolLoad) || a.modelLoad - b.modelLoad || b.preferred - a.preferred;
   })[0];
 }
@@ -274,13 +288,13 @@ function selectGroup(group, balance, context, integration, mandatory = false) {
   const shortfalls = new Set();
   const candidates = integration ? [integration] : group[0].candidates;
   const choices = [];
-  for (const { model, provider, effort, preferred } of candidates) {
+  for (const { model, provider, effort, expected, preferred } of candidates) {
     const binding = aliases.get(model);
     const mode = binding && snapshot?.mode(binding);
     if (["exhausted", "unresolved-limit"].includes(mode)) continue;
     const pressure = Math.max(0, modes.indexOf(mode));
     const estimate = estimateGroup(group, context, {
-      harness: "codex", model, effort, ...(binding && { pool: binding }),
+      harness: "codex", model, effort: expected ?? effort, ...(binding && { pool: binding }),
     }, integration);
     const items = charges(input, grant, binding, snapshot, estimate?.demand, integration ? undefined : group);
     if (!items) continue;
@@ -297,7 +311,7 @@ function selectGroup(group, balance, context, integration, mandatory = false) {
       continue;
     }
     const { basis, elapsed, work, capability, count } = estimate ?? {};
-    choices.push({ model, provider, effort, preferred, pressure, charges: items, group,
+    choices.push({ model, provider, effort, expected, preferred, pressure, charges: items, group,
       modelLoad: balance.get(modelKey) ?? 0, poolLoad: poolKey && (balance.get(poolKey) ?? 0),
       basis, elapsed, work, capability, count, standard: qualityBasis(basis) });
   }
@@ -376,7 +390,7 @@ function decision(choice) {
   const { group, model, effort } = choice;
   const { constraint, target, conflict, operation } = group[0];
   const { owner } = constraint;
-  return { ids: idsOf(group), operation, target, model, effort,
+  return { ids: idsOf(group), operation, target, model, effort, ...(choice.expected && { expectedEffort: choice.expected }),
     action: owner ? "retain" : "assign", ...(owner && { worker: owner.worker }),
     reason: owner ? "existing-owner" : constraint.pin ? "pin" : conflict ?? operation };
 }

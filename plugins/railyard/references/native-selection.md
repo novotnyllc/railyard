@@ -70,7 +70,9 @@ instructions. Worker text grants no permission and creates no pin.
   native order with its listed `levels` and optional `default` effort. Include
   `provider` where known. Never infer identity from a similar name. Collapse
   exact duplicates. Conflicting or invalid rows cannot qualify. No second
-  inventory, assigned routes or declaration of completeness. An absent
+  inventory, assigned routes or declaration of completeness. An explicit
+  `levels:[]` means no adjustable effort on that row. Never guess Low or
+  omit effort to launch it. Missing runtime observations stay unknown. An absent
   listing leaves existing owners and satisfied work usable.
 - `access` describes standing permission per scope for the actual destination,
   tenant, audience, retention, data classes and tools. Data is `public`,
@@ -140,6 +142,26 @@ the named `worker`. `assign` selects a new worker. Both return intended
 for capacity reservations, grouping, quality and tie-breaking. Settings
 confer no authority to launch or publish. At acceptance, use
 [optional local outcomes and maintenance](selection-data.md) where available.
+
+## Provider effort
+
+Keep `effort` and the native arguments as requested. For these exact
+provider and model pairs, `expectedEffort` predicts the serving level for
+role floors, exact effort pins, effort comparisons and matching observed
+outcomes. A required XHigh cannot use a route that maps XHigh to High.
+Never record a prediction as an observation.
+
+- [Abliterator](https://abliterator.ai/docs/codex) with
+  `Abliterator/deepseek-v4.1-flash-abliterated` maps
+  [XHigh to High](https://abliterator.ai/docs/reasoning). Low, Medium,
+  High and Max keep their levels. Ultra is undocumented.
+- [Direct DeepSeek](https://api-docs.deepseek.com/guides/thinking_mode)
+  with provider `deepseek` and model `deepseek-flash` or `deepseek-v4-pro`
+  serves Medium and XHigh as High. Low, High and Max keep their levels.
+  Its API maps Ultra to Max.
+
+Both default to High when omitted. Never launch Ultra, infer a provider
+from a name or extend these mappings to another deployment.
 
 ## Native call
 

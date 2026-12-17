@@ -100,9 +100,15 @@ when settings must change there. API capabilities alone grant no access.
   and `usage.prompt_cache_miss_tokens`. With tools, [thinking mode](https://api-docs.deepseek.com/guides/thinking_mode)
   requires host-native replay of prior `reasoning_content` from every turn,
   even those without a tool call. Without tools the API ignores it.
-  Never export reasoning to handoffs. Direct requests for `medium` and
-  `xhigh` both map to `high`. Distinguish requested and effective effort.
-  Do not assume reuse across effort or model changes or third-party serving.
+  Never export reasoning to handoffs. Distinguish [requested and effective
+  effort](native-selection.md#provider-effort).
+- [Abliterator](https://abliterator.ai/docs/prompt-caching) reuses exact
+  token prefixes. Keep the same conversation for stable endpoint affinity.
+- [NEAR AI Cloud](https://docs.near.ai/cloud/guides/prompt-caching) needs
+  byte-identical prefixes per deployment. Check Responses
+  `usage.input_tokens_details.cached_tokens`.
+
+Do not assume reuse across efforts, models, deployments or providers.
 
 At roughly 120k+ tokens, stay warm near completion
 or when estimates or handoff fidelity are uncertain. Compact only if future

@@ -1602,6 +1602,11 @@ test("native selection uses observed complete outcomes and ignores unreported se
   record("second", "new/model", 10, "medium");
   assert.equal(choose().args.model, "new/model");
   assert.doesNotMatch(JSON.stringify(choose()), /elapsed|work|demand|price|cost|proxy|savings/);
+  input.models[1] = { provider: "deepseek", model: "deepseek-flash", levels: ["medium"] };
+  record("intended-only", "deepseek-flash", 1, "medium");
+  assert.equal(choose().model, astra);
+  record("effective", "deepseek-flash", 8, "high");
+  assert.deepEqual(choose().args, { fork_turns: "none", model: "deepseek-flash", reasoning_effort: "medium" });
 });
 
 test("native due and watch share cached holds and call the aggregate reader only at recovery", t => {
@@ -1701,5 +1706,21 @@ test("native quota stop preserves shared pool and family holds across aliases", 
     input.models.push({ model: "new/model", provider: "new", levels });
     input.quota.associations.push({ ...gateway, provider: "new", allowance: "elsewhere", model: "new/model" });
     assert.equal(next().args.model, "new/model");
+  }
+});
+
+test("native keeps requested DeepSeek arguments and never launches an unadjustable row", () => {
+  const input = native(fact("edit", "code"));
+  const row = { provider: "deepseek", model: "deepseek-flash", levels: ["medium", "high"] };
+  input.models = [row];
+  const [choice] = selected(input);
+  assert.deepEqual(choice.args, { fork_turns: "none", model: row.model, reasoning_effort: "medium" });
+  assert.equal(choice.expectedEffort, "high");
+  for (const levels of [[], ["ultra"]]) {
+    input.models = [{ ...row, levels }];
+    const [blocked] = selected(input);
+    assert.equal(blocked.action, "blocked");
+    assert.equal("args" in blocked, false);
+    if (!levels.length) assert.equal(blocked.reason, "no-adjustable-effort");
   }
 });
