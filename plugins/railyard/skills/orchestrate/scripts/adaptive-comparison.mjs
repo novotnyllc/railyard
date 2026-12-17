@@ -6,6 +6,25 @@ const groupId = group => JSON.stringify(group.map(u => u.task.id).toSorted());
 const identity = c => JSON.stringify([c.model, c.provider, c.route, c.expected ?? c.effort, c.effort]);
 const lexical = (a, b) => a < b ? -1 : a > b ? 1 : 0;
 
+// A new cache belongs to each evaluation, including a fresh shadow evaluation.
+// Only memoize lookups over fixed, selector-generated keys. Admission, quota
+// and ranking still see the current ledger for every hypothetical move.
+function oncePerSetting(read) {
+  const cache = new Map();
+  return query => {
+    const key = JSON.stringify(query);
+    if (!cache.has(key)) cache.set(key, read(query));
+    return cache.get(key);
+  };
+}
+
+export function comparisonFacts({ jobs, evidence }, lookup, expectedEffort) {
+  const original = new Map(evidence?.map(row => [row.id, row.consequence ?? "unknown"]));
+  return { original, expectedEffort, lookup: oncePerSetting(lookup),
+    history: jobs && { unavailable: jobs.unavailable, held: oncePerSetting(key => jobs.held(key)),
+      estimate: oncePerSetting(key => jobs.estimate(key)) } };
+}
+
 function stratum(group, context, candidate, binding, memberCheck) {
   const { task, operation, evidence } = group[0];
   const standard = !memberCheck && context.standards.get(groupId(group));
@@ -19,23 +38,35 @@ function stratum(group, context, candidate, binding, memberCheck) {
 }
 
 export function heldPath(group, context, candidate, binding) {
-  const jobs = context.adaptive?.jobs;
+  const { history: jobs, expectedEffort, original } = context;
   if (!jobs) return false;
-  if (jobs.unavailable || typeof jobs.held !== "function" || typeof jobs.estimate !== "function") return true;
+  if (jobs.unavailable) return true;
+  // Advice can tighten the assessment but cannot revoke the original hold.
+  // A held request may predate observation of its effective serving level.
+  function held(key) {
+    if (!key) return false;
+    const labels = new Set([key.consequence, ...group.map(u => original.get(u.task.id) ?? "unknown")]);
+    const aliases = new Set([candidate.effort, key.effort]);
+    for (const level of levels) if (expectedEffort(key, level) === key.effort) aliases.add(level);
+    for (const consequence of labels) for (const effort of aliases) {
+      if (jobs.held({ ...key, consequence, effort })) return true;
+    }
+    return false;
+  }
   const key = stratum(group, context, candidate, binding);
   // A group must not conceal a suspended member. Missing labels cannot clear a known hold.
-  if (key && jobs.held(key)) return true;
+  if (held(key)) return true;
   if (group.length > 1) return group.some(u => heldPath([u], context, candidate, binding));
   if (key?.workload === group[0].operation && group[0].task.checks.length === 1 &&
       key.check === group[0].task.checks[0]) return false;
   return group[0].task.checks.some(check => {
     const member = stratum(group, context, candidate, binding, check);
-    return member && jobs.held(member);
+    return held(member);
   });
 }
 
 export function pathEstimate(group, context, candidate, binding, fallback) {
-  const jobs = context.adaptive?.jobs;
+  const jobs = context.history;
   if (!jobs) return fallback;
   function path(units) {
     const key = stratum(units, context, candidate, binding);
@@ -49,7 +80,15 @@ export function pathEstimate(group, context, candidate, binding, fallback) {
     // quality or elapsed time, since coordination and checks can overlap.
     const parts = group.map(u => path([u]));
     if (!parts.some(Boolean)) return fallback;
-    return { deposits: parts.flatMap(p => p?.charges ?? []) };
+    const deposits = parts.flatMap((part, i) => {
+      // Only a member without path evidence falls back to its own legacy
+      // windows. The grouped legacy sum would charge other members twice.
+      if (part || !binding) return part?.charges ?? [];
+      const { provider, ocxPool, allowance } = binding;
+      return Object.entries(fallback?.parts?.[i]?.demand ?? {}).filter(([, amount]) => number(amount))
+        .map(([window, amount]) => ({ provider, ocxPool, allowance, window, amount }));
+    });
+    return { deposits };
   }
   // Whole path totals already include correction and fallback. Keep the exact
   // pool on every component, even if the first worker uses another allowance.
@@ -149,14 +188,20 @@ export function rankChoices(choices, { input, balance = new Map() }) {
 // Only legacy step measurements need the separate check tail. A path
 // measured through acceptance already includes its own wait and review.
 // With missing timings this is only a lower bound for rejecting known misses.
-function checkTail(group, { input, checks = [] }) {
+function checkTail(group, { input, tasksById, checks = [] }) {
   const done = new Map(group.map(u => [u.task.id, 0]));
   const workers = new Map();
   const lanes = Array(Math.min(input.slots ?? checks.length, checks.length)).fill(0);
   let tail = 0;
   for (const check of checks) {
     const { task, constraint } = check.group[0];
-    const parents = task.dependencies.filter(id => done.has(id));
+    // Ordinary deferred dependencies have no choice of their own in this
+    // batch. Walk through them to the latest known predecessor on each path.
+    const dependencies = new Set(task.dependencies);
+    for (const id of dependencies) {
+      if (!done.has(id)) for (const dep of tasksById.get(id).dependencies) dependencies.add(dep);
+    }
+    const parents = [...dependencies].filter(id => done.has(id));
     if (!parents.length) continue;
     const worker = constraint.owner?.worker;
     const start = Math.max(lanes[0], workers.get(worker) ?? 0, ...parents.map(id => done.get(id)));
@@ -188,16 +233,23 @@ function flexibility(choices) {
 export function planBatch(groups, balance, context, choicesFor) {
   const planned = new Map();
   let spent = new Map(balance);
-  const initial = new Map();
+  const initial = new Map(), tails = new Map();
   function options(group, ledger) {
     const choices = choicesFor(group, ledger);
     const { deadlineSeconds } = context.input;
-    const tail = number(deadlineSeconds) ? checkTail(group, context) : 0;
-    return choices.filter(c => (!initial.has(group) || initial.get(group).has(identity(c))) &&
-      (c.basis === "path-v1" || !number(deadlineSeconds) ||
-        (tail <= deadlineSeconds && (!number(c.elapsed) || c.elapsed + tail <= deadlineSeconds))));
+    const tail = tails.get(group) ?? 0;
+    // A complete time need not add checks again, but an absent or stale
+    // estimate cannot make a known checker faster than its own duration.
+    return choices.filter(choice => {
+      const late = tail > deadlineSeconds || (choice.basis !== "path-v1" &&
+        number(choice.elapsed) && choice.elapsed + tail > deadlineSeconds);
+      const excluded = initial.has(group) && !initial.get(group).has(identity(choice));
+      if (late || excluded) choice.trace?.exclude(choice, late ? "deadline" : "batch");
+      return !late && !excluded;
+    });
   }
   const order = Array.from(groups, group => {
+    if (number(context.input.deadlineSeconds)) tails.set(group, checkTail(group, context));
     const choices = options(group, spent);
     initial.set(group, new Set(choices.map(identity)));
     return { group, id: groupId(group), flexibility: flexibility(choices), count: choices.length, first: choices[0] };
