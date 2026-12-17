@@ -607,6 +607,35 @@ test("an optional stronger effort needs a matching reading on the lowest eligibl
     const late = q => q.model !== astra ? undefined : ({ medium: metric(20, 100), high: metric(30, 7) })[q.effort];
     const timely = pick(late, { priority: "work", deadlineSeconds: 50 });
     assert.deepEqual([timely.model, timely.effort], [astra, "high"]);
+    // A lone timing cannot win a deadline the lower effort is not known to miss.
+    const timing = { ...metric(1, 1), work: undefined };
+    for (const deadlineSeconds of [3600, 10000]) {
+      assert.equal(pick(only("xhigh", timing), { deadlineSeconds }).effort, "medium");
+      const costly = q => q.model !== astra ? undefined :
+        ({ medium: { basis: "local-v1", work: 1 }, xhigh: metric(36, 5) })[q.effort];
+      const pinned = pick(costly, { deadlineSeconds, priority: "work", constraints: [{ id: "edit", pin: { model: astra } }] });
+      assert.deepEqual([pinned.model, pinned.effort], [astra, "medium"]);
+    }
+    // Silent work excludes an unobserved base without admitting its lone stronger reading.
+    const input = batch(task("edit"));
+    const silent = q => q.model === astra ? only("xhigh", metric(1, 1))(q) : only("medium", metric(3, 3))(q);
+    const [quiet] = trial(input, { policy, lookup: silent, evidence: [{ ...evidenceFor(input.tasks[0]), consequence: "silent" }] });
+    assert.deepEqual([quiet.model, quiet.effort], [alternate, "medium"]);
+  }
+});
+
+test("typed media keeps Astra and still qualifies a measured stronger effort", () => {
+  const readings = { medium: metric(10, 15), high: metric(12, 5) };
+  for (const policy of ["B", "C"]) {
+    for (const tasks of [[task("clip", "video-processing")], [task("edit"), task("clip", "video-processing")]]) {
+      const pick = (lookup, extra) => trial({ ...batch(...tasks), ...extra }, { policy, lookup }).find(d => d.ids.includes("clip"));
+      const measured = q => q.model === astra ? readings[q.effort] : undefined;
+      const timely = pick(measured, { deadlineSeconds: 10 });
+      assert.deepEqual([timely.action, timely.model, timely.effort], ["assign", astra, "high"]);
+      // A lone stronger reading shows no gain and the model lock holds.
+      const lone = pick(q => q.model === astra && q.effort === "high" ? readings.high : undefined, { deadlineSeconds: 10 });
+      assert.deepEqual([lone.action, lone.model, lone.effort], ["assign", astra, "medium"]);
+    }
   }
 });
 

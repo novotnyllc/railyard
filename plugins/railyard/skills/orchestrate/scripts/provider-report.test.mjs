@@ -158,11 +158,11 @@ const claude = "claude-opus-5-5";
 const trio = { [astra]: "openai", [neon]: agy, [claude]: "anthropic" };
 const unstarted = [{ label: "Gem", percent: 0 }, { label: "Gem (Weekly)", percent: 0 }];
 // One pool reports 26% weekly remaining four days out. Its peers are measured healthy.
-function trioShares(pressed, mode, policy, view = {}) {
+function trioShares(pressed, mode, policy, view = {}, { quota = unstarted, levels = ["medium"], lookup = () => undefined } = {}) {
   const count = Object.fromEntries(Object.values(trio).map(provider => [provider, 0]));
   for (let i = 0; i < 120; i++) {
     const input = { ...request("trio-" + i),
-      models: Object.keys(trio).map(model => ({ model, provider: trio[model], levels: ["medium"] })),
+      models: Object.keys(trio).map(model => ({ model, provider: trio[model], levels })),
       quota: { associations: Object.keys(trio).map(model =>
         ({ model, provider: trio[model], allowance: trio[model], ocxPool: "gateway" })) } };
     const of = b => b.provider === agy ? undefined : b.provider === pressed ? mode : "balanced";
@@ -171,7 +171,7 @@ function trioShares(pressed, mode, policy, view = {}) {
         remaining: b.provider === pressed ? 26 : 90, observedAt: now, reset: now + 4 * 86400 } },
       ...(b.provider === pressed && view) } };
     if (view === null) delete snapshot.inspect;
-    const options = { lookup: () => undefined, snapshot, now, providerQuota: bind(unstarted) };
+    const options = { lookup, snapshot, now, providerQuota: bind(quota) };
     if (policy !== "A") options.adaptive = { mode: "trial", policy, probability: 0.5, jobs: jobHistory([]),
       evidence: [{ id: "edit", consequence: "visible" }] };
     const [decision] = selectNative(input, options).decisions;
@@ -201,6 +201,45 @@ test("a pressed pool keeps a weighted minority among otherwise identical measure
   }
 });
 
+test("unsupported stronger readings leave the pressed pool its minority", () => {
+  const levels = ["medium", "high", "xhigh"];
+  const work = { basis: "local-v1", work: 1 };
+  for (const policy of ["B", "C"]) {
+    const unmatched = q => q.model === claude && q.effort === "xhigh" ? work : undefined;
+    const dominated = q => ({ medium: work, high: { ...work, work: 3 }, xhigh: { ...work, work: 9 } })[q.effort];
+    for (const lookup of [unmatched, dominated]) {
+      const shares = trioShares("openai", "reserve", policy, {}, { levels, lookup });
+      assert.ok(shares.openai > 0 && shares.openai < shares.anthropic, JSON.stringify([policy, shares]));
+    }
+  }
+});
+
+test("every policy weights a measured peer the same when a pressed report is in the comparison", () => {
+  // The Antigravity report is near its limit, Anthropic is verified balanced and OpenAI is unread.
+  const [a, b, c] = ["A", "B", "C"].map(policy => trioShares("openai", undefined, policy, null, { quota: windows(95) }));
+  assert.deepEqual(a, b);
+  assert.deepEqual(a, c);
+  assert.equal(a[agy], 0);
+  assert.ok(a.anthropic > a.openai && a.openai > 0, JSON.stringify(a));
+});
+
+test("sibling families on one allowance both win beside a single family reading", () => {
+  const siblings = [neon, opus];
+  const gem = bind([window("Gem", 5), window("Gem (Weekly)", 10, 100)]);
+  for (const policy of ["A", "B"]) {
+    const won = new Set(batches.map(batch => {
+      const input = { ...request(batch),
+        models: siblings.map(model => ({ model, provider: agy, levels: ["medium"] })),
+        quota: { associations: siblings.map(model => ({ model, provider: agy, allowance: "agy", ocxPool: "gateway" })) } };
+      const options = { lookup: () => undefined, snapshot: { mode: () => undefined, windows: () => ({}) }, now, providerQuota: gem };
+      if (policy !== "A") options.adaptive = { mode: "trial", policy, probability: 0.5, jobs: jobHistory([]),
+        evidence: [{ id: "edit", consequence: "visible" }] };
+      return selectNative(input, options).decisions[0].model;
+    }));
+    assert.deepEqual([...won].sort(), siblings.toSorted(), policy);
+  }
+});
+
 test("pressure sharing applies only to otherwise identical measured native peers", () => {
   const unit = { task: { id: "edit" }, constraint: {} };
   const peer = (poolKey, pressure, extra = {}) => ({ route: "native", poolKey, poolLoad: 0, effort: "medium",
@@ -212,11 +251,21 @@ test("pressure sharing applies only to otherwise identical measured native peers
   assert.equal(typeof key, "function");
   assert.equal(typeof pair({ effort: "low" }, { effort: "low" }), "function");
   assert.equal(typeof pair({}, {}, 2), "function");
-  // A matched healthy report joins as a balanced peer without a verified window.
-  assert.equal(typeof pair({ actual: false, headroom: true }), "function");
+  // Only a matched report verified unused joins as a balanced peer without a complete window.
+  assert.equal(typeof pair({ actual: false, headroom: true, reported: 0 }), "function");
+  assert.equal(pair({ actual: false, headroom: true }), undefined);
   assert.equal(pair({ actual: false }), undefined);
   assert.equal(pair({}, { actual: false }), undefined);
-  assert.equal(pair({}, { actual: false, headroom: true }), undefined);
+  assert.equal(pair({}, { actual: false, headroom: true, reported: 0 }), undefined);
+  // Demand compares by window whatever the field order.
+  assert.equal(typeof pair({ demand: { weekly: 1, "5h": 2 } }, { demand: { "5h": 2, weekly: 1 } }), "function");
+  assert.equal(pair({ demand: { weekly: 1, "5h": 2 } }, { demand: { "5h": 1, weekly: 2 } }), undefined);
+  // Reconciled use must match on each peer's own windows, with no charge elsewhere.
+  const spent = (name, used, extra = []) => ({ poolKey: 'pool:["' + name + '"]',
+    charges: [['["' + name + '"]:weekly', used, 100], ['["' + name + '"]:5h', null, 100], ...extra] });
+  assert.equal(typeof pair(spent("one", 1), spent("two", 1)), "function");
+  assert.equal(pair(spent("one", 1), spent("two", 30)), undefined);
+  assert.equal(pair(spent("one", 15), spent("two", 15, [['["three"]:weekly', 15, 100]])), undefined);
   assert.equal(pair({}, {}, 3), undefined);
   assert.equal(pair({}, {}, 0), undefined);
   assert.equal(pair({ effort: "high" }, { effort: "high" }), undefined);
