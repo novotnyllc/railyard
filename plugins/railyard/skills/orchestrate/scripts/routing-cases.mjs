@@ -2094,7 +2094,8 @@ test("direct Antigravity gateway offers follow each model's own pool without a n
   const spread = hostSelect({ ...input, tasks: [task, { ...task, id: "second" }] }, { jobs: jobHistory([]),
     routes: [task.id, "second"].map(id => ({ id, native: [],
       gateway: { ...gateway, offers: [neon, carbon, opus], usage: usage(fresh, fresh) } })) }).decisions;
-  assert.deepEqual(spread.map(d => d.model), [neon.model, opus.model]);
+  // Which task gets which pool is a stable per-batch draw.
+  assert.deepEqual(spread.map(d => d.model).toSorted(), [opus.model, neon.model].toSorted());
 
   // Each offered task stays its own job and never borrows the other's native listing.
   const other = { ...task, id: "second" };
