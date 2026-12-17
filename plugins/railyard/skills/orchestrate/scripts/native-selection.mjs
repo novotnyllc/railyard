@@ -619,7 +619,11 @@ function compare(units, context, writers) {
     }
     add(unit);
     const group = membership.get(unit);
-    const choice = choicesFor(group, balance, context).find(c => !adaptiveMode || meetsDeadline(c, { ...context, checks }));
+    const [choice] = choicesFor(group, balance, context).filter(c => {
+      if (!adaptiveMode || meetsDeadline(c, { ...context, checks })) return true;
+      c.trace?.exclude(c, "deadline");
+      return false;
+    });
     mandatory.set(group, choice);
     if (!choice) continue;
     commit(choice, balance);

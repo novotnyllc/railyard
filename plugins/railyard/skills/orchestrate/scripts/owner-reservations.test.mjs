@@ -189,6 +189,17 @@ test("a confirmed successor precedes new starts and voluntary previews but still
     adaptive.handoffs.push(second);
     assert.deepEqual(run().map(d => d.action), ["retain", "assign"]);
     input.tasks.push(task("review", "finding", ["edit"]));
+    const traces = [];
+    const late = selectNative({ ...input, deadlineSeconds: 10 }, {
+      adaptive, now: 100, trace: entry => traces.push(entry),
+      lookup: ({ workload }) => ({ elapsed: workload === "review" ? 4 : 7 }),
+      snapshot: { mode: () => "balanced", windows: () => ({}) },
+    });
+    assert.equal(late.decisions.find(d => d.ids.includes("edit")).action, "blocked");
+    const trace = traces.find(t => t.ids.includes("edit"));
+    assert.deepEqual(trace.eligible, []);
+    assert.ok(trace.excluded.some(e => e.pair.model === model && e.reason === "deadline"));
+
     input.constraints.push({ id: "review", pin: { model: "missing", provider, originalUser: true } });
     assert.equal(run().find(d => d.ids.includes("edit")).reason, "required-check-unavailable");
   }
