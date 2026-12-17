@@ -176,7 +176,19 @@ export function rankBy(peers, criteria, adaptive = false) {
 
 export function rankChoices(choices, { input, balance = new Map() }) {
   const { deadlineSeconds, priority } = input;
-  const peers = eligible(choices, deadlineSeconds);
+  const candidates = eligible(choices, deadlineSeconds);
+  // A tiny coding-index gain can survive Pareto pruning despite much higher cost and latency.
+  const premium = (a, b) => a > 0 && b / a >= 1.5 - Number.EPSILON;
+  const peers = candidates.filter(b => {
+    if (!/^(?:parts:)?aa-coding-/.test(b.basis) || b.group[0].operation !== "implementation") return true;
+    const marginal = candidates.some(a => a.model === b.model && a.provider === b.provider &&
+      a.route === b.route && a.basis === b.basis &&
+      levels.indexOf(a.expected ?? a.effort) < levels.indexOf(b.expected ?? b.effort) &&
+      b.capability > a.capability && b.capability - a.capability < .005 - Number.EPSILON &&
+      premium(a.work, b.work) && premium(a.elapsed, b.elapsed));
+    if (marginal) b.trace?.exclude(b, "diminishing-returns");
+    return !marginal;
+  });
   if (peers.length < 2) return peers;
   // Build one comparison order for the whole set. Pairwise skipping of
   // incomparable dimensions can cycle and reintroduce listing order.

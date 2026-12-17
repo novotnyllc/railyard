@@ -109,6 +109,14 @@ judgment, candidates, model or effort.
 | `recommendation`, `design`, `acceptance`, `plan`, `brainstorm`, `model-choice`, `finding` | Astra High |
 | `architecture`, `substantial-plan`, `adversarial-finding` | Astra XHigh |
 
+A mockup implementing an existing design is `code` at Medium. Separate
+new design decisions. Never pin the parent effort for convenience.
+
+Apply the [Fable 5.2 review defaults](whole-candidate-review.md#review-level)
+only for an original-user choice of provider `anthropic` and model
+`anthropic/claude-fable-5-2` or `claude-fable-5-2`. Keep the finding output
+and omit `pin.effort` when only the model was specified.
+
 An unresolved discrepancy raises only its affected task to High or a
 review to XHigh. Revert to the ordinary target after resolution. Keep
 facts and advice together at the stronger setting unless the decision is

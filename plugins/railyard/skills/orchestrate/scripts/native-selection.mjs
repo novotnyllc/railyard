@@ -84,6 +84,13 @@ function catalog(models) {
   return rows;
 }
 
+// Model-specific defaults never unlock the review role or resolve a conflict.
+export function reviewTarget(pin, floor) {
+  if (pin?.originalUser !== true || pin.provider !== "anthropic" ||
+      !["claude-fable-5-2", "anthropic/claude-fable-5-2"].includes(pin.model)) return floor;
+  return floor === "xhigh" && pin.effort !== "medium" ? "high" : "medium";
+}
+
 function derive(task, constraint, results) {
   const requested = [...task.outputs];
   if (constraint.review) requested.push(constraint.review === "adversarial" ? "adversarial-finding" : "finding");
@@ -91,7 +98,8 @@ function derive(task, constraint, results) {
   const review = requested.some(name => name === "finding" || name === "adversarial-finding");
   const conflict = results.find(r => r.conflict)?.conflict;
   const locked = ["high", "xhigh"].includes(floor);
-  const target = conflict && review ? "xhigh" : conflict && !locked ? "high" : floor;
+  const target = review ? (conflict ? "xhigh" : reviewTarget(constraint.pin, floor)) :
+    conflict && !locked ? "high" : floor;
   return { task, constraint, operation, target, review, locked,
     conflict, satisfied: results.length === task.checks.length && results.every(r => r.status === "passed") };
 }

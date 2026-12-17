@@ -16,9 +16,14 @@ Astra 6.3 unless the original user explicitly names a model for that pass.
 Apply [model and effort](agent-coordination.md#model-and-effort) to CE,
 Thermos and read-only reviewers. Enforce the [harness boundary](worker-surfaces.md#harness-boundary)
 for all passes, including cross-model reviews. Override incompatible defaults and
-prohibit automatic cross-model peers in the CE brief. Require xhigh or max
-for the adversarial pass. Preserve CE provider disclosure
+prohibit automatic cross-model peers in the CE brief. Preserve CE provider disclosure
 and [machine routing](../skills/deliver/references/ce-call-adapter.md#machine-local-stage-routing).
+
+For an explicitly named Anthropic Fable 5.2 review, default to Medium
+for a bounded pass or High for an adversarial pass. Honor explicit Medium
+on either pass and preserve stronger requests. Keep escalation for unresolved
+conflicts and justified substantial or exceptional judgments. Report any
+conflict with a pin before dispatch.
 
 ## Light review
 

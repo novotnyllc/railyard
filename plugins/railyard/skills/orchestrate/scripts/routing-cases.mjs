@@ -1327,6 +1327,46 @@ const native = (...tasks) => ({
 });
 const selected = input => invoke(input).decisions;
 
+test("both routers keep named Fable 5.2 reviews independent and respect the requested effort", () => {
+  const provider = "anthropic";
+  for (const model of ["claude-fable-5-2", "anthropic/claude-fable-5-2"]) {
+    const pin = { originalUser: true, provider, model };
+    const v1 = request([unit("one", "adversarial")], [model]);
+    const { host } = v1;
+    const supported = [...levels, "max"];
+    host.sources[0].provider = provider;
+    host.sources[0].models[0].levels = supported;
+    Object.assign(host.routes[0], { provider, levels: supported, independent: true });
+    host.pins = [{ id: "one", ...pin }];
+    const v2 = native(fact("one", "adversarial-finding"));
+    v2.models = [{ model, provider, levels: supported }];
+    v2.constraints = [{ id: "one", pin }];
+    const both = () => [one(v1), selected(v2)[0]];
+    for (const effort of [undefined, "medium", "high", "xhigh", "max", "low"]) {
+      host.pins[0].effort = pin.effort = effort;
+      for (const d of both()) {
+        if (effort === "low") assert.equal(d.action, "blocked");
+        else assert.deepEqual([d.action, d.model, d.effort], ["assign", model, effort ?? "high"]);
+      }
+    }
+    delete pin.effort;
+    delete host.pins[0].effort;
+    v1.tasks[0].operation = "review";
+    v2.tasks[0].outputs = ["finding"];
+    assert.deepEqual(both().map(d => d.effort), ["medium", "medium"]);
+    v1.tasks[0].conflict = "reasoning";
+    v2.results = [{ id: "one", check: "evidence", status: "failed", conflict: "reasoning" }];
+    assert.deepEqual(both().map(d => d.effort), ["xhigh", "xhigh"]);
+    host.pins[0].effort = pin.effort = "medium";
+    assert.ok(both().every(d => d.action === "blocked"));
+    delete v1.tasks[0].conflict;
+    delete v2.results;
+    host.routes[0].independent = false;
+    v2.tasks[0].effects = ["write"];
+    assert.ok(both().every(d => d.action === "blocked"));
+  }
+});
+
 test("native groups related evidence, keeps each requested decision and independent review", () => {
   const topics = ["migration", "hosting", "identity"];
   const evidence = topics.map(id => fact(id, "comparison"));

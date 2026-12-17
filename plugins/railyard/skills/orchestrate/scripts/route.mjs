@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { isDeepStrictEqual } from "node:util";
 import { repoConfig } from "../../../hooks/repo-config.js";
-import { selectNative } from "./native-selection.mjs";
+import { reviewTarget, selectNative } from "./native-selection.mjs";
 import { jobHistory } from "./selection-data.mjs";
 import { pooledSlug } from "./catalog.mjs";
 import { canonical, opaque, pool, bound, snapshot, recover } from "./recovery.mjs";
@@ -40,14 +40,15 @@ function valid(t) {
     [undefined, "acceptance", "design", "substantial", "exceptional"].includes(t.judgment);
 }
 
-function classify(t) {
+function classify(t, pin) {
   const op = t.operation;
   const review = ["review", "adversarial"].includes(op);
   const locked = required.includes(op) || !!t.judgment;
   if (op === "adaptive") return { target: "persistent", reason: op, locked: true };
   if (locked) {
     const deep = ["architecture", "adversarial"].includes(op) || t.judgment === "substantial" || (review && t.conflict);
-    return { locked, review, target: t.judgment === "exceptional" ? "max" : deep ? "xhigh" : "high",
+    const floor = t.judgment === "exceptional" ? "max" : deep ? "xhigh" : "high";
+    return { locked, review, target: review && !t.conflict && !t.judgment ? reviewTarget(pin, floor) : floor,
       reason: t.judgment ?? t.conflict ?? op };
   }
   if (t.conflict) return { target: "high", reason: t.conflict };
@@ -230,9 +231,9 @@ function spend(r, host, committed) {
 }
 
 function choose(t, host, inventory, cache, counts, committed) {
-  const { target, locked, review, reason } = classify(t);
   const records = name => (host[name] ?? []).filter(v => v.id === t.id);
   const [pin = {}, extra] = records("pins");
+  const { target, locked, review, reason } = classify(t, pin);
   const [owner, duplicate] = records("owners");
   const prior = records("attempts");
   if (pin.engine !== undefined && !opaque(pin.engine)) return blocked("invalid-pin");

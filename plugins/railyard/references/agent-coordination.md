@@ -47,7 +47,7 @@ same worker, reassess model and effort. Apply both to retries, repairs, wrappers
 when inherited values differ. Brief-only workers cannot publish.
 Before assigning a fresh worker check the checkpoint, running jobs and publisher authority.
 
-With any coordinator, require Astra 6.3 for discretionary model selection,
+Require Astra 6.3 for discretionary model selection,
 brainstorming, planning and design decisions. Delegate those judgments to Astra workers.
 Default every review, including adversarial passes, to Astra 6.3. Only an
 explicit model named by the original user for a specific review
@@ -56,9 +56,10 @@ Preserve independence, effort, access and separate gates.
 
 Running `route.mjs` and following its decision are routine coordination.
 Report the blocker for that unit and continue independent work.
-Use **high** for bounded decisions and independent review, **xhigh** for
+Default to **high** for bounded decisions and independent review, **xhigh** for
 architecture, substantial plans and complex or adversarial reviews,
 **max** for exceptional difficulty with justification over high or xhigh.
+Named Fable 5.2 reviews use Medium/High defaults.
 Apply [review policy](whole-candidate-review.md) and verify settings even
 for nested CE workers. Never substitute a model or lower effort under quota pressure.
 
@@ -66,8 +67,8 @@ When the model is open, honor explicit choices, native inheritance and
 CE's engine selection. Run the [worker router](provider-task-routing.md#bounded-workers). Prescribed integration, access checks and mechanical
 publication can use Low. Separate acceptance decisions, which require Astra.
 Use [native v2](native-selection.md) effort rules when enabled.
-Otherwise use the lowest sufficient effort. Raise it for reasoning gaps
-exposed by checks. Keep the same effort after transient failure only if appropriate.
+Otherwise use the lowest sufficient effort. Escalate reasoning gaps exposed by checks.
+Reassess before retrying at the same effort after transient failure.
 
 | Effort | Fit |
 | --- | --- |
