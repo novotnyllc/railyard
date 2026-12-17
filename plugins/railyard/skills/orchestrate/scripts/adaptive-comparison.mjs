@@ -115,8 +115,16 @@ function eligible(choices, deadline) {
   const peers = safe.filter(b => !sample(b) || !safe.some(a => sample(a) && a.standard === b.standard &&
     a.capability > b.capability && bound(a, -1) > bound(b, 1)));
   const demonstrated = peers.some(c => sample(c) && c.capability > 0);
-  return peers.filter(c => (c.mandatory || !(number(c.elapsed) && c.elapsed > deadline)) &&
-    (fixed(c) || canLearn(c) || (sample(c) ? c.capability > 0 : !demonstrated)));
+  if (choices[0]?.trace) {
+    const qualified = new Set(peers);
+    for (const c of choices) if (!qualified.has(c)) c.trace.exclude(c, "capability");
+  }
+  return peers.filter(c => {
+    const late = !c.mandatory && number(c.elapsed) && c.elapsed > deadline;
+    if (!late && (fixed(c) || canLearn(c) || (sample(c) ? c.capability > 0 : !demonstrated))) return true;
+    c.trace?.exclude(c, late ? "deadline" : "evidence");
+    return false;
+  });
 }
 
 // Compare a shared measured window only. Each alias spends the same
@@ -130,6 +138,29 @@ function sharedDemand(peers, balance) {
   const [tightest] = common.sort((a, b) => scarcity(a) - scarcity(b) || lexical(a, b));
   const demand = new Map(peers.map((c, i) => [c, windows[i].get(tightest).used]));
   return c => demand.get(c);
+}
+
+// Use the actual ordering for diagnostics, before any stable tie-break.
+// Batch placement may remove contenders, so resolve the runner-up only at dispatch.
+export function rankBy(peers, criteria, adaptive = false) {
+  const order = criteria.filter(([, value]) => value);
+  function compare(a, b, explain = false) {
+    for (const [name, value] of order) {
+      const diff = value(a) - value(b);
+      if (diff) return explain ? name : diff;
+    }
+    return explain ? "tie" : 0;
+  }
+  const ranked = peers.toSorted((a, b) => compare(a, b) || (adaptive ? lexical(identity(a), identity(b)) : 0));
+  const trace = ranked[0]?.trace;
+  if (trace && ranked.length > 1) trace.decide = () => {
+    const [first, second] = ranked.filter(c => trace.has(c));
+    return second && compare(first, second, true);
+  };
+  if (adaptive && ranked.length > 1 && !compare(ranked[0], ranked[1])) {
+    return ranked.with(0, { ...ranked[0], adaptiveReason: "insufficient-evidence" });
+  }
+  return ranked;
 }
 
 export function rankChoices(choices, { input, balance = new Map() }) {
@@ -156,33 +187,21 @@ export function rankChoices(choices, { input, balance = new Map() }) {
   const demand = whole && sharedDemand(peers, balance);
   const pressure = known ? c => c.forecast.pressure :
     peers.every(c => c.binding && c.charges.some(([key]) => key.startsWith("["))) && (c => c.pressure);
-  const order = [
-    number(deadlineSeconds) && (c => !number(c.elapsed) ? 1 : c.elapsed > deadlineSeconds ? 2 : 0),
-    metrics[priority],
-    known && (c => c.forecast.shortfall),
-    pressure,
-    pressure && peers.some(c => pressure(c) > 0) && demand,
-    metrics.work, metrics.time,
-    known && (c => -Number(c.forecast.expiring)),
-    c => levels.indexOf(c.expected ?? c.effort),
-    c => Number(c.route === "cli"),
-    demand,
-    peers.every(c => number(c.poolLoad)) && (c => c.poolLoad),
-    c => c.modelLoad,
-    peers.every(canLearn) && (c => c.recent ?? 0),
-  ].filter(Boolean);
-  function compare(a, b) {
-    for (const value of order) {
-      const diff = value(a) - value(b);
-      if (diff) return diff;
-    }
-    return 0;
-  }
-  const ranked = peers.toSorted((a, b) => compare(a, b) || lexical(identity(a), identity(b)));
-  if (ranked.length > 1 && compare(ranked[0], ranked[1]) === 0) {
-    ranked[0] = { ...ranked[0], adaptiveReason: "insufficient-evidence" };
-  }
-  return ranked;
+  return rankBy(peers, [
+    ["deadline", number(deadlineSeconds) && (c => !number(c.elapsed) ? 1 : c.elapsed > deadlineSeconds ? 2 : 0)],
+    [priority === "time" ? "elapsed" : priority, metrics[priority]],
+    ["shortfall", known && (c => c.forecast.shortfall)],
+    ["pressure", pressure],
+    ["demand", pressure && peers.some(c => pressure(c) > 0) && demand],
+    ["work", metrics.work], ["elapsed", metrics.time],
+    ["expiring", known && (c => -Number(c.forecast.expiring))],
+    ["effort", c => levels.indexOf(c.expected ?? c.effort)],
+    ["route", c => Number(c.route === "cli")],
+    ["demand", demand],
+    ["pool-load", peers.every(c => number(c.poolLoad)) && (c => c.poolLoad)],
+    ["model-load", c => c.modelLoad],
+    ["recent", peers.every(canLearn) && (c => c.recent ?? 0)],
+  ], true);
 }
 
 // Only legacy step measurements need the separate check tail. A path
@@ -271,6 +290,8 @@ export function planBatch(groups, balance, context, choicesFor) {
           (!sample(current) || (sample(c) && c.standard === current.standard && c.capability >= current.capability)));
         if (!alternate) continue;
         reserve(next, alternate);
+        if (alternate.trace) alternate.trace.decide = () => "batch";
+        if (fit.trace) fit.trace.decide = () => "batch";
         planned.set(donor, alternate);
         planned.set(group, fit);
         spent = next;
@@ -285,7 +306,12 @@ export function planBatch(groups, balance, context, choicesFor) {
     if (best) {
       reserve(spent, best);
       planned.set(group, best);
-    } else moveOne(group);
+    } else {
+      // A speculative displacement can fit this job but strand the donor.
+      const failed = group[0].trace;
+      moveOne(group);
+      if (failed && !planned.has(group)) for (const unit of group) unit.trace = failed;
+    }
   }
   return planned;
 }

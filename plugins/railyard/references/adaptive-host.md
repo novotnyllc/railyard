@@ -93,6 +93,13 @@ providers. The caller supplies stable opaque job and event IDs. Keep
 the result and callback local. This example captures intended settings
 only and never starts a worker.
 
+The optional host callback `options.trace` receives one row per decision,
+keyed by `ids`, `policy` and a boolean `shadow`. It reports eligible and
+excluded requested settings with known identities, plus the deciding
+factor. A `tie` means the leading choices matched on all ranking criteria.
+An unavailable comparison can yield `unknown`. The router keeps these rows
+out of launch arguments and CLI results. Only the host saves them.
+
 ```js
 import { route } from "./route.mjs";
 import { mergeJob } from "./selection-data.mjs";
@@ -100,20 +107,25 @@ import { mergeJob } from "./selection-data.mjs";
 export async function observeEdit(input, job, eventId, at) {
   const evidence = [{ id: "edit", job, settled: "owner", check: "detecting",
     independent: true, reversible: true, consequence: "visible", context: "cold" }];
+  const traces = {};
   let shadow;
   const choice = await route(input, "select", {
     adaptive: { mode: "observe", evidence },
+    trace: row => { traces[row.policy] = row; },
     observe: result => { shadow = result.decisions[0]; }
   });
   const live = choice.decisions?.[0];
   if (live?.action !== "assign") return choice;
-  const pair = d => ({ model: d.model, effort: d.effort, route: d.route ?? "native",
-    provider: input.models.find(row => row.model === d.model).provider });
+  const { eligible, excluded, factor } = traces.A;
+  const pair = (row, d) => row.eligible.find(p => p.model === d.model &&
+    p.effort === d.effort && p.route === (d.route ?? "native"));
+  const requested = pair(traces.A, live);
+  if (!requested) throw Error("Missing requested setting");
   mergeJob({ id: eventId, kind: "start", at, job, task: "edit", policy: "A",
     probability: 1, workload: "implementation", harness: "codex", check: "suite-v1",
-    consequence: "visible", requested: pair(live), factor: live.reason,
-    shadow: { action: shadow.action, factor: shadow.reason,
-      ...(shadow.action === "assign" && { requested: pair(shadow) }) } });
+    consequence: "visible", requested, eligible, excluded, factor,
+    shadow: { action: shadow.action, factor: traces.B.factor,
+      ...(shadow.action === "assign" && { requested: pair(traces.B, shadow) }) } });
   return choice;
 }
 ```

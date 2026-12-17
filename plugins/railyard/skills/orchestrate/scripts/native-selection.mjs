@@ -4,7 +4,7 @@ import { canonical, opaque, pool, bound, snapshot as aggregateSnapshot } from ".
 import { selectionData } from "./selection-data.mjs";
 import { hostEvidence, guardDecision, nativeRestriction, researchOffer } from "./adaptive-guards.mjs";
 import { handoffFor, validAttempt, unresolved, attempted } from "./adaptive-handoff.mjs";
-import { comparisonFacts, heldPath, pathEstimate, rankChoices, planBatch } from "./adaptive-comparison.mjs";
+import { comparisonFacts, heldPath, pathEstimate, rankBy, rankChoices, planBatch } from "./adaptive-comparison.mjs";
 import { forecastQuota } from "./quota-forecast.mjs";
 import { applies } from "./quota.mjs";
 
@@ -136,6 +136,16 @@ function qualify(unit, rows, grant, { aliases, adaptiveMode }) {
   }
   const candidates = [];
   const exclusions = new Set();
+  if (unit.tracing) unit.rejected = [];
+  function consider(row) {
+    const reason = row ? eligible(row) : "conflicting-or-invalid-model";
+    if (!reason) return;
+    exclusions.add(reason);
+    if (row && unit.rejected) {
+      const { model, provider, route } = row;
+      for (const effort of row.levels ?? [row.effort]) unit.rejected.push([{ model, provider, route, effort }, reason]);
+    }
+  }
   function eligible(row) {
     const { model, provider, route = "native" } = row;
     // An absent listing does not invalidate an owner. Contradictory
@@ -173,6 +183,7 @@ function qualify(unit, rows, grant, { aliases, adaptiveMode }) {
           (!specialized && efforts.indexOf(effective) < efforts.indexOf(target)) ||
           (!owner && !row.levels.includes(effort)) || seen.has(effective)) continue;
       if (attempted(attempts, model, effective)) {
+        unit.rejected?.push([{ model, provider, effort, route }, "attempted"]);
         failure = "attempted";
         continue;
       }
@@ -182,15 +193,9 @@ function qualify(unit, rows, grant, { aliases, adaptiveMode }) {
     }
     if (!seen.size) return failure;
   }
-  for (const row of owner ? [owner] : rows.values()) {
-    const reason = row ? eligible(row) : "conflicting-or-invalid-model";
-    if (reason) exclusions.add(reason);
-  }
+  for (const row of owner ? [owner] : rows.values()) consider(row);
   const offer = researchOffer(unit, grant);
-  if (offer) {
-    const reason = eligible(offer);
-    if (reason) exclusions.add(reason);
-  }
+  if (offer) consider(offer);
   if (!candidates.length) return blocked(owner ? "checkpoint-owner" : [...exclusions].join(",") || "missing-listing");
   return { candidates };
 }
@@ -236,18 +241,27 @@ function frontier(choices, { priority, deadlineSeconds }) {
   const shared = peers.every(c => c.poolLoad !== undefined);
   const first = priority === "time" ? "elapsed" : priority;
   if (metrics.includes(first)) metrics.unshift(metrics.splice(metrics.indexOf(first), 1)[0]);
-  return peers.toSorted((a, b) => {
-    if (deadlineSeconds !== undefined && metrics.includes("elapsed")) {
-      const late = Number(a.elapsed > deadlineSeconds) - Number(b.elapsed > deadlineSeconds);
-      if (late) return late;
+  const trace = choices[0]?.trace;
+  if (trace) {
+    const qualified = new Set(eligible);
+    for (const c of choices) if (!qualified.has(c)) trace.exclude(c, "capability");
+    // A sole Pareto survivor wins before the priority sort. Report a
+    // separating dimension only if it explains every eliminated peer.
+    if (peers.length === 1 && eligible.length > 1) {
+      const [winner] = peers;
+      const factor = dimensions.find(k => eligible.every(c => c === winner ||
+        (comparable(winner, c, k) && compare(winner, c, k) < 0)));
+      trace.decide = () => factor ?? "dominance";
     }
-    for (const key of metrics) {
-      const d = compare(a, b, key);
-      if (d) return d;
-    }
-    return efforts.indexOf(a.expected ?? a.effort) - efforts.indexOf(b.expected ?? b.effort) ||
-      (shared && a.poolLoad - b.poolLoad) || a.modelLoad - b.modelLoad || b.preferred - a.preferred;
-  })[0];
+  }
+  return rankBy(peers, [
+    ["deadline", deadlineSeconds !== undefined && metrics.includes("elapsed") && (c => Number(c.elapsed > deadlineSeconds))],
+    ...metrics.map(key => [key, c => key === "capability" ? -c[key] : c[key]]),
+    ["effort", c => efforts.indexOf(c.expected ?? c.effort)],
+    ["pool-load", shared && (c => c.poolLoad)],
+    ["model-load", c => c.modelLoad],
+    ["preferred", c => -Number(c.preferred)],
+  ])[0];
 }
 
 // A budget or a window belongs to the whole batch, including future required checks.
@@ -323,19 +337,60 @@ function intersect(group) {
   return group[0].candidates.filter(c => peers.every(options => options.has(key(c))));
 }
 
+// One comparison per placement attempt. Only the committed choice (or
+// final failed fit) reaches the host. Never copy a catalog or quota row.
+function decisionTrace(group, aliases) {
+  const admitted = new Map(), rejected = new Map();
+  const key = c => JSON.stringify([c.route ?? "native", c.provider, c.model, c.effort]);
+  function pair({ route = "native", model, provider, effort }) {
+    provider ??= route === "native" ? aliases.get(model)?.provider : undefined;
+    if (opaque(provider) && efforts.includes(effort) && canonical(model) &&
+        !model.includes("..") && !model.includes("//") && !model.includes(":/") && !model.endsWith("/")) {
+      return { route, provider, model, effort };
+    }
+  }
+  function exclude(c, reason) {
+    admitted.delete(key(c));
+    const setting = pair(c);
+    if (setting) rejected.set(key(c), { pair: setting, reason });
+  }
+  for (const unit of group) for (const [c, reason] of unit.rejected ?? []) exclude(c, reason);
+  return {
+    include(c) { admitted.set(key(c), pair(c)); },
+    has(c) { return admitted.has(key(c)); },
+    exclude,
+    project() {
+      const eligible = [...admitted.values()].filter(Boolean);
+      const excluded = [...rejected.values()];
+      const reasons = new Set(excluded.map(c => c.reason));
+      const factor = this.decide?.() ?? (reasons.size === 1 ? excluded[0].reason : "unknown");
+      return { eligible, excluded, factor };
+    },
+  };
+}
+
 function choicesFor(group, balance, context, integration, mandatory = false, claim) {
   const { input, snapshot, aliases, adaptiveMode, adaptive, now } = context;
   const { grant = {} } = group[0];
   const shortfalls = new Set();
   const candidates = claim ? [claim] : integration ? [integration] : intersect(group);
+  const trace = group[0].tracing && !integration && !claim ? decisionTrace(group, aliases) : undefined;
+  if (trace) for (const unit of group) unit.trace = trace;
   const choices = [];
   for (const candidate of candidates) {
     const { model, provider, effort, expected, preferred, route } = candidate;
     const binding = route === "native" ? aliases.get(model) : undefined;
-    if (!claim && heldPath(group, context, candidate, binding)) continue;
-    if (integration && group.some(u => nativeRestriction(u, candidate))) continue;
+    trace?.include(candidate);
+    if ((!claim && heldPath(group, context, candidate, binding)) ||
+        (integration && group.some(u => nativeRestriction(u, candidate)))) {
+      trace?.exclude(candidate, "held");
+      continue;
+    }
     const mode = binding && snapshot?.mode(binding);
-    if (!claim && ["exhausted", "unresolved-limit"].includes(mode)) continue;
+    if (!claim && ["exhausted", "unresolved-limit"].includes(mode)) {
+      trace?.exclude(candidate, mode);
+      continue;
+    }
     const pressure = Math.max(0, modes.indexOf(mode));
     const legacy = route === "native" ? estimateGroup(group, context, {
       harness: "codex", model, effort: expected ?? effort, ...(binding && { pool: binding }),
@@ -343,13 +398,19 @@ function choicesFor(group, balance, context, integration, mandatory = false, cla
     const estimate = adaptiveMode && !integration ? pathEstimate(group, context, candidate, binding, legacy) : legacy;
     if (candidate.stronger && !integration && !number(estimate?.work) && !number(estimate?.elapsed) &&
         !group.every(u => u.evidence.change === "harder" &&
-          efforts.indexOf(effort) === efforts.indexOf(u.target) + 1)) continue;
+          efforts.indexOf(effort) === efforts.indexOf(u.target) + 1)) {
+      trace?.exclude(candidate, "effort-evidence");
+      continue;
+    }
     const demand = estimate?.demand;
     // Outstanding obligations constrain admission even when ranking with A.
     const useLedger = adaptiveMode || (Array.isArray(adaptive.forecast) &&
       adaptive.forecast.some(row => row?.commitments?.length));
     const items = charges(input, grant, binding, useLedger ? undefined : snapshot, demand, integration ? undefined : group);
-    if (!items) continue;
+    if (!items) {
+      trace?.exclude(candidate, "budget");
+      continue;
+    }
     let forecast;
     if (useLedger) {
       const { evidence } = group[0];
@@ -370,11 +431,12 @@ function choicesFor(group, balance, context, integration, mandatory = false, cla
       return used === null ? available <= 0 : used > available;
     });
     if (deficits.length || forecast?.blocked) {
+      trace?.exclude(candidate, deficits.some(([key]) => key.startsWith("budget:")) ? "budget" : "capacity");
       for (const [key] of deficits) shortfalls.add(key);
       continue;
     }
     const { basis, elapsed, work, capability, count } = estimate ?? {};
-    choices.push({ model, provider, effort, expected, preferred, pressure, charges: items, group,
+    choices.push({ model, provider, effort, expected, preferred, pressure, charges: items, group, trace,
       binding, route, mandatory, integration: !!integration, demand, recent: estimate?.recent, forecast,
       modelLoad: balance.get(modelKey) ?? 0, poolLoad: poolKey && (balance.get(poolKey) ?? 0),
       basis, elapsed, work, capability, count, standard: qualityBasis(basis) });
@@ -467,6 +529,7 @@ function split(group, whole, balance, context, checks) {
 
 function decision(choice) {
   const { group, model, effort } = choice;
+  if (choice.trace) for (const unit of group) unit.trace = choice.trace;
   const { constraint, target, conflict, operation } = group[0];
   const { owner } = constraint;
   return { ids: idsOf(group), operation, target, model, effort, ...(choice.expected && { expectedEffort: choice.expected }),
@@ -599,7 +662,7 @@ export function selectNative(input, options = {}) {
   return evaluate(input, options, false);
 }
 
-function evaluate(input, { lookup, snapshot, now = Math.floor(Date.now() / 1000), adaptive = {}, observe }, shadow) {
+function evaluate(input, { lookup, snapshot, now = Math.floor(Date.now() / 1000), adaptive = {}, observe, trace }, shadow) {
   const { tasks, models = [], access = [], constraints = [], results = [] } = input;
   if (input.version !== 2 || input.client !== "codex" || !opaque(input.batch) ||
       !fields(input, ["version", "batch", "client", "tasks", "models", "access", "constraints", "results",
@@ -652,6 +715,8 @@ function evaluate(input, { lookup, snapshot, now = Math.floor(Date.now() / 1000)
     }
   }
 
+  const tracing = typeof trace === "function";
+  if (tracing) for (const unit of ordered) unit.tracing = true;
   const rows = catalog(models);
   const complete = new Set(), writers = [];
   lookup ??= selectionData(now);
@@ -737,8 +802,18 @@ function evaluate(input, { lookup, snapshot, now = Math.floor(Date.now() / 1000)
     else if (checker(unit) && task.effects.length && !owner) writers.push({ key: groupKey(unit), task });
   }
   const result = { version: 2, batch: input.batch, decisions: compare(ordered, context, writers) };
-  if (adaptive.mode === "observe" && typeof observe === "function") {
-    observe(evaluate(input, { lookup, snapshot, now, adaptive: { ...adaptive, mode: "trial", policy: "B", probability: 1 } }, true));
+  if (tracing) {
+    const units = new Map(ordered.map(u => [u.task.id, u]));
+    for (const { ids } of result.decisions) {
+      const unit = units.get(ids[0]);
+      const comparison = unit.trace ?? decisionTrace([unit], aliases);
+      trace({ policy: adaptive.policy ?? "A", shadow, ids: [...ids], ...comparison.project() });
+    }
+  }
+  if (adaptive.mode === "observe" && (tracing || typeof observe === "function")) {
+    const other = evaluate(input, { lookup, snapshot, now, trace,
+      adaptive: { ...adaptive, mode: "trial", policy: "B", probability: 1 } }, true);
+    if (typeof observe === "function") observe(other);
   }
   if (snapshot?.info) {
     const { next, overdue, missing, cached, retryReadings } = snapshot.info;

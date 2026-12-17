@@ -14,6 +14,8 @@ import "./comparison-cases.mjs";
 import "./adaptive-handoff-cases.mjs";
 import "./selection-data-cases.mjs";
 import "./blue-review.test.mjs";
+import "./adaptive-regressions.test.mjs";
+import "./decision-trace.test.mjs";
 import "./forecast-regressions.test.mjs";
 import "./history-regressions.test.mjs";
 import "./owner-reservations.test.mjs";
