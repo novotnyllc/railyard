@@ -4,7 +4,7 @@ import { canonical, opaque, pool, bound, snapshot as aggregateSnapshot } from ".
 import { selectionData } from "./selection-data.mjs";
 import { hostEvidence, guardDecision, nativeRestriction, researchOffer, gatewayOffers } from "./adaptive-guards.mjs";
 import { handoffFor, validAttempt, unresolved, attempted } from "./adaptive-handoff.mjs";
-import { comparisonFacts, groupLoad, heldPath, meetsDeadline, pathEstimate, rankBy, rankChoices, planBatch, spread } from "./adaptive-comparison.mjs";
+import { comparisonFacts, groupLoad, heldPath, meetsDeadline, pathEstimate, rankBy, rankChoices, planBatch, pressureShare, spread } from "./adaptive-comparison.mjs";
 import { forecastQuota } from "./quota-forecast.mjs";
 import { agyPool, agyProvider, agyReport, applies } from "./quota.mjs";
 
@@ -15,6 +15,8 @@ const fields = (row, names) => row && typeof row === "object" && !Array.isArray(
 const unique = (values, valid = opaque) => Array.isArray(values) && values.every(valid) && new Set(values).size === values.length;
 const blocked = reason => ({ action: "blocked", reason });
 
+// Typed media processing requires Astra without raising the effort floor.
+const media = ["3d-modeling", "video-processing", "audio-processing"];
 // Strongest required role wins. A recommendation cannot be hidden by a lookup.
 const roles = [
   ["adversarial", "xhigh", ["adversarial-finding"]],
@@ -26,7 +28,7 @@ const roles = [
   ["planning", "high", ["plan"]],
   ["brainstorm", "high", ["brainstorm"]],
   ["selection", "high", ["model-choice"]],
-  ["implementation", "medium", ["code"]],
+  ["implementation", "medium", ["code", ...media]],
   ["repair", "medium", ["repair"]],
   ["tests", "medium", ["tests"]],
   ["documentation", "medium", ["documentation"]],
@@ -97,10 +99,11 @@ function derive(task, constraint, results) {
   const [operation, floor] = roles.find(([, , names]) => names.some(name => requested.includes(name)));
   const review = requested.some(name => name === "finding" || name === "adversarial-finding");
   const conflict = results.find(r => r.conflict)?.conflict;
-  const locked = ["high", "xhigh"].includes(floor);
+  const floored = ["high", "xhigh"].includes(floor);
+  const locked = floored || requested.some(name => media.includes(name));
   const target = review ? (conflict ? "xhigh" : reviewTarget(constraint.pin, floor)) :
-    conflict && !locked ? "high" : floor;
-  return { task, constraint, operation, target, review, locked,
+    conflict && !floored ? "high" : floor;
+  return { task, constraint, operation, target, review, locked, floored,
     conflict, satisfied: results.length === task.checks.length && results.every(r => r.status === "passed") };
 }
 
@@ -236,12 +239,14 @@ function bound95({ capability: p, count: n }, sign) {
 function frontier(choices, { priority, deadlineSeconds, batch }) {
   const dimensions = ["pressure", "work", "elapsed", "capability"];
   // A fresh provider report weights pressure without changing the verified hold.
-  const value = (c, k) => k === "pressure" ? Math.max(c[k], c.reported ?? 0) : c[k];
+  const real = c => Math.max(c.pressure, c.reported ?? 0);
+  const value = (c, k) => k === "pressure" ? (shared ?? real)(c) : c[k];
   const compare = (a, b, k) => k === "capability" ? b[k] - a[k] : value(a, k) - value(b, k);
   // Whole jobs, attempts and each benchmark index have different quality bases.
   const eligible = choices.filter(b => !b.count || !choices.some(a =>
     a.standard === b.standard && a.count && a.capability > b.capability &&
     (!b.capability || bound95(a, -1) > bound95(b, 1))));
+  const shared = pressureShare(eligible, batch, real);
   const comparable = (a, b, k) => k === "pressure" || a.basis === b.basis ||
     (k !== "work" && a.standard === b.standard);
   const peers = eligible.filter(b => !eligible.some(a => {
@@ -414,6 +419,10 @@ function choicesFor(group, balance, context, integration, mandatory = false, cla
     // Every fresh balanced reading counts the same for any provider. The draw
     // applies it only when a peer in that comparison has a reported window.
     const headroom = Math.max(pressure, reported ?? 0) === 0 && (mode === "balanced" || reported === 0);
+    // Complete actual windows only. Meter-only or partial pressure keeps strict ordering.
+    const view = binding && snapshot?.inspect?.(binding);
+    const actual = !!view && !view.incomplete && view.mode === mode && Object.keys(view.balances ?? {}).length > 0 &&
+      (!pressure || (reported ?? 0) <= pressure && modes.indexOf(view.meterMode) < pressure);
     const legacy = route === "native" ? estimateGroup(group, context, {
       harness: "codex", model, effort: expected ?? effort, ...(binding && { pool: binding }),
     }, integration) : undefined;
@@ -477,7 +486,8 @@ function choicesFor(group, balance, context, integration, mandatory = false, cla
       continue;
     }
     const { basis, elapsed, work, capability, count } = estimate ?? {};
-    choices.push({ model, provider, effort, expected, preferred, pressure, reported, headroom,
+    choices.push({ model, provider, effort, expected, preferred, pressure, reported, headroom, actual,
+      stronger: candidate.stronger === true,
       charges: items, group, trace,
       binding, route, mandatory, integration: !!integration, demand, recent: estimate?.recent, forecast,
       modelLoad: balance.get(modelKey) ?? 0, poolLoad: poolKey && (balance.get(poolKey) ?? 0), poolKey,
@@ -821,7 +831,7 @@ function evaluate(input, { lookup, snapshot, now = Math.floor(Date.now() / 1000)
     const { task, constraint } = unit;
     if (unit.evidence.change === "conflict" || unit.handoff?.event === "conflict") {
       if (unit.review) unit.target = "xhigh";
-      else if (!unit.locked) unit.target = "high";
+      else if (!unit.floored) unit.target = "high";
     }
     unit.grant = grantFor(task);
     // Validate release and stop evidence now. Evaluate voluntary replacement

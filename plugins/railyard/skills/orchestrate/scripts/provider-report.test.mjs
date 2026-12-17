@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { selectNative } from "./native-selection.mjs";
+import { pressureShare } from "./adaptive-comparison.mjs";
 import { agyReport } from "./quota.mjs";
 import { jobHistory } from "./selection-data.mjs";
 import { spawn, spawnSync } from "node:child_process";
@@ -151,6 +152,92 @@ const outcome = stdout => {
   const result = JSON.parse(stdout);
   return result.decisions?.[0].model ?? result.reason ?? result.decisions?.[0].action;
 };
+
+const claude = "claude-opus-5-5";
+const trio = { [astra]: "openai", [neon]: agy, [claude]: "anthropic" };
+const unstarted = [{ label: "Gem", percent: 0 }, { label: "Gem (Weekly)", percent: 0 }];
+// One pool reports 26% weekly remaining four days out. Its peers are measured healthy.
+function trioShares(pressed, mode, policy, view = {}) {
+  const count = Object.fromEntries(Object.values(trio).map(provider => [provider, 0]));
+  for (let i = 0; i < 120; i++) {
+    const input = { ...request("trio-" + i),
+      models: Object.keys(trio).map(model => ({ model, provider: trio[model], levels: ["medium"] })),
+      quota: { associations: Object.keys(trio).map(model =>
+        ({ model, provider: trio[model], allowance: trio[model], ocxPool: "gateway" })) } };
+    const of = b => b.provider === agy ? undefined : b.provider === pressed ? mode : "balanced";
+    const snapshot = { mode: of, windows: () => ({}),
+      inspect: b => b.provider === agy ? { balances: {} } : { mode: of(b), incomplete: false, balances: { weekly: {
+        remaining: b.provider === pressed ? 26 : 90, observedAt: now, reset: now + 4 * 86400 } },
+      ...(b.provider === pressed && view) } };
+    if (view === null) delete snapshot.inspect;
+    const options = { lookup: () => undefined, snapshot, now, providerQuota: bind(unstarted) };
+    if (policy !== "A") options.adaptive = { mode: "trial", policy, probability: 0.5, jobs: jobHistory([]),
+      evidence: [{ id: "edit", consequence: "visible" }] };
+    const [decision] = selectNative(input, options).decisions;
+    assert.equal(decision.action, "assign");
+    count[trio[decision.model]]++;
+  }
+  return count;
+}
+
+test("a pressed pool keeps a weighted minority among otherwise identical measured peers", () => {
+  for (const pressed of ["openai", "anthropic"]) {
+    for (const policy of ["A", "B", "C"]) {
+      const light = trioShares(pressed, "prefer-alternates", policy);
+      const heavy = trioShares(pressed, "reserve", policy);
+      for (const shares of [light, heavy]) {
+        const others = Object.keys(shares).filter(provider => provider !== pressed);
+        assert.ok(shares[pressed] > 0, JSON.stringify([pressed, policy, shares]));
+        for (const peer of others) assert.ok(shares[peer] > shares[pressed], JSON.stringify([pressed, policy, shares]));
+      }
+      assert.ok(heavy[pressed] < light[pressed]);
+      // Finish, a missing or partial reading and meter-only pressure keep the strict order.
+      assert.equal(trioShares(pressed, "finish", policy)[pressed], 0);
+      for (const view of [null, { incomplete: true }, { meterMode: "prefer-alternates" }, { balances: {} }]) {
+        assert.equal(trioShares(pressed, "prefer-alternates", policy, view)[pressed], 0, JSON.stringify(view));
+      }
+    }
+  }
+});
+
+test("pressure sharing applies only to otherwise identical measured native peers", () => {
+  const unit = { task: { id: "edit" }, constraint: {} };
+  const peer = (poolKey, pressure, extra = {}) => ({ route: "native", poolKey, poolLoad: 0, effort: "medium",
+    pressure, actual: true, group: [unit], ...extra });
+  const of = c => c.pressure;
+  const pair = (first = {}, second = {}, level = 1) =>
+    pressureShare([peer("one", 0, first), peer("two", level, second)], "batch", of);
+  const key = pair();
+  assert.equal(typeof key, "function");
+  assert.equal(typeof pair({ effort: "low" }, { effort: "low" }), "function");
+  assert.equal(typeof pair({}, {}, 2), "function");
+  // A matched healthy report joins as a balanced peer without a verified window.
+  assert.equal(typeof pair({ actual: false, headroom: true }), "function");
+  assert.equal(pair({ actual: false }), undefined);
+  assert.equal(pair({}, { actual: false }), undefined);
+  assert.equal(pair({}, { actual: false, headroom: true }), undefined);
+  assert.equal(pair({}, {}, 3), undefined);
+  assert.equal(pair({}, {}, 0), undefined);
+  assert.equal(pair({ effort: "high" }, { effort: "high" }), undefined);
+  assert.equal(pressureShare([peer("one", 1)], "batch", of), undefined);
+  const pinned = { ...unit, constraint: { pin: { model: "m" } } };
+  for (const change of [{ effort: "low" }, { basis: "local-v1", work: 2 }, { elapsed: 2 }, { capability: .9 },
+    { count: 4 }, { demand: 1 }, { recent: 1 }, { forecast: { expiring: true } }, { forecast: { shortfall: 1 } },
+    { mandatory: true }, { integration: true }, { route: "gateway" }, { poolKey: undefined }, { poolLoad: undefined },
+    { group: [pinned] }, { group: [{ ...unit, constraint: { pin: { effort: "medium" } } }] },
+    { group: [{ ...unit, constraint: { owner: {} } }] }, { group: [{ ...unit, constraint: { history: {} } }] },
+    { group: [{ ...unit, locked: true }] }]) {
+    assert.equal(pair(change), undefined, JSON.stringify(change));
+    assert.equal(pair({}, change), undefined, JSON.stringify(change));
+  }
+  for (const both of [{ forecast: { shortfall: 1 } }, { mandatory: true }, { group: [pinned] }, { route: "gateway" }]) {
+    assert.equal(pair(both, both), undefined, JSON.stringify(both));
+  }
+  // The same ticket costs twice as much at pressure 1, and batch load still orders first.
+  assert.equal(key(peer("two", 1)), 2 * key(peer("two", 0)));
+  assert.ok(key(peer("two", 0)) > 0 && key(peer("two", 1)) < 2);
+  assert.ok(key(peer("one", 0, { poolLoad: 1 })) >= 1);
+});
 
 test("the command line reads the provider report from descriptor 3", t => {
   const dir = home(t);

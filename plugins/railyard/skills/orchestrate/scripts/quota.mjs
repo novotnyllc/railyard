@@ -322,7 +322,7 @@ function place(input) {
     const provider = priced
       ? peers.reduce((best, p) => costs.get(p) < costs.get(best) ? p : best)
       : peers[0];
-    const effort = provider !== "openai" || input.complex === true ? "high" : mechanical ? "low" : "medium";
+    const effort = input.complex === true ? "high" : mechanical ? "low" : "medium";
     return assign(provider, effort, priced ? mode + ", lowest incremental cost" : mode);
   }
   return stop("retain", "no verified headroom");

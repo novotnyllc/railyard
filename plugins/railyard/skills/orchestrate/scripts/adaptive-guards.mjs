@@ -87,7 +87,7 @@ export function guardDecision({ task, evidence, conflict, mismatch, refused }) {
   if (refused) return { action: "blocked", reason: "refusal" };
   if (mismatch) return { action: "blocked", reason: "assignment-changed" };
   const edit = task.effects.length || task.outputs.some(name =>
-    ["code", "tests", "repair", "integration", "documentation"].includes(name));
+    ["code", "3d-modeling", "video-processing", "audio-processing", "tests", "repair", "integration", "documentation"].includes(name));
   if (!edit) return;
   const consequential = evidence.consequence === "silent" || evidence.reversible === false;
   // A current failed check can reopen a previously settled invariant.

@@ -93,7 +93,8 @@ illustrative. They establish no live savings.
   case across policies and groupings until independent disposition. Rotation
   of the recent sample cannot clear it.
 - Preserve current floors and exact pins. Compare supported stronger
-  settings when difficulty or comparable results justify them. Collapse
+  settings when difficulty or a matching result on that model's lowest
+  eligible effort justifies them. Collapse
   duplicate predicted settings on that [deployment](native-selection.md#provider-effort).
   A prediction never confirms execution. Reassess from the original floor
   after resolution. Max still needs an explicit qualifying request.
@@ -110,7 +111,9 @@ illustrative. They establish no live savings.
   includes review. A known late optional path cannot displace a timely one.
 - Minimize additional projected shortfall across the applicable
   [quota windows](quota-inputs.md). Respect pressure and favor lower
-  measured demand on a constrained shared balance. Missing measurements
+  measured demand on a constrained shared balance. Otherwise identical
+  native Low or Medium peers with fresh complete windows below finish share
+  draws by `1 + pressure`, so a pressed pool keeps a minority. Missing measurements
   grant no quota advantage. Compare commensurate work, then elapsed time.
   Prefer otherwise expiring headroom, lower sufficient effort and the
   authorized native OpenCodex route on ties. Within a shared allowance

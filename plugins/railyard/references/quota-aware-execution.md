@@ -95,8 +95,13 @@ Never compare raw quota percentages across separate allowances.
 
 ## Check progress
 
-Include model, effort, justification for unusually high effort, acceptance
-check and first checkpoint in the brief. For Persistent run the [prompt
+Include model, effort, acceptance check and first checkpoint in the brief.
+Default ordinary coding to Medium. For High or higher add a short concrete
+reason naming the judgment, risk or reasoning gap beyond the next lower
+effort. Keep routine verification, support, rebases and settled edits
+separate from planning and independent review. Compare High with Medium and
+XHigh with High on matched acceptance, elapsed time and work, never public
+prices. For Persistent run the [prompt
 preflight](persistent.md) before selection and after each step or experiment.
 Reuse the owner, evidence and limits without adding a monitor.
 

@@ -578,6 +578,38 @@ test("adaptive effort earns its cost, preserves exact pins and collapses deploym
   assert.equal(trial(input, { evidence, lookup })[0].expectedEffort, undefined);
 });
 
+test("an optional stronger effort needs a matching reading on the lowest eligible effort of its model", () => {
+  const priorities = [undefined, "time", "work", "capability"];
+  for (const policy of ["B", "C"]) {
+    const pick = (lookup, extra = {}) => trial({ ...batch(task("edit")), ...extra }, { policy, lookup })[0];
+    const only = (effort, reading, model) => q => q.effort === effort && (!model || q.model === model) ? reading : undefined;
+    const work = { basis: "local-v1", work: 1 };
+    assert.equal(pick(only("xhigh", work), { priority: "work" }).effort, "medium");
+    assert.equal(pick(only("xhigh", { ...work, count: 4, capability: 1 }), { priority: "work" }).effort, "medium");
+    assert.equal(pick(only("high", { ...metric(1, 1), work: undefined }), { priority: "time" }).effort, "medium");
+    for (const priority of priorities) {
+      // Unrelated readings on two models establish no gain on either.
+      assert.equal(pick(only("high", work), { priority }).effort, "medium");
+      const split = q => q.model === astra ? only("high", work)(q) : only("medium", { ...work, work: 3 })(q);
+      assert.equal(pick(split, { priority }).effort, "medium");
+      // A model-only pin implies no effort.
+      const pinned = pick(only("high", work), { priority, constraints: [{ id: "edit", pin: { model: astra } }] });
+      assert.deepEqual([pinned.model, pinned.effort], [astra, "medium"]);
+      // An intermediate reading cannot admit a dominated stronger effort.
+      const ladder = q => ({ high: { ...work, work: 12 }, xhigh: { ...work, work: 36 } })[q.effort];
+      assert.equal(pick(ladder, { priority }).effort, "medium");
+    }
+    // A matching lower reading keeps the measured gain.
+    const gain = q => ({ medium: metric(20, 8), high: metric(10, 7) })[q.effort];
+    assert.equal(pick(gain).effort, "high");
+    assert.equal(pick(gain, { priority: "work" }).effort, "high");
+    // The upgrade stays measured when the lower effort misses a real deadline.
+    const late = q => q.model !== astra ? undefined : ({ medium: metric(20, 100), high: metric(30, 7) })[q.effort];
+    const timely = pick(late, { priority: "work", deadlineSeconds: 50 });
+    assert.deepEqual([timely.model, timely.effort], [astra, "high"]);
+  }
+});
+
 test("adaptive batch reserves checks and leaves the only fitting pool for its dependent job", () => {
   const snapshot = { mode: () => "balanced", windows: b => ({ weekly: { remaining: b.provider === "openai" ? 4 : 1 } }) };
   const lookup = ({ workload, model }) => ({ ...metric(model === astra ? 5 : 3, 1),

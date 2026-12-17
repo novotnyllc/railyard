@@ -306,7 +306,10 @@ test("review reuse and effort routing avoid repeated work without weakening revi
   assert.match(effort, /\*\*Low\*\* \| Mechanical edits, lookups.*\*\*Medium\*\* \| Routine implementation with strong checks/);
   assert.match(effort, /Separate acceptance decisions/);
   assert.match(effort, /Reassess before retrying/);
+  assert.match(effort, /Justify High and above against the \[next lower effort\]\(quota-aware-execution\.md#check-progress\)/);
   const quota = flat(read("references/quota-aware-execution.md"));
+  assert.match(quota, /Default ordinary coding to Medium\. For High or higher add a short concrete reason.*gap beyond the next lower effort/);
+  assert.match(quota, /settled edits separate from planning and independent review.*XHigh with High on matched acceptance/);
   assert.match(quota, /Never prefer or penalize a provider by name.*comparable qualified workers.*aggregate spare capacity.*expire at reset, after required obligations and within existing gates.*Unknown readings are not spare capacity.*Keep provider locks/);
 });
 

@@ -9,6 +9,7 @@ import test from "node:test";
 import { route as hostRoute } from "./route.mjs";
 import { jobHistory } from "./selection-data.mjs";
 import { selectNative } from "./native-selection.mjs";
+import { guardDecision } from "./adaptive-guards.mjs";
 
 const helper = join(import.meta.dirname, "route.mjs");
 const now = 1800000000;
@@ -2140,4 +2141,90 @@ test("a known native forecast shortfall ranks behind a healthy direct gateway po
   assert.equal(select([{ ...row, upcoming: 0 }]).action, "assign");
   const pressed = select([{ ...row, upcoming: 90 }]);
   assert.deepEqual([pressed.action, pressed.route, pressed.model], ["defer", "gateway", "gemini-4-neon"]);
+});
+
+const mediaWork = ["3d-modeling", "video-processing", "audio-processing"];
+
+test("v1 media processing operations require Astra at the routine effort without fallback", () => {
+  for (const operation of mediaWork) {
+    const input = request([unit("one", operation)]);
+    const routine = one(input);
+    assert.deepEqual([routine.action, routine.model, routine.effort], ["assign", astra, "medium"]);
+    input.tasks[0].conflict = "semantic";
+    assert.deepEqual([one(input).model, one(input).effort], [astra, "high"]);
+    delete input.tasks[0].conflict;
+    input.host.pins = [{ id: "one", model: astra, effort: "xhigh" }];
+    assert.deepEqual([one(input).model, one(input).effort], [astra, "xhigh"]);
+    input.host.pins = [{ id: "one", model: "opus" }];
+    assert.deepEqual([one(input).action, one(input).reason], ["blocked", "role-conflict"]);
+    input.host.pins = [{ id: "one", model: "opus", provider: "opus", originalUser: true }];
+    assert.equal(one(input).action, "blocked");
+    delete input.host.pins;
+    input.host.readings = [reading({ weekly: window(0) })];
+    const held = one(input);
+    assert.equal(held.action, "blocked");
+    assert.ok(!held.model && !held.args);
+    // A reserve hold defers routine work while required media work proceeds.
+    input.host.readings = [reading({ weekly: window(26, 96) })];
+    const reserved = one(input);
+    assert.deepEqual([reserved.action, reserved.model, reserved.effort], ["assign", astra, "medium"]);
+    const routineOnly = request([unit("one")], models.slice(0, 1));
+    routineOnly.host.readings = input.host.readings;
+    assert.match(one(routineOnly).reason, /reserve/);
+    const missing = one(request([unit("one", operation)], models.slice(1)));
+    assert.equal(missing.action, "blocked");
+    assert.ok(!missing.model && !missing.args);
+    const mixed = invoke(request([unit("media", operation), unit("plain"), unit("design", "design")])).decisions;
+    const setting = id => { const d = mixed.find(d => d.id === id); return [d.model, d.effort]; };
+    assert.deepEqual([setting("media"), setting("design"), setting("plain")[1]],
+      [[astra, "medium"], [astra, "high"], "medium"]);
+  }
+  for (const operation of ["video", "media", "render.mp4", "3d"]) {
+    assert.equal(invoke(request([unit("one", operation)])).reason, "invalid-request");
+  }
+});
+
+test("native media outputs lock Astra independently of the role floor", async () => {
+  const pick = input => { const [d] = selected(input); return [d.action, d.operation, d.model, d.effort]; };
+  for (const output of mediaWork) {
+    assert.deepEqual(pick(native(fact("one", output))), ["assign", "implementation", astra, "medium"]);
+    for (const weaker of ["documentation", "integration", "fact", "tests", "code"]) {
+      assert.deepEqual(pick(native(fact("one", weaker, output))), ["assign", "implementation", astra, "medium"]);
+    }
+    assert.deepEqual(pick(native(fact("one", output, "design"))).slice(2), [astra, "high"]);
+    assert.deepEqual(pick(native(fact("one", output, "architecture"))).slice(2), [astra, "xhigh"]);
+    const conflict = native(fact("one", output));
+    conflict.results = [{ id: "one", check: "evidence", status: "failed", conflict: "reasoning" }];
+    assert.deepEqual(pick(conflict).slice(2), [astra, "high"]);
+    const pinned = native(fact("one", output));
+    pinned.constraints = [{ id: "one", pin: { effort: "xhigh" } }];
+    assert.deepEqual(pick(pinned).slice(2), [astra, "xhigh"]);
+    pinned.constraints = [{ id: "one", pin: { model: "new/model" } }];
+    assert.deepEqual(selected(pinned).map(d => [d.action, d.reason]), [["blocked", "role-conflict"]]);
+    pinned.constraints = [{ id: "one", pin: { model: "new/model", provider: "new", originalUser: true } }];
+    assert.deepEqual(selected(pinned).map(d => [d.action, d.reason]), [["blocked", "role-conflict"]]);
+    const missing = native(fact("one", output));
+    missing.models.pop();
+    const unauthorized = native(fact("one", output));
+    unauthorized.access[0].providers = ["new"];
+    unauthorized.models[1].provider = "openai";
+    for (const input of [missing, unauthorized]) {
+      const [d] = selected(input);
+      assert.equal(d.action, "blocked");
+      assert.ok(!d.model && !d.args);
+    }
+    const grouped = native(fact("media", output), fact("plain", "code"), fact("other", "code"));
+    for (const policy of policies) {
+      const { decisions } = await hostSelect(grouped, { ...policy, jobs: jobHistory([]) });
+      const media = decisions.find(d => d.ids.includes("media"));
+      assert.deepEqual([media.ids, media.model, media.effort], [["media"], astra, "medium"]);
+    }
+    const task = { ...fact("one", output), checks: ["case-v1"] };
+    const open = { settled: "open", reversible: true, independent: true, check: "detecting", consequence: "visible" };
+    assert.deepEqual(guardDecision({ task, evidence: open }), { action: "defer", reason: "decision-required" });
+    assert.equal(guardDecision({ task: fact("one", "fact"), evidence: open }), undefined);
+  }
+  for (const output of ["video", "media", "clip.mp4", "3d"]) {
+    assert.equal(invoke(native(fact("one", output))).reason, "invalid-request");
+  }
 });

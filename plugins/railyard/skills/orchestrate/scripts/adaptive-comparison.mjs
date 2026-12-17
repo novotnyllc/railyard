@@ -26,6 +26,22 @@ export function spread(peers, batch) {
     ["spread", c => draw([batch, groupId(c.group), owner(c), c.route, c.model])]];
 }
 
+// Otherwise equal routine peers on verified pools share work by real pressure,
+// so a reserve band alone leaves the pressed pool a minority instead of none.
+// The key orders this comparison only. Holds, ledgers, splits and fan-out keep
+// the real pressure. Pressed peers need complete actual windows.
+export function pressureShare(peers, batch, pressure) {
+  if (peers.length < 2 || !pressure) return;
+  const routine = c => c.route === "native" && typeof c.poolKey === "string" && number(c.poolLoad) &&
+    !fixed(c) && c.group.every(u => !u.constraint.pin) && ["low", "medium"].includes(c.expected ?? c.effort) &&
+    !c.forecast?.shortfall && pressure(c) >= 0 && pressure(c) <= 2 &&
+    (c.actual === true || (pressure(c) === 0 && c.headroom === true));
+  const fit = c => JSON.stringify([c.expected ?? c.effort, c.basis, c.work, c.elapsed, c.capability, c.count,
+    c.demand, c.recent ?? 0, !!c.forecast?.expiring]);
+  if (!peers.every(c => routine(c) && fit(c) === fit(peers[0])) || new Set(peers.map(pressure)).size < 2) return;
+  return c => (c.poolLoad + draw([batch, groupId(c.group), c.poolKey]) / 2 ** 48) * (1 + pressure(c));
+}
+
 // Count batch assignments per verified pool, or per provider if any peer lacks one, before per model.
 export const groupLoad = peers => peers.every(c => number(c.poolLoad)) ? c => c.poolLoad :
   peers.every(c => number(c.providerLoad)) && (c => c.providerLoad);
@@ -216,15 +232,28 @@ export function rankChoices(choices, { input, balance = new Map() }) {
     return !marginal;
   });
   if (peers.length < 2) return peers;
+  // An optional stronger effort counts as measured only against a matching
+  // reading on the lowest eligible effort of the same model. Lone, unrelated
+  // or intermediate readings show no gain. A model-only pin implies no effort.
+  const level = c => levels.indexOf(c.expected ?? c.effort);
+  const optional = c => c.stronger === true && !c.integration && !c.mandatory &&
+    !c.group.some(({ locked, constraint }) => locked || constraint.history || constraint.owner) &&
+    !c.group.every(u => u.evidence?.change === "harder" && levels.indexOf(c.effort) === levels.indexOf(u.target) + 1);
+  const unproven = (c, key, basis) => {
+    const lower = optional(c) ? peers.filter(a => a.model === c.model && a.provider === c.provider &&
+      a.route === c.route && level(a) < level(c)) : [];
+    const floor = Math.min(...lower.map(level));
+    return lower.length > 0 && !lower.some(a => level(a) === floor && number(a[key]) && a[basis] === c[basis]);
+  };
   // Build one comparison order for the whole set. Pairwise skipping of
   // incomparable dimensions can cycle and reintroduce listing order.
   function metric(key, basis, sign = 1) {
-    const observed = peers.filter(c => number(c[key]) && c[basis]);
+    const observed = peers.filter(c => number(c[key]) && c[basis] && !unproven(c, key, basis));
     if (!observed.length || observed.some(c => c[basis] !== observed[0][basis])) return;
     // A lone observation is not a comparison. An explicit priority can
     // still prefer confirmed performance over a completely unknown one.
     if (observed.length < 2 && priority !== (key === "elapsed" ? "time" : key)) return;
-    return c => number(c[key]) && c[basis] ? sign * c[key] : Infinity;
+    return c => observed.includes(c) ? sign * c[key] : Infinity;
   }
   const metrics = {
     work: metric("work", "basis"),
@@ -258,7 +287,7 @@ export function rankChoices(choices, { input, balance = new Map() }) {
     [priority === "time" ? "elapsed" : priority, metrics[priority]],
     // An unread peer cannot hide another peer's projected shortfall.
     ["shortfall", peers.some(usable) && (c => usable(c) ? c.forecast.shortfall : 0)],
-    ["pressure", weighted],
+    ["pressure", pressureShare(peers, input.batch, weighted) ?? weighted],
     ["demand", weighted && peers.some(c => weighted(c) > 0) && demand],
     ["work", metrics.work], ["elapsed", metrics.time],
     ["expiring", known && (c => -Number(c.forecast.expiring))],

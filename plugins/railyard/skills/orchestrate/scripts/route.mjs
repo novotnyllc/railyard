@@ -20,7 +20,8 @@ const clientCli = { codex: "codex", claude: "claude", antigravity: "agy" };
 const levels = ["low", "medium", "high", "xhigh", "max", "persistent"];
 const mechanical = ["access", "check", "lookup", "merge", "integration", "publish"];
 const required = ["selection", "brainstorm", "planning", "architecture", "design", "acceptance", "review", "adversarial"];
-const operations = [...mechanical, ...required, "implementation", "documentation", "tests", "repair", "debug", "adaptive"];
+const media = ["3d-modeling", "video-processing", "audio-processing"];
+const operations = [...mechanical, ...required, ...media, "implementation", "documentation", "tests", "repair", "debug", "adaptive"];
 const taskFields = ["id", "operation", "scope", "tools", "data", "endpoint", "dependencies", "checks", "conflict", "judgment"];
 const list = a => Array.isArray(a) && a.every(opaque);
 const only = (obj, fields) => Object.keys(obj).every(k => fields.includes(k));
@@ -51,8 +52,10 @@ function classify(t, pin) {
     return { locked, review, target: review && !t.conflict && !t.judgment ? reviewTarget(pin, floor) : floor,
       reason: t.judgment ?? t.conflict ?? op };
   }
-  if (t.conflict) return { target: "high", reason: t.conflict };
-  return { target: mechanical.includes(op) ? "low" : "medium", reason: op };
+  // Typed media processing requires Astra without raising the effort floor.
+  const lock = media.includes(op);
+  if (t.conflict) return { target: "high", reason: t.conflict, locked: lock };
+  return { target: mechanical.includes(op) ? "low" : "medium", reason: op, locked: lock };
 }
 
 function catalog(source) {

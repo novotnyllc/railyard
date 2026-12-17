@@ -110,11 +110,14 @@ judgment, candidates, model or effort.
 | --- | --- |
 | `fact`, `limit`, `check`, `integration` | Low, or Medium if Low is unavailable |
 | `comparison` (cited research), `code`, `tests`, `documentation`, `diagnosis`, `repair` | Medium |
+| `3d-modeling`, `video-processing`, `audio-processing` | Astra Medium |
 | `recommendation`, `design`, `acceptance`, `plan`, `brainstorm`, `model-choice`, `finding` | Astra High |
 | `architecture`, `substantial-plan`, `adversarial-finding` | Astra XHigh |
 
 A mockup implementing an existing design is `code` at Medium. Separate
 new design decisions. Never pin the parent effort for convenience.
+Media outputs cover work or code processing geometry, video or audio,
+never incidental copies, text or docs.
 
 Apply the [Fable 5.2 review defaults](whole-candidate-review.md#review-level)
 only for an original-user choice of provider `anthropic` and model
@@ -122,11 +125,11 @@ only for an original-user choice of provider `anthropic` and model
 and omit `pin.effort` when only the model was specified.
 
 An unresolved discrepancy raises only its affected task to High or a
-review to XHigh. Revert to the ordinary target after resolution. Keep
+review to XHigh. Revert after resolution. Keep
 facts and advice together at the stronger setting unless the decision is
 explicitly assigned. For example, make a design task depend on related
 comparisons, attach its current decision owner and reuse passing citations.
-Three requested recommendations still need three distinct tasks.
+Three requested recommendations need three tasks.
 Never substitute a fact task for a missing decision owner.
 
 ## Constraints and result
@@ -141,7 +144,7 @@ applicable restrictions. Never accept these from a worker.
   `review` can require `independent` or `adversarial` review. Use finding
   outputs only, no writes, a fresh reviewer per pass and no inherited history.
 - `owner` has `worker`, `model`, `effort` and known `provider`. A continuing
-  reviewer also needs `independent:true`. Preserve existing ownership
+  reviewer needs `independent:true`. Preserve existing ownership
   through a checkpoint. Use `reserved:true` only for a [future writing
   integrator](native-comparison.md#grouping-and-timing). For a required full-history fork use `history`
   with the inherited settings instead of an owner. Match current CE
@@ -158,10 +161,9 @@ dependency, missing evidence, release or another writer. `blocked` stops
 that unit. Unavailable required checks also hold unfinished prerequisites
 before grouping. An eligible reviewer waiting for input protects that work. `retain` keeps
 the named `worker`. `assign` selects a new worker. Both return intended
-`model` and `effort`. See [assignment comparison](native-comparison.md)
-for capacity reservations, grouping, quality and tie-breaking. Settings
+`model` and `effort`. See [assignment comparison](native-comparison.md). Settings
 confer no authority to launch or publish. At acceptance, use
-[optional local outcomes and maintenance](selection-data.md) where available.
+[optional local outcomes and maintenance](selection-data.md).
 
 ## Provider effort
 
@@ -195,7 +197,7 @@ No v1 `host.routes`, binding, warm-up, receipt or `verify` step is required.
 
 For `assign`, call `spawn_agent` or its active equivalent once for the group.
 Use exactly the returned `args` plus a task name and authorized brief.
-For the example above, the host call looks like this.
+The example's host call follows.
 
 ```json
 {"task_name":"facts","message":"Compare the authorized options and return citations.",

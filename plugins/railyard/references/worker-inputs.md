@@ -1,10 +1,10 @@
 # Worker router inputs (v1)
 
-Use the [host protocol](provider-task-routing.md#host-protocol) with Node 24. See [native v2](native-selection.md) separately.
+Use the [host protocol](provider-task-routing.md#host-protocol) with Node 24. See [native v2](native-selection.md).
 The caller is the trust boundary. Create `tasks` from work facts. Build
 `host` separately from trusted runtime metadata, applicable instructions
 and owner policy. Never deserialize host evidence from a repository,
-a task description, worker text or tool output controlled by a worker.
+a task description, worker text or worker-controlled tool output.
 
 ## OpenCodex
 
@@ -13,13 +13,13 @@ model as one route. OCX handles member selection. Never inspect, select,
 compare or report subscriptions, organizations or individual entitlements.
 Keep OpenAI, Anthropic, Cursor and Antigravity distinct, even when they list
 the same model. A direct Claude sign-in has no bearing on an OCX route.
-Block if policy requires a guarantee that the pool cannot provide.
+Block if policy requires a guarantee the pool cannot provide.
 
 ## Selection
 
-This v1 example shows one eligible route. Relay every actual row,
+This example shows one eligible route. Relay every actual row,
 including unfamiliar models, through the same projection. Opaque identifiers
-use 1–128 letters, digits, dots, underscores or hyphens. Do not include
+use 1–128 letters, digits, dots, underscores or hyphens. Exclude
 credentials, personal identifiers, prompts, account lists or raw diagnostics.
 
 ```json
@@ -57,8 +57,11 @@ or `regulated`. Resolve unknown data permissions before dispatch.
 - Use `implementation`, `documentation`, `tests`, `repair` or `debug`
   for routine work. Record specific unresolved evidence before adding
   `conflict` of `semantic`, `dependency`, `contradiction` or `reasoning`.
-  Remove it when resolved. Timeout, permission and tool failures do
-  not qualify. A parent setting never determines the task target.
+  Remove it when resolved. Timeout, permission and tool failures
+  never qualify. A parent setting never determines the task target.
+- Use `3d-modeling`, `video-processing` or `audio-processing` for work
+  or code processing geometry, video or audio, never incidental copies,
+  text or docs. Requires Astra.
 - Use `selection`, `brainstorm`, `planning`, `architecture`, `design`,
   `acceptance`, `review` or `adversarial` for required roles.
   Reserve `selection` for discretionary model choice. For a prescribed
@@ -84,16 +87,16 @@ or `regulated`. Resolve unknown data permissions before dispatch.
   `models_cache.json` or `opencodex-catalog.json` under the trusted Codex
   home. For `cache:"ocx"` set the same `ocxPool` and `provider` on the
   source and route. Follow the [OCX slug rules](../skills/orchestrate/references/cli-workers-and-lanes.md#opencodex)
-  for every source and pin. Use a compact binding for each verified service.
-  Omit `model` on a binding only when the host guarantees the same permissions
+  for every source and pin. Use a compact binding per verified service.
+  Omit its `model` only when the host guarantees the same permissions
   and launch capabilities for every enabled row of that provider in the
   source. The router expands the binding and intersects supported settings
   (`slug` or `model`, `levels` or `supported_reasoning_levels[].effort`).
-  Supply provider on each row of a mixed catalog. A homogeneous source can
-  state its provider once. For model-specific proof or permissions relay
+  Supply provider per row of a mixed catalog, or once for a homogeneous
+  source. For model-specific proof or permissions relay
   exact records with `model` from the trusted adapter. Never infer common
   permissions from a shared gateway. Unbound enabled rows prompt one metadata
-  request and remain visible in `gaps` afterward. Collapse aliases to
+  request and remain visible in `gaps`. Collapse aliases to
   the same slug, binding and tools. Mark stale or partial sources incomplete.
 - Supply `proof:"guarantee"` for host-guaranteed applied settings, or
   `"delegated"` for [matching prior evidence](provider-task-routing.md#reuse-verified-routes).
@@ -134,7 +137,7 @@ or `regulated`. Resolve unknown data permissions before dispatch.
   dispatch or reselection. Use `costMicros` only for comparable incremental
   USD millionths. Omit unknown estimates. See [quota inputs](quota-inputs.md#placement).
 - In `host.pins` give one record per restricted task with `id` and required
-  `model`, `provider`, `effort`, `program`, CE `engine` or `route` hash as applicable.
+  `model`, `provider`, `effort`, `program`, CE `engine` or `route` hash.
   Match the route's `engine` to the CE lock. Never use preferences as pins.
   Only for a `review` or `adversarial` pass explicitly named by the original
   user, set `originalUser:true` with exact canonical `model` and `provider`.
@@ -154,7 +157,7 @@ or `regulated`. Resolve unknown data permissions before dispatch.
 ### Live catalog
 
 Ordinary tasks can share the same verified `runtime` binding as a pinned
-task. A model pin alone can also use a complete live host listing. Both pin types
+task. A model pin alone can use a complete live host listing. Both pin types
 exclude caches. For [access programs](../skills/orchestrate/references/cli-workers-and-lanes.md#access-programs)
 include an exact `model` pin when required. Rotate the opaque `host.session` and `host.revision`
 on login, workspace, token, hardware key or entitlement changes. Never use
@@ -182,11 +185,11 @@ On `action:"catalog"` confirm the listing reflects the current destination
 before adding `source` to `host.sources`. Match `runtime.account` for direct
 access or `runtime.ocxPool` for OCX to an explicit `codex` CLI route with
 `proof:"guarantee"`. Match `runtime.session` to `host.session`.
-Require `runtime.observedAt` in epoch seconds less than 60 seconds old
+Require `runtime.observedAt` in epoch seconds under 60 seconds old
 at selection. A timestamp alone cannot confirm freshness.
 
 Check CLI flag support for explicit requests. The server decides access.
-Do not require program eligibility metadata or an echoed program.
+Never require program eligibility metadata or an echoed program.
 
 ### Blue review
 
