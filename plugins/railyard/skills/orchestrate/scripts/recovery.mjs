@@ -38,7 +38,8 @@ function update(row, state, now) {
   if (row.ocxPool && values.provider !== undefined && values.provider !== row.provider) return;
   const blocked = !!(values.paused || values.unavailable ||
     Object.keys(values).some(k => ![...windows, "provider", "paused", "unavailable"].includes(k) && !(row.ocxPool && extraWindow(k))));
-  const explicitClear = values.paused === false && values.unavailable === false;
+  const explicitClear = values.paused === false && values.unavailable === false &&
+    (!row.ocxPool || now - observedAt < 300);
   if ((blocked || explicitClear) && (!state.limit || observedAt > state.limit.observedAt)) {
     state.limit = { observedAt, blocked };
   } else if (blocked && observedAt === state.limit?.observedAt) state.limit.blocked = true;
@@ -47,6 +48,8 @@ function update(row, state, now) {
     const { remaining, reset, seconds, observedAt = row.observedAt } = values[key] ?? {};
     if (!timestamp(observedAt) || observedAt > now) continue;
     if (!Number.isFinite(remaining) || remaining < 0 || remaining > 100) continue;
+    // Expired headroom cannot release an existing aggregate hold.
+    if (row.ocxPool && remaining && (now - observedAt >= 300 || (reset != null && reset <= now))) continue;
     // A pool verdict dates back to its oldest contributor. Even an older
     // explicit block overrides inferred headroom, but never a newer block.
     const verdict = availability(key);
@@ -77,7 +80,7 @@ function update(row, state, now) {
         continue;
       }
     }
-    const record = { source, observedAt, remaining, seconds: valid ? duration : undefined, reset: valid ? reset : null };
+    const record = { source, observedAt, remaining, seconds: valid && !extraWindow(key) ? duration : undefined, reset: valid ? reset : null };
     if (!remaining) {
       if (verdict) record.inferredAt = inferredAt;
       record.last = observedAt;
@@ -87,19 +90,34 @@ function update(row, state, now) {
   }
 }
 
-function band(state, { provider, model }, now) {
-  if (state.limit?.blocked) return "unresolved-limit";
+function inspect(state, { provider, model }, now, aggregate) {
+  if (state.limit?.blocked) return { mode: "unresolved-limit" };
   const fresh = { provider };
+  const balances = {};
   for (const key of keys(state)) {
     if (!applies(key, model)) continue;
     const record = state[key];
-    if (record?.remaining === 0) return "exhausted";
-    if (!availability(key) && record && !record.conflict && now - record.observedAt < 300) fresh[key] = record;
+    if (record?.remaining === 0) return { mode: "exhausted" };
+    if (availability(key) || !record || record.conflict || now - record.observedAt >= 300) continue;
+    if (aggregate) {
+      if (key.startsWith("meter:") || record.observedAt > now || (record.reset !== null && record.reset <= now)) continue;
+      balances[key] = { remaining: record.remaining };
+    }
+    fresh[key] = record;
   }
-  return allowance(fresh, now, true, model) ?? "unknown";
+  return { mode: allowance(fresh, now, true, model) ?? "unknown", balances };
 }
 
 export function snapshot(host, now, claim = false) {
+  if (!host.routes) {
+    // A native listing has no serving routes. Accept only already associated pools.
+    const associations = Array.isArray(host.associations)
+      ? host.associations.filter(row => row?.ocxPool && bound(row) && canonical(row.model)) : [];
+    const known = new Set(associations.map(pool));
+    const readings = Array.isArray(host.readings) ? host.readings.filter(row =>
+      row?.source === "ocx" && bound(row) && known.has(pool(row)) && !Array.isArray(row.windows)) : [];
+    host = { associations, readings, readers: Array.isArray(host.readers) ? host.readers : [] };
+  }
   try {
     return transaction(host, now, claim, false);
   } catch (error) {
@@ -111,10 +129,10 @@ export function snapshot(host, now, claim = false) {
 }
 
 function transaction(host, now, claim, retryReadings) {
-  const db = open();
+  const db = host.routes || host.associations.length ? open() : undefined;
   try {
     const write = !retryReadings && (claim || host.readings?.length);
-    const bindings = new Set([...host.routes, ...(host.readings ?? [])].filter(bound).map(pool));
+    const bindings = new Set([...(host.routes ?? host.associations), ...(host.readings ?? [])].filter(bound).map(pool));
     const states = new Map();
     if (db) {
       db.exec(write ? "BEGIN IMMEDIATE" : "BEGIN");
@@ -158,9 +176,17 @@ function transaction(host, now, claim, retryReadings) {
       }
       db.exec("COMMIT");
     }
+    function view(binding) {
+      if (!bound(binding)) return { mode: "unknown" };
+      const key = pool(binding);
+      if (!host.routes && binding.model !== undefined &&
+          !host.associations.some(row => row.model === binding.model && pool(row) === key)) return { mode: "unknown" };
+      return inspect(states.get(key) ?? {}, binding, now, !host.routes);
+    }
     return {
       info: { next: Number.isFinite(next) ? next : null, overdue, missing, cached: !!db && !retryReadings, retryReadings, due },
-      mode: route => band(states.get(pool(route)) ?? {}, route, now),
+      mode: binding => view(binding).mode,
+      windows: binding => view(binding).balances ?? {},
     };
   } finally {
     db?.close();
@@ -175,9 +201,9 @@ function readerFor(host, key, now, claim = true) {
   if (r.adapter === "ocx" && r.ocxPool &&
       timestamp(r.until) && r.until > now && (!claim || isAbsolute(process.env.RAILYARD_OCX_READER ?? "")) &&
       // A single executable cannot attest to multiple gateways or provider allowances.
-      !host.readers.some(other => other.adapter === "ocx" && (other.ocxPool !== r.ocxPool ||
+      !host.readers.some(other => other?.adapter === "ocx" && (other.ocxPool !== r.ocxPool ||
         (other.provider === r.provider && other.allowance !== r.allowance))) &&
-      host.routes.some(route => bound(route) && pool(route) === key)) return r;
+      (host.routes ?? host.associations).some(row => bound(row) && pool(row) === key)) return r;
 }
 
 function readMeter(reader, now) {

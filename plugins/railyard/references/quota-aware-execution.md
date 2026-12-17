@@ -35,7 +35,15 @@ telemetry. Exclude pauses, exhausted windows, unresolved binding limits
 and unauthorized spend. Unknown pressure ranks with balanced, ahead of
 prefer-alternates. Use the tightest known applicable window.
 
-Prefer exact effort fit, then lower pressure, then the lowest incremental
+For [native v2](native-selection.md) compare whole assignments at equal
+quality. Reserve the acceptance owner and each required independent check
+first. For each applicable window deduct attributable demand once for
+reserved checks, committed workers and proposed additions. Recompute
+after actual work. Skip optional fan-out on a constrained allowance in
+reserve or finish mode. Respect exact pins under pressure. Unknown usage
+creates no budget or verified headroom.
+
+For v1 prefer exact effort fit, then lower pressure, then the lowest incremental
 cost when known for every peer. Keep the current verified owner through
 the checkpoint. For new assignments use the least-used shared allowance in
 this batch, resolving ties by a stable hash of unit and binding. Within
@@ -59,12 +67,14 @@ A checkpoint never ends the assignment.
 Batch inspections. Read only relevant sections and roughly 800 tokens per
 result. Keep logs private outside context. Return decisions, evidence,
 blockers and available usage per [accepted change](quota-inputs.md#measure-per-accepted-change).
+For subscriptions report only observed quota and elapsed time, relative
+efficiency on comparable complete work, sample sizes and limitations.
+Keep internal estimates private. Account for approved metered charges separately.
 
 ## Manage context
 
 Keep stable prefixes. At roughly 120k+ tokens, stay warm near completion
 or when estimates or handoff fidelity are uncertain. Compact only if future
-requests × removable tokens × observed blended input price (weight cached
-and fresh rates by hit and miss shares) exceeds summary input and output
-plus fresh rebuild of retained context. Include a cold summary when cache
+requests × removable context outweighs summary work plus the fresh rebuild
+of retained context, accounting for cache reuse. Include a cold summary when cache
 reuse is uncertain. Preserve authority, decisions, constraints and proof.
