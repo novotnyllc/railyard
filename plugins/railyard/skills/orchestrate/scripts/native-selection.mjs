@@ -341,14 +341,17 @@ function choicesFor(group, balance, context, integration, mandatory = false) {
         !group.every(u => u.evidence.change === "harder" &&
           efforts.indexOf(effort) === efforts.indexOf(u.target) + 1)) continue;
     const demand = estimate?.demand;
-    const items = charges(input, grant, binding, adaptiveMode ? undefined : snapshot, demand, integration ? undefined : group);
+    // Outstanding obligations constrain admission even when ranking with A.
+    const useLedger = adaptiveMode || (Array.isArray(adaptive.forecast) &&
+      adaptive.forecast.some(row => row?.commitments?.length));
+    const items = charges(input, grant, binding, useLedger ? undefined : snapshot, demand, integration ? undefined : group);
     if (!items) continue;
     let forecast;
-    if (adaptiveMode) {
+    if (useLedger) {
       const { evidence } = group[0];
       const commitment = group.length === 1 && !integration ? evidence.commitment : undefined;
       forecast = forecastQuota({ snapshot, binding, demand, balance, forecast: adaptive.forecast, now, aliases,
-        deposits: estimate?.deposits, commitment });
+        deposits: adaptiveMode ? estimate?.deposits : undefined, commitment, admissionOnly: !adaptiveMode });
       items.push(...forecast.charges);
     }
     const modelKey = route + ":" + model;
