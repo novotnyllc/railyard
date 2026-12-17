@@ -36,9 +36,10 @@ export function pressureShare(peers, batch, pressure) {
   if (peers.length < 2 || !pressure) return;
   const usage = c => {
     const own = String(c.poolKey).slice(5) + ":";
-    const spent = (c.charges ?? []).filter(([key, used]) => key.startsWith("[") && used > 0);
-    return spent.every(([key]) => key.startsWith(own)) &&
-      Object.fromEntries(spent.map(([key, used]) => [key.slice(own.length), used]));
+    // A measured zero is a reading. An unread window is absent.
+    const read = (c.charges ?? []).filter(([key, used]) => key.startsWith("[") && number(used));
+    return read.every(([key, used]) => !used || key.startsWith(own)) &&
+      Object.fromEntries(read.filter(([key]) => key.startsWith(own)).map(([key, used]) => [key.slice(own.length), used]));
   };
   const routine = c => c.route === "native" && typeof c.poolKey === "string" && number(c.poolLoad) &&
     !fixed(c) && c.group.every(u => !u.constraint.pin) && ["low", "medium"].includes(c.expected ?? c.effort) &&
@@ -175,8 +176,11 @@ const optional = c => c.stronger === true && !c.integration && !c.mandatory &&
   !c.group.some(({ floored, constraint }) => floored || constraint.history || constraint.owner) &&
   !c.group.every(u => u.evidence?.change === "harder" && levels.indexOf(c.effort) === levels.indexOf(u.target) + 1);
 const readings = [["work", "basis", 1], ["elapsed", "standard", 1], ["capability", "standard", -1]];
+// Judge each forecast on its own path. An unmeasured peer cannot discard another peer's projection.
+const usable = c => (c.group.length === 1 || c.basis) && c.forecast && !c.forecast.unknown;
 
-function eligible(choices, deadline) {
+function eligible(choices, context) {
+  const deadline = context.input.deadlineSeconds;
   const safe = choices.filter(c => !c.held && !c.forecast?.blocked);
   const late = c => !c.mandatory && number(c.elapsed) && c.elapsed > deadline;
   // Always compare quality before time. An inferior quick answer cannot
@@ -186,7 +190,19 @@ function eligible(choices, deadline) {
   // An optional stronger effort stays only with a measured gain over the
   // lowest effort of its own setting that is neither inferior nor late. Lone,
   // unrelated, intermediate or dominated readings leave before any ranking.
-  const timely = superior(safe).filter(c => !late(c));
+  // A base that misses the deadline with its check tail is no comparison.
+  const timely = superior(safe).filter(c => !late(c) && (c.mandatory || meetsDeadline(c, context)));
+  // A lower measured debit also counts when it reduces a projected shortfall,
+  // or when the base draws on a pressed window and no window draws more.
+  // Both efforts must read the same windows. An unread debit is no comparison.
+  const saves = (a, c) => {
+    if (!usable(a) || !usable(c)) return false;
+    const [low, high] = [a, c].map(x => new Map(x.charges.filter(([key, used]) => key.startsWith("[") && number(used))));
+    const keys = [...low.keys()];
+    if (!keys.length || keys.length !== high.size || !keys.every(k => high.has(k))) return false;
+    return keys.some(k => high.get(k) < low.get(k)) && (c.forecast.shortfall < a.forecast.shortfall ||
+      (a.forecast.pressure > 0 && keys.every(k => high.get(k) <= low.get(k))));
+  };
   const bases = new Map(safe.filter(optional).map(c => {
     const lower = timely.filter(a => a.model === c.model && a.provider === c.provider &&
       a.route === c.route && level(a) < level(c));
@@ -194,7 +210,7 @@ function eligible(choices, deadline) {
     return [c, lower.filter(a => level(a) === floor)];
   }));
   const base = c => bases.get(c) ?? [];
-  const supported = safe.filter(c => !base(c).length || base(c).some(a => readings.some(([key, basis, sign]) =>
+  const supported = safe.filter(c => !base(c).length || base(c).some(a => saves(a, c) || readings.some(([key, basis, sign]) =>
     number(a[key]) && number(c[key]) && a[basis] && a[basis] === c[basis] && sign * c[key] < sign * a[key])));
   const peers = superior(supported);
   const demonstrated = peers.some(c => sample(c) && c.capability > 0);
@@ -249,9 +265,10 @@ export function rankBy(peers, criteria, adaptive = false) {
   return ranked;
 }
 
-export function rankChoices(choices, { input, balance = new Map() }) {
+export function rankChoices(choices, context) {
+  const { input, balance = new Map() } = context;
   const { deadlineSeconds, priority } = input;
-  const [candidates, lowest] = eligible(choices, deadlineSeconds);
+  const [candidates, lowest] = eligible(choices, context);
   // A tiny coding-index gain can survive Pareto pruning despite much higher cost and latency.
   const premium = (a, b) => a > 0 && b / a >= 1.5 - Number.EPSILON;
   const peers = candidates.filter(b => {
@@ -286,8 +303,6 @@ export function rankChoices(choices, { input, balance = new Map() }) {
     capability: metric("capability", "standard", -1),
   };
   const whole = peers.every(c => c.group.length === 1 || c.basis);
-  // Judge each forecast on its own path. An unmeasured peer cannot discard another peer's projection.
-  const usable = c => (c.group.length === 1 || c.basis) && c.forecast && !c.forecast.unknown;
   const known = peers.every(usable);
   const demand = whole && sharedDemand(peers, balance);
   const draws = spread(peers, input.batch);

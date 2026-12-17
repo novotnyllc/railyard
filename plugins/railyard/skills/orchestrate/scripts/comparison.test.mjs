@@ -624,6 +624,51 @@ test("an optional stronger effort needs a matching reading on the lowest eligibl
   }
 });
 
+test("a measured quota saving on the same windows justifies a stronger effort", () => {
+  const input = batch(task("edit"));
+  input.models = [{ model: astra, provider: "openai", levels: ["medium", "high"] }];
+  input.quota = { associations: [{ ...open, model: astra }] };
+  const weekly = { remaining: 40, observedAt: 1000, reset: 2200, seconds: 604800 };
+  const hours = { remaining: 30, observedAt: 1000, reset: 2100, seconds: 18000 };
+  const row = (window, reset, upcoming) => ({ ...open, window, observedAt: 1000, reset, refill: "fixed", upcoming });
+  const tight = [row("weekly", 2200, 25)];
+  for (const policy of ["B", "C"]) {
+    const pick = (demand, windows = { weekly }, forecast = tight) => trial(input, { policy, forecast,
+      lookup: q => ({ ...metric(5, 5), demand: demand[q.effort] }),
+      snapshot: { mode: () => "balanced", windows: () => windows } })[0].effort;
+    // The stronger effort removes a projected shortfall the lower one leaves.
+    assert.equal(pick({ medium: { weekly: 39 }, high: { weekly: 1 } }), "high");
+    // An equal draw on a tighter unrelated window does not hide the saving.
+    assert.equal(pick({ medium: { weekly: 39, "5h": 2 }, high: { weekly: 1, "5h": 2 } },
+      { weekly, "5h": hours }, [...tight, row("5h", 2100, 1)]), "high");
+    // No advantage, an unread debit on either effort and unmatched windows show no saving.
+    assert.equal(pick({ medium: { weekly: 39 }, high: { weekly: 39 } }), "medium");
+    assert.equal(pick({ medium: { weekly: 39 } }), "medium");
+    assert.equal(pick({ high: { weekly: 1 } }), "medium");
+    assert.equal(pick({}), "medium");
+    assert.equal(pick({ medium: { weekly: 39 }, high: { "5h": 1 } }, { weekly, "5h": hours }), "medium");
+    assert.equal(pick({ medium: { weekly: 39, "5h": 2 }, high: { weekly: 1 } }, { weekly, "5h": hours }), "medium");
+    // Ample quota leaves nothing to save.
+    assert.equal(pick({ medium: { weekly: 39 }, high: { weekly: 1 } }, { weekly: { ...weekly, remaining: 400 } }), "medium");
+  }
+});
+
+test("a base effort that misses the deadline with its check tail cannot remove a measured upgrade", () => {
+  const input = batch(task("edit"), task("check", "acceptance", ["edit"]));
+  input.models = [{ model: astra, provider: "openai", levels: ["medium", "high"] }];
+  input.deadlineSeconds = 10;
+  const lookup = q => q.workload !== "implementation" ? metric(5, 4) : q.effort === "medium" ? metric(5, 7) : undefined;
+  const high = { route: "native", model: astra, provider: "openai", effort: "high" };
+  for (const policy of ["B", "C"]) {
+    const jobs = jobHistory(attempt("path", astra, { mixed: false, rescued: false, work: 5, elapsed: 7 })
+      .map(e => e.kind === "start" ? { ...e, requested: high, observed: high, policy } : e));
+    const [edit] = trial(input, { policy, lookup, jobs });
+    assert.deepEqual([edit.action, edit.model, edit.effort], ["assign", astra, "high"]);
+    // Without the measured path the base still misses and nothing stronger is assumed.
+    assert.equal(trial(input, { policy, lookup })[0].action, "blocked");
+  }
+});
+
 test("typed media keeps Astra and still qualifies a measured stronger effort", () => {
   const readings = { medium: metric(10, 15), high: metric(12, 5) };
   for (const policy of ["B", "C"]) {

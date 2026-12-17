@@ -264,6 +264,12 @@ test("pressure sharing applies only to otherwise identical measured native peers
     charges: [['["' + name + '"]:weekly', used, 100], ['["' + name + '"]:5h', null, 100], ...extra] });
   assert.equal(typeof pair(spent("one", 1), spent("two", 1)), "function");
   assert.equal(pair(spent("one", 1), spent("two", 30)), undefined);
+  // A measured zero matches another zero and never an unread window.
+  assert.equal(typeof pair(spent("one", 0), spent("two", 0)), "function");
+  assert.equal(typeof pair(spent("one", null), spent("two", null)), "function");
+  assert.equal(pair(spent("one", 0), spent("two", null)), undefined);
+  assert.equal(pair(spent("one", null), spent("two", 0)), undefined);
+  assert.equal(pair(spent("one", 0), spent("two", 1)), undefined);
   assert.equal(pair(spent("one", 15), spent("two", 15, [['["three"]:weekly', 15, 100]])), undefined);
   assert.equal(pair({}, {}, 3), undefined);
   assert.equal(pair({}, {}, 0), undefined);
