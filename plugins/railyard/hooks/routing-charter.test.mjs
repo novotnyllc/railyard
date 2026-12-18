@@ -54,12 +54,13 @@ test("startup guide stays short and plain", (t) => {
 
 test("The startup guide keeps routine requests direct and guards orchestrated assignments", (t) => {
   const out = flat(run(fixture(t)).out);
-  assert.match(out, /Check results\. Ask only about user-dependent blockers\./);
+  assert.match(out, /Ask only about user-dependent blockers\./);
   assert.match(out, /Handle questions\/short tasks directly/);
   assert.match(out, /railyard:recommend advises.*railyard:orchestrate handles explicit Railyard requests, coordination, long\/complex work and authorized delivery/);
   assert.doesNotMatch(out, /Start every request|Assign even one local task/);
-  assert.match(out, /Coordinators delegate substantive work.*Resume eligible owners/);
-  assert.match(out, /Workers return evidence without re-entry.*Preserve scope, approvals and data boundaries/);
+  assert.match(out, /Coordinators delegate natively within harness, resume eligible owners and verify without redoing work/);
+  assert.match(out, /Batch reads\. Report decisions, failures, completion, log paths\..*Workers never re-enter.*Preserve scope, approvals, data boundaries/);
+  assert.doesNotMatch(out, /one independent whole review/);
   assert.doesNotMatch(out, /Within Deliver, invoke railyard:orchestrate|Load and invoke railyard:deliver/);
 });
 
@@ -83,8 +84,8 @@ test("the first prompt and a resumed session get Persistent intake before dispat
     const { out } = run(home, {}, { hook_event_name: "SessionStart", source, prompt: "private fixture" });
     assert.match(out, /first prompt.*follow-up.*resume.*human-selected Persistent.*repair.*references\/persistent\.md.*cumulative limits/i);
     assert.match(out, /Reassess model\/effort.*dispatch.*resume/);
-    assert.match(out, /Delegate natively within harness.*Never self-launch.*Explicit Blue reviews use OCX API/);
-    assert.match(out, /Models.*references\/worker-surfaces\.md#model-discovery/);
+    assert.match(out, /delegate natively within harness.*Never self-launch.*Explicit Blue reviews use OCX API\./);
+    assert.match(out, /Reassess model\/effort at dispatch\/resume \(references\/worker-surfaces\.md#model-discovery\)/);
     assert.doesNotMatch(out, /private fixture/);
   }
   assert.deepEqual(readdirSync(home), []);
@@ -92,9 +93,9 @@ test("the first prompt and a resumed session get Persistent intake before dispat
 
 test("startup preserves single ownership, delivery gates, and required model policy", (t) => {
   const out = flat(run(fixture(t)).out);
-  assert.match(out, /One PR owner handles feedback and CI.*Keep active watchers. CE only for user-requested or repository-required stages/);
+  assert.match(out, /One owner implements, checks, repairs through feedback\/CI.*Keep active watchers\. CE only when user-requested or repository-required/);
   assert.match(out, /railyard:deliver handles authorized shipping through consumer verification.*Honor holds\/stops/);
-  assert.match(out, /Astra 6\.3 defaults for decisions and reviews unless user-specified.*references\/agent-coordination\.md/);
+  assert.match(out, /Astra 6\.3 defaults for decisions\/reviews unless user-specified.*references\/agent-coordination\.md/);
   const root = path.resolve(path.dirname(script), "..");
   const read = file => flat(readFileSync(path.join(root, file), "utf8"));
   const deliver = read("skills/deliver/SKILL.md");
@@ -116,7 +117,7 @@ test("startup preserves single ownership, delivery gates, and required model pol
 test("Shared plan handoff offers a short launch without authorizing execution", (t) => {
   const out = flat(run(fixture(t)).out);
   assert.match(out, /Offer client.*Orchestrate command.*plan path.*await execution intent/i);
-  assert.match(out, /Planning\/review authorize neither execution nor publication/);
+  assert.match(out, /Planning\/review never authorize execution\/publication/);
 });
 
 test("startup supplies the shared publication gate to direct CE and LFG callers", (t) => {

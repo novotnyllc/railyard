@@ -118,6 +118,13 @@ or last reassessment. Without telemetry mark counts unknown and use a
 milestone. Compare verified progress with remaining work and cost. Renew
 the interval, narrow the next check, compact or escalate a specific gap.
 A checkpoint never ends the assignment.
+For cost measurement or efficiency comparisons, account once at completion
+from turn or team counters already available. Count each distinct request
+once across the lead and overlapping workers, deduplicate repeated counters
+and count wall time once. Include review, repairs, failed attempts and
+retries, even when rejected. Divide by the accepted change count. With none
+accepted report no per-acceptance result. Report missing counters as unknown
+without adding always-on tracking.
 
 Batch inspections. Read only relevant sections and roughly 800 tokens per
 result. Keep logs private outside context. Return decisions, evidence,
@@ -131,7 +138,7 @@ Keep internal estimates private. Account for approved metered charges separately
 Throughout the assignment, keep stable prefixes, instructions and tool
 order. Append deltas. Prefer the same eligible worker when observed reuse
 and remaining work justify it. Compare a cold rebuild and handoff against
-continuation before switching. Never promise a cache hit. Cached input and
+continuation before switching. Check cache reuse from reported reads and never assume it across model or effort changes. Never promise a cache hit. Cached input and
 reasoning reuse are distinct. A [model change](https://developers.openai.com/api/docs/guides/prompt-caching/diagnostics#fix-a-cache-miss)
 can miss the cache.
 

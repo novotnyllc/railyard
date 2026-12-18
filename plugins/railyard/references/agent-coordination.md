@@ -1,20 +1,20 @@
 # Agent coordination
 
-After dispatch, continue independent coordination only.
+After dispatch, continue independent coordination only. Answer decisions and blockers without repeating execution.
 
 ## Plan execution
 
 All clients use [invocation syntax](../skills/orchestrate/SKILL.md#where-to-start).
 Honor intent, endpoint and limits.
-A planning or review request alone
-authorizes neither execution nor publication.
 
 Keep the current chat as the user's coordinator. Assign research,
 implementation, integration, and verification to workers even for a single unit.
-Map dependencies, shared contracts and runtime resources. Group coupled work.
-Parallelize independent units within capacity. Give each writing lane a
-[worktree and branch](#worktree-ownership) and verify the base commit
-before edits. Include needed facts from untracked plans.
+Keep one owner through implementation, integration, checks, repairs,
+rechecks, review/CI fixes. Review at the user's requested points, required gates and the configured
+[pre-push gate](whole-candidate-review.md). Skip routine interim reviews.
+Map dependencies, shared contracts and runtime resources.
+Group coupled work and parallelize independent units within capacity in
+[worktrees](#worktree-ownership). Include untracked plan facts.
 
 Only when explicitly requested or repository-required, apply [CE implementation routing](../skills/deliver/references/ce-call-adapter.md#implementation-engine).
 Split each assignment once. For one PR, assign one delivery worker to verify
@@ -27,7 +27,7 @@ For multiple PRs, land prerequisite changes first.
 ## Recommend a relaunch
 
 Any lead can assess its own fit and apply prescribed routes. In Antigravity, keep Gemini 4
-Neon High for a routine rebase through authorized delivery. Keep the lead unless mismatched. Stop on unknown settings or conflicts.
+Neon High for a routine rebase through authorized delivery. Keep matched leads. Stop on unknown settings or conflicts.
 For Recommend, adaptive work or a material mismatch, apply the
 [lead checks and copyable prompt](lead-relaunch.md).
 
@@ -87,13 +87,13 @@ ordinary effort with explicit checkpoints. Preserve the endpoint. Never bypass a
 
 Authorize the assigned stage only. Brief once with the goal, owned paths, constraints, checks and stop condition. Apply [readiness](../skills/orchestrate/references/readiness.md) and [Persistent preflight](persistent.md) when relevant. Workers never re-enter Orchestrate or redispatch the assignment.
 
-Reuse current facts and eligible owners. Send only changes on follow-up. Reuse confirmed titles and tool identities. Keep stable instructions first. Check cache reuse from reported reads, never assume it across model or effort changes. Link large logs privately. For every handoff (native and same-host), supply missing rules and only the context needed, never credentials. Caller authority and endpoint are upper bounds. Prefer a concise brief over full history where authority permits. Return checks and evidence paths.
+Reuse confirmed titles, tool identities, facts and verified evidence on unchanged inputs. Ask the owner to close gaps. Rerun only for changed inputs, missing or contradictory evidence or mandated independent checks. Send changes once. Resume eligible owners, otherwise hand off after [verified release](provider-handoffs.md#checkpoint-evidence). Keep stable instructions first and check [cache evidence](quota-aware-execution.md#manage-context). For every handoff (native and same-host), supply missing rules and only the context needed, never credentials. Caller authority and endpoint are upper bounds. Workers report changes, failures and completion as filtered decisions, failing assertions and private log paths.
 
 Verify [publication authority](publication-authority.md) independently. Only the coordinator sequences dependencies. Workers may change tactics within owned paths and permissions but cannot issue holds or approvals to one another.
 
 For motion, interaction or sound inspect a short authorized recording if
-the tool supports it and the route permits the data. Otherwise use only
-permitted screenshots, frames or transcripts. If unavailable, report the
+the tool supports it and the route permits the data, otherwise only
+permitted screenshots, frames or transcripts, or report the
 gap without sharing data. Preserve required tests and measurements.
 
 ## Worktree ownership
@@ -101,9 +101,8 @@ gap without sharing data. Preserve required tests and measurements.
 Give each writing lane a separate Git worktree and branch before edits,
 even for disjoint files. A shared checkout is fine for read-only work.
 Specify owned and forbidden paths. Assign one integration worker.
-Verify path, branch and base. Keep worktrees and evidence outside temporary
-directories. Reuse suitable harness worktrees or use Git directly.
-Block writes without isolation. Claim the lane atomically before dispatch.
+Verify path, branch and base commit. Keep worktrees and evidence outside temporary
+directories. Block writes without isolation. Claim the lane atomically before dispatch.
 Transfer only after [verified release](provider-handoffs.md#checkpoint-evidence).
 Keep the claim through timeout or uncertain effects.
 
@@ -118,12 +117,10 @@ Task archival and process cleanup require separate authorization.
 
 ## When the coordinator has nothing else to do
 
-Yield only with guaranteed resumption on child events. In-turn notifications
-are insufficient. Otherwise wait with long timeouts, re-arming
-until complete. Timeout leaves work pending. Poll only for concrete recovery
+Yield only with guaranteed resumption on child events, never in-turn
+notifications ([client wait mapping](worker-surfaces.md#tool-behavior)). Otherwise wait with long timeouts, re-arming
+until complete. Poll only for concrete recovery
 or when the carrier lacks events and waits, with a deadline and backoff.
-
-Use [client wait mapping](worker-surfaces.md#tool-behavior) for wake and resume.
 
 ## User-visible tasks
 
