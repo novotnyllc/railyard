@@ -23,7 +23,7 @@ At kickoff use the harness title tool where available with
   worktree outside `/tmp` when writing. Mark it as an assigned stage.
   Workers execute and report without re-entering Orchestrate or
   redispatching the unit.
-- Only a worker running a multi-step implementation unit itself invokes
+- Implement directly by default. Only a worker assigned an explicit or required CE implementation stage invokes
   `compound-engineering:ce-work mode:return-to-caller <unit statement with
   owned paths and acceptance checks>` in its worktree, never the whole plan
   path. Commit locally only when authorized and return the result to the

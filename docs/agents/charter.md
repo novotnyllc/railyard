@@ -32,9 +32,8 @@ Oracle consultations and macOS Codex process recovery live in
 
 Compound Engineering
 ([EveryInc/compound-engineering-plugin](https://github.com/EveryInc/compound-engineering-plugin))
-provides planning, debugging, external implementation, publishing, and review
-workflows. CE owns implementation engine selection, review settlement, and CI
-monitoring. Routine work uses the harness's native tools. Installing Railyard
+provides optional planning, debugging, external implementation, publishing, and review
+workflows. Use it only when explicitly requested or the repository requires it. A selected CE workflow owns its engine selection and any watcher it has started. Routine work, including PR creation, feedback, and CI, uses the harness's native tools with one delivery owner. Installing Railyard
 does not authorize installing unrelated plugins or enabling every available
 hook.
 

@@ -18,7 +18,7 @@ verify selection before using Persistent. Keep direct questions direct.
 
 Require repeatable feedback across distinct checkpoints, even for preselected
 or inherited effort. Check each native, CLI, Swarm or nested CE owner on
-assignment, resume, repair and extension. A long conversation, coordination
+assignment, resume, repair and extension. Keep the original team cutoff across interruptions, compaction and replacement. A platform time ceiling is never the requested duration. A long conversation, coordination
 or waiting alone doesn't qualify. Use [ordinary effort](agent-coordination.md#model-and-effort)
 for other work. Report any required or fixed mode conflict before starting.
 

@@ -31,7 +31,7 @@ The [review bakeoff](/delivery/review-bakeoff/) explains the choice to pair Ther
 
 ## Scope
 
-Thermos reviews and synthesizes. CE retains review settlement and CI/PR monitoring, and the delivery owner continues to the authorized endpoint. At the full level, publication requires completed whole-candidate evidence before every push. Standalone reviews honor the requested scope.
+Thermos reviews and synthesizes. The delivery owner keeps review settlement and CI/PR monitoring (an active CE watcher is preserved) and continues to the authorized endpoint. At the full level, publication requires completed whole-candidate evidence before every push. Standalone reviews honor the requested scope.
 
 ## Use one lens deliberately
 

@@ -1,14 +1,14 @@
 flowchart LR
     accTitle: M2 delivery lifecycle sequence
-    accDescr: A shipping workflow uses selected review and CE settlement. Proof covers merge/source checks and, when required by the selected authorized endpoint, release or deployment followed by consumer verification. Learning is optional; narrower requests stop at their requested outcome.
+    accDescr: A shipping workflow runs relevant checks before selected review and uses one delivery owner for settlement. Proof covers merge/source checks and, when required by the selected authorized endpoint, release or deployment followed by consumer verification. Learning is optional; narrower requests stop at their requested outcome.
     A["1 · Ask<br/>Intent intake"] --> B["2 · Route<br/>Workflow / placement"]
     B --> C["3 · Build<br/>Plan / implement"]
-    C --> D["4 · Review<br/>Selected review"]
-    D --> E["5 · Quality<br/>Relevant checks"]
-    E --> F["6 · Publish<br/>CE commit / PR"]
-    F --> G["7 · Settle<br/>CE review + CI"]
+    C --> D["4 · Quality<br/>Relevant checks"]
+    D --> E["5 · Review<br/>Selected review"]
+    E --> F["6 · Publish<br/>Commit / PR"]
+    F --> G["7 · Settle<br/>Review + CI"]
     G --> H["8 · Merge<br/>Base branch"]
     H --> I["9 · Prove<br/>Merge/source proof<br/>Then, when required:<br/>Release/deploy<br/>Consumer proof"]
     I --> J["10 · Learn<br/>When useful"]
-    D -->|findings return| C
-    G -->|unresolved threads return| D
+    E -->|findings return| C
+    G -->|unresolved threads return| E

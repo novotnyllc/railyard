@@ -67,7 +67,7 @@ the user explicitly accepts the stated risk. Stale candidate identity and
 incomplete required broad reviews also block publication. Seek missing
 receipt detail without treating paperwork as a code defect.
 
-Immediately before the publishing command, the CE publisher verifies the
+Immediately before the publishing command, the publisher verifies the
 final commit/tree, base, pertinent inputs and receipt match and stops if they do not.
 Record the successful remote head. Read back failed or uncertain pushes
 before retrying and count only confirmed success. Hand off receipt references.
@@ -86,7 +86,7 @@ timestamps and dispositions. Link receipts and source comments.
 | Escaped actionable external findings | Unique valid defects first identified externally after publication, excluding duplicates, rejected comments and new scope |
 | Pushes | Successful published head updates including first publication, tracking failures separately |
 | External revision rounds | External feedback batches requiring a published repair, where multiple pushes for one batch remain one round |
-| Settlement elapsed | First successful publication to CE settlement, pending while unsettled |
+| Settlement elapsed | First successful publication to settlement, pending while unsettled |
 
 Deduplicate by defect. Retrospective unavailable values stay unknown, not zero.
 Compare escaped findings and revision rounds across comparable completed

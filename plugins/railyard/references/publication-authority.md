@@ -46,7 +46,7 @@ If the latest source or scope is uncertain, stop before the write.
    [Deliver endpoint](../skills/deliver/SKILL.md#endpoint). Plan-only,
    diagnosis-only, review-only and local-only exclude publication. Push-only
    excludes PR creation. Push-only, PR-only and no-merge exclude landing and require
-   [effective holds](../skills/deliver/references/ce-call-adapter.md#merge-authorization-at-publication)
+   [effective holds](#merge-authorization-at-publication)
    before automatic landing can occur. Later restrictions win.
 3. Verify the actual account, host, repository, visibility and audience
    against the authorized destination. For a push back to a private origin,
@@ -80,3 +80,23 @@ across the entire workflow. Report the action and reason to the coordinator
 and user. Do not retry through another worker, tool, command or route.
 A retry requires new explicit user approval for the denied action.
 Continue independent safe work and follow the host's denial instructions.
+
+## Merge authorization at publication
+
+Open new PRs ready for review. Never create a draft PR or convert a PR
+to draft. Pass this restriction to every publishing stage, including
+LFG and stack updates. Preserve existing drafts and external holds.
+When landing is authorized and the queue enforces the required gates,
+let it run without adding a routine hold.
+
+Push-only does not create a PR. Apply the PR-only rules for an explicit
+no-merge request. For these endpoints or any required hold, verify
+effective non-draft protection before a push or PR creation can trigger
+automatic landing. For new PRs verify a pre-existing rule or a guaranteed
+atomic safeguard at creation. Never create first and label later. For
+existing PRs verify any required hold is effective before pushing. If
+protection is unavailable or uncertain, block the affected publication.
+Keep the hold until landing is authorized and the
+[release checks](merge-queues.md#holds) pass.
+Follow [publication authority](#respect-the-decision)
+on denial. Do not retry without new explicit user approval.

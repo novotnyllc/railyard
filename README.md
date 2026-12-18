@@ -116,8 +116,7 @@ the plan unexecuted.
 Describe the outcome in your Codex or Claude Code chat. For example, “Fix
 retries and show a useful CLI error when they run out.” Orchestrate assigns
 a worker who uses Deliver for the requested shipping endpoint. The worker
-can use native tools for a small fix or Compound Engineering (CE) for a structured
-implementation. CE Work defaults to the current harness.
+uses native tools by default. Compound Engineering (CE) applies only when you ask for it or the repository requires it. CE Work defaults to the current harness.
 
 Within the current harness, delegate through native tools only. An authorized
 worker can use another harness’s CLI. This applies at every depth, including
@@ -155,11 +154,9 @@ local-only requests stay local.
 
 ## Compound Engineering workflows
 
-Railyard uses the external
+Native tools are the default for delivery, including Git and the forge CLI for PR creation, feedback, and CI, with one delivery owner. PRs open ready for review and never as drafts. Railyard uses the external
 [Compound Engineering](https://github.com/EveryInc/compound-engineering-plugin)
-plugin (3.38.2 or newer) for selected `ce-*` workflows. Use `ce-commit-push-pr` when creating a
-PR or pushing user-requested commits to an existing PR. The selected CE
-workflow owns PR feedback resolution, CI, and the watch loop. Use the
+plugin (3.38.2 or newer) for `ce-*` workflows only when you request them or the repository requires them. An active CE watcher is preserved. Use the
 repository's merge process and confirm the PR landed. Railyard's startup hook
 loads intake and publication guidance. Configure required merge checks and
 default-branch push restrictions in the repository host.
@@ -167,9 +164,9 @@ default-branch push restrictions in the repository host.
 Railyard defaults to one independent review of the cumulative change before
 the first push, then focused review of subsequent repairs and their affected
 behavior. Repeat broad review when design or risk changes materially or prior
-coverage is uncertain. Choose LFG for work that benefits from a full workflow.
+coverage is uncertain. Checks and the optional full level remain available.
 Startup performs no dependency bootstrap. Install CE through the plugin manager
-when needed:
+when you request or need it:
 
 ```sh
 claude plugin marketplace add EveryInc/compound-engineering-plugin

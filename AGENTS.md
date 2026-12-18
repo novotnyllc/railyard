@@ -7,11 +7,12 @@ source lives under `plugins/railyard/`; everything else is documentation.
 ## Always
 
 - Pass the [pre-push review policy](plugins/railyard/references/whole-candidate-review.md)
-  to CE. The default requires repository checks and one independent review of
+  to every publisher, including feedback and CI repairs. The default requires repository checks and one independent review of
   the whole change before the first push. Review later repairs and their
   affected behavior, or review the whole change again when its design or
   risk changes materially or prior coverage is uncertain.
 
+- Use native tools by default, including Git and the forge CLI for PR creation, feedback and CI, with one delivery owner. Use CE only when explicitly requested or the repository requires it, and preserve an active CE watcher. Open PRs ready for review and never as drafts.
 - Handle everyday questions and short standalone tasks directly.
   Use Orchestrate for explicit Railyard requests, coordinated, long or complex
   work, and authorized repository delivery. The coordinator assigns workers

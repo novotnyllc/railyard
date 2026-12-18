@@ -19,11 +19,10 @@ Before publication and every repair push, verify the intended base, queue
 rules and required gates. Keep [pre-push review](whole-candidate-review.md)
 and repository checks. When landing is authorized and the queue enforces
 the required checks and approvals, use no routine hold on creation or repairs.
-Hand the ready PR
-directly to CE for review settlement and CI. Preserve its existing watcher.
+Keep the existing [settlement owner](review-feedback-settlement.md).
 
 For narrower endpoints or when protection is needed, apply the
-[publication hold rules](../skills/deliver/references/ce-call-adapter.md#merge-authorization-at-publication).
+[publication hold rules](publication-authority.md#merge-authorization-at-publication).
 Verify an effective non-draft safeguard before the PR or a new head can
 auto-land. A label added after creation can lose that race. If the
 safeguard cannot be guaranteed, block the affected publication.
@@ -32,7 +31,7 @@ safeguard cannot be guaranteed, block the affected publication.
 
 Remove only a hold this workflow applied and only with current landing
 authority. Before release, refresh the exact current head SHA, base rules,
-checks, approvals and CE findings. Verify 0 unresolved review threads,
+checks, approvals and review findings. Verify 0 unresolved review threads,
 no changes requested, every required approval and the review the configured
 `railyard.review` level requires. For `full` and `light` require independent
 sign-off. For `checks`, passing repository checks suffice for the local
@@ -46,10 +45,10 @@ a draft. A pending or absent result alone proves no dependency on a hold.
 
 Only defer a landing condition with evidence from the configured rules
 or current run that the hold itself prevents it or that it runs exclusively
-after queue entry, such as a `merge_group` job. Keep CE as the sole
+after queue entry, such as a `merge_group` job. Keep the same
 settlement owner. When such a condition prevents settlement, verify all
 other gates during the watch and release an authorized workflow hold or
-enqueue the reviewed head before final CE readiness. Follow the remaining
+enqueue the reviewed head before final readiness. Follow the remaining
 checks with the same watcher. If the dependency or
 check status is uncertain, keep the hold and investigate.
 

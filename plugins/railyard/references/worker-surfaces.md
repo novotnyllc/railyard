@@ -80,8 +80,7 @@ Keep wrappers and engines separate.
 
 ## Tool behavior
 
-Use the active schema for the relevant surface. CE's existing watcher owns PR
-review and CI. The coordinator owns dependencies. Replacing the CE watcher with another watcher, timer, automation or visible task
+Use the active schema for the relevant surface. Keep one [review and CI owner](review-feedback-settlement.md). The coordinator owns dependencies. Replacing the CE watcher with another watcher, timer, automation or visible task
 requires user authorization.
 
 | Surface | Coordination |

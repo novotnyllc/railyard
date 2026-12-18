@@ -88,6 +88,9 @@ test("an unusable Antigravity report leaves selection unchanged", () => {
 
 test("Antigravity families stay separate and never weight another provider", () => {
   const baseline = picks();
+  const helium = agy + "/gemini-helium";
+  assert.ok(share(picks(bind(windows(5, 95)), { peer: helium }), helium) > 0);
+  assert.equal(share(picks(bind(windows(95, 5)), { peer: helium }), helium), 0);
   // Pressure on the Claude window leaves Gemini weighted only by its own window.
   assert.deepEqual(picks(bind(windows(5, 95))), picks(bind(windows(5, 5))));
   assert.equal(share(picks(bind(windows(5, 95)), { peer: opus }), opus), 0);

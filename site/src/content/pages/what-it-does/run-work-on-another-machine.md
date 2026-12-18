@@ -19,7 +19,7 @@ Orchestrate uses `roundhouse:fleet-readiness` when the placement is authorized. 
 
 ## The run
 
-Roundhouse verifies relevant readiness. Railyard checks current load when capacity matters. Eligible environments on the same physical host share capacity. CE owns PR review and CI while the delivery owner integrates results and verifies the authorized endpoint.
+Roundhouse verifies relevant readiness. Railyard checks current load when capacity matters. Eligible environments on the same physical host share capacity. One delivery owner handles PR review and CI while the delivery owner integrates results and verifies the authorized endpoint.
 
 ## What happens
 

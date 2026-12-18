@@ -15,22 +15,22 @@ Report a missing authorized delegation route as a blocker.
 - For opt-in full review, run `railyard:thermos` and a read-only Codex
   review using the [appropriate launcher](../../plugins/railyard/references/worker-surfaces.md#launch) and the
   [required model and effort](../../plugins/railyard/references/agent-coordination.md#model-and-effort). Give
-  both reports to the CE owner. The [historical review bakeoff](../../site/src/content/pages/delivery/review-bakeoff.md)
+  both reports to the settlement owner. The [historical review bakeoff](../../site/src/content/pages/delivery/review-bakeoff.md)
   records the original comparison.
-- Use `compound-engineering:ce-commit-push-pr` whenever creating a PR or
-  pushing user-requested commits to an existing PR, and `gh-stack` for related
-  dependent PRs.
-- CE alone owns review settlement and CI/PR monitoring, settling each thread
+- Use native tools by default, including Git and the forge CLI, to create PRs and push user-requested commits. Open PRs ready for review and never as drafts. Use `gh-stack` for related
+  dependent PRs. Use CE publication only when explicitly requested or the repository requires it.
+- One delivery owner handles review settlement and CI/PR monitoring, settling each thread
   by the [review feedback settlement policy](../../plugins/railyard/references/review-feedback-settlement.md).
-  Batch feedback and keep the active CE watcher. After one shared automated repair batch, newly raised minor findings default to follow-up
+  Batch feedback and preserve an active CE watcher instead of starting another. After one shared automated repair batch, newly raised minor findings default to follow-up
   issues. Real blockers still need resolution.
 - Assign Deliver to a worker for authorized implementation, fixes, and open-PR intent. For authorized
   repository work, follow the normal PR process through confirmed merge and
-  any required release or deployment and consumer verification. Honor explicit
+  any required release or deployment and consumer verification. For PR-only or push-only work, apply the
+  [merge authorization at publication](../../plugins/railyard/references/publication-authority.md#merge-authorization-at-publication) rules before a new head can land automatically. Honor explicit
   narrower requests, including PR-only or no merge, and repository protections.
 - Apply the [model and effort policy](../../plugins/railyard/references/agent-coordination.md#model-and-effort)
-  to every assignment and CE handoff. Use distinct `ce-work` invocations for
-  distinct scopes and engines when useful.
+  to every assignment and any CE handoff. When CE Work is explicitly requested, use distinct invocations for
+  distinct scopes and engines.
 - Require native delegation within the current harness. Only use agent CLIs
   for another harness, including in CE and remote work. A coordinator may create
   a user-visible task when it serves the work and an owner-controlled policy
@@ -38,7 +38,7 @@ Report a missing authorized delegation route as a blocker.
   [user-visible tasks](../../plugins/railyard/references/agent-coordination.md#user-visible-tasks).
   Fleet inventory or account configuration alone does not permit a
   destination.
-- Assign planning to a worker using `ce-brainstorm` or `ce-plan` when useful.
+- Assign planning to a worker. Use `ce-brainstorm` or `ce-plan` only when explicitly requested or required.
   Offer the [active client command](../../plugins/railyard/skills/orchestrate/SKILL.md#where-to-start)
   with the approved plan path. Every client follows the same
   [plan execution contract](../../plugins/railyard/references/agent-coordination.md#plan-execution).

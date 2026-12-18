@@ -200,6 +200,6 @@ authority without another approval. Reconnect to running
 jobs by ID without duplicating jobs, writers, experiments or watchers.
 Give a fresh qualified worker only the remaining unit, chosen settings,
 limits, evidence and checkpoint. Preserve refusal rules, CE engine locks
-and required settings. Keep the CE watch owner and authorized publisher.
+and required settings. Keep the current watch owner and authorized publisher.
 Return local results to them. Any replacement publisher must independently
 verify [authority](publication-authority.md).

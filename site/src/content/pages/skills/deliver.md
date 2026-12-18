@@ -13,24 +13,24 @@ For authorized repository work, plain implementation, fix, and open-PR requests 
 
 ## What it adds
 
-Deliver owns the requested endpoint and uses Compound Engineering (CE) stages when they help. CE owns review settlement and CI/PR monitoring; Deliver continues its settled result to the authorized terminal boundary.
+Deliver owns the requested endpoint and uses native tools by default, including PR creation, feedback, and CI under one delivery owner. It uses Compound Engineering (CE) stages only when explicitly requested or required by the repository, and preserves an active CE watcher. Deliver continues the settled result to the authorized terminal boundary.
 
 ## How it works
 
-Choose the stages that fit the work. Use `compound-engineering:ce-commit-push-pr` when creating a PR or pushing user-requested commits to an existing PR.
+Choose the stages that fit the work. Create PRs and push user-requested commits with native Git and the forge CLI. New PRs open ready for review and never as drafts.
 
 The default `light` review runs repository checks and one independent local review of the complete change before the first push. Review later repairs and their affected behavior, repeating broad review when design or risk changes materially or prior coverage is uncertain. Full review with Thermos and a formal receipt is opt-in. [Local review policy](/delivery/gates/)
 
-Let CE batch feedback and own the watch loop. Fix blockers, explain declines, and link issues for actionable work that can ship separately. After one shared automated repair batch, newly raised minor findings default to follow-up. Use the configured queue where applicable and verify the PR has merged.
+Batch feedback under the single delivery owner. Fix blockers, explain declines, and link issues for actionable work that can ship separately. After one shared automated repair batch, newly raised minor findings default to follow-up. Use the configured queue where applicable and verify the PR has merged.
 
-Use native children for ordinary subtasks and CE for explicit cross-engine implementation. Create a user-visible task when it serves the work and the owner permits its destination.
+Create a user-visible task when it serves the work and the owner permits its destination.
 
 Illustrative delivery outline:
 
 ```text
 > Fix the retry path in the webhook worker through consumer verification.
-scope=bounded-change  review_and_ci=CE
-tail=CE-disposition -> merge -> required-release/deployment -> consumer-check
+scope=bounded-change  review_and_ci=delivery-owner
+tail=disposition -> merge -> required-release/deployment -> consumer-check
 stop=report observed delivery state and verification
 ```
 

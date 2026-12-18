@@ -68,7 +68,7 @@ With Roundhouse, [inspect this machine](/start/first-machine/). You can use the 
 
 Use a current Codex or Claude Code CLI with plugin marketplace support on macOS, Linux, Windows, or WSL. Railyard needs Node.js. Repository delivery uses Git and, for GitHub PRs, an authenticated GitHub CLI. [Check model and effort requirements](/skills/orchestrate/#when-to-use-persistent-effort) before planning or review.
 
-For PR publication and monitoring, [Setup](/skills/setup/) checks for [Compound Engineering](https://github.com/EveryInc/compound-engineering-plugin) 3.38.2 or newer and the `ce-commit-push-pr` and `ce-babysit-pr` skills. Session startup installs no dependencies. Ponytail and Superpowers are optional.
+For PR publication, Git and an authenticated forge CLI are enough. [Setup](/skills/setup/) checks for [Compound Engineering](https://github.com/EveryInc/compound-engineering-plugin) 3.38.2 or newer only when you request CE or the repository requires it. Session startup installs no dependencies. Ponytail and Superpowers are optional.
 
 Both plugins use the MIT license. Your usual harness and model usage charges apply.
 

@@ -12,7 +12,7 @@ Describe the outcome in your Codex or Claude Code chat:
 > Fix retries and show a useful CLI error when they run out.
 
 [Orchestrate](/skills/orchestrate/) assigns a worker even for a small change.
-It can route implementation through CE Work. That workflow defaults to the
+When you request it or the repository requires it, it can route implementation through CE Work. That workflow defaults to the
 current harness and reads external
 implementer preferences from `.compound-engineering/config.local.yaml` and
 `.compound-engineering/config.yaml` when it runs. You can also name an engine for
@@ -36,7 +36,7 @@ connect your account with `/connect`, then pass a `groq/<model-id>` selector fro
 `/models` to CE. External routes depend on local tooling, account access, and
 the requested model. Follow CE's preflight and read back which engine ran. [OpenCode providers](https://opencode.ai/docs/providers/) · [Execution engines](https://github.com/EveryInc/compound-engineering-plugin/blob/compound-engineering-v3.38.2/skills/ce-work/references/execution-engines.md) · [External execution](https://github.com/EveryInc/compound-engineering-plugin/blob/compound-engineering-v3.38.2/skills/ce-work/references/cross-model-execution.md)
 
-Orchestrate can assign CE's `lfg` for a full PR workflow with a selected
+When requested, Orchestrate can assign CE's `lfg` for a full PR workflow with a selected
 implementation engine, or arrange authorized fleet placement for work that
 needs a specific host or account.
 [CE stage routing](https://github.com/EveryInc/compound-engineering-plugin/blob/compound-engineering-v3.38.2/skills/lfg/references/stage-routing.md) ·
