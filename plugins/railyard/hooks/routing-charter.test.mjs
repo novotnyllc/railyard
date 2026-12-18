@@ -93,14 +93,14 @@ test("startup preserves CE ownership, delivery gates, and required model policy"
   const out = flat(run(fixture(t)).out);
   assert.match(out, /CE owns review settlement and CI per references\/review-feedback-settlement\.md/);
   assert.match(out, /railyard:deliver handles authorized shipping through consumer verification.*Honor holds\/stops/);
-  assert.match(out, /Astra 6\.3 required for discretionary model selection, brainstorming\/planning.*default for reviews.*references\/agent-coordination\.md/);
+  assert.match(out, /Astra 6\.3 defaults for decisions and reviews unless user-specified.*references\/agent-coordination\.md/);
   const root = path.resolve(path.dirname(script), "..");
   const read = file => flat(readFileSync(path.join(root, file), "utf8"));
   const deliver = read("skills/deliver/SKILL.md");
   assert.match(deliver, /implementation, fix, or open-PR request includes review, CI, and confirmed merge.*required release or deployment and verify the actual consumer/);
   assert.match(deliver, /local-only.*PR-only.*no-merge.*holds.*approvals/);
   const policy = read("references/agent-coordination.md");
-  assert.match(policy, /including adversarial.*high.*bounded.*xhigh.*complex.*max.*exceptional/);
+  assert.match(policy, /medium.*routine independent review.*high.*complex.*xhigh.*documented gap.*max.*exceptional/);
   assert.match(policy, /Low.*Mechanical edits.*Medium.*Routine implementation/);
   const orchestrate = read("skills/orchestrate/SKILL.md");
   assert.match(orchestrate, /agent-coordination\.md#recommend-a-relaunch/);

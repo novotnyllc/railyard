@@ -136,15 +136,15 @@ or `regulated`. Resolve unknown data permissions before dispatch.
   reserved for this batch. Carry each returned `reserve` forward before
   dispatch or reselection. Use `costMicros` only for comparable incremental
   USD millionths. Omit unknown estimates. See [quota inputs](quota-inputs.md#placement).
-- In `host.pins` give one record per restricted task with `id` and required
+- In `host.pins` supply each restricted task’s `id` and required
   `model`, `provider`, `effort`, `program`, CE `engine` or `route` hash.
   Match the route's `engine` to the CE lock. Never use preferences as pins.
-  Only for a `review` or `adversarial` pass explicitly named by the original
-  user, set `originalUser:true` with exact canonical `model` and `provider`.
+  For ordinary, `review` or `adversarial` workers explicitly named by the original user,
+  set `originalUser:true` with exact canonical `model` and `provider`.
   Apply [user-owned standing instructions](../skills/orchestrate/references/cli-workers-and-lanes.md#access-programs). Resolve both against a live, provider-specific listing. Require
-  `proof:"guarantee"`, a fresh independent reviewer and the required effort.
-  Split design and acceptance decisions into separate tasks.
-  For two requested reviews submit separate IDs and pins, e.g. Sol 6 with
+  `proof:"guarantee"` and the required effort. Reviews need a fresh independent reviewer.
+  Separate design and acceptance decisions.
+  Give each review separate IDs and pins, e.g. Sol 6 with
   `provider:"openai"` and `program:"daybreak_blue"`, and Mythos with
   `provider:"anthropic"` and no program. Anthropic applies Defense Access automatically when available.
   In `owners` supply `id`, native `worker`, verified `route` hash, applied
@@ -227,7 +227,7 @@ sorted tool list, permission and engine (JSON null when absent). For OCX
 encode account as null and use `ocxPool` in the tenant position. For
 `runtime` routes and Daybreak decisions insert program and session
 (each null when absent) just before permission.
-Require effective `provider` for `namedReview:true` and all OCX receipts.
+Require effective `provider` for `namedReview:true`, `namedWorker:true` and all OCX receipts.
 For OCX require matching `ocxPool` and omit account and tenant.
 For session-bound decisions supply the current `session` at the top level
 and verify `session`, direct `account` where applicable and model

@@ -355,7 +355,7 @@ test("native mapped effort must meet actual pins and protected role floors", () 
       assert.deepEqual([decision.effort, decision.expectedEffort], [effort, effort]);
     }
     input.constraints = [{ id: "edit", pin: { model, provider, originalUser: true } }];
-    assert.equal(route({ ...input, tasks: [task("edit", "adversarial-finding")] })[0].action, "blocked");
+    assert.equal(route({ ...input, tasks: [task("edit", "adversarial-finding")] })[0].effort, "high");
     assert.equal(route({ ...input, tasks: [task("edit", "finding")] })[0].action, "assign");
     assert.equal(route({ ...input, tasks: [task("edit", "architecture")], constraints: [] })[0].action, "blocked");
   }
@@ -528,36 +528,37 @@ test("adaptive coding comparisons skip a small frontier gain at a large cost and
   assert.equal(route(input)[0].effort, "medium");
   input.priority = "capability";
   const rows = {
-    medium: { capability: .5304, work: 2.89, elapsed: 908 },
-    high: { capability: .5824, work: 7.51, elapsed: 1879 },
-    xhigh: { capability: .5847, work: 15.47, elapsed: 3195 },
+    medium: { capability: .5824, work: 7.51, elapsed: 1879 },
+    high: { capability: .5847, work: 15.47, elapsed: 3195 },
+    // Even a dominant XHigh option needs an explicit pin.
+    xhigh: { capability: 1, work: 1, elapsed: 1 },
   };
   const lookup = ({ effort }) => ({ basis: "aa-coding-fixture", ...rows[effort] });
   const choose = policy => trial(input, { policy, lookup })[0].effort;
   for (const policy of ["B", "C"]) {
-    assert.equal(choose(policy), "high");
+    assert.equal(choose(policy), "medium");
     const grouped = { ...input, tasks: [...input.tasks, task("second")] };
     assert.deepEqual(trial(grouped, { policy, lookup }).map(d => [d.ids, d.effort]),
-      [[["mockup", "second"], "high"]]);
+      [[["mockup", "second"], "medium"]]);
     input.constraints = [{ id: "mockup", pin: { effort: "xhigh" } }];
     assert.equal(choose(policy), "xhigh");
     delete input.constraints;
-    const original = rows.xhigh;
+    const original = rows.high;
     for (const change of [{ capability: .60 }, { work: undefined }, { elapsed: 1900 }]) {
-      rows.xhigh = { ...original, ...change };
-      assert.equal(choose(policy), "xhigh");
+      rows.high = { ...original, ...change };
+      assert.equal(choose(policy), "high");
     }
     const boundary = q => ({ ...lookup(q), ...({
-      high: { work: 7.08, elapsed: 7.08 }, xhigh: { work: 10.62, elapsed: 10.62 },
+      medium: { work: 7.08, elapsed: 7.08 }, high: { work: 10.62, elapsed: 10.62 },
     })[q.effort] });
-    assert.equal(trial(input, { policy, lookup: boundary })[0].effort, "high");
-    rows.high.capability = 58.21 / 100;
-    rows.xhigh = { ...original, capability: 58.71 / 100 };
-    assert.equal(choose(policy), "xhigh");
-    rows.high.capability = .5824;
-    rows.xhigh = original;
+    assert.equal(trial(input, { policy, lookup: boundary })[0].effort, "medium");
+    rows.medium.capability = 58.21 / 100;
+    rows.high = { ...original, capability: 58.71 / 100 };
+    assert.equal(choose(policy), "high");
+    rows.medium.capability = .5824;
+    rows.high = original;
     const local = q => ({ ...lookup(q), basis: "local-v1", count: 10000 });
-    assert.equal(trial(input, { policy, lookup: local })[0].effort, "xhigh");
+    assert.equal(trial(input, { policy, lookup: local })[0].effort, "high");
   }
 });
 

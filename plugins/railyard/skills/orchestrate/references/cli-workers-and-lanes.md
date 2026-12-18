@@ -126,7 +126,7 @@ without a family shortlist. Use only current trusted evidence on the dispatch pa
 
 | Work | Required model | Checks |
 | --- | --- | --- |
-| Planning, brainstorming, discretionary model selection, design and acceptance | `Astra` 6.3 | Apply [role levels](../../../references/agent-coordination.md#model-and-effort) |
+| Planning, brainstorming, discretionary model selection, design and acceptance | `Astra` 6.3 unless the user names another model for that pass | Apply [role levels](../../../references/agent-coordination.md#model-and-effort) |
 | Review or adversarial pass | `Astra` 6.3 by default | Honor an explicit model named by the original user for that pass only |
 | Implementation, investigations, documentation and integration | Any qualified route within policy | Verify actual tool access and task-specific checks |
 
