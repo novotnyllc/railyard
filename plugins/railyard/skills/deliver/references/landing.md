@@ -3,7 +3,7 @@
 1. Refresh the PR before landing. Confirm its repository, base, and reviewed
    head, authority, draft and holds, required checks and
    approvals, and review resolution. If the head has changed, return to local
-   review and CE settlement and repeat any hold-release checks. Resolve unknowns before landing.
+   review and settlement and repeat any hold-release checks. Resolve unknowns before landing.
 2. Follow the repository's merge policy. With an automatic queue such as
    Mergify or GitHub's merge queue, follow
    [merge queues](../../../references/merge-queues.md#landing) and observe it

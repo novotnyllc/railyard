@@ -121,7 +121,7 @@ test("publishers retain original user context through assignment, CE and deliver
   ]) {
     assert.match(read(file), /\]\((?:\.\.\/)*(?:references\/)?publication-authority\.md\)/, file);
   }
-  assert.match(orchestrate, /Before choosing a publisher.*publication-authority\.md.*Require the original request.*Limit workers with just a brief to preparation and review/);
+  assert.match(orchestrate, /Before choosing a publisher.*publication-authority\.md.*Require the original request/);
   assert.match(deliver, /publication-authority\.md.*before each external write, including merge, release and deployment/);
   const adapter = flat(read("skills/deliver/references/ce-call-adapter.md"));
   assert.match(adapter, /CE and LFG in the assigned publisher's session.*before any external write, including PR replies, holds and repair pushes/);
@@ -181,19 +181,28 @@ test("ordinary implementation and PR requests reach merge and required release u
     "repo landing, source proof, release or deployment, then consumer proof");
 
   assert.match(steps[landing - 1], /required checks and approvals, and review resolution/);
-  assert.match(steps[landing - 1], /head has changed, return to local review and CE settlement/);
+  assert.match(steps[landing - 1], /head has changed, return to local review and settlement/);
   assert.match(steps[landing], /automatic queue.*observe it land/);
   assert.match(steps[landing], /GitHub's merge queue.*merge-queues\.md#landing/);
   assert.match(flat(read("references/merge-queues.md")), /## Landing With GitHub's merge queue.*--match-head-commit <reviewed-sha>/);
   assert.match(steps[landing], /direct merge.*repository's configured merge strategy/);
 });
 
-test("CE alone owns review settlement and CI, and PRs use ce-commit-push-pr", () => {
-  for (const [name, text] of [["deliver", deliver], ["orchestrate", orchestrate]]) {
-    assert.match(text, /CE alone owns review settlement and CI/, name);
-    if (name === "deliver") assert.match(text, /compound-engineering:ce-commit-push-pr/);
-    else assert.match(text, /deliver\/SKILL\.md/);
+test("ordinary delivery needs no CE and preserves one settlement owner", () => {
+  assert.match(deliver, /Use native tools by default.*target forge CLI/);
+  assert.match(deliver, /only for explicitly requested or repository-required stages/);
+  assert.match(orchestrate, /one .*feedback and CI owner/);
+  assert.match(orchestrate, /A CE plan does not select CE implementation, review or shipping/);
+  for (const source of [deliver, orchestrate, read("references/whole-candidate-review.md")]) {
+    assert.doesNotMatch(source, /CE alone owns|CE remains the only|compound-engineering:ce-commit-push-pr/);
   }
+  const policy = flat(read("references/review-feedback-settlement.md"));
+  assert.match(policy, /One owner per PR.*current head.*required jobs, approvals, threads, queue and holds/i);
+  assert.match(policy, /CE or LFG already owns.*Before takeover.*pending writes.*confirm release/);
+  assert.match(policy, /Invalidate stale checks.*every head change/);
+  assert.match(flat(read("skills/doctor/references/plugins.md")), /Absence is healthy for native delivery/);
+  assert.match(deliver, /actual entry point.*reproduce the failure.*conflicting values.*silent fallback.*integration checks.*required suites.*after installation/);
+  assert.match(orchestrate, /open outcomes.*same eligible owner/);
 });
 
 test("the maintainer owns delivery and isolates every writing lane", () => {
@@ -216,7 +225,7 @@ test("full review retains Thermos plus configured Codex review", () => {
   assert.match(review, /in parallel/);
   assert.match(review, /`railyard:thermos`/);
   assert.match(review, /independent .*read-only Codex reviewer.*worker-surfaces\.md#launch.*required model and effort.*complete diff against `<base>`/);
-  assert.match(review, /CE still settles review and CI/);
+  assert.match(review, /Reviewers never start a watcher/);
 });
 
 test("full review uses native Codex inside Codex and read-only CLI only from another harness", () => {
@@ -258,13 +267,15 @@ test("dispatch instructions guard the actual launcher at every depth", () => {
 
 test("default light review covers first publication and focuses subsequent repairs", () => {
   const gate = flat(read("references/whole-candidate-review.md"));
+  assert.match(gate, /Restrict tools to read-only access or give the reviewer an isolated copy without publishing credentials/);
+  assert.match(gate, /Discard reviewer edits.*repeat affected checks and review against the preserved candidate/);
   assert.match(gate, /full-review\.md/);
   const light = flat(read("references/whole-candidate-review.md").match(/## Light review\n([\s\S]*?)\n## /)?.[1] ?? "");
   assert.match(gate, /`light` is the default/);
   assert.match(gate, /`checks` runs the repository's checks only/);
   assert.match(light, /Before every push.*Run the repository's checks/);
   assert.match(light, /First publication.*one coordinated local review round.*complete cumulative change-set against the integration base/);
-  assert.match(light, /Reuse a completed independent CE review covering that candidate and scope/);
+  assert.match(light, /Reuse a completed independent review covering that candidate and scope/);
   const routing = flat(read("skills/deliver/references/ce-call-adapter.md"));
   assert.match(routing, /native delegation within the current harness.*CLI or ACP runtime only for another harness/);
   assert.match(light, /Ponytail Review.*same review brief.*Thermos passes for requested specialist or full review/);
@@ -289,12 +300,13 @@ test("default light review covers first publication and focuses subsequent repai
 test("review reuse and effort routing avoid repeated work without weakening review", () => {
   const gate = flat(read("references/whole-candidate-review.md"));
   const reuse = flat(read("references/whole-candidate-review.md").match(/## Reusing review work\n([\s\S]*?)\n## /)?.[1] ?? "");
-  assert.match(gate, /CE lite use one reviewer who also reports.*distinct risk.*skip duplicate signoff/);
-  assert.match(gate, /independent CE code review with CE selecting depth/);
+  assert.match(gate, /independent reviewer who also reports, native within the same harness.*cross-harness launch\]\(worker-surfaces\.md#launch\).*distinct risk.*skip duplicate signoff/);
+  assert.doesNotMatch(gate, /independent native reviewer/);
+  assert.match(gate, /independent access to the diff.*through its callers.*missing behavior coverage/);
   assert.match(gate, /Group routine repairs into one batch/);
   assert.match(reuse, /exact complete review with the same base, head, scope and coverage/);
-  assert.match(reuse, /matching plan review.*when CE allows/);
-  assert.match(reuse, /429.*resume only the verified missing stage when CE supports resume.*base, head, scope, coverage and artifacts still match.*Otherwise rerun/);
+  assert.match(reuse, /matching plan review.*when the reviewing tool allows/);
+  assert.match(reuse, /429.*resume only the verified missing stage when the reviewer supports resume.*base, head, scope, coverage and artifacts still match.*Otherwise rerun/);
   assert.match(reuse, /Never mark incomplete evidence complete or discard it/);
   assert.match(reuse, /same common evidence in the same tool order.*diff and log ranges once and append later changes.*independent read access/);
   assert.match(gate, /## Full review[\s\S]*full-review\.md/);
@@ -307,8 +319,8 @@ test("review reuse and effort routing avoid repeated work without weakening revi
   const effort = flat(read("references/agent-coordination.md"));
   assert.match(effort, /set the lowest sufficient effort explicitly\. Escalate reasoning gaps exposed by checks/);
   assert.match(effort, /\*\*Low\*\* \| Mechanical edits, lookups.*\*\*Medium\*\* \| Routine implementation with strong checks/);
-  assert.match(effort, /Separate acceptance decisions/);
-  assert.match(effort, /Reassess before retrying/);
+  assert.match(effort, /Default to Astra 6.3 for discretionary.*acceptance/s);
+  assert.match(effort, /reassess model and effort.*Apply both to retries/);
   assert.match(effort, /Justify High and above against the \[next lower effort\]\(quota-aware-execution\.md#check-progress\)/);
   const quota = flat(read("references/quota-aware-execution.md"));
   assert.match(quota, /Default ordinary coding to Medium\. For High or higher add a short concrete reason.*gap beyond the next lower effort/);
@@ -325,7 +337,7 @@ test("full review continues to investigate the complete candidate across lifecyc
   assert.match(gate, /failure paths, prerequisite ordering before writers/);
   assert.match(gate, /Diff scope bounds reported defects, not investigation/);
   assert.match(gate, /Reuse prior review\/proof only for unchanged inputs and behaviors/);
-  assert.match(gate, /Immediately before the publishing command, the CE publisher verifies/);
+  assert.match(gate, /Immediately before the publishing command, the publisher verifies/);
   assert.match(gate, /stops if they do not/);
 });
 
@@ -363,13 +375,13 @@ test("delivery ledger separates unique defects, publication, and external revisi
   assert.equal([...baseline.matchAll(/#discussion_r\d+/g)].length, 6);
 });
 
-test("one CE owner batches PR repairs and verifies each thread disposition", () => {
+test("one owner batches PR repairs and verifies each thread disposition", () => {
   const policy = flat(read("references/review-feedback-settlement.md"));
   for (const name of ["deliver", "thermos", "orchestrate"]) {
     assert.match(read(`skills/${name}/SKILL.md`), /review-feedback-settlement\.md/, `${name} forwards the settlement policy`);
   }
   assert.match(flat(read("skills/deliver/references/ce-call-adapter.md")), /review-feedback-settlement\.md/);
-  assert.match(deliver, /project settlement requirement/);
+  assert.match(policy, /one owner per PR/i);
   assert.match(policy, /group reports of the same root concern.*while reviews or checks are running.*push the batch once/);
   assert.match(policy, /exactly one disposition and post a reply/);
   for (const disposition of ["**Fix**", "**Decline**", "**Follow-up**"]) {
@@ -388,16 +400,16 @@ test("automated feedback budget spans providers and preserves merge requirements
   assert.match(policy, /Treat P0 as P1/);
   assert.match(policy, /one routine automated repair batch per PR, shared across all reviewers/);
   assert.match(policy, /out of quota requires no wait or retry.*substantive findings/);
-  assert.match(policy, /queued or running review, allow CE’s existing bounded wait once/);
+  assert.match(policy, /queued or running review, allow one bounded wait within the remaining budget/);
   assert.match(policy, /required check or approval still blocks when unavailable/i);
   assert.match(policy, /requiredness is unclear, report readiness as unknown/);
   const adapter = flat(read("skills/deliver/references/ce-call-adapter.md"));
   assert.match(adapter, /At each returned disposition.*optional-review rule/);
   assert.match(adapter, /PR-description refresh.*stop its repair delegates and wake source before enqueueing/);
-  assert.match(flat(read("skills/deliver/SKILL.md")), /adapter verifies that only an optional reviewer remains/);
+  assert.match(flat(read("skills/deliver/SKILL.md")), /delivery owner follows.*feedback and CI.*Preserve an existing watcher/);
   assert.match(policy, /ordinary disposition to human feedback/);
   assert.match(policy, /Actual blockers, decisions requiring the user, and repository-required reviews and checks still govern readiness/);
-  assert.match(policy, /Once CE settles the current head.*continue promptly to the authorized merge or enqueue/);
+  assert.match(policy, /Once the owner settles the current head.*continue promptly to the authorized merge or enqueue/);
   assert.match(policy, /A new optional review round is never a prerequisite/);
   const gate = flat(read("references/full-review.md"));
   assert.match(gate, /P2-or-lower follow-up under the \[review feedback settlement policy\]\(review-feedback-settlement\.md\) is accepted/);
@@ -519,7 +531,7 @@ test("ordinary work uses documented behavior across stages and investigates actu
   }
   assert.ok(readiness.includes("Trust documented behavior. Do the authorized work and check the result."));
   assert.match(readiness, /local edit.*relevant tests.*without an access probe or documentation lookup.*unexpected option.*investigate that mismatch.*retry/i);
-  assert.match(briefs, /stage only.*known constraints.*reuse current facts.*existing owners/i);
+  assert.match(briefs, /stage only.*constraints.*reuse current facts.*eligible owners/i);
   assert.doesNotMatch(readiness, /non-mutating checks|consults? one|qualified reviewer/);
 });
 
@@ -579,7 +591,7 @@ test("orchestrate is a thin router with on-demand adapters", () => {
     assert.ok(orchestrate.includes(`${path.basename(relative)})`), `orchestrate links ${relative}`);
   }
   assert.match(orchestrate, /`\/swarm \/orchestrate Execute <plan-path>`/);
-  assert.match(orchestrate, /`ce-brainstorm` or `ce-plan`.*wait for execution intent/);
+  assert.match(orchestrate, /Plan directly.*wait for execution intent/);
   assert.match(orchestrate, /owned and forbidden paths/);
   assert.match(deliver, /merge-queues\.md\) when the repository configures Mergify or a GitHub merge queue/);
   assert.match(deliver, /orchestrate\/SKILL\.md#where-to-start/);
@@ -588,13 +600,13 @@ test("orchestrate is a thin router with on-demand adapters", () => {
   const swarm = read("skills/orchestrate/references/antigravity-swarm.md");
   assert.doesNotMatch(swarm.replace(/\[merge queues\]\([^)]*\)/g, ""), /[Mm]ergify|do-not-merge|batch_size/);
   assert.match(flat(swarm), /swarm_wait\(since=<last_seen_seq>\)/);
-  assert.match(flat(swarm), /Only a worker running a multi-step implementation unit.*ce-work mode:return-to-caller.*Commit locally only when authorized/);
+  assert.match(flat(swarm), /Implement directly by default.*explicit or required CE implementation stage.*ce-work mode:return-to-caller.*Commit locally only when authorized/);
   assert.match(flat(swarm), /Reviewers return findings only.*Planning workers return the requested artifact/);
 
   const queues = flat(read("references/merge-queues.md"));
   assert.match(queues, /only when the target repository configures Mergify/);
   assert.match(queues, /Leave a maintainer-applied, user-requested, external, or uncertain-owner hold in place/);
-  assert.match(queues, /ce-call-adapter\.md#merge-authorization-at-publication/);
+  assert.match(queues, /publication-authority\.md#merge-authorization-at-publication/);
   assert.match(queues, /remove that trigger label before removing `do-not-merge`/);
   assert.match(queues, /`batch_size > 1`/);
   assert.match(queues, /before the first publication/);
@@ -610,6 +622,12 @@ test("workers inherit restrictions while effort and open model choices follow th
   assert.match(surfaces, /inherit both settings.*fork_turns="none".*explicit model and effort.*different model or effort where permitted/);
   assert.match(policy, /Astra 6\.3 .*high.*coordination and decomposition.*user and harness restrictions.*every depth/);
   assert.match(policy, /every dispatch, follow-up, resume and phase change.*same worker.*model and effort/);
+  assert.match(policy, /unchanged continuation.*verified evidence while valid.*expired readings/);
+  const pace = flat(read("references/quota-aware-execution.md"));
+  assert.match(pace, /five minutes after observation.*strictly better on one.*shared allowance once/);
+  assert.match(orchestrate, /unrelated work.*without losing.*same eligible owner/);
+  assert.match(orchestrate, /Batch.*summaries.*compaction.*approvals.*limits.*evidence/);
+  assert.match(flat(read("references/review-feedback-settlement.md")), /two unsuccessful repairs of the same underlying failure.*change the diagnostic approach or report the blocker.*Never waive required checks/);
   assert.match(policy, /inherited values.*fresh worker.*checkpoint.*running jobs.*publisher/);
   assert.match(handoffs, /each checkpoint reassess provider, model and effort in both directions.*authorization and availability.*equal fit compare quota.*incremental cost/);
   assert.match(handoffs, /supported override takes effect before assignment.*finish or checkpoint.*released ownership before reassigning.*without duplicating.*fresh qualified worker only the remaining unit.*limits.*authorized publisher/);
@@ -618,7 +636,7 @@ test("workers inherit restrictions while effort and open model choices follow th
     assert.match(stage, /route\.mjs.*host protocol/i);
     assert.doesNotMatch(stage, /quota\.mjs place/);
   }
-  assert.match(policy, /lowest sufficient effort.*reasoning gaps exposed by checks.*same effort.*transient failure/);
+  assert.match(policy, /lowest sufficient effort.*reasoning gaps exposed by checks/);
   assert.match(policy, /Low.*Mechanical edits.*Medium.*Routine implementation.*High.*Complex implementation/);
   const adapter = flat(read("skills/deliver/references/ce-call-adapter.md"));
   assert.match(adapter, /role and provider restrictions to every CE engine worker and nested helper.*blocker before dispatch/);
@@ -677,7 +695,7 @@ test("Worker routing respects the destination's effort options and actual capaci
   const policy = flat(coordination);
   const lanes = flat(read("skills/orchestrate/references/cli-workers-and-lanes.md"));
   for (const skill of [deliver, orchestrate]) assert.match(skill, /agent-coordination\.md#model-and-effort/);
-  assert.match(policy, /When the model is open.*native inheritance and CE's engine selection.*provider-task-routing\.md#bounded-workers.*integration.*Low.*acceptance decisions.*Astra/);
+  assert.match(policy, /When the model is open.*native inheritance and any explicitly selected CE engine.*provider-task-routing\.md#bounded-workers.*integration.*Low/);
   assert.match(policy, /medium.*routine independent review.*high.*architecture, substantial plans and complex or adversarial reviews.*xhigh.*documented gap.*max.*exceptional difficulty/);
   assert.match(policy, /Default to Astra 6\.3.*planning, design, acceptance and review.*explicit model named by the original user for a specific assignment.*for that pass.*independence, effort, access.*nested CE workers.*Never substitute a model or lower effort/);
   const review = flat(read("references/whole-candidate-review.md"));
@@ -862,7 +880,7 @@ test("Orchestrate scopes delegation across clients and guards worker handoffs ag
   assert.match(orchestrate, /no authorized route|none can perform the assignment, report the specific delegation blocker/);
   assert.match(orchestrate, /Already assigned.*Never re-enter Orchestrate or redispatch the same assignment/);
   assert.match(orchestrate, /Review \|.*Return findings without applying fixes or publishing/);
-  assert.match(orchestrate, /Answer the user's latest message before processing child reports/);
+  assert.match(orchestrate, /Answer the user's latest message first/);
   assert.match(deliver, /Start a new request through.*including one that names Deliver/);
   assert.match(deliver, /Never invoke Orchestrate from the assigned lane or redispatch the same work/);
 
@@ -887,7 +905,7 @@ test("Orchestrate scopes delegation across clients and guards worker handoffs ag
 
 test("standalone CE assignments preserve scope and model limits without a delivery handoff", () => {
   const intake = orchestrate.split("## Delivery handoff")[0];
-  assert.match(intake, /every Compound Engineering .*standalone planning and review.*ce-call-adapter\.md#machine-local-stage-routing.*model and effort explicitly.*prohibit automatic cross-model peers/);
+  assert.match(intake, /explicitly requested or repository-required Compound Engineering .*standalone planning and review.*ce-call-adapter\.md#machine-local-stage-routing.*model and effort explicitly.*prohibit automatic cross-model peers/);
   const adapter = flat(read("skills/deliver/references/ce-call-adapter.md"));
   assert.match(adapter, /Reviewers work read-only.*brainstorm or planning worker may write only the requested artifact at its assigned path.*Neither stage authorizes implementation or publication/);
 });
@@ -911,13 +929,17 @@ test("deliver caps test suites at ten minutes", () => {
 });
 
 
-test("direct single-PR delivery uses the bounded CE watch and preserves an existing watcher", () => {
+test("selected CE single-PR delivery uses the bounded CE watch and preserves an existing watcher", () => {
   const handoff = flat(read("skills/deliver/references/ce-call-adapter.md"));
   assert.match(handoff, /ce-commit-push-pr mode:pipeline/);
   assert.match(handoff, /ce-babysit-pr mode:pipeline <pr-url> posture:target/);
-  assert.match(handoff, /if no CE watcher already owns it/);
-  assert.match(handoff, /branch rules and CI configuration establish that the PR does not run CI.*interactive `watch` in the same `posture:target`/);
+  assert.match(handoff, /For CE publication only,.*return the PR URL to the existing or native owner/);
+  assert.match(handoff, /For CE settlement only, use the native publisher's PR URL/);
+  assert.match(handoff, /Preserve any active watcher, including a native one/);
+  assert.match(handoff, /Only for requested or required CE settlement on a ready PR without a watcher, choose the watch before starting one.*branch rules and CI configuration.*does not run CI.*interactive `watch` in `posture:target` instead of the pipeline.*Otherwise immediately run `ce-babysit-pr mode:pipeline/);
   assert.match(handoff, /An empty rollup alone does not establish that a repository has no CI/);
+  assert.match(handoff, /A native or active owner keeps the watch, even without CI/);
+  assert.match(handoff, /existing PR outside LFG with selected CE settlement and no active owner.*Otherwise the native or active owner keeps review and CI/);
   assert.match(handoff, /Retain any stack-aware watch and its posture/);
 });
 
@@ -933,25 +955,23 @@ test("watch repair delegates stop locally before the reviewed publisher writes",
 });
 
 test("push-only and PR-only publication preserve the user's merge boundary", () => {
-  const handoff = flat(read("skills/deliver/references/ce-call-adapter.md"));
-  assert.match(handoff, /plain implementation, fix, or open-PR request for authorized repository work includes normal PR review, CI, and landing/);
+  const handoff = flat(read("references/publication-authority.md"));
+  assert.match(deliver, /plain implementation, fix, or open-PR request includes review, CI, and confirmed merge/);
   assert.match(handoff, /Apply the PR-only rules for an explicit no-merge request/);
   assert.match(handoff, /effective non-draft protection.*before.*automatic landing.*block the affected publication/i);
   assert.match(handoff, /Never create first and label later/);
   assert.match(handoff, /Push-only does not create a PR/);
 });
 
-test("authorized queues open ready and assign CE immediately without a routine hold", () => {
-  const adapter = flat(read("skills/deliver/references/ce-call-adapter.md"));
+test("authorized queues open ready with one owner without a routine hold", () => {
   const queues = flat(read("references/merge-queues.md"));
-  for (const guide of [deliver, adapter, queues]) {
+  for (const guide of [deliver, flat(read("references/publication-authority.md")), queues]) {
     assert.match(guide, /Open new PRs ready for review.*Never create a draft PR or convert a PR to draft/);
     assert.doesNotMatch(guide, /create (?:the|a new).*?PR as a draft|--draft|ready --undo|workflow-owned draft hold/i);
   }
   assert.match(queues, /queue enforces.*required checks.*no routine hold on creation or repairs/i);
   assert.match(queues, /Preserve existing drafts.*explicit authority/);
-  assert.match(adapter, /PR URL.*immediately.*ce-babysit-pr mode:pipeline.*if no CE watcher already owns it/);
-  assert.match(deliver, /CE alone owns review settlement and CI/);
+  assert.match(deliver, /delivery owner follows.*feedback and CI/);
   assert.doesNotMatch(flat(read("references/review-feedback-settlement.md")), /released without waiting on CE/);
 });
 
@@ -965,7 +985,7 @@ test("a late required protection still gates release when other CI is green and 
   const adapter = flat(read("skills/deliver/references/ce-call-adapter.md"));
   assert.match(adapter, /existing draft.*Automatic CE handoff skips drafts.*explicit authority.*fresh.*verified ready/);
   assert.match(adapter, /During the watch.*proven hold-dependent or queue-only.*before final CE readiness.*every other review.*Continue the same watcher/);
-  assert.match(deliver, /During the CE watch.*before final settlement.*Continue the same watch.*After CE settles/);
+  assert.match(deliver, /hold or queue condition prevents settlement.*hold release rules.*continue the same watch/);
 });
 
 function quota(args, data, now) {
@@ -1572,7 +1592,7 @@ test("Recommend checks fit without delegating discretionary model selection", ()
 
 test("a suitable Neon High lead can route a rebase through delivery without taking on Astra judgments", () => {
   const policy = flat(read("references/agent-coordination.md"));
-  assert.match(orchestrate, /Any suitable lead can apply prescribed worker routing and coordinate delivery/);
+  assert.match(policy, /Any lead can assess its own fit and apply prescribed routes/);
   assert.match(policy, /Any lead can assess its own fit.*keep Gemini 4 Neon High for a routine rebase through authorized delivery/);
   assert.match(policy, /Astra 6\.3 for discretionary model selection.*planning, design, acceptance and review.*explicit model named by the original user/);
   assert.match(policy, /route\.mjs.*decision are routine coordination.*blocker for that unit.*continue independent work/);
@@ -1582,7 +1602,7 @@ test("a suitable Neon High lead can route a rebase through delivery without taki
 test("direct launch compares live lead settings before delegating and stops for a better choice", () => {
   const launch = orchestrate.split("## Delegate")[0];
   assert.match(launch, /Give the outcome.*Before dispatch or execution.*current lead model and effort.*live host metadata/);
-  assert.match(launch, /agent-coordination\.md#recommend-a-relaunch.*any level.*Proceed if well matched.*better quality.*lower cost at equal quality.*exact model and effort.*one copyable prompt.*stop/);
+  assert.match(launch, /agent-coordination\.md#recommend-a-relaunch.*any level.*better quality.*lower cost at equal quality.*exact model and effort.*one copyable prompt.*stop/);
   assert.match(launch, /Never switch the lead automatically/);
   const policy = flat(read("references/lead-relaunch.md"));
   assert.match(policy, /worker needing different effort.*follow-up or resume.*both directions.*model family or effort label alone.*High from Low.*Max or Persistent.*High to Medium.*Low for mechanical dispatch.*verified savings at equal quality/);
@@ -1663,12 +1683,13 @@ test("Antigravity usage yields both direct pools by bucket ID with model lookup"
     { id: "3p-weekly", window: "weekly", remaining_fraction: 0.75, reset_time: reset },
     { id: "3p-5h", window: "5h", remaining_fraction: 1 }] };
   const snapshot = { status: "SUCCESS", command: { name: "usage", data: { groups: [gemini, third] } } };
-  const ids = ["gemini-4-neon", "gemini-pro-orchestrator-argon", "claude-opus-5-5", "claude-sonnet-5-5", "gpt-6", "neon"];
+  // Helium shares the Gemini allowance with Neon. It is never a separate pool.
+  const ids = ["gemini-4-neon", "gemini-helium", "gemini-pro-orchestrator-argon", "claude-opus-5-5", "claude-sonnet-5-5", "gpt-6", "neon"];
   const read = (...models) => quota(["antigravity", ...models], snapshot, now);
   const depleted = { weekly: { remaining: 50, reset: at }, "5h": { remaining: 0, reset: null } };
   const fresh = { weekly: { remaining: 75, reset: at }, "5h": { remaining: 100, reset: null, unstarted: true } };
   assert.deepEqual(read(...ids), { pools: { gemini: depleted, "third-party": fresh }, models: {
-    "gemini-4-neon": "gemini", "gemini-pro-orchestrator-argon": "gemini",
+    "gemini-4-neon": "gemini", "gemini-helium": "gemini", "gemini-pro-orchestrator-argon": "gemini",
     "claude-opus-5-5": "third-party", "claude-sonnet-5-5": "third-party", "gpt-6": null, neon: null } });
   assert.deepEqual(quota(["reading", "gemini"], snapshot, now), { provider: "gemini", ...depleted });
 

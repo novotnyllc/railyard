@@ -95,7 +95,7 @@ current chat. If no authorized worker is available, it reports the blocker.
 | Intent | Assigned worker |
 | --- | --- |
 | Question or investigation | A worker with the relevant read-only tools |
-| Brainstorm or plan | A planning worker, using CE when useful |
+| Brainstorm or plan | A planning worker, using CE when requested or required |
 | Review | The requested reviewer, who returns findings |
 | Change, fix, or PR | A Deliver worker who owns the authorized shipping endpoint |
 | Execute an agreed plan | Workers with separate assignments and one integration worker |
@@ -107,16 +107,24 @@ re-entering Orchestrate.
 ## Choosing a model and effort
 
 Reassess both settings at each dispatch, follow-up, resume and phase change,
-even when the same worker continues. Use Low for mechanical work, Medium for
-routine implementation and High for complex changes. Other eligible models can implement bounded work
-unless the user or harness restricts them.
+even when the same worker continues. Reuse still-valid evidence and recheck
+changed conditions. Quota pressure expires at reset or after five minutes
+from observation, whichever comes first. Conflicting evidence or a route
+change also ends reuse. Confirmed holds still apply.
+
+For open assignments, compare eligible workers on the task, time to acceptance,
+capacity and total cost including retries and review. Count shared allowances
+once. Use Low for mechanical work and Medium for routine implementation.
+Justify higher effort against the next lower setting.
 
 Discretionary model selection, brainstorming, planning and design decisions
 require Astra 6.3. Reviews default to Astra 6.3. If you explicitly name a
 model for a review, that choice applies only to that pass. Independent
-review, access and verification requirements still apply. Use High for bounded decisions and independent reviews,
-xHigh for architecture, substantial plans and complex or adversarial reviews,
-and Max for exceptional difficulty. Report unavailable required settings.
+review, access and verification requirements still apply. Use Medium for
+routine independent reviews and High for decisions, architecture, substantial
+plans and complex or adversarial reviews. Reserve XHigh for an explicit request
+or a documented gap High cannot resolve, and Max for exceptional difficulty.
+Report unavailable required settings.
 
 ## Native worker selection in Codex
 
@@ -128,7 +136,7 @@ setting still takes precedence.
 Describe the outputs and the checks you need. For example, ask for a
 comparison of hosting options, an architecture decision and two independent
 reviews. Orchestrate can group the evidence under one Medium worker, keep
-the decision with the designated XHigh owner and reserve both independent
+the decision with the designated High owner and reserve both independent
 passes. If the evidence already answers the question, it skips that worker.
 
 The host relays the models and effort levels Codex lists. Railyard considers
@@ -195,5 +203,5 @@ A safety, policy, permission, privacy or unclear refusal stays blocked.
 Orchestrate handles assignment, dependency order, authorized placement, and
 synthesis. A worker runs bounded commands over approved SSH when useful and
 honors local-only constraints. Create a user-visible task only for a permitted
-provider, tenant, audience, and data class. CE owns review settlement and CI
-for each applicable shipping lane.
+provider, tenant, audience, and data class. One delivery owner handles review settlement and CI
+for each applicable shipping lane. CE applies only when requested or required.

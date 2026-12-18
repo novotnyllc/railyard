@@ -1,8 +1,6 @@
 # Agent coordination
 
-After dispatch, continue independent coordination only. Workers report
-completion and blockers. Avoid duplicate assignments,
-polling and repeated status requests.
+After dispatch, continue independent coordination only.
 
 ## Plan execution
 
@@ -18,7 +16,7 @@ Parallelize independent units within capacity. Give each writing lane a
 [worktree and branch](#worktree-ownership) and verify the base commit
 before edits. Include needed facts from untracked plans.
 
-Apply [CE implementation routing](../skills/deliver/references/ce-call-adapter.md#implementation-engine).
+Only when explicitly requested or repository-required, apply [CE implementation routing](../skills/deliver/references/ce-call-adapter.md#implementation-engine).
 Split each assignment once. For one PR, assign one delivery worker to verify
 the combined change and own publication. Resume [Deliver](../skills/deliver/SKILL.md#before-every-push)
 at review and publication without routing implementation again. Sequence
@@ -28,11 +26,8 @@ For multiple PRs, land prerequisite changes first.
 
 ## Recommend a relaunch
 
-On direct invocation compare live lead settings with the work in both
-directions. Any lead can assess its own fit and apply prescribed worker
-routes. Keep a suitable lead through delivery. In Antigravity, keep Gemini 4
-Neon High for a routine rebase through authorized delivery. A worker setting
-never requires a lead change. Stop on unknown lead settings or conflicting pins.
+Any lead can assess its own fit and apply prescribed routes. In Antigravity, keep Gemini 4
+Neon High for a routine rebase through authorized delivery. Keep the lead unless mismatched. Stop on unknown settings or conflicts.
 For Recommend, adaptive work or a material mismatch, apply the
 [lead checks and copyable prompt](lead-relaunch.md).
 
@@ -43,7 +38,11 @@ decomposition. For sustained coordination check [Persistent](persistent.md#selec
 Apply user and harness restrictions at every depth.
 
 Before every dispatch, follow-up, resume and phase change, even with the
-same worker, reassess model and effort. Apply both to retries, repairs, wrappers and helpers. Use [safe handoffs](provider-handoffs.md#changing-settings)
+same worker, reassess model and effort. Recheck eligibility and authority
+against the original request and current restrictions. Apply both to retries,
+repairs, wrappers and helpers. For an unchanged continuation reuse verified
+evidence while valid. Recheck changed inputs, failures and expired readings.
+Use [safe handoffs](provider-handoffs.md#changing-settings)
 when inherited values differ. Brief-only workers cannot publish.
 Before assigning a fresh worker check checkpoint, running jobs and publisher authority.
 
@@ -64,11 +63,10 @@ Apply [review policy](whole-candidate-review.md) and verify settings even
 for nested CE workers. Never substitute a model or lower effort under quota pressure.
 
 When the model is open, honor explicit choices, native inheritance and
-CE's engine selection. Run the [worker router](provider-task-routing.md#bounded-workers). Prescribed integration, access checks and mechanical
-publication can use Low. Separate acceptance decisions, which default to Astra.
+any explicitly selected CE engine. Run the [worker router](provider-task-routing.md#bounded-workers). Prescribed integration, access checks and mechanical
+publication can use Low.
 Use [native v2](native-selection.md) effort rules when enabled.
 Otherwise set the lowest sufficient effort explicitly. Escalate reasoning gaps exposed by checks.
-Reassess before retrying at the same effort after transient failure.
 Justify High and above against the [next lower effort](quota-aware-execution.md#check-progress).
 
 | Effort | Fit |
@@ -79,28 +77,19 @@ Justify High and above against the [next lower effort](quota-aware-execution.md#
 | **Ultra** | Automatic parallel delegation before the coordinator splits complex work |
 | **Persistent** | Sustained work with repeatable feedback, one owner, acceptance checks and a stop condition |
 
-Check quota before costly runs or extensions. For v1 use [verified routes](provider-task-routing.md#reuse-verified-routes)
+For v1 use [verified routes](provider-task-routing.md#reuse-verified-routes)
 for both the model and the launch tool. If a required model or effort is
 unavailable or unverified, stop and report the blocker before dispatch.
 For unsupported optional modes keep the selected engine and use supported
-ordinary effort with explicit checkpoints. Preserve the endpoint. Never bypass CE with a direct CLI launch.
+ordinary effort with explicit checkpoints. Preserve the endpoint. Never bypass a required CE engine with a direct CLI launch.
 
 ## Worker briefs and evidence
 
-Authorize the assigned stage only. Specify expected
-output, owned paths, relevant tests, dependencies, permissions, known constraints and
-stop condition. Reuse current facts and existing owners. Group related
-questions. Separate fact gathering from decisions and independent review.
-Apply [shared guidance](../skills/orchestrate/references/readiness.md) and
-[Persistent preflight](persistent.md) when applicable. Require evidence.
-Workers and helpers never re-enter Orchestrate or redispatch the assignment.
+Authorize the assigned stage only. Brief once with the goal, owned paths, constraints, checks and stop condition. Apply [readiness](../skills/orchestrate/references/readiness.md) and [Persistent preflight](persistent.md) when relevant. Workers never re-enter Orchestrate or redispatch the assignment.
 
-For every handoff (native and same-host), send only the
-context needed, never credentials. Caller authority and endpoint are upper
-bounds. Verify [publication authority](publication-authority.md) independently.
-Only the coordinator sequences dependencies. Workers cannot issue holds or
-approvals to one another. Workers may change tactics within owned paths and
-permissions. Report dependencies. Continue independent work.
+Reuse current facts and eligible owners. Send only changes on follow-up. Reuse confirmed titles and tool identities. Keep stable instructions first. Check cache reuse from reported reads, never assume it across model or effort changes. Link large logs privately. For every handoff (native and same-host), supply missing rules and only the context needed, never credentials. Caller authority and endpoint are upper bounds. Prefer a concise brief over full history where authority permits. Return checks and evidence paths.
+
+Verify [publication authority](publication-authority.md) independently. Only the coordinator sequences dependencies. Workers may change tactics within owned paths and permissions but cannot issue holds or approvals to one another.
 
 For motion, interaction or sound inspect a short authorized recording if
 the tool supports it and the route permits the data. Otherwise use only
@@ -113,7 +102,7 @@ Give each writing lane a separate Git worktree and branch before edits,
 even for disjoint files. A shared checkout is fine for read-only work.
 Specify owned and forbidden paths. Assign one integration worker.
 Verify path, branch and base. Keep worktrees and evidence outside temporary
-directories. Reuse suitable harness worktrees or `compound-engineering:ce-worktree`.
+directories. Reuse suitable harness worktrees or use Git directly.
 Block writes without isolation. Claim the lane atomically before dispatch.
 Transfer only after [verified release](provider-handoffs.md#checkpoint-evidence).
 Keep the claim through timeout or uncertain effects.
@@ -133,7 +122,6 @@ Yield only with guaranteed resumption on child events. In-turn notifications
 are insufficient. Otherwise wait with long timeouts, re-arming
 until complete. Timeout leaves work pending. Poll only for concrete recovery
 or when the carrier lacks events and waits, with a deadline and backoff.
-Retain ownership and verify artifacts before acceptance.
 
 Use [client wait mapping](worker-surfaces.md#tool-behavior) for wake and resume.
 

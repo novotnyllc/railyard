@@ -30,7 +30,7 @@ Inside it put the ready-to-run request with the original objective, progress,
 checks, limits and endpoint. Preserve brainstorming, investigation,
 plan-only or review-only intent. If the goal leaves the stage open,
 ask only when the answer changes the proposed work.
-Budget time from the necessary work and checks in minutes. Justify hours
+Budget in minutes from the necessary work and checks. Honor a shorter user limit across the whole team. Justify hours
 only with concrete work or waits. Use no fixed default and no quota padding.
 Without a user cap give an estimate, never an invented deadline. Anchor a
 relative cap such as "one hour tops" once at the original start, then split

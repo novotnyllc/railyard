@@ -1,9 +1,8 @@
 # Review feedback settlement
 
-Pass this policy to the CE settlement owner (`ce-babysit-pr`,
-`ce-resolve-pr-feedback`, or LFG's loop) as a project settlement requirement.
-CE collects PR feedback and CI results and owns each repair batch. Apply the
-dispositions below as the project rules when CE judges feedback.
+One owner per PR. The delivery owner monitors the current head via forge events or bounded waits with backoff. Check required jobs, approvals, threads, queue and holds. Empty checks alone do not prove CI is absent. If CE or LFG already owns the watch, pass it this policy and let it finish. Never race a second watcher. Before takeover, reconcile the last head, unfinished repairs and pending writes and confirm release of the previous owner.
+
+Group feedback and CI failures by cause. Reproduce failures against the affected head. Before every repair push apply the [review gate](whole-candidate-review.md) and [publication authority](publication-authority.md). Invalidate stale checks and re-evaluate readiness on every head change.
 
 ## Batch repairs
 
@@ -26,8 +25,7 @@ Give every review thread exactly one disposition and post a reply:
   Search the repository or tracker that owns the work and link an existing
   issue for the same root concern. If none exists, open one with the actionable
   work and the source feedback link. Use that one issue for every duplicate
-  thread. Verify the issue exists before replying with its link. Use CE’s
-  reply-only path for this disposition.
+  thread. Verify the issue exists before replying with its link. With CE use its reply-only path for this disposition.
 
 Verify the submitted reply is visible before resolving the thread. On retry,
 check for the reply, issue, and resolution before repeating any write. If an
@@ -58,9 +56,14 @@ available. After the batch, defer safe P2 findings with independent value even
 when small. Fix actual blockers on every head. Apply the ordinary disposition
 to human feedback.
 
+Reproduce CI failures locally where practical. Separate infrastructure
+failures from code defects and rerun an unchanged failure only with a stated
+reason. After two unsuccessful repairs of the same underlying failure, change
+the diagnostic approach or report the blocker. Never waive required checks.
+
 An optional reviewer that is silent, skipped, cancelled, or out of quota
 requires no wait or retry. Handle any substantive findings it already posted.
-For a visibly queued or running review, allow CE’s existing bounded wait once.
+For a visibly queued or running review, allow one bounded wait within the remaining budget.
 After that budget expires, or when the optional review is absent or terminal,
 refresh the current head, required checks, approvals, threads, and queue rules.
 Continue only when those confirm eligibility. Preserve the actual conclusion.
@@ -69,10 +72,9 @@ be read or requiredness is unclear, report readiness as unknown. Actual blockers
 decisions requiring the user, and repository-required reviews and checks
 still govern readiness.
 
-Once CE settles the current head and GitHub or the repository's merge queue
+Once the owner settles the current head and GitHub or the repository's merge queue
 can proceed, continue promptly to the authorized merge or enqueue. A new
-optional review round is never a prerequisite for that handoff. Keep CE as the single
-settlement owner while applying [hold release checks](merge-queues.md#holds).
+optional review round is never a prerequisite for that handoff. Keep the same settlement owner while applying [hold release checks](merge-queues.md#holds).
 Honor open
 blocking feedback and required review or CI at the head being landed. In
 `full` review mode, record the linked follow-up's disposition in the receipt.

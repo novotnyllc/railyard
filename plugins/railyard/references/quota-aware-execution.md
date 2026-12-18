@@ -4,16 +4,15 @@
 
 Set pace per dispatch group, even at full quota. Reassess on observed
 mid-conversation changes. Batch estimates are local, never fleet-wide
-reservations. Keep an eligible PR owner through build, test, repair and CE
-settlement. On a confirmed [quota stop](native-selection.md#recovery)
+reservations. Keep an eligible PR owner through build, test, repair and settlement. On a confirmed [quota stop](native-selection.md#recovery)
 preserve the checkpoint and reselect unfinished work. Add workers only for separable parallel work, significant
 context isolation or specialist tools.
 Preserve effort, independent review, verification, authority and delivery gates.
 
 Use trusted readings for the serving pool or direct account and destination.
 For OCX use only its aggregate routable quota for the authorized provider pool.
-Reuse across threads for under five minutes, until reset, route change or conflicting
-evidence, whichever comes first. After expiry, treat ordinary pressure as unknown.
+Reuse across threads until reset, route change, conflicting evidence or
+five minutes after observation, whichever comes first. After expiry, treat ordinary pressure as unknown.
 For missing Codex evidence through OCX, [read pace](quota-inputs.md#codex-pace)
 only when authorized and outside dispatch. If the aggregate is missing,
 proceed with unknown pressure. Share only the result with workers on that
@@ -38,7 +37,12 @@ and unauthorized spend. Unknown pressure ranks with balanced, ahead of
 prefer-alternates. Use the tightest known applicable window.
 
 Treat providers equally. Never prefer or penalize a provider by name.
-Among comparable qualified workers, use aggregate spare capacity that
+Where the selector leaves a choice open, compare eligible workers by task
+fitness, time to acceptance, available capacity and total cost including
+coordination, context reuse, retries and review. Prefer one over another
+when no worse on all and strictly better on one. Use benchmarks for the
+specific task as estimates. Effort labels are provider-specific.
+Count a shared allowance once. Among comparable qualified workers, use aggregate spare capacity that
 would otherwise expire at reset, after required obligations and within
 existing gates. Unknown readings are not spare capacity. Keep provider
 locks where required.

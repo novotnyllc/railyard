@@ -54,18 +54,19 @@ test("startup guide stays short and plain", (t) => {
 
 test("The startup guide keeps routine requests direct and guards orchestrated assignments", (t) => {
   const out = flat(run(fixture(t)).out);
-  assert.match(out, /Trust documented behavior\. Check results\. Before unattended work, ask only about user-dependent blockers\./);
+  assert.match(out, /Check results\. Ask only about user-dependent blockers\./);
   assert.match(out, /Handle questions\/short tasks directly/);
   assert.match(out, /railyard:recommend advises.*railyard:orchestrate handles explicit Railyard requests, coordination, long\/complex work and authorized delivery/);
   assert.doesNotMatch(out, /Start every request|Assign even one local task/);
-  assert.match(out, /Coordinators delegate substantive work or report blockers/);
-  assert.match(out, /Workers return evidence without re-entry\/reassignment.*Preserve scope, approvals, provider and destination limits/);
+  assert.match(out, /Coordinators delegate substantive work.*Resume eligible owners/);
+  assert.match(out, /Workers return evidence without re-entry.*Preserve scope, approvals and data boundaries/);
   assert.doesNotMatch(out, /Within Deliver, invoke railyard:orchestrate|Load and invoke railyard:deliver/);
 });
 
 test("Both clients use the same guide on both platforms, including legacy Claude launches", (t) => {
   for (const file of ["claude-hooks.json", "../codex/hooks.json"]) {
-    const { hooks } = JSON.parse(readFileSync(path.join(path.dirname(script), file), "utf8"));
+    const { hooks, description } = JSON.parse(readFileSync(path.join(path.dirname(script), file), "utf8"));
+    assert.doesNotMatch(description, /Compound Engineering owns/);
     const entry = hooks.SessionStart[0].hooks[0];
     for (const command of [entry.command, entry.commandWindows]) {
       assert.match(command, /routing-charter\.js"/);
@@ -89,9 +90,9 @@ test("the first prompt and a resumed session get Persistent intake before dispat
   assert.deepEqual(readdirSync(home), []);
 });
 
-test("startup preserves CE ownership, delivery gates, and required model policy", (t) => {
+test("startup preserves single ownership, delivery gates, and required model policy", (t) => {
   const out = flat(run(fixture(t)).out);
-  assert.match(out, /CE owns review settlement and CI per references\/review-feedback-settlement\.md/);
+  assert.match(out, /One PR owner handles feedback and CI.*Keep active watchers. CE only for user-requested or repository-required stages/);
   assert.match(out, /railyard:deliver handles authorized shipping through consumer verification.*Honor holds\/stops/);
   assert.match(out, /Astra 6\.3 defaults for decisions and reviews unless user-specified.*references\/agent-coordination\.md/);
   const root = path.resolve(path.dirname(script), "..");

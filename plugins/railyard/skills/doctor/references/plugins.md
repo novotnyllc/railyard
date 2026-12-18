@@ -26,8 +26,8 @@
     `codex plugin marketplace upgrade <marketplace>`, then
     `codex plugin add <name>@<marketplace>`. Deliberate pins and staged
     upgrades are not faults.
-- Compound Engineering: the selected skills are exposed, including
-  `ce-babysit-pr` when watching a PR.
+- Compound Engineering is optional. Check only requested or required stages, including
+  `ce-babysit-pr` for a CE watch. Absence is healthy for native delivery.
 - Codex hook trust: verify the current hash of Railyard’s startup hook when
   enabled and check that it supplies the expected delivery guidance.
 

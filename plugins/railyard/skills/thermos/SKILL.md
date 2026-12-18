@@ -48,4 +48,4 @@ Report once with a verdict, coverage, evidence hashes, dispositions and
 remaining risks. Missing proof blocks publication without implying a defect.
 For delivery propose dispositions under
 the [settlement policy](../../references/review-feedback-settlement.md).
-CE owns settlement and CI. Start no separate watcher, review loop or merge gate.
+Leave settlement and CI with the current owner. Start no separate watcher, review loop or merge gate.

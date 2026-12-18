@@ -3,7 +3,7 @@
 The delivery owner applies this gate before every push, including CE/LFG,
 repairs, rebases, releases and stack updates. Verify [publication authority](publication-authority.md)
 at every level. A review grants no new authority. A narrow assignment
-cannot reduce the integration owner's scope. CE remains the only watcher.
+cannot reduce the integration owner's scope. Keep one [settlement owner](review-feedback-settlement.md).
 
 ## Review level
 
@@ -11,11 +11,11 @@ Use the user's explicit choice for this push or the repository's
 `railyard.review` setting (`railyard:config`). `light` is the default.
 `checks` runs the repository's checks only.
 
-Require a fresh, independent reviewer even for Astra builds. Default to
+For light and full require an independent reviewer even for Astra builds. Default to
 Astra 6.3 unless the original user explicitly names a model for that pass.
 Apply [model and effort](agent-coordination.md#model-and-effort) to CE,
 Thermos and read-only reviewers. Enforce the [harness boundary](worker-surfaces.md#harness-boundary)
-for all passes, including cross-model reviews. Override incompatible defaults and
+for all passes, including cross-model reviews. For a requested or required CE stage, override incompatible defaults and
 prohibit automatic cross-model peers in the CE brief. Preserve CE provider disclosure
 and [machine routing](../skills/deliver/references/ce-call-adapter.md#machine-local-stage-routing).
 
@@ -26,6 +26,11 @@ on either pass and preserve stronger requests. Keep escalation for unresolved
 conflicts and justified substantial or exceptional judgments. Report any
 conflict with a pin before dispatch.
 
+Keep reviewers off the writable candidate. Restrict tools to read-only access
+or give the reviewer an isolated copy without publishing credentials.
+Discard reviewer edits. If the reviewed tree changed, repeat affected checks
+and review against the preserved candidate before accepting the result.
+
 ## Light review
 
 Before every push identify the target repository, branch, integration base
@@ -33,10 +38,22 @@ and candidate. Run the repository's checks on that candidate.
 
 - **First publication.** Run one coordinated local review round of the
   complete cumulative change-set against the integration base. Reuse a completed
-  independent CE review covering that candidate and scope. Otherwise run
-  independent CE code review with CE selecting depth and specialists.
-  For CE lite use one reviewer who also reports. Add a role only for a
+  independent review covering that candidate and scope. Otherwise use one
+  independent reviewer who also reports, native within the same harness or an
+  authorized [cross-harness launch](worker-surfaces.md#launch). Give it the base, head,
+  changed behavior and check results with independent access to the diff.
+  Include expected and observed results. Omit the author's assignment.
+  Fix known blocking check failures before requesting review.
+  Start with the complete diff. Read only the additional ranges needed to
+  verify behavior and coverage. Reuse unchanged evidence on repairs.
+  Trace each changed behavior through its callers to the final output.
+  Challenge the result with conflicting sources, missing data or boundary
+  conditions. Require an observed result or a reproducible counterexample.
+  Report concrete defects and missing behavior coverage. Add a role only for a
   distinct risk no other role covers, and skip duplicate signoff.
+  For shared resource selection, check both identity and eligibility through
+  final dispatch, including grouped work and time limits. If those interactions
+  lack executable evidence, require focused specialist coverage before approval.
   If available, include Ponytail Review questions about load, coverage
   and complexity in the same review brief. Reserve paired Thermos passes
   for requested specialist or full review.
@@ -59,9 +76,9 @@ requires no hash-bound receipt or delivery ledger.
 ## Reusing review work
 
 - Reuse an exact complete review with the same base, head, scope and
-  coverage. Reuse a matching plan review the same way when CE allows it.
+  coverage. Reuse a matching plan review the same way when the reviewing tool allows it.
 - After a rate-limit (429) interruption, resume only the verified missing
-  stage when CE supports resume and the base, head, scope, coverage and
+  stage when the reviewer supports resume and the base, head, scope, coverage and
   artifacts still match. Otherwise rerun that review. Never mark
   incomplete evidence complete or discard it.
 - Give reviewers the same common evidence in the same tool order. Cite

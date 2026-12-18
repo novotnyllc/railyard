@@ -8,10 +8,10 @@ has_children: true
 # Delivery
 
 [Orchestrate](/skills/orchestrate/) assigns authorized repository delivery
-to a worker who can use native tools or Compound Engineering workflows.
+to a worker who uses native tools, or Compound Engineering workflows when requested or required.
 Everyday questions and short standalone tasks stay in chat.
 
-For authorized repository work, plain implementation, fix, and open-PR requests continue through confirmed merge and any required release or deployment and consumer verification. Required approvals, repository holds, and explicit narrower requests take precedence. CE owns PR feedback and CI.
+For authorized repository work, plain implementation, fix, and open-PR requests continue through confirmed merge and any required release or deployment and consumer verification. Required approvals, repository holds, and explicit narrower requests take precedence. One delivery owner handles PR feedback and CI.
 
 A Deliver worker owns the authorized shipping endpoint. Orchestrate arranges fleet placement when authorized and useful. User-visible tasks go only to destinations the owner permits.
 

@@ -28,7 +28,7 @@ To publish the local change and stop before merge, follow up in the same chat.
 Open a PR for this fix. PR only, no merge.
 ```
 
-By default, Deliver runs repository checks and arranges an independent [review of the whole change](/delivery/gates/). Compound Engineering (CE) publishes the PR and owns feedback and CI. Expect the PR link and check results. New PRs open ready for review. For PR-only work, automatic merge must be prevented from the start. If the repository cannot guarantee that, Deliver stops before publishing and explains why.
+By default, Deliver runs repository checks and arranges an independent [review of the whole change](/delivery/gates/). Deliver publishes the PR with native tools and owns feedback and CI. Expect the PR link and check results. New PRs open ready for review and never as drafts. For PR-only work, automatic merge must be prevented from the start. If the repository cannot guarantee that, Deliver stops before publishing and explains why.
 
 ## Finish delivery
 
@@ -43,6 +43,6 @@ Deliver follows the repository’s merge process. Check the [delivery result](/d
 
 ## Troubleshooting
 
-- **Missing plugin or CE skill** — [verify the install](/start/install/#verify-the-install) and ask [Doctor](/skills/doctor/) to check the selected tools.
+- **Missing plugin or required tool** — [verify the install](/start/install/#verify-the-install) and ask [Doctor](/skills/doctor/) to check the selected tools.
 - **No remote or test suite** — keep the fix local or choose another observable check. The worker should identify what it couldn’t verify.
 - **Stalled PR** — check [review threads, required checks, and holds](/delivery/gates/). A passing CI run alone cannot confirm deployment.

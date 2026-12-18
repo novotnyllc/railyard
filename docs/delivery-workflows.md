@@ -15,19 +15,19 @@ spending and publication at the action they govern.
 | Situation | Assigned stage | Completion boundary |
 | --- | --- | --- |
 | Question or routine investigation | Native worker using the relevant tools | Answer and evidence |
-| Planning, debugging, or review | Worker using the matching CE or specialist skill when useful | Requested artifact or findings |
-| Implementation or fix | Deliver worker using native tools or CE | Authorized endpoint and verification |
-| Create a PR or push user-requested commits to an existing PR | `compound-engineering:ce-commit-push-pr` within Deliver | Deliver continues to the authorized endpoint |
-| Address PR feedback or watch CI | Applicable CE feedback or babysitting workflow | One owner for review settlement, CI, and the watch loop |
+| Planning, debugging, or review | Native worker, or the matching CE or specialist skill when requested | Requested artifact or findings |
+| Implementation or fix | Deliver worker using native tools (CE when requested or required) | Authorized endpoint and verification |
+| Create a PR or push user-requested commits to an existing PR | Native Git and forge CLI within Deliver; PRs open ready for review, never as drafts | Deliver continues to the authorized endpoint |
+| Address PR feedback or watch CI | The delivery owner using native tools, or an active CE watcher | One owner for review settlement, CI, and the watch loop |
 | Authorized fleet placement | Worker on a verified route | Acceptance evidence from the assigned host and carrier |
 
 Assign `deliver` for implementation, fixes, and open-PR intent. The worker
-can use native tools or select a focused CE workflow. For authorized repository
+uses native tools and selects a CE workflow only when explicitly requested or required by the repository. For authorized repository
 work, ordinary requests run through confirmed merge and any required release
 or deployment and consumer verification. Plan-only, diagnosis-only,
 review-only, local-only, PR-only, and no-merge requests stop at their stated
 endpoint. Required approvals and repository holds take precedence.
-Follow the repository's merge queue
+For PR-only or push-only work, apply the [merge authorization at publication](../plugins/railyard/references/publication-authority.md#merge-authorization-at-publication) rules before publishing. Follow the repository's merge queue
 where configured. For a direct merge, verify the reviewed head, required
 checks and approvals, and review-thread resolution before merging. Confirm
 that the PR landed.
@@ -39,15 +39,15 @@ flowchart TD
     placement -- No --> worker["Assigned worker"]
     placement -- Yes --> readiness["Verify required host and project readiness"]
     readiness --> worker
-    worker --> workflow{"Useful selected workflow?"}
-    workflow -- Yes --> ce["One CE or specialist workflow"]
+    worker --> workflow{"CE requested or required?"}
+    workflow -- Yes --> ce["One CE workflow"]
     workflow -- No --> check["Proportional verification"]
     ce --> check
     check --> publish{"PR publication in scope?"}
     publish -- Yes --> review["Independent local review before publication"]
-    review --> pr["CE commit/push/PR workflow"]
+    review --> pr["Native commit/push/PR"]
     publish -- No --> result["Requested artifact and evidence"]
-    pr --> settlement["CE owns review settlement and CI"]
+    pr --> settlement["One delivery owner settles review and CI"]
     settlement --> terminal{"Merge in scope?"}
     terminal -- No --> result
     terminal -- Yes --> merged["Repository merge process and confirmation"]
@@ -59,7 +59,7 @@ flowchart TD
 
 ## Coordinate external implementation
 
-For a bounded code change, assign the implementation engine to `ce-work`.
+When a user or repository explicitly requires a different engine for a bounded code change, assign it to `ce-work`.
 Each run binds one engine. A coordinating chat can assign disjoint changes to
 different engines using separate runs. Use `mode:return-to-caller` to hand
 verified changes to the worker responsible for the combined delivery. Report
@@ -67,9 +67,8 @@ the actual route. [Work across harnesses](../site/src/content/pages/what-it-does
 
 ## Keep one workflow owner
 
-When CE is selected, it owns its planning or implementation workflow and its
-review, feedback-resolution, CI, and watch loop. Railyard carries the user's
-requested endpoint and verifies the returned evidence. CE remains the sole watcher.
+One delivery owner follows review feedback, CI, and the watch loop with native tools. Keep any active watcher. Start a CE watcher only for requested or required CE settlement on an unwatched PR. Railyard carries the user's
+requested endpoint and verifies the returned evidence.
 
 Before first publication, run repository checks and one independent local
 review of the cumulative change. When feedback requires a repair push, review
@@ -97,7 +96,7 @@ enables [selection from the native list](../plugins/railyard/references/native-s
 Keep the acceptance owner and independent reviewers in the batch. Reuse
 current facts. Assign checks, evidence and decisions according to their
 outputs. When effort or model must change, [stop and reconcile the previous owner](../plugins/railyard/references/provider-handoffs.md#changing-settings)
-before assigning the remaining work. Preserve the CE engine, watcher and
+before assigning the remaining work. Preserve any CE engine, watcher and
 publisher across handoffs. Unset the flag to use the existing route protocol
 for new assignments. A blocked task keeps its restrictions on either path.
 

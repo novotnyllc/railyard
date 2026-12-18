@@ -28,9 +28,7 @@ Install only named items. Prepare the exact operation before asking for
 missing authority. Follow current plugin manager help. Preserve disabled
 plugins, hooks, settings and caches. Verify installed and enabled status.
 
-For CE delivery verify Compound Engineering 3.38.2 or newer and selected
-skills including `compound-engineering:ce-commit-push-pr` and review/CI
-owner `ce-babysit-pr`. Report missing skills and fixes. Leave CE unmodified.
+Ordinary delivery needs no CE. Only for requested or required CE stages verify Compound Engineering 3.38.2 or newer and the selected skills. Check `compound-engineering:ce-commit-push-pr` for CE publication and `ce-babysit-pr` for CE settlement. Report missing skills and fixes. Leave CE unmodified.
 
 After Codex updates verify installed version, startup hook command, hash
 and routing and publishing guidance. Enabling the hook requires authorization.

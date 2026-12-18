@@ -19,7 +19,7 @@ Installing or updating Railyard grants no privileges or approval.
 
 Honor explicit plan-only, diagnosis-only, review-only, local-only, push-only,
 PR-only, and no-merge requests. For a push-only or PR-only endpoint, apply the
-[publication hold rules](references/ce-call-adapter.md#merge-authorization-at-publication)
+[publication hold rules](../../references/publication-authority.md#merge-authorization-at-publication)
 before a new head can trigger automatic landing. Advice and investigation
 requests carry no publication authority. A child inherits the caller's
 endpoint and cannot expand it.
@@ -28,47 +28,16 @@ to draft. Preserve existing drafts, holds, branch rules and required human appro
 
 ## Assigned lane
 
-Keep the assigned scope, pace and [checkpoints](../../references/quota-aware-execution.md)
-through release. Return usage at handoff.
-Reassess [model and effort](../../references/agent-coordination.md#model-and-effort)
-at each dispatch, follow-up, resume, repair and phase change.
-[Discover models](../../references/worker-surfaces.md#model-discovery) on the destination.
-Use `route.mjs` and the [host protocol](../../references/provider-task-routing.md#host-protocol)
-for wrappers and nested workers separately. Keep the engine, watcher and publisher
-locks. Recheck the current owner before resuming or handing off.
-Apply [native v2](../../references/native-selection.md) to opted-in ordinary Codex children.
-Keep specialized review programs and CE engine selection on their existing paths.
-For Persistent [validate the brief](../../references/persistent.md) before launch or resume.
-Verify [publication authority](../../references/publication-authority.md) before
-each external write, including merge, release and deployment.
-Use the [shared guidance](../orchestrate/references/readiness.md) without repeating intake.
-Report new dependencies or useful fleet placement to the coordinator.
-Never invoke Orchestrate from the assigned lane or redispatch the same work.
-Follow [worktree ownership](../../references/agent-coordination.md#worktree-ownership)
-for each writing lane and [task rules](../../references/agent-coordination.md#user-visible-tasks)
-for permitted delegates.
+Keep scope and [checkpoints](../../references/quota-aware-execution.md) through release. Reuse the current owner, grants and [readiness](../orchestrate/references/readiness.md). Verify [publication authority](../../references/publication-authority.md) before each external write, including merge, release and deployment. Never invoke Orchestrate from the assigned lane or redispatch the same work.
+
+Reassess [model and effort](../../references/agent-coordination.md#model-and-effort) at dispatch and resume. Apply `route.mjs` via the [host protocol](../../references/provider-task-routing.md#host-protocol) separately to wrappers and nested workers. Require [lane isolation](../../references/agent-coordination.md#worktree-ownership). Preserve engine, publisher and watcher locks. Report new dependencies or useful fleet placement to the coordinator.
+For delegates check [available models](../../references/worker-surfaces.md#model-discovery), [native v2](../../references/native-selection.md) when enabled, [visible task permissions](../../references/agent-coordination.md#user-visible-tasks) and [briefs](../../references/agent-coordination.md#worker-briefs-and-evidence).
 
 ## Stages
 
-Skip completed stages. Resume verified work at the [push gate](#before-every-push).
-For bounded edits work locally and verify directly. Select only
-the needed Compound Engineering (CE) skills under the [CE adapter](references/ce-call-adapter.md).
-Read each selected skill and only the adapter sections for its stage.
-Start with [stage routing](references/ce-call-adapter.md#machine-local-stage-routing).
-For publication include [publishing](references/ce-call-adapter.md#publishing)
-and [merge authorization](references/ce-call-adapter.md#merge-authorization-at-publication). Report missing
-stages and use the supported manager only within existing authority.
-Preserve installed sources and caches. Use the PR stage even for small changes.
+Skip completed stages. Locate the entry point and relevant tests first. Read targeted ranges of large files, expanding as needed. Reuse unchanged context and request only deltas on follow-up. Use native tools by default, including Git and the target forge CLI for PRs. Keep one owner through implementation, behavior checks, repair and authorized publication. For dependent PRs use `gh-stack`.
 
-| Need | Stage |
-| --- | --- |
-| Consequential design or substantial planning | `ce-brainstorm` or `ce-plan` |
-| Difficult diagnosis | `ce-debug` |
-| Structured implementation | `ce-work` |
-| Coordinated workflow | Reuse or start `lfg` |
-| Create PRs or push user-requested commits to existing PRs, including inside workflows | `compound-engineering:ce-commit-push-pr` |
-| Dependent PRs | `gh-stack` |
-| Bounded feedback repair | `ce-resolve-pr-feedback` |
+Use Compound Engineering (CE) only for explicitly requested or repository-required stages. Follow the [CE adapter](references/ce-call-adapter.md) for those stages alone. Preserve active CE workflows. Report a missing required stage without substituting another engine.
 
 ## Before every push
 
@@ -87,33 +56,22 @@ Verify any necessary protection before each publication.
 
 ## One review and CI owner
 
-CE alone owns review settlement and CI. Keep the existing CE or LFG
-watcher. For a single PR use the [pipeline handoff](references/ce-call-adapter.md#watch-ownership).
-Hand ready PRs without a watcher to `ce-babysit-pr` immediately.
-Include [repair instructions](references/ce-call-adapter.md#repairs-during-the-ce-watch)
-when starting the watcher. Send all findings and the
-[feedback policy](../../references/review-feedback-settlement.md) as a
-project settlement requirement. Group repairs into one checked push.
-Refresh checks on head changes and advance ready PRs promptly.
+The delivery owner follows [feedback and CI](../../references/review-feedback-settlement.md) directly. Preserve an existing watcher instead of starting another. For selected CE settlement follow [watch ownership](references/ce-call-adapter.md#watch-ownership).
 
 ## End-of-PR review
 
 For a `full`-level candidate run these in parallel before push and settlement.
 Reuse only with unchanged candidate and inputs. Send combined findings
-and coverage to the CE owner.
+and coverage to the settlement owner.
 
 - `railyard:thermos`
 - An independent [read-only Codex reviewer](../../references/worker-surfaces.md#launch) with the [required model and effort](../../references/agent-coordination.md#model-and-effort), prompted to review the complete diff against `<base>`
 
-Report findings only. CE still settles review and CI.
+Report findings only. Reviewers never start a watcher.
 
 ## Delivery tail
 
-During the CE watch, apply [hold release rules](../../references/merge-queues.md#holds)
-before final settlement if a verified hold or queue condition prevents
-settlement. Continue the same watch. After CE settles or the adapter verifies
-that only an optional reviewer remains, continue to the authorized endpoint.
-Stop before landing if scope excludes it.
+When a hold or queue condition prevents settlement, apply the [hold release rules](../../references/merge-queues.md#holds) and continue the same watch. Stop before landing if scope excludes it.
 
 For authorized landing follow [landing and consumer verification](references/landing.md).
 Recheck the head and permissions, prove the merge on the intended base,
@@ -128,9 +86,4 @@ test job. Within scope parallelize, shard or trim fixtures to meet the limit wit
 
 ## Verification and reporting
 
-Use native tools or CE to verify the outcome with [appropriate evidence](../../references/agent-coordination.md#worker-briefs-and-evidence)
-and required repository checks. Inspect results directly. If a check fails,
-use its evidence to change approach within scope. Before retrying a failed write,
-check whether it took effect. Stop on approval denial. Continue independent
-work around a blocker. Ask before substituting a different outcome. Report what passed,
-what remains unverified and any blocker at the requested endpoint.
+Before handoff, check each requested behavior including later corrections through the actual entry point. For fixes first reproduce the failure. Trace inputs to the visible result. When sources can disagree, test conflicting values and missing data against an independently calculated expectation. Verify the intended path ran without silent fallback. Prefer durable integration checks of results, state and recovery. Add focused unit cases for otherwise hard-to-reach invariants. Keep required suites. Verify the observable outcome again after installation. Report changes, evidence, unverified behavior and blockers. Reconcile uncertain writes before retrying. Stop on approval denial.

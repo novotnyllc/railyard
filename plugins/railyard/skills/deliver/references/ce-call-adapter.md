@@ -117,28 +117,7 @@ handoff, review, or safe publication cannot complete.
 
 ## Merge authorization at publication
 
-Carry Deliver's endpoint into CE. A plain implementation, fix, or open-PR
-request for authorized repository work includes normal PR review, CI, and
-landing. Use the actual repository privileges and merge rules. Honor required
-approvals, holds, and any explicit narrower endpoint.
-
-Open new PRs ready for review. Never create a draft PR or convert a PR
-to draft. Pass this restriction to every publishing stage, including
-LFG and stack updates. Preserve existing drafts and external holds.
-When landing is authorized and the queue enforces the required gates,
-let it run without adding a routine hold.
-
-Push-only does not create a PR. Apply the PR-only rules for an explicit
-no-merge request. For these endpoints or any required hold, verify
-effective non-draft protection before a push or PR creation can trigger
-automatic landing. For new PRs verify a pre-existing rule or a guaranteed
-atomic safeguard at creation. Never create first and label later. For
-existing PRs verify any required hold is effective before pushing. If
-protection is unavailable or uncertain, block the affected publication.
-Keep the hold until landing is authorized and the
-[release checks](../../../references/merge-queues.md#holds) pass.
-Follow [publication authority](../../../references/publication-authority.md)
-on denial. Do not retry without new explicit user approval.
+Carry Deliver's endpoint into CE. Apply [merge authorization at publication](../../../references/publication-authority.md#merge-authorization-at-publication) for every publisher, including LFG and repairs.
 
 ## Watch ownership
 
@@ -148,11 +127,19 @@ ready, require explicit authority for that action and fresh
 [release checks](../../../references/merge-queues.md#holds). Preserve all
 other holds. Hand off immediately once verified ready.
 
-For a single PR delivered directly through CE, use
-`ce-commit-push-pr mode:pipeline`. Once the publisher returns the PR URL
-for a ready PR, immediately run `ce-babysit-pr mode:pipeline <pr-url> posture:target` if no CE watcher
-already owns it. This uses CE’s bounded feedback and CI loop without adding
-an interactive quiet period after readiness. Inspect the returned disposition.
+Select publication and settlement independently. For CE publication only,
+use `ce-commit-push-pr mode:pipeline` and return the PR URL to the existing
+or native owner. For CE settlement only, use the native publisher's PR URL.
+Preserve any active watcher, including a native one.
+
+Only for requested or required CE settlement on a ready PR without a watcher,
+choose the watch before starting one. When branch rules and CI configuration
+establish that the PR does not run CI, use CE's interactive `watch` in
+`posture:target` instead of the pipeline. An empty rollup alone does not
+establish that a repository has no CI, and the pipeline treats it as pending.
+Otherwise immediately run `ce-babysit-pr mode:pipeline <pr-url> posture:target`.
+A native or active owner keeps the watch, even without CI.
+Inspect the returned disposition.
 During the watch and at each disposition, including a timeout or failed
 check, identify any proven hold-dependent or queue-only condition. If
 it alone prevents settlement, apply the [release checks](../../../references/merge-queues.md#holds)
@@ -168,16 +155,12 @@ the head after that handoff. Continue the
 same watch for other pending work. Required checks, approvals,
 and unresolved blockers still govern landing. Respect a narrower PR-only stop.
 
-For a repository whose branch rules and CI configuration establish that the
-PR does not run CI, use CE's interactive `watch` in the same `posture:target`.
-The pipeline treats an empty check rollup as pending. An empty rollup alone
-does not establish that a repository has no CI.
-
 LFG owns its internal stages, including its CE review and babysitting loop;
 do not duplicate them around it. Deliver consumes its result and continues the
 authorized merge, release/deployment, and consumer-verification tail.
 Retain any stack-aware watch and its posture across handoffs. For an
-existing PR outside LFG, the selected CE PR workflow is the single review and
-CI owner.
+existing PR outside LFG with selected CE settlement and no active owner, the CE
+PR workflow is the single review and CI owner. Otherwise the native or active
+owner keeps review and CI.
 
 Preserve user and repository stops across handoffs.
