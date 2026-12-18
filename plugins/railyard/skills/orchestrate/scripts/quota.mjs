@@ -314,7 +314,7 @@ function place(input) {
     if (!eligible.includes("openai") || mode === "empty" || mode === "unavailable") {
       return stop("blocked", "required Astra unavailable");
     }
-    const effort = task === "adversarial" || (task === "review" && input.complex === true) ? "xhigh" : "high";
+    const effort = task === "review" && input.complex !== true ? "medium" : "high";
     return assign("openai", effort, "required role");
   }
 

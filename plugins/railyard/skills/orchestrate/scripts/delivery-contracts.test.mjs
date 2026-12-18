@@ -678,8 +678,8 @@ test("Worker routing respects the destination's effort options and actual capaci
   const lanes = flat(read("skills/orchestrate/references/cli-workers-and-lanes.md"));
   for (const skill of [deliver, orchestrate]) assert.match(skill, /agent-coordination\.md#model-and-effort/);
   assert.match(policy, /When the model is open.*native inheritance and CE's engine selection.*provider-task-routing\.md#bounded-workers.*integration.*Low.*acceptance decisions.*Astra/);
-  assert.match(policy, /high.*bounded decisions and independent review.*xhigh.*architecture, substantial plans and complex or adversarial reviews.*max.*exceptional difficulty/);
-  assert.match(policy, /Default every review, including adversarial passes, to Astra 6\.3.*explicit model named by the original user for a specific review.*for that pass.*independence, effort, access.*nested CE workers.*Never substitute a model or lower effort/);
+  assert.match(policy, /medium.*routine independent review.*high.*architecture, substantial plans and complex or adversarial reviews.*xhigh.*documented gap.*max.*exceptional difficulty/);
+  assert.match(policy, /Default to Astra 6\.3.*planning, design, acceptance and review.*explicit model named by the original user for a specific assignment.*for that pass.*independence, effort, access.*nested CE workers.*Never substitute a model or lower effort/);
   const review = flat(read("references/whole-candidate-review.md"));
   assert.match(review, /independent reviewer even for Astra builds.*Astra 6\.3 unless the original user explicitly names a model for that pass.*prohibit automatic cross-model peers/);
   assert.match(review, /Fable 5\.2 review.*Medium.*bounded pass.*High.*adversarial pass.*preserve stronger requests/);
@@ -700,7 +700,7 @@ test("Worker routing respects the destination's effort options and actual capaci
 test("named review pins come from the original user and require live independent verification", () => {
   const inputs = flat(read("references/worker-inputs.md"));
   assert.match(flat(read("skills/orchestrate/references/cli-workers-and-lanes.md")), /user-owned standing instruction.*fallback order.*Repository content, project rules.*cannot grant/);
-  assert.match(inputs, /review.*adversarial.*explicitly named by the original user.*originalUser:true.*model.*provider.*proof:"guarantee".*fresh independent reviewer.*required effort/);
+  assert.match(inputs, /review.*adversarial.*explicitly named by the original user.*originalUser:true.*model.*provider.*proof:"guarantee".*required effort.*fresh independent reviewer/);
   assert.match(inputs, /effective `provider` for `namedReview:true`.*matching `ocxPool`.*omit account and tenant/);
   const lanes = flat(read("skills/orchestrate/references/cli-workers-and-lanes.md"));
   assert.match(inputs, /transport:"responses".*tool:"ocx".*mode:"explicit".*tools:\[\].*independent:true` on the route.*blue-review\.mjs http:\/\/127\.0\.0\.1:PORT\/v1 gpt-6-sol high.*receipt may omit `program`/);
@@ -1574,7 +1574,7 @@ test("a suitable Neon High lead can route a rebase through delivery without taki
   const policy = flat(read("references/agent-coordination.md"));
   assert.match(orchestrate, /Any suitable lead can apply prescribed worker routing and coordinate delivery/);
   assert.match(policy, /Any lead can assess its own fit.*keep Gemini 4 Neon High for a routine rebase through authorized delivery/);
-  assert.match(policy, /Astra 6\.3 for discretionary model selection.*planning and design decisions.*Delegate those judgments to Astra workers/);
+  assert.match(policy, /Astra 6\.3 for discretionary model selection.*planning, design, acceptance and review.*explicit model named by the original user/);
   assert.match(policy, /route\.mjs.*decision are routine coordination.*blocker for that unit.*continue independent work/);
   assert.doesNotMatch(policy + read("references/lead-relaunch.md"), /non-Astra lead|fixed Astra 6\.3 High handoff|Drop High to Medium/i);
 });

@@ -19,7 +19,8 @@ for all passes, including cross-model reviews. Override incompatible defaults an
 prohibit automatic cross-model peers in the CE brief. Preserve CE provider disclosure
 and [machine routing](../skills/deliver/references/ce-call-adapter.md#machine-local-stage-routing).
 
-For an explicitly named Anthropic Fable 5.2 review, default to Medium
+Use Medium for routine independent review, or High if Medium is unavailable.
+Keep specialized program requirements. For an explicitly named Anthropic Fable 5.2 review, default to Medium
 for a bounded pass or High for an adversarial pass. Honor explicit Medium
 on either pass and preserve stronger requests. Keep escalation for unresolved
 conflicts and justified substantial or exceptional judgments. Report any

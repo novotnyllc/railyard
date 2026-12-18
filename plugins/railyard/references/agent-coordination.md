@@ -47,25 +47,25 @@ same worker, reassess model and effort. Apply both to retries, repairs, wrappers
 when inherited values differ. Brief-only workers cannot publish.
 Before assigning a fresh worker check checkpoint, running jobs and publisher authority.
 
-Require Astra 6.3 for discretionary model selection,
-brainstorming, planning and design decisions. Delegate those judgments to Astra workers.
-Default every review, including adversarial passes, to Astra 6.3. Only an
-explicit model named by the original user for a specific review
+Default to Astra 6.3 for discretionary model selection, brainstorming,
+planning, design, acceptance and review. Only an
+explicit model named by the original user for a specific assignment
 [overrides](worker-inputs.md#host-projection) that default for that pass.
 Preserve independence, effort, access and separate gates.
 
 Running `route.mjs` and following its decision are routine coordination.
 Report the blocker for that unit and continue independent work.
-Default to **high** for bounded decisions and independent review, **xhigh** for
-architecture, substantial plans and complex or adversarial reviews,
-**max** for exceptional difficulty.
+Use **medium** for routine independent review, **high** for decisions,
+architecture, substantial plans and complex or adversarial reviews.
+Pin **xhigh** only on explicit request or a documented gap High cannot resolve.
+Reserve **max** for exceptional difficulty.
 Named Fable 5.2 reviews use Medium/High defaults.
 Apply [review policy](whole-candidate-review.md) and verify settings even
 for nested CE workers. Never substitute a model or lower effort under quota pressure.
 
 When the model is open, honor explicit choices, native inheritance and
 CE's engine selection. Run the [worker router](provider-task-routing.md#bounded-workers). Prescribed integration, access checks and mechanical
-publication can use Low. Separate acceptance decisions, which require Astra.
+publication can use Low. Separate acceptance decisions, which default to Astra.
 Use [native v2](native-selection.md) effort rules when enabled.
 Otherwise set the lowest sufficient effort explicitly. Escalate reasoning gaps exposed by checks.
 Reassess before retrying at the same effort after transient failure.

@@ -382,7 +382,7 @@ test("role locks, independent review, engine constraints and safe owner switches
   input.host.routes[0].costMicros = 10;
   for (const r of input.host.routes.slice(1)) r.costMicros = 0;
   assert.deepEqual(invoke(input).decisions.map(d => [d.model, d.effort]), [
-    [astra, "xhigh"], [astra, "xhigh"], [astra, "high"], [astra, "high"],
+    [astra, "high"], [astra, "high"], [astra, "high"], [astra, "medium"],
   ]);
   input.host.routes[0].independent = false;
   assert.equal(one(input).action, "blocked");
@@ -475,7 +475,7 @@ test("workload matrix records verified host calls separately for open and pinned
   const rows = [
     ["documentation", "medium"], ["lookup", "low"], ["check", "low"], ["tests", "medium"],
     ["implementation", "medium"], ["repair", "high", "semantic"], ["integration", "low"],
-    ["debug", "high", "reasoning"], ["repair", "medium"], ["review", "high"], ["planning", "high"],
+    ["debug", "high", "reasoning"], ["repair", "medium"], ["review", "medium"], ["planning", "high"],
   ];
   const tasks = rows.map(([op,, conflict], i) => ({ ...unit("u" + String(i).padStart(2, "0"), op), conflict }));
   const counts = {};
@@ -916,7 +916,7 @@ test("a Codex caller never drops a requested Daybreak program or sends it to spa
   delete host.sources[0].runtime;
   assert.equal(one(input).reason, "unsupported-native-program");
   delete host.pins[0].program;
-  assert.deepEqual(one(input).args, { model: route.model, fork_turns: "none", reasoning_effort: "high" });
+  assert.deepEqual(one(input).args, { model: route.model, fork_turns: "none", reasoning_effort: "medium" });
 });
 
 test("a program pin alone cannot replace the required reviewer or act as a model alias", () => {
@@ -990,7 +990,7 @@ test("only a trusted named reviewer can replace Astra for its own review", () =>
   const [blue, regular, anthropic] = invoke(input).decisions;
   assert.deepEqual(blue.args, { model: blueRoute.model, effort: "high", program: "daybreak_blue" });
   assert.equal(blue.route, routeHash(blueRoute, "daybreak_blue", host.session));
-  assert.deepEqual(anthropic.args, { model, effort: "xhigh" });
+  assert.deepEqual(anthropic.args, { model, effort: "high" });
   assert.equal(anthropic.program, undefined);
   assert.equal(regular.model, astra);
   assert.equal(regular.namedReview, undefined);
@@ -1010,7 +1010,7 @@ test("named reviewers cannot take over design or acceptance decisions", () => {
     assert.equal(one(input).reason, "role-conflict");
   }
   input.tasks[0].judgment = "substantial";
-  assert.equal(one(input).effort, "xhigh");
+  assert.equal(one(input).effort, "high");
 });
 
 test("named reviews preserve authorization, independence, effort and program checks", () => {
@@ -1073,7 +1073,7 @@ test("OCX Responses only accepts an explicit, tool-free, authorized Blue review"
   const receipt = { origin: "runtime", worker: "w", id, effort, provider, model, route: decision.route, ocxPool: route.ocxPool };
   assert.equal(invoke({ version: 1, decision, revision, worker: "w", receipt }, "verify").action, "verified");
   task.operation = "adversarial";
-  assert.equal(one(input).args.effort, "xhigh");
+  assert.equal(one(input).args.effort, "high");
   for (const change of [{ program: undefined }, { program: "daybreak_red" }, { originalUser: undefined },
       { model: undefined }, { provider: undefined }]) {
     host.pins = [{ ...pin, ...change }];
@@ -1345,6 +1345,35 @@ const native = (...tasks) => ({
 });
 const selected = input => invoke(input).decisions;
 
+test("both routers honor named workers only on the assigned task and keep review effort usable", () => {
+  const model = "new/model", provider = "new";
+  const pin = { model, provider, originalUser: true };
+  const v1 = request([unit("one", "brainstorm")], [model]);
+  const { host } = v1;
+  host.sources[0].provider = provider;
+  Object.assign(host.routes[0], { provider, independent: true });
+  host.pins = [{ id: "one", ...pin }];
+  const decision = one(v1);
+  const { id, effort, route, revision } = decision;
+  const verify = provider => invoke({ version: 1, decision, revision, worker: "w",
+    receipt: { origin: "runtime", worker: "w", id, effort, route, model, provider } }, "verify").action;
+  assert.deepEqual([verify(provider), verify("other"), verify()], ["verified", "hold", "hold"]);
+  const v2 = native(fact("one", "brainstorm"));
+  v2.constraints = [{ id: "one", pin }];
+  const both = () => [one(v1), selected(v2)[0]];
+  for (const [op, output, effort] of [["brainstorm", "brainstorm", "high"], ["planning", "plan", "high"],
+    ["implementation", "code", "medium"], ["review", "finding", "medium"]]) {
+    v1.tasks[0].operation = op;
+    v2.tasks[0].outputs = [output];
+    for (const d of both()) assert.deepEqual([d.action, d.model, d.effort], ["assign", model, effort]);
+  }
+  host.routes[0].levels = v2.models[0].levels = ["high"];
+  v2.models[0].default = "high";
+  assert.deepEqual(both().map(d => d.effort), ["high", "high"]);
+  host.pins[0].effort = pin.effort = "medium";
+  assert.ok(both().every(d => d.action === "blocked"));
+});
+
 test("both routers keep named Fable 5.2 reviews independent and respect the requested effort", () => {
   const provider = "anthropic";
   for (const model of ["claude-fable-5-2", "anthropic/claude-fable-5-2"]) {
@@ -1374,7 +1403,7 @@ test("both routers keep named Fable 5.2 reviews independent and respect the requ
     assert.deepEqual(both().map(d => d.effort), ["medium", "medium"]);
     v1.tasks[0].conflict = "reasoning";
     v2.results = [{ id: "one", check: "evidence", status: "failed", conflict: "reasoning" }];
-    assert.deepEqual(both().map(d => d.effort), ["xhigh", "xhigh"]);
+    assert.deepEqual(both().map(d => d.effort), ["high", "high"]);
     host.pins[0].effort = pin.effort = "medium";
     assert.ok(both().every(d => d.action === "blocked"));
     delete v1.tasks[0].conflict;
@@ -1410,7 +1439,7 @@ test("native groups related evidence, keeps each requested decision and independ
   input.results.push(passed("design"));
   const ready = selected(input);
   assert.deepEqual(ready.filter(d => d.action === "assign").map(d => [d.ids, d.model, d.effort]),
-    [[["first"], astra, "xhigh"], [["second"], astra, "xhigh"]]);
+    [[["first"], astra, "high"], [["second"], astra, "high"]]);
   const decisions = selected(native(...topics.map(id => fact(id, "comparison", "recommendation"))));
   assert.equal(decisions.length, 3);
   assert.ok(decisions.every(d => d.model === astra && d.effort === "high" && d.operation === "design"));
@@ -1422,8 +1451,8 @@ test("native derives role from outputs and raises effort only for unresolved fai
   const failed = { id: "a", check: "evidence", status: "failed", conflict: "contradiction" };
   input.results = [failed, { id: "b", check: "evidence", status: "failed" }];
   assert.deepEqual(selected(input).map(d => [d.operation, d.target]), [
-    ["lookup", "high"], ["lookup", "low"], ["research", "medium"], ["architecture", "xhigh"],
-    ["implementation", "medium"], ["acceptance", "high"], ["planning", "xhigh"],
+    ["lookup", "high"], ["lookup", "low"], ["research", "medium"], ["architecture", "high"],
+    ["implementation", "medium"], ["acceptance", "high"], ["planning", "high"],
   ]);
   input.tasks[0].checks.push("remaining");
   input.results = [{ id: "a", check: "evidence", status: "passed" }];
@@ -1465,7 +1494,7 @@ test("native keeps active owners, exact pins and protected roles without a listi
   assert.equal(active.action, "retain");
   assert.deepEqual([explicit.model, explicit.effort], [astra, "medium"]);
   assert.equal(conflict.action, "blocked");
-  assert.deepEqual([exception.model, exception.effort], ["new/model", "high"]);
+  assert.deepEqual([exception.model, exception.effort], ["new/model", "medium"]);
   input.models = undefined;
   input.results = [{ id: "b", check: "evidence", status: "passed" }];
   assert.deepEqual(selected(input).map(d => d.action), ["retain", "reuse", "blocked", "blocked"]);
@@ -1479,7 +1508,7 @@ test("native blocks unsafe disclosure, publication, unrelated engines, and role 
   for (const constraint of [
     { engine: "claude" }, { pin: { effort: "low" } }, { history: { model: astra, effort: "medium" } },
     { owner: { worker: "stale", model: "new/model", effort: "high" } },
-    { pin: { model: "new/model", provider: "new", originalUser: true } },
+    { pin: { model: "new/model", provider: "new", originalUser: "true" } },
   ]) {
     const result = invoke({ ...input, constraints: [{ id: "a", ...constraint }] });
     assert.equal(result.decisions?.[0].action ?? result.action, "blocked");
@@ -1529,10 +1558,10 @@ test("native protects required reviewers and active writers through checkpoints"
   assert.equal(selected(input)[0].action, "assign");
   input.constraints[0].owner.worker = "separate";
   const retained = selected(input)[2];
-  assert.deepEqual([retained.action, retained.operation, retained.target], ["retain", "adversarial", "xhigh"]);
+  assert.deepEqual([retained.action, retained.operation, retained.target], ["retain", "adversarial", "high"]);
   input.constraints.shift();
   input.results = [{ id: "review", check: "evidence", status: "failed", conflict: "reasoning" }];
-  assert.equal(selected(input)[2].target, "xhigh");
+  assert.equal(selected(input)[2].target, "high");
 });
 
 test("native selects only inherited settings that meet the work and honors scoped non-starts", () => {
@@ -1657,7 +1686,7 @@ test("native host withholds replacement until checkpoint release in either direc
   assert.equal(selected(input)[0].action, "blocked");
   delete rule.owner;
   const [up] = selected(input);
-  assert.deepEqual(up.args, { fork_turns: "none", model: astra, reasoning_effort: "xhigh" });
+  assert.deepEqual(up.args, { fork_turns: "none", model: astra, reasoning_effort: "high" });
   rule.owner = { worker: "second", model: up.model, effort: up.effort };
   input.tasks[0].outputs = ["tests"];
   const [pending] = selected(input);
@@ -1666,7 +1695,7 @@ test("native host withholds replacement until checkpoint release in either direc
   delete rule.owner;
   assert.deepEqual(selected(input)[0].args, { fork_turns: "none", model, reasoning_effort: "medium" });
   rule.pin = { model: astra, effort: "xhigh" };
-  assert.deepEqual(selected(input)[0].args, up.args);
+  assert.deepEqual(selected(input)[0].args, { ...up.args, reasoning_effort: "xhigh" });
 });
 
 test("native selection uses observed complete outcomes and ignores unreported settings", t => {
@@ -2192,7 +2221,7 @@ test("native media outputs lock Astra independently of the role floor", async ()
       assert.deepEqual(pick(native(fact("one", weaker, output))), ["assign", "implementation", astra, "medium"]);
     }
     assert.deepEqual(pick(native(fact("one", output, "design"))).slice(2), [astra, "high"]);
-    assert.deepEqual(pick(native(fact("one", output, "architecture"))).slice(2), [astra, "xhigh"]);
+    assert.deepEqual(pick(native(fact("one", output, "architecture"))).slice(2), [astra, "high"]);
     const conflict = native(fact("one", output));
     conflict.results = [{ id: "one", check: "evidence", status: "failed", conflict: "reasoning" }];
     assert.deepEqual(pick(conflict).slice(2), [astra, "high"]);

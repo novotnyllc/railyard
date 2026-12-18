@@ -21,7 +21,7 @@ const lines = [
   "railyard:deliver handles authorized shipping through consumer verification. Honor holds/stops.",
   "Before assigning/attempting publication, verify original user authority under references/publication-authority.md.",
   `Before each push (including CE/LFG), ${review}`,
-  "Models (references/worker-surfaces.md#model-discovery). Reassess model/effort at dispatch/resume. Astra 6.3 required for discretionary model selection, brainstorming/planning, default for reviews (references/agent-coordination.md).",
+  "Models (references/worker-surfaces.md#model-discovery). Reassess model/effort at dispatch/resume. Astra 6.3 defaults for decisions and reviews unless user-specified (references/agent-coordination.md).",
   "CE owns review settlement and CI per references/review-feedback-settlement.md.",
 ];
 

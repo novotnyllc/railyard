@@ -19,9 +19,9 @@ const blocked = reason => ({ action: "blocked", reason });
 const media = ["3d-modeling", "video-processing", "audio-processing"];
 // Strongest required role wins. A recommendation cannot be hidden by a lookup.
 const roles = [
-  ["adversarial", "xhigh", ["adversarial-finding"]],
-  ["architecture", "xhigh", ["architecture"]],
-  ["planning", "xhigh", ["substantial-plan"]],
+  ["adversarial", "high", ["adversarial-finding"]],
+  ["architecture", "high", ["architecture"]],
+  ["planning", "high", ["substantial-plan"]],
   ["review", "high", ["finding"]],
   ["acceptance", "high", ["acceptance"]],
   ["design", "high", ["design", "recommendation"]],
@@ -86,11 +86,18 @@ function catalog(models) {
   return rows;
 }
 
+export function supportedTarget(target, review, levels) {
+  if (levels.includes(target)) return target;
+  if (target === "low") return "medium";
+  return review && target === "medium" ? "high" : target;
+}
+
 // Model-specific defaults never unlock the review role or resolve a conflict.
-export function reviewTarget(pin, floor) {
-  if (pin?.originalUser !== true || pin.provider !== "anthropic" ||
-      !["claude-fable-5-2", "anthropic/claude-fable-5-2"].includes(pin.model)) return floor;
-  return floor === "xhigh" && pin.effort !== "medium" ? "high" : "medium";
+export function reviewTarget(pin, adversarial) {
+  if (!adversarial && !pin?.program) return "medium";
+  const namedFable = pin?.originalUser === true && pin.provider === "anthropic" &&
+    ["claude-fable-5-2", "anthropic/claude-fable-5-2"].includes(pin.model);
+  return namedFable && (!adversarial || pin.effort === "medium") ? "medium" : "high";
 }
 
 function derive(task, constraint, results) {
@@ -99,10 +106,9 @@ function derive(task, constraint, results) {
   const [operation, floor] = roles.find(([, , names]) => names.some(name => requested.includes(name)));
   const review = requested.some(name => name === "finding" || name === "adversarial-finding");
   const conflict = results.find(r => r.conflict)?.conflict;
-  const floored = ["high", "xhigh"].includes(floor);
+  const floored = floor === "high";
   const locked = floored || requested.some(name => media.includes(name));
-  const target = review ? (conflict ? "xhigh" : reviewTarget(constraint.pin, floor)) :
-    conflict && !floored ? "high" : floor;
+  const target = conflict ? "high" : review ? reviewTarget(constraint.pin, operation === "adversarial") : floor;
   return { task, constraint, operation, target, review, locked, floored,
     conflict, satisfied: results.length === task.checks.length && results.every(r => r.status === "passed") };
 }
@@ -134,7 +140,7 @@ function qualify(unit, rows, grant, { aliases, adaptiveMode, now }) {
   if (task.endpoint === "external") return blocked("publication-authority");
   if (engine && engine !== "codex") return blocked("engine-lock");
   if (!grant?.data.includes(task.data) || !task.tools.every(t => grant.tools.includes(t))) return blocked("permission");
-  if (pin.originalUser && !review) return blocked("role-conflict");
+  if (pin.originalUser && task.outputs.some(name => media.includes(name))) return blocked("role-conflict");
   const astra = locked && !pin.originalUser;
   if (astra && ((pin.model && pin.model !== "gpt-6.3-astra") || (pin.provider && pin.provider !== "openai"))) {
     return blocked("role-conflict");
@@ -179,10 +185,10 @@ function qualify(unit, rows, grant, { aliases, adaptiveMode, now }) {
         (model.startsWith("google-ai-plan/") && task.data !== "public")) return "data";
     if (!owner && !row.levels.length) return "no-adjustable-effort";
     const exact = owner?.effort ?? history?.effort ?? pin.effort;
-    const floor = target === "low" && !owner && !row.levels.includes(target) ? "medium" : target;
+    const floor = owner ? target : supportedTarget(target, review, row.levels);
     const requested = [exact ?? floor];
     if (adaptiveMode && !unit.floored && !exact) {
-      requested.push(...efforts.slice(efforts.indexOf(floor) + 1, -1));
+      requested.push(...efforts.slice(efforts.indexOf(floor) + 1, efforts.indexOf("xhigh")));
     }
     const seen = new Set();
     let failure = "unsupported-effort";
@@ -831,8 +837,7 @@ function evaluate(input, { lookup, snapshot, now = Math.floor(Date.now() / 1000)
   for (const unit of ordered) {
     const { task, constraint } = unit;
     if (unit.evidence.change === "conflict" || unit.handoff?.event === "conflict") {
-      if (unit.review) unit.target = "xhigh";
-      else if (!unit.floored) unit.target = "high";
+      unit.target = "high";
     }
     unit.grant = grantFor(task);
     // Validate release and stop evidence now. Evaluate voluntary replacement

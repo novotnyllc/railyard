@@ -73,7 +73,7 @@ test("without OCX, native evidence still selects effort and ambiguous or stale e
 test("required roles keep their model and minimum effort even under reserve pressure", () => {
   for (const task of ["integration", "review", "adversarial"]) {
     assert.deepEqual(place({ task, independent: false }), [
-      "assign", "openai", "astra", task === "adversarial" ? "xhigh" : "high",
+      "assign", "openai", "astra", task === "review" ? "medium" : "high",
     ]);
     assert.deepEqual(place({ task, eligible: ["gemini", "anthropic"] }), blocked);
     assert.deepEqual(place({ task, capacity: [{ ...openai, weekly: window(0) }] }), blocked);
@@ -82,7 +82,7 @@ test("required roles keep their model and minimum effort even under reserve pres
 
 test("a verified Astra review can proceed without telemetry but respects explicit unavailability", () => {
   const request = { task: "review", capacity: undefined };
-  assert.deepEqual(place(request), ["assign", "openai", "astra", "high"]);
+  assert.deepEqual(place(request), ["assign", "openai", "astra", "medium"]);
   assert.deepEqual(place({ ...request, eligible: ["gemini"] }), blocked);
   for (const status of [{ paused: true }, { unavailable: true }, { "5h": window(0) }, { monthly: window(0) }]) {
     assert.deepEqual(place({ ...request, capacity: [{ ...openai, ...status }, gemini] }), blocked);

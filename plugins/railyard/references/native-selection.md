@@ -111,11 +111,12 @@ judgment, candidates, model or effort.
 | `fact`, `limit`, `check`, `integration` | Low, or Medium if Low is unavailable |
 | `comparison` (cited research), `code`, `tests`, `documentation`, `diagnosis`, `repair` | Medium |
 | `3d-modeling`, `video-processing`, `audio-processing` | Astra Medium |
-| `recommendation`, `design`, `acceptance`, `plan`, `brainstorm`, `model-choice`, `finding` | Astra High |
-| `architecture`, `substantial-plan`, `adversarial-finding` | Astra XHigh |
+| `recommendation`, `design`, `acceptance`, `plan`, `brainstorm`, `model-choice` | Astra High |
+| `finding` | Astra Medium, or High if Medium is unavailable |
+| `architecture`, `substantial-plan`, `adversarial-finding` | Astra High |
 
 A mockup implementing an existing design is `code` at Medium. Separate
-new design decisions. Never pin the parent effort for convenience.
+new design decisions.
 Media outputs cover work or code processing geometry, video or audio,
 never incidental copies, text or docs.
 
@@ -124,8 +125,8 @@ only for an original-user choice of provider `anthropic` and model
 `anthropic/claude-fable-5-2` or `claude-fable-5-2`. Keep the finding output
 and omit `pin.effort` when only the model was specified.
 
-An unresolved discrepancy raises only its affected task to High or a
-review to XHigh. Revert after resolution. Keep
+Conflicts raise the affected task to High until resolved. Pin XHigh only
+[by exception](agent-coordination.md#model-and-effort). Keep
 facts and advice together at the stronger setting unless the decision is
 explicitly assigned. For example, make a design task depend on related
 comparisons, attach its current decision owner and reuse passing citations.
@@ -139,8 +140,7 @@ applicable restrictions. Never accept these from a worker.
 
 - `pin` can require exact `model`, `provider` or `effort`. Preserve role floors
   and [exceptional Max rules](agent-coordination.md#model-and-effort).
-  Only an explicit original-user review choice can override Astra for
-  that pass. Include `originalUser:true` with exact model and provider.
+  For explicit user choices only, set `originalUser:true` with exact model and provider.
   `review` can require `independent` or `adversarial` review. Use finding
   outputs only, no writes, a fresh reviewer per pass and no inherited history.
 - `owner` has `worker`, `model`, `effort` and known `provider`. A continuing

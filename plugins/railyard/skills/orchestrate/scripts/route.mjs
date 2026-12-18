@@ -9,7 +9,7 @@ import { json as readJson } from "node:stream/consumers";
 import { setTimeout as sleep } from "node:timers/promises";
 import { isDeepStrictEqual } from "node:util";
 import { repoConfig } from "../../../hooks/repo-config.js";
-import { reviewTarget, selectNative } from "./native-selection.mjs";
+import { reviewTarget, selectNative, supportedTarget } from "./native-selection.mjs";
 import { jobHistory } from "./selection-data.mjs";
 import { pooledSlug } from "./catalog.mjs";
 import { canonical, opaque, pool, bound, snapshot, recover } from "./recovery.mjs";
@@ -49,9 +49,8 @@ function classify(t, pin) {
   const locked = required.includes(op) || !!t.judgment;
   if (op === "adaptive") return { target: "persistent", reason: op, locked: true };
   if (locked) {
-    const deep = ["architecture", "adversarial"].includes(op) || t.judgment === "substantial" || (review && t.conflict);
-    const floor = t.judgment === "exceptional" ? "max" : deep ? "xhigh" : "high";
-    return { locked, review, target: review && !t.conflict && !t.judgment ? reviewTarget(pin, floor) : floor,
+    const floor = t.judgment === "exceptional" ? "max" : "high";
+    return { locked, review, target: review && !t.conflict && !t.judgment ? reviewTarget(pin, op === "adversarial") : floor,
       reason: t.judgment ?? t.conflict ?? op };
   }
   // Typed media processing requires Astra without raising the effort floor.
@@ -246,12 +245,14 @@ function choose(t, host, inventory, cache, counts, committed) {
       prior.some(a => a.outcome !== "not-started" || !opaque(a.route))) return blocked("reconcile-owner-or-attempt");
   const cvp = pin.program === defense;
   const program = cvp ? undefined : pin.program;
-  // Only the trusted host can resolve a reviewer named in the original user turn.
-  const namedReview = review && pin.originalUser === true && canonical(pin.model) && opaque(pin.provider);
+  // Only the trusted host can resolve a worker named for this assignment.
+  const named = pin.originalUser === true && canonical(pin.model) && opaque(pin.provider) &&
+    (review || (!pin.program && t.operation !== "adaptive" && !media.includes(t.operation)));
+  const namedReview = review && named;
   if (namedReview && ["design", "acceptance"].includes(t.judgment)) return blocked("role-conflict");
-  const requireAstra = locked && !namedReview;
+  const requireAstra = locked && !named;
   const fields = ["id", "model", "provider", "effort", "engine", "route", "program"];
-  if (namedReview) fields.push("originalUser");
+  if (named) fields.push("originalUser");
   if (cvp) fields.push("account", "tenant");
   if (!only(pin, fields) ||
       (!cvp && pin.program !== undefined && !daybreak.includes(pin.program)) ||
@@ -266,8 +267,8 @@ function choose(t, host, inventory, cache, counts, committed) {
     if (r.transport === "ce") return "unverified-ce-launcher";
     if (r.transport === "cli" && r.tool === clientCli[host.client]) return "same-client-cli";
     if (r.transport === "native" && daybreak.includes(pin.program)) return "unsupported-native-program";
-    if (namedReview && r.proof !== "guarantee") return "unsupported-launch";
-    if ((namedReview || pin.program) && r.catalogProvider !== r.provider) return "catalog-unconfirmed";
+    if (named && r.proof !== "guarantee") return "unsupported-launch";
+    if ((named || pin.program) && r.catalogProvider !== r.provider) return "catalog-unconfirmed";
     const responses = r.transport === "responses";
     if (responses && (!namedReview || pin.program !== "daybreak_blue")) return "unsupported-launch";
     if (cvp && (r.provider !== "anthropic" || r.proof !== "guarantee" || r.cached ||
@@ -302,7 +303,7 @@ function choose(t, host, inventory, cache, counts, committed) {
     if (reserve === undefined) return "spend";
     const direct = same && target === "low" && t.endpoint === "external" && !pin.effort && owner.switchable !== true;
     const supported = r.mode === "inherit" ? [r.inherited] : r.levels;
-    const minimum = target === "low" && !supported.includes("low") ? "medium" : target;
+    const minimum = supportedTarget(target, review, supported);
     const effort = direct ? owner.effort : pin.effort ?? minimum;
     if (!r.levels.includes(effort) || levels.indexOf(effort) < levels.indexOf(target) ||
         (effort === "persistent" && target !== "persistent")) return "unsupported-effort";
@@ -343,6 +344,7 @@ function choose(t, host, inventory, cache, counts, committed) {
     action: owner ? "retain" : "assign", qualified: peers.length, target, effort, reason, mode,
     provider, model: r.model, route: r.key, revision: host.revision, binding,
     ...(namedReview && { namedReview }),
+    ...(named && !review && { namedWorker: true }),
     ...(program && { program }),
     ...(r.runtime && { session: r.runtime.session, observedAt: r.runtime.observedAt }),
     fallback: prior.length > 0, reserve, fixed: r.mode === "fixed", prepareOnly: r.proof !== "guarantee",
@@ -366,7 +368,7 @@ function verify({ decision: d, revision, session, worker, receipt: r }) {
   if (!["assign", "retain"].includes(d?.action) || !opaque(worker) || !opaque(revision) || d.revision !== revision ||
       !opaque(d.id) || !canonical(d.model) || !levels.includes(d.effort) || !/^[a-f0-9]{64}$/.test(d.route) ||
       (d.action === "retain" && d.worker !== worker) || r?.origin !== "runtime" || r.worker !== worker ||
-      (d.namedReview && r.provider !== d.provider) ||
+      ((d.namedReview || d.namedWorker) && r.provider !== d.provider) ||
       d.binding?.ocxPool !== r.ocxPool ||
       (r.ocxPool !== undefined && (!opaque(r.ocxPool) || !pooledSlug(d.provider, d.model) ||
         r.provider !== d.provider || d.binding.provider !== d.provider ||
