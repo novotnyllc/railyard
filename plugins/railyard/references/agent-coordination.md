@@ -18,10 +18,9 @@ Group coupled work and parallelize independent units within capacity in
 [worktrees](#worktree-ownership). Include untracked plan facts.
 
 Only when explicitly requested or repository-required, apply [CE implementation routing](../skills/deliver/references/ce-call-adapter.md#implementation-engine).
-Split each assignment once. For one PR, assign one delivery worker to verify
+For one PR, assign one delivery worker to verify
 the combined change and own publication. Resume [Deliver](../skills/deliver/SKILL.md#before-every-push)
-at review and publication without routing implementation again. Sequence
-PRs by dependency and honor local-only and other stops. For one PR, commit
+at review and publication without routing implementation again. Honor local-only and other stops. For one PR, commit
 prerequisites to the integration branch before dependent units branch.
 For multiple PRs, land prerequisite changes first.
 
@@ -84,7 +83,7 @@ ordinary effort with explicit checkpoints. Preserve the endpoint. Never bypass a
 
 ## Worker briefs and evidence
 
-Authorize and brief assigned stage only. Include current goal, owned paths, constraints, checks and stop condition.
+Brief the authorized endpoint, assigned stage, current goal, owned paths, constraints, checks and stops. Narrow steps preserve eligible ownership.
 Parents handle [titles](task-titles.md). Apply [readiness](../skills/orchestrate/references/readiness.md) and [Persistent preflight](persistent.md) when relevant. Workers never re-enter Orchestrate or redispatch the assignment.
 
 Reuse confirmed titles, tool identities, facts and verified evidence on unchanged inputs. Ask the owner to close gaps. Rerun only for changed inputs, missing or contradictory evidence or mandated independent checks. Send changes once. Resume eligible owners, otherwise hand off after [verified release](provider-handoffs.md#checkpoint-evidence). Keep stable instructions first and check [cache evidence](quota-aware-execution.md#manage-context). For every handoff (native and same-host), supply missing rules and only the context needed, never credentials. Caller authority and endpoint are upper bounds. Workers report changes, failures and completion as filtered decisions, failing assertions and private log paths.
