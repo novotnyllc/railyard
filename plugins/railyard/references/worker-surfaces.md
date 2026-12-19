@@ -85,11 +85,18 @@ requires user authorization.
 
 | Surface | Coordination |
 | --- | --- |
-| Codex native | Consume pushed results. Use native waits where available. Resume idle agents with the host’s continuation tool. A message alone cannot wake them. |
+| Codex native | Consume pushed results. Use native waits where available. Resume eligible idle agents by ID with `continue_delegated_task` or the native equivalent. A message alone cannot wake them. |
 | Codex visible | Batch `wait_threads` within tool limits using task ID, host and latest `afterCursor` across waits. Zero timeout is a snapshot. Commentary cannot wake waits, so message blockers directly. Reserve `read_thread` for missing context or recovery. |
 | Claude Code | Top-level sessions can background children. Nested coordinators issue concurrent foreground `Agent` calls because background notices go to the top level. Use `Monitor` only with documented wake behavior. |
 | Antigravity | Follow [Swarm waiting](../skills/orchestrate/references/antigravity-swarm.md#waiting) on a board. |
 | Remote | Prefer streams, callbacks or native waits, then bounded log or result checks with backoff. |
+
+For Claude Code follow-up, use `SendMessage` when supported. Require
+structured success (`success: true`) for delivery and a completion result
+for the new work from the original agent ID. Transport success alone proves
+neither. If persistence is disabled, skip transcript-based resume. Never
+change retention. On uncertain delivery or completion, reconcile the original
+work before retrying. Replace only after [verified release](provider-handoffs.md#checkpoint-evidence).
 
 ## User-visible tasks
 

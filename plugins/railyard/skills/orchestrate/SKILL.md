@@ -38,13 +38,13 @@ Offer executable plans with the client command and actual path. Planning, review
 Reassess [model and effort](../../references/agent-coordination.md#model-and-effort) at dispatch, follow-up, resume and checkpoints. Check [pace](../../references/quota-aware-execution.md#read-the-shared-allowance) per group. Pass restrictions to every helper. Keep one owner for small or coupled work through repairs. Never shadow workers.
 Run `scripts/route.mjs` via the [host protocol](../../references/provider-task-routing.md#host-protocol) at every depth. Use [native v2](../../references/native-selection.md) if enabled. For v1 [Reuse verified routes across threads](../../references/provider-task-routing.md#reuse-verified-routes).
 
-[Name](../../references/task-titles.md) and [brief](../../references/agent-coordination.md#worker-briefs-and-evidence) once. Answer the user's latest message first. Prioritize unrelated work without losing open outcomes. Send changes to the same eligible owner. [Wait for events](../../references/agent-coordination.md#when-the-coordinator-has-nothing-else-to-do) and check evidence.
+Own [titles](../../references/task-titles.md). [Brief](../../references/agent-coordination.md#worker-briefs-and-evidence) once. Answer the user's latest message first. Prioritize unrelated work without losing open outcomes. Send changes to the same eligible owner. [Wait for events](../../references/agent-coordination.md#when-the-coordinator-has-nothing-else-to-do) and check evidence.
 
 Batch reads and commands. Request change-only summaries, failures, completion and evidence paths. Inspect logs only to resolve doubts. Before compacting at real boundaries or interruption preserve open requirements, decisions, approvals, owners, reviewed tree, worktrees, limits, next gate and verified evidence. Continue in the same chat without repeating investigation.
 
 ## Load only when needed
 
-Read just the relevant sections once. Reopen them if changed or missing from context.
+Read relevant sections once. Reopen if changed or missing.
 
 - [Model discovery](../../references/worker-surfaces.md#model-discovery) and [client mapping](../../references/worker-surfaces.md#launch). Replacements → [handoff checks](../../references/provider-handoffs.md#changing-settings).
 - Before choosing a publisher check [publication authority](../../references/publication-authority.md). Require the original request.

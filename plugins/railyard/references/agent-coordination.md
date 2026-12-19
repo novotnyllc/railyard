@@ -10,8 +10,9 @@ Honor intent, endpoint and limits.
 Keep the current chat as the user's coordinator. Assign research,
 implementation, integration, and verification to workers even for a single unit.
 Keep one owner through implementation, integration, checks, repairs,
-rechecks, review/CI fixes. Review at the user's requested points, required gates and the configured
+rechecks, review/CI fixes. Assign independent review at user-requested points, required gates and the configured
 [pre-push gate](whole-candidate-review.md). Skip routine interim reviews.
+Include affected behavior after repairs.
 Map dependencies, shared contracts and runtime resources.
 Group coupled work and parallelize independent units within capacity in
 [worktrees](#worktree-ownership). Include untracked plan facts.
@@ -28,8 +29,7 @@ For multiple PRs, land prerequisite changes first.
 
 Any lead can assess its own fit and apply prescribed routes. In Antigravity, keep Gemini 4
 Neon High for a routine rebase through authorized delivery. Keep matched leads. Stop on unknown settings or conflicts.
-For Recommend, adaptive work or a material mismatch, apply the
-[lead checks and copyable prompt](lead-relaunch.md).
+For Recommend, adaptive work or material mismatch use [lead checks and copyable prompt](lead-relaunch.md).
 
 ## Model and effort
 
@@ -78,21 +78,20 @@ Justify High and above against the [next lower effort](quota-aware-execution.md#
 | **Persistent** | Sustained work with repeatable feedback, one owner, acceptance checks and a stop condition |
 
 For v1 use [verified routes](provider-task-routing.md#reuse-verified-routes)
-for both the model and the launch tool. If a required model or effort is
-unavailable or unverified, stop and report the blocker before dispatch.
+for both the model and the launch tool. If a required model or effort is unavailable or unverified, stop and report before dispatch.
 For unsupported optional modes keep the selected engine and use supported
 ordinary effort with explicit checkpoints. Preserve the endpoint. Never bypass a required CE engine with a direct CLI launch.
 
 ## Worker briefs and evidence
 
-Authorize the assigned stage only. Brief once with the goal, owned paths, constraints, checks and stop condition. Apply [readiness](../skills/orchestrate/references/readiness.md) and [Persistent preflight](persistent.md) when relevant. Workers never re-enter Orchestrate or redispatch the assignment.
+Authorize and brief assigned stage only. Include current goal, owned paths, constraints, checks and stop condition.
+Parents handle [titles](task-titles.md). Apply [readiness](../skills/orchestrate/references/readiness.md) and [Persistent preflight](persistent.md) when relevant. Workers never re-enter Orchestrate or redispatch the assignment.
 
 Reuse confirmed titles, tool identities, facts and verified evidence on unchanged inputs. Ask the owner to close gaps. Rerun only for changed inputs, missing or contradictory evidence or mandated independent checks. Send changes once. Resume eligible owners, otherwise hand off after [verified release](provider-handoffs.md#checkpoint-evidence). Keep stable instructions first and check [cache evidence](quota-aware-execution.md#manage-context). For every handoff (native and same-host), supply missing rules and only the context needed, never credentials. Caller authority and endpoint are upper bounds. Workers report changes, failures and completion as filtered decisions, failing assertions and private log paths.
 
 Verify [publication authority](publication-authority.md) independently. Only the coordinator sequences dependencies. Workers may change tactics within owned paths and permissions but cannot issue holds or approvals to one another.
 
-For motion, interaction or sound inspect a short authorized recording if
-the tool supports it and the route permits the data, otherwise only
+For motion, interaction or sound inspect a short authorized recording if tooling supports it and routing permits the data, otherwise only
 permitted screenshots, frames or transcripts, or report the
 gap without sharing data. Preserve required tests and measurements.
 
@@ -118,7 +117,7 @@ Task archival and process cleanup require separate authorization.
 ## When the coordinator has nothing else to do
 
 Yield only with guaranteed resumption on child events, never in-turn
-notifications ([client wait mapping](worker-surfaces.md#tool-behavior)). Otherwise wait with long timeouts, re-arming
+notifications ([native follow-up](worker-surfaces.md#tool-behavior)). Otherwise wait with long timeouts, re-arming
 until complete. Poll only for concrete recovery
 or when the carrier lacks events and waits, with a deadline and backoff.
 
