@@ -474,6 +474,15 @@ test("task titles use the unified status prefixes", () => {
   const flatTitles = flat(titles);
   assert.match(flatTitles, /starts or resumes work from `🚀`, `❓`, `⚠️`, or `✅`.*at the start of that turn/);
   assert.match(flatTitles, /Keep an explicit user-provided title and update only its status prefix/);
+  assert.match(flatTitles, /parent sets.*Verify once on that ID.*Workers skip title discovery.*generic or inherited title.*missing ID once/);
+});
+
+test("native follow-up distinguishes delivery from completion", () => {
+  const tools = flat(read("references/worker-surfaces.md"));
+  assert.match(tools, /eligible idle agents.*continue_delegated_task.*message alone cannot wake/);
+  assert.match(tools, /SendMessage.*success: true.*completion result.*original agent ID.*persistence is disabled.*Never change retention.*verified release/);
+  const briefs = flat(read("references/agent-coordination.md"));
+  assert.match(briefs, /affected behavior after repairs.*current goal.*worker-surfaces\.md#tool-behavior/);
 });
 
 test("picker labels match the skills and launch an actionable prompt", () => {
@@ -501,7 +510,7 @@ test("all clients share one plan execution contract and coordinator", () => {
   assert.match(policy, /current chat as the user's coordinator.*Assign research, implementation, integration, and verification to workers.*single unit/);
   assert.match(policy, /one owner through implementation, integration, checks, repairs, rechecks, review\/CI fixes/);
   // Reviews run at requested points and required gates; routine interim reviews are skipped.
-  assert.match(policy, /Review at the user's requested points, required gates and the configured \[pre-push gate\]\(whole-candidate-review\.md\)\. Skip routine interim reviews/);
+  assert.match(policy, /Assign independent review at user-requested points, required gates and the configured \[pre-push gate\]\(whole-candidate-review\.md\)\. Skip routine interim reviews/);
   assert.doesNotMatch(policy, /never per partial update/);
   assert.match(policy, /Group coupled work and parallelize independent units within capacity/);
   assert.match(policy, /guaranteed resumption on child events, never in-turn notifications/);
