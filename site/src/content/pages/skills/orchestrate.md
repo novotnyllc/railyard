@@ -36,7 +36,12 @@ you can paste. It stops there even if your current settings fit.
 | Each result determines the next assignment | Astra Persistent for the coordinator |
 | One worker iterates toward a measurable goal | Keep the coordinator bounded. Check Persistent for the worker. |
 
-The coordinator delegates implementation and verification. Railyard
+The coordinator delegates implementation and verification. One worker
+carries a change through checks, repairs and rechecks, including fixes
+from review and CI. Reviews run at points you request and at required
+gates. Routine interim reviews are skipped. Verified results on unchanged
+inputs are reused. The coordinator answers decisions
+and blockers and receives short updates with log paths. Railyard
 builds the working brief from your request, checks and limits. It preserves
 progress across follow-ups. Optimization needs a baseline and target.
 Persistent needs an absolute deadline covering the role, its tools and any

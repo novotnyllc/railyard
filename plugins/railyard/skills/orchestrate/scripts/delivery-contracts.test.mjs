@@ -499,8 +499,34 @@ test("all clients share one plan execution contract and coordinator", () => {
   assert.doesNotMatch(orchestrate + policy, /Codex plan execution|codex-plan-execution/);
   assert.match(orchestrate, /planning, review, or refinement alone never authorizes implementation or publication/i);
   assert.match(policy, /current chat as the user's coordinator.*Assign research, implementation, integration, and verification to workers.*single unit/);
+  assert.match(policy, /one owner through implementation, integration, checks, repairs, rechecks, review\/CI fixes/);
+  // Reviews run at requested points and required gates; routine interim reviews are skipped.
+  assert.match(policy, /Review at the user's requested points, required gates and the configured \[pre-push gate\]\(whole-candidate-review\.md\)\. Skip routine interim reviews/);
+  assert.doesNotMatch(policy, /never per partial update/);
+  assert.match(policy, /Group coupled work and parallelize independent units within capacity/);
+  assert.match(policy, /guaranteed resumption on child events, never in-turn notifications/);
+  // Verified evidence on unchanged inputs is reused; reruns need a reason.
+  assert.match(policy, /verified evidence on unchanged inputs.*Ask the owner to close gaps/);
+  assert.match(policy, /Rerun only for changed inputs, missing or contradictory evidence or mandated independent checks/);
+  // Follow-ups go once to a resumable owner; otherwise hand off after verified release.
+  assert.match(policy, /Send changes once\. Resume eligible owners, otherwise hand off after \[verified release\]\(provider-handoffs\.md#checkpoint-evidence\)/);
+  assert.match(policy, /Recheck eligibility and authority.*retries/);
+  assert.match(policy, /Keep stable instructions first and check \[cache evidence\]\(quota-aware-execution\.md#manage-context\)/);
+  assert.match(flat(read("references/quota-aware-execution.md")), /## Manage context.*Check cache reuse from reported reads and never assume it across model or effort changes/);
+  assert.match(policy, /After dispatch, continue independent coordination only\. Answer decisions and blockers without repeating execution/);
+  assert.match(orchestrate, /one owner for small or coupled work through repairs\. Never shadow workers/);
+  assert.match(orchestrate, /Batch reads and commands\. Request change-only summaries, failures, completion and evidence paths.*real boundaries.*reviewed tree.*next gate.*same chat/);
+  {
+    const measure = flat(read("references/quota-aware-execution.md"));
+    assert.match(measure, /cost measurement or efficiency comparisons, account once at completion/);
+    assert.doesNotMatch(measure, /When the user requests cost measurement/);
+    assert.match(measure, /each distinct request once.*overlapping workers.*deduplicate repeated counters.*wall time once/);
+    assert.match(measure, /failed attempts and retries, even when rejected.*Divide by the accepted change count.*none accepted report no per-acceptance result/);
+    assert.match(measure, /missing counters as unknown without adding always-on tracking/);
+  }
+  assert.match(policy, /Workers report changes, failures and completion as filtered decisions, failing assertions and private log paths/);
   assert.match(policy, /dependencies.*shared contracts.*runtime resources/);
-  assert.match(policy, /worktree.*branch.*base commit.*before edits/);
+  assert.match(policy, /separate Git worktree and branch before edits.*base commit/);
   assert.match(policy, /one PR, commit prerequisites.*integration branch.*multiple PRs, land prerequisite changes first/i);
   assert.match(policy, /one PR, assign one delivery worker.*verify the combined change.*own publication.*without routing implementation again/i);
 });
@@ -531,7 +557,7 @@ test("ordinary work uses documented behavior across stages and investigates actu
   }
   assert.ok(readiness.includes("Trust documented behavior. Do the authorized work and check the result."));
   assert.match(readiness, /local edit.*relevant tests.*without an access probe or documentation lookup.*unexpected option.*investigate that mismatch.*retry/i);
-  assert.match(briefs, /stage only.*constraints.*reuse current facts.*eligible owners/i);
+  assert.match(briefs, /stage only.*constraints.*reuse confirmed titles, tool identities, facts and verified evidence.*eligible owners/i);
   assert.doesNotMatch(readiness, /non-mutating checks|consults? one|qualified reviewer/);
 });
 
@@ -626,7 +652,7 @@ test("workers inherit restrictions while effort and open model choices follow th
   const pace = flat(read("references/quota-aware-execution.md"));
   assert.match(pace, /five minutes after observation.*strictly better on one.*shared allowance once/);
   assert.match(orchestrate, /unrelated work.*without losing.*same eligible owner/);
-  assert.match(orchestrate, /Batch.*summaries.*compaction.*approvals.*limits.*evidence/);
+  assert.match(orchestrate, /Batch.*summaries.*compacting.*approvals.*limits.*evidence/);
   assert.match(flat(read("references/review-feedback-settlement.md")), /two unsuccessful repairs of the same underlying failure.*change the diagnostic approach or report the blocker.*Never waive required checks/);
   assert.match(policy, /inherited values.*fresh worker.*checkpoint.*running jobs.*publisher/);
   assert.match(handoffs, /each checkpoint reassess provider, model and effort in both directions.*authorization and availability.*equal fit compare quota.*incremental cost/);

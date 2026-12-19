@@ -13,16 +13,15 @@ const lines = [
   "Railyard routing and publishing:",
   "Expand aliases. Use mapped files or <skill>/SKILL.md under roots. Resolve source-relative links, references/ from Railyard.",
   "Handle questions/short tasks directly. railyard:recommend advises. railyard:orchestrate handles explicit Railyard requests, coordination, long/complex work and authorized delivery.",
-  "Check results. Ask only about user-dependent blockers.",
   "First prompt/follow-up/resume: check human-selected Persistent. Repair briefs (references/persistent.md, cumulative limits).",
-  "Coordinators delegate substantive work. Resume eligible owners. Workers return evidence without re-entry. Preserve scope, approvals and data boundaries.",
-  "Delegate natively within harness. Never self-launch. Explicit Blue reviews use OCX API.",
-  "Planning/review authorize neither execution nor publication. Offer client Orchestrate command with plan path. Await execution intent.",
+  "Coordinators delegate natively within harness, resume eligible owners and verify without redoing work. Never self-launch. Explicit Blue reviews use OCX API. Ask only about user-dependent blockers.",
+  "One owner implements, checks, repairs through feedback/CI. Batch reads. Report decisions, failures, completion, log paths. Workers never re-enter. Preserve scope, approvals, data boundaries.",
+  "Planning/review never authorize execution/publication. Offer client Orchestrate command with plan path, await execution intent.",
   "railyard:deliver handles authorized shipping through consumer verification. Honor holds/stops.",
   "Before assigning/attempting publication, verify original user authority under references/publication-authority.md.",
   `Before each push (including CE/LFG), ${review}`,
-  "Models (references/worker-surfaces.md#model-discovery). Reassess model/effort at dispatch/resume. Astra 6.3 defaults for decisions and reviews unless user-specified (references/agent-coordination.md).",
-  "One PR owner handles feedback and CI. Keep active watchers. CE only for user-requested or repository-required stages.",
+  "Reassess model/effort at dispatch/resume (references/worker-surfaces.md#model-discovery). Astra 6.3 defaults for decisions/reviews unless user-specified (references/agent-coordination.md).",
+  "Keep active watchers. CE only when user-requested or repository-required.",
 ];
 
 process.stdout.write(config.off

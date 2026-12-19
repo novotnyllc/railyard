@@ -35,12 +35,12 @@ Delegate every substantive task within the assignment [natively within a harness
 
 Offer executable plans with the client command and actual path. Planning, review, or refinement alone never authorizes implementation or publication.
 
-Reassess [model and effort](../../references/agent-coordination.md#model-and-effort) at dispatch, follow-up, resume and checkpoints. Check [pace](../../references/quota-aware-execution.md#read-the-shared-allowance) per group. Pass restrictions to every helper. Keep one owner for small or coupled work.
+Reassess [model and effort](../../references/agent-coordination.md#model-and-effort) at dispatch, follow-up, resume and checkpoints. Check [pace](../../references/quota-aware-execution.md#read-the-shared-allowance) per group. Pass restrictions to every helper. Keep one owner for small or coupled work through repairs. Never shadow workers.
 Run `scripts/route.mjs` via the [host protocol](../../references/provider-task-routing.md#host-protocol) at every depth. Use [native v2](../../references/native-selection.md) if enabled. For v1 [Reuse verified routes across threads](../../references/provider-task-routing.md#reuse-verified-routes).
 
-[Name](../../references/task-titles.md) and [brief](../../references/agent-coordination.md#worker-briefs-and-evidence) once. Answer the user's latest message first. Prioritize unrelated work without losing open outcomes. Send changes to the same eligible owner. [Wait for events](../../references/agent-coordination.md#when-the-coordinator-has-nothing-else-to-do) and verify results.
+[Name](../../references/task-titles.md) and [brief](../../references/agent-coordination.md#worker-briefs-and-evidence) once. Answer the user's latest message first. Prioritize unrelated work without losing open outcomes. Send changes to the same eligible owner. [Wait for events](../../references/agent-coordination.md#when-the-coordinator-has-nothing-else-to-do) and check evidence.
 
-Batch commands. Request short summaries and evidence paths. Inspect logs only to resolve doubts. Before compaction or interruption preserve open requirements, decisions, approvals, owners, worktrees, remaining limits and verified evidence. Continue from that state without repeating investigation.
+Batch reads and commands. Request change-only summaries, failures, completion and evidence paths. Inspect logs only to resolve doubts. Before compacting at real boundaries or interruption preserve open requirements, decisions, approvals, owners, reviewed tree, worktrees, limits, next gate and verified evidence. Continue in the same chat without repeating investigation.
 
 ## Load only when needed
 
