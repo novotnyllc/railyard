@@ -75,7 +75,7 @@ When a hold or queue condition prevents settlement, apply the [hold release rule
 
 For authorized landing follow [landing and consumer verification](references/landing.md).
 Recheck the head and permissions, prove the merge on the intended base,
-complete required releases and verify consumers in order.
+complete required releases and verify consumers in order. Keep the same eligible owner through source publication, dependent catalog updates, local upgrades, consumer verification and repairs within scope. For each repository verify destination and authority separately and repeat its checks and independent review gates. Check installed trust before considering any hook migration.
 
 ## Shape and pace
 

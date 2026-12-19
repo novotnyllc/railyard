@@ -162,7 +162,7 @@ test("ordinary implementation and PR requests reach merge and required release u
   assert.match(deliver, /For authorized repository work, a plain implementation, fix, or open-PR request includes review, CI, and confirmed merge through the repository's normal process/);
   assert.match(deliver, /without a separate merge or shipping request.*Complete required release or deployment and verify the actual consumer/);
   assert.match(deliver, /Installing or updating Railyard grants no privileges or approval/);
-  assert.match(orchestrate, /Assign one .*Deliver.*deliver\/SKILL\.md.*authorized PR through consumer verification.*Respect stops and holds/);
+  assert.match(orchestrate, /Assign one .*Deliver.*deliver\/SKILL\.md.*per PR.*Retain eligible owners across dependent PRs through consumer verification.*Honor stops.*holds.*authority per PR.*review.*before each push/);
   for (const stop of ["plan-only", "diagnosis-only", "review-only", "local-only", "PR-only", "no-merge"]) {
     assert.ok(deliver.includes(stop), `Deliver honors the ${stop} stop`);
   }
@@ -566,7 +566,7 @@ test("ordinary work uses documented behavior across stages and investigates actu
   }
   assert.ok(readiness.includes("Trust documented behavior. Do the authorized work and check the result."));
   assert.match(readiness, /local edit.*relevant tests.*without an access probe or documentation lookup.*unexpected option.*investigate that mismatch.*retry/i);
-  assert.match(briefs, /stage only.*constraints.*reuse confirmed titles, tool identities, facts and verified evidence.*eligible owners/i);
+  assert.match(briefs, /authorized endpoint.*current goal.*constraints.*reuse confirmed titles, tool identities, facts and verified evidence.*eligible owners/i);
   assert.doesNotMatch(readiness, /non-mutating checks|consults? one|qualified reviewer/);
 });
 
@@ -767,6 +767,12 @@ test("worker briefs allow recovery within scope and keep recordings supplemental
   for (const skill of [deliver, orchestrate]) assert.match(skill, /agent-coordination\.md#worker-briefs-and-evidence/);
   assert.match(policy, /After dispatch, continue independent coordination only/);
   const briefs = policy.split("## Worker briefs and evidence")[1].split("## ")[0];
+  assert.doesNotMatch(briefs, /brief assigned stage only/i);
+  assert.match(deliver, /same eligible owner.*source publication.*dependent catalog updates.*consumer verification and repairs within scope/);
+  assert.match(deliver, /each repository verify destination and authority separately.*checks and independent review gates/);
+  assert.match(orchestrate, /Return findings once.*same eligible owner.*decisions, exceptions, requested checkpoints or final acceptance/);
+  assert.match(deliver, /local upgrades.*installed trust before/);
+  assert.match(orchestrate, /Consider compacting.*if supported.*owner IDs, endpoint, scope, stops.*pending checks.*same chat without new workers or files/);
   assert.match(briefs, /every handoff.*native and same-host.*only the context needed, never credentials/);
   assert.match(briefs, /authority and endpoint are upper bounds.*publication-authority\.md.*Only the coordinator sequences dependencies.*cannot issue holds or approvals to one another/);
   assert.match(policy, /change tactics.*owned paths.*permissions/);

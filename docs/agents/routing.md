@@ -5,6 +5,10 @@ directly. Use [Orchestrate](../../plugins/railyard/skills/orchestrate/SKILL.md#w
 for explicit Railyard requests, work requiring coordination or sustained
 effort, complex tasks and authorized repository delivery. Once invoked,
 the coordinator assigns workers and synthesizes returned evidence.
+Brief the authorized endpoint alongside the current step. Keep one eligible
+owner through release, dependent catalog updates, upgrades and verification.
+Apply authority, checks and independent review separately in each repository.
+Optional compaction at a clean boundary preserves ownership and pending checks.
 A worker executes the requested stage without re-entering Orchestrate.
 Report a missing authorized delegation route as a blocker.
 
