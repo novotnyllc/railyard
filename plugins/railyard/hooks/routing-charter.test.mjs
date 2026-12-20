@@ -46,7 +46,7 @@ const flat = (text) => text.replace(/\s+/g, " ");
 test("startup guide stays short and plain", (t) => {
   const { out } = run(fixture(t));
   assert.match(out, /^Railyard routing and publishing:/);
-  assert.match(out, /Expand aliases.*mapped files.*<skill>\/SKILL\.md under roots.*source-relative links.*references\/ from Railyard/);
+  assert.match(out, /Expand aliases.*mapped files.*roots\/<skill>\/SKILL\.md.*Links source-relative.*references\/ Railyard-relative/);
   assert.ok(words(out) <= 175, `SessionStart guide is ${words(out)} words`);
   assert.doesNotMatch(out.replace("<skill>/SKILL.md", ""), /\b[A-Z]{4,}\b/, "no all-caps emphasis");
   assert.doesNotMatch(out, /do not claim|Allocation:/i);
@@ -58,7 +58,7 @@ test("The startup guide keeps routine requests direct and guards orchestrated as
   assert.match(out, /Handle questions\/short tasks directly/);
   assert.match(out, /railyard:recommend advises.*railyard:orchestrate handles explicit Railyard requests, coordination, long\/complex work and authorized delivery/);
   assert.doesNotMatch(out, /Start every request|Assign even one local task/);
-  assert.match(out, /Coordinators delegate natively within harness, resume eligible owners and verify without redoing work/);
+  assert.match(out, /Coordinators delegate natively in-harness, resume eligible owners, verify without duplication/);
   assert.match(out, /Batch reads\. Report decisions, failures, completion, log paths\..*Workers never re-enter.*Preserve scope, approvals, data boundaries/);
   assert.doesNotMatch(out, /one independent whole review/);
   assert.doesNotMatch(out, /Within Deliver, invoke railyard:orchestrate|Load and invoke railyard:deliver/);
@@ -82,9 +82,10 @@ test("the first prompt and a resumed session get Persistent intake before dispat
   const home = fixture(t);
   for (const source of ["startup", "resume", "compact", "fork"]) {
     const { out } = run(home, {}, { hook_event_name: "SessionStart", source, prompt: "private fixture" });
+    assert.match(out, /Long threads: suggest \/compact at milestones per references\/quota-aware-execution\.md#compaction/);
     assert.match(out, /first prompt.*follow-up.*resume.*human-selected Persistent.*repair.*references\/persistent\.md.*cumulative limits/i);
     assert.match(out, /Reassess model\/effort.*dispatch.*resume/);
-    assert.match(out, /delegate natively within harness.*Never self-launch.*Explicit Blue reviews use OCX API\./);
+    assert.match(out, /delegate natively in-harness.*Never self-launch.*Explicit Blue reviews use OCX API\./);
     assert.match(out, /Reassess model\/effort at dispatch\/resume \(references\/worker-surfaces\.md#model-discovery\)/);
     assert.doesNotMatch(out, /private fixture/);
   }

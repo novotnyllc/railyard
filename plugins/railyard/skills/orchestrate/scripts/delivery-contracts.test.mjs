@@ -772,6 +772,7 @@ test("worker briefs allow recovery within scope and keep recordings supplemental
   assert.match(deliver, /each repository verify destination and authority separately.*checks and independent review gates/);
   assert.match(orchestrate, /Return findings once.*same eligible owner.*decisions, exceptions, requested checkpoints or final acceptance/);
   assert.match(deliver, /local upgrades.*installed trust before/);
+  assert.match(flat(read("references/quota-aware-execution.md")), /### Compaction.*settled milestone.*suggest `\/compact` in the final reply only if supported and safe.*Skip near completion.*recent compaction.*short or uncertain follow-up.*owner IDs, authority, scope, stops.*without extra calls or probes.*Compact or suggest it only if.*future reads.*cache reuse.*exceed.*summary work.*fresh rebuild/);
   assert.match(orchestrate, /Consider compacting.*if supported.*owner IDs, endpoint, scope, stops.*pending checks.*same chat without new workers or files/);
   assert.match(briefs, /every handoff.*native and same-host.*only the context needed, never credentials/);
   assert.match(briefs, /authority and endpoint are upper bounds.*publication-authority\.md.*Only the coordinator sequences dependencies.*cannot issue holds or approvals to one another/);
