@@ -225,7 +225,7 @@ function repair({ brief, evidence, role }) {
       (estimate ? ` Working estimate ${estimate} min. Reassess it from current work and stop early when done.`
         : " Estimate from current work and stop when done.");
   const bounds = execution
-    ? " Keep the agreed scope and checks fixed unless the user changes them. Work only toward the selected open check. " +
+    ? " Keep agreed scope and checks fixed unless the user changes them. Treat plan assumptions as proposals. Work only on the selected open check. " +
       "Reopen only affected checks on new evidence. Defer optional improvements. " +
       "Stop on completion, deadline, budget, stalls, failed quality or blockers."
     : role === "coordinator" ? " Keep the target and workload fixed. Stop at the target, stalls, failed checks or limits." : "";

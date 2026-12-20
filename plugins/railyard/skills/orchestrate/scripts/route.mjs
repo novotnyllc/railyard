@@ -443,7 +443,28 @@ export async function route(input, command = "select", options = {}) {
   return selectBatch(input, command, options, native);
 }
 
+// Brief text only. Never switch model effort or a plugin's shared mode.
+const scopeDecisions = ["brainstorm", "planning", "architecture", "design", "review", "adversarial", "acceptance"];
+function addPonytail(decision, override, { operation, judgment } = decision) {
+  if (decision.action !== "assign" && decision.action !== "retain") return;
+  if (override === "off") {
+    decision.ponytail = "Ponytail off. Skip activation and skill loading.";
+    return;
+  }
+  const ultra = scopeDecisions.includes(operation) || scopeDecisions.includes(judgment);
+  const level = override ? `${override} by request.` : ultra
+    ? "Ultra. Challenge assumptions against the user's need. Full for agreed work."
+    : "Full. Challenge new scope or design with Ultra.";
+  decision.ponytail = `Ponytail ${level} If rules are missing, read the trusted enabled skill once. Respect opt-outs.`;
+}
+
 async function selectBatch(input, command, options, native) {
+  const override = input?.ponytail;
+  if (override !== undefined) {
+    if (command !== "select" || !["off", "lite", "full", "ultra"].includes(override)) return blocked("invalid-request");
+    input = { ...input };
+    delete input.ponytail;
+  }
   if (input?.version === 2) {
     if (!native) return blocked("native-disabled");
     if (command === "due" || command === "watch") {
@@ -464,6 +485,7 @@ async function selectBatch(input, command, options, native) {
     if (!result.decisions) return result;
     const inherited = new Set(input.constraints?.filter(c => c.history).map(c => c.id));
     for (const decision of result.decisions) {
+      addPonytail(decision, override);
       if (decision.action !== "assign") continue;
       decision.args = inherited.has(decision.ids[0]) ? { fork_turns: "all" } :
         { fork_turns: "none", model: decision.model, reasoning_effort: decision.effort };
@@ -484,9 +506,11 @@ async function selectBatch(input, command, options, native) {
     return { action: "metadata", source: ({ codex: "list_agent_models", claude: "Agent", antigravity: host.authorizedSwarm === true ? "swarm" : "catalog" })[host.client], projection: "sources-and-routes" };
   }
   const counts = new Map(), committed = new Map();
-  const decisions = tasks.toSorted((a,b) => order(a.id, b.id)).map(t => ({
-    id: t.id, ...choose(t, host, routes, cache, counts, committed),
-  }));
+  const decisions = tasks.toSorted((a,b) => order(a.id, b.id)).map(t => {
+    const decision = choose(t, host, routes, cache, counts, committed);
+    addPonytail(decision, override, t);
+    return { id: t.id, ...decision };
+  });
   return { version, gaps, decisions, ...cache.info };
 }
 

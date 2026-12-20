@@ -19,6 +19,12 @@ anything or enroll this machine in a fleet.
 
 Look for a short inventory and a next step for each missing tool. Setup checks that the selected skills are enabled. It leaves disabled entries alone and installs only dependencies you authorize through their supported managers. A machine can be ready for local work without any fleet configuration.
 
+## Ponytail
+
+Ask “Set up Railyard and its dependencies in Codex and Claude Code.” Setup adds [Ponytail](https://github.com/DietrichGebert/ponytail) from its upstream repository in each selected harness that needs it. In Codex, review its hooks in `/hooks`. Antigravity uses the installed skill directly.
+
+Railyard applies **Ultra** when drafting or accepting a plan, choosing a design or reviewing scope. The agent checks the original request before adopting an extra component from a plan. It uses **Full** for agreed changes, tests and shipping. One Persistent session can do both. Railyard respects explicit levels and opt-outs and leaves shared settings alone.
+
 For an installed tool that stopped working, ask [Doctor](/skills/doctor/) to diagnose the failure. For shared settings and scheduled updates, follow [fleet bootstrap](/start/fleet-bootstrap/).
 
 For Codex, Setup checks `compress_skill_paths` and `step_model_switching`.

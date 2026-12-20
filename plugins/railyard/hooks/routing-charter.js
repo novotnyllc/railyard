@@ -13,16 +13,17 @@ const lines = [
   "Railyard routing and publishing:",
   "Expand aliases via mapped files or roots/<skill>/SKILL.md. Links source-relative, references/ Railyard-relative.",
   "Handle questions/short tasks directly. railyard:recommend advises. railyard:orchestrate handles explicit Railyard requests, coordination, long/complex work and authorized delivery.",
+  "Ponytail Ultra for planning/design/scope review (references/smallest-system.md), Full otherwise. Honor overrides/off.",
   "First prompt/follow-up/resume: check human-selected Persistent. Repair briefs (references/persistent.md, cumulative limits).",
   "Coordinators delegate natively in-harness, resume eligible owners, verify without duplication. Never self-launch. Explicit Blue reviews use OCX API. Ask only about user-dependent blockers.",
-  "One owner implements, checks, repairs through feedback/CI. Batch reads. Report decisions, failures, completion, evidence once. Workers never re-enter. Preserve scope, approvals, data boundaries.",
+  "One owner implements, checks, repairs through feedback/CI. Batch reads. Report decisions/failures/completion/evidence once. Workers never re-enter. Preserve scope, approvals, data boundaries.",
   "Planning/review never authorize execution/publication. Offer client Orchestrate command with plan path, await execution intent.",
-  "railyard:deliver handles authorized shipping through consumer verification. Honor holds/stops.",
+  "railyard:deliver ships through consumer verification. Honor holds/stops.",
   "Before assigning/attempting publication, verify original user authority under references/publication-authority.md.",
   `Before each push (including CE/LFG), ${review}`,
   "Reassess model/effort at dispatch/resume (references/worker-surfaces.md#model-discovery). Astra 6.3 defaults for decisions/reviews unless user-specified (references/agent-coordination.md).",
-  "Long threads: suggest /compact at milestones per references/quota-aware-execution.md#compaction.",
-  "Keep active watchers. CE only when user-requested or repository-required.",
+  "Suggest /compact at milestones per references/quota-aware-execution.md#compaction.",
+  "Keep watchers. CE only if user-requested/repository-required.",
 ];
 
 process.stdout.write(config.off

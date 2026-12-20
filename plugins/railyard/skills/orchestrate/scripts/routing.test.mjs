@@ -1345,6 +1345,32 @@ const native = (...tasks) => ({
 });
 const selected = input => invoke(input).decisions;
 
+test("Ponytail follows the decision at hand, independent of model effort and launch arguments", () => {
+  const roles = [
+    ["planning", "plan", "Ultra"], ["architecture", "architecture", "Ultra"],
+    ["brainstorm", "brainstorm", "Ultra"], ["review", "finding", "Ultra"],
+    ["acceptance", "acceptance", "Ultra"], ["implementation", "code", "Full"],
+    ["repair", "repair", "Full"], ["tests", "tests", "Full"], ["integration", "integration", "Full"],
+  ];
+  const legacy = request(roles.map(([op]) => unit(op, op)), [astra]);
+  legacy.host.routes[0].independent = true;
+  const codex = native(...roles.map(([id, output]) => fact(id, output)));
+  for (const input of [legacy, codex]) {
+    const decisions = selected(input);
+    for (const [id, , level] of roles) {
+      const d = decisions.find(row => row.id === id || row.ids?.includes(id));
+      assert.equal(d.action, "assign", id);
+      assert.match(d.ponytail, new RegExp(`^Ponytail ${level}\\.`));
+      assert.match(d.ponytail, /missing.*trusted enabled skill once.*opt-outs/);
+      assert.equal(d.args.ponytail, undefined);
+      if (id === "review" || id === "implementation") assert.equal(d.effort, "medium");
+    }
+    const pinned = selected({ ...input, ponytail: "full" });
+    assert.ok(pinned.every(d => d.ponytail.startsWith("Ponytail full by request.")));
+    assert.deepEqual(pinned.map(({ ponytail, ...rest }) => rest), decisions.map(({ ponytail, ...rest }) => rest));
+  }
+});
+
 test("execution gates cover both protocols before assigning and resuming work", () => {
   const brief = { longExecution: true, authorized: true, unblocked: true, objective: "Migrate reader",
     scope: "reader", done: "verified read", quality: "contracts", measure: "fixture",
@@ -1360,6 +1386,13 @@ test("execution gates cover both protocols before assigning and resuming work", 
     assert.equal(start.deadline, now + 30);
     const [choice] = start.decisions;
     assert.equal(choice.action, "assign");
+    assert.match(choice.ponytail, /^Ponytail Full/);
+    input.ponytail = "lite";
+    const [explicit] = route({}).decisions;
+    assert.match(explicit.ponytail, /^Ponytail lite by request/);
+    assert.deepEqual(explicit.args, choice.args);
+    input.ponytail = "off";
+    assert.equal(route({}).decisions[0].ponytail, "Ponytail off. Skip activation and skill loading.");
     assert.equal(route({}, { deadline: now }).reason, "deadline");
     if (input === codex) {
       assert.equal(invoke({ ...input, execution: { brief }, deadlineSeconds: "99999" }).reason, "invalid-request");
@@ -1367,7 +1400,15 @@ test("execution gates cover both protocols before assigning and resuming work", 
     const owner = { worker: "same", effort: choice.effort };
     if (input === legacy) input.host.owners = [{ id: "one", ...owner, route: choice.route, verified: true }];
     else input.constraints = [{ id: "one", owner: { ...owner, model: choice.model } }];
-    assert.equal(route({}).decisions[0].action, "retain");
+    const [retained] = route({}).decisions;
+    assert.equal(retained.action, "retain");
+    assert.equal(retained.ponytail, "Ponytail off. Skip activation and skill loading.");
+    input.ponytail = "ultra";
+    assert.match(route({}).decisions[0].ponytail, /^Ponytail ultra by request/);
+    input.ponytail = "unrecognized";
+    assert.equal(route({}).reason, "invalid-request");
+    delete input.ponytail;
+    assert.equal(route({}).decisions[0].ponytail, choice.ponytail);
     assert.equal(route({ deadline: now }).reason, "deadline");
     assert.equal(route({ checks: undefined }).reason, "invalid-execution");
     const trials = ["extend corpus", "more cases"].map(change => ({ change, passed: true, outcome: "progress" }));
@@ -1409,6 +1450,10 @@ test("tracked owners require a verified destination and an ordinary first measur
   brief.baseline = 10;
   const selection = one(input);
   assert.equal(selection.effort, "persistent");
+  assert.match(selection.ponytail, /^Ponytail Full/);
+  input.tasks[0].judgment = "design";
+  assert.match(one(input).ponytail, /^Ponytail Ultra/);
+  delete input.tasks[0].judgment;
   destination.enforcesDeadline = false;
   assert.equal(invoke(input).reason, "route-or-timeout");
   execution.intake = { reasoningEffort: "persistent" };
@@ -1436,14 +1481,17 @@ test("settled design does not lock new coding work or displace its live owner", 
   mixed.checks.push("contract");
   const bundle = native(mixed);
   assert.equal(one(bundle).reason, "separate-design");
+  assert.equal(one(bundle).ponytail, undefined);
   mixed.designCheck = "contract";
   assert.equal(one(bundle).model, astra);
+  assert.match(one(bundle).ponytail, /^Ponytail Ultra/);
   bundle.results = [{ id: "edit", check: "contract", status: "passed" }];
   assert.equal(one(bundle).reason, "separate-design");
   const legacy = request([{ ...unit("edit"), judgment: "design", checks: ["contract"] }]);
   assert.equal(one(legacy).reason, "separate-design");
   legacy.tasks[0].designCheck = "contract";
   assert.equal(one(legacy).model, astra);
+  assert.match(one(legacy).ponytail, /^Ponytail Ultra/);
   const split = native(fact("decision", "design"), { ...fact("edit", "code", "tests"), dependencies: ["decision"] });
   const edit = () => selected(split).find(d => d.ids.includes("edit"));
   assert.equal(edit().reason, "dependency");

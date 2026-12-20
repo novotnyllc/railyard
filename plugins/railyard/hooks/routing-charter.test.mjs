@@ -59,7 +59,7 @@ test("The startup guide keeps routine requests direct and guards orchestrated as
   assert.match(out, /railyard:recommend advises.*railyard:orchestrate handles explicit Railyard requests, coordination, long\/complex work and authorized delivery/);
   assert.doesNotMatch(out, /Start every request|Assign even one local task/);
   assert.match(out, /Coordinators delegate natively in-harness, resume eligible owners, verify without duplication/);
-  assert.match(out, /Batch reads\. Report decisions, failures, completion, evidence once\..*Workers never re-enter.*Preserve scope, approvals, data boundaries/);
+  assert.match(out, /Batch reads\. Report decisions\/failures\/completion\/evidence once\..*Workers never re-enter.*Preserve scope, approvals, data boundaries/);
   assert.doesNotMatch(out, /one independent whole review/);
   assert.doesNotMatch(out, /Within Deliver, invoke railyard:orchestrate|Load and invoke railyard:deliver/);
 });
@@ -82,7 +82,8 @@ test("the first prompt and a resumed session get Persistent intake before dispat
   const home = fixture(t);
   for (const source of ["startup", "resume", "compact", "fork"]) {
     const { out } = run(home, {}, { hook_event_name: "SessionStart", source, prompt: "private fixture" });
-    assert.match(out, /Long threads: suggest \/compact at milestones per references\/quota-aware-execution\.md#compaction/);
+    assert.match(out, /Suggest \/compact at milestones per references\/quota-aware-execution\.md#compaction/);
+    assert.match(out, /Ponytail Ultra for planning\/design\/scope review \(references\/smallest-system\.md\), Full otherwise\. Honor overrides\/off\./);
     assert.match(out, /first prompt.*follow-up.*resume.*human-selected Persistent.*repair.*references\/persistent\.md.*cumulative limits/i);
     assert.match(out, /Reassess model\/effort.*dispatch.*resume/);
     assert.match(out, /delegate natively in-harness.*Never self-launch.*Explicit Blue reviews use OCX API\./);
@@ -94,8 +95,8 @@ test("the first prompt and a resumed session get Persistent intake before dispat
 
 test("startup preserves single ownership, delivery gates, and required model policy", (t) => {
   const out = flat(run(fixture(t)).out);
-  assert.match(out, /One owner implements, checks, repairs through feedback\/CI.*Keep active watchers\. CE only when user-requested or repository-required/);
-  assert.match(out, /railyard:deliver handles authorized shipping through consumer verification.*Honor holds\/stops/);
+  assert.match(out, /One owner implements, checks, repairs through feedback\/CI.*Keep watchers\. CE only if user-requested\/repository-required/);
+  assert.match(out, /railyard:deliver ships through consumer verification.*Honor holds\/stops/);
   assert.match(out, /Astra 6\.3 defaults for decisions\/reviews unless user-specified.*references\/agent-coordination\.md/);
   const root = path.resolve(path.dirname(script), "..");
   const read = file => flat(readFileSync(path.join(root, file), "utf8"));
@@ -148,7 +149,7 @@ test("missing plugins in both empty harness roots do not bootstrap dependencies"
   mkdirSync(path.join(home, ".claude"));
   mkdirSync(path.join(home, ".codex"));
   const { out } = run(home);
-  assert.doesNotMatch(out, /ACTION REQUIRED|plugin (marketplace|install|add)|ponytail/i);
+  assert.doesNotMatch(out, /ACTION REQUIRED|plugin (marketplace|install|add)|ponytail mode active/i);
   assert.deepEqual(readdirSync(path.join(home, ".claude")), []);
   assert.deepEqual(readdirSync(path.join(home, ".codex")), []);
 });
@@ -188,11 +189,19 @@ test("startup accepts the native payload without creating session logs", (t) => 
   assert.deepEqual(readdirSync(home), []);
 });
 
-test("startup, setup, and doctor do not restore removed behavior-plugin dependencies", () => {
+test("only authorized setup installs Ponytail and Doctor checks activation separately", () => {
   const pluginRoot = path.resolve(path.dirname(script), "..");
-  for (const relative of ["hooks/routing-charter.js", "skills/setup/SKILL.md", "skills/doctor/SKILL.md"]) {
+  for (const relative of ["skills/setup/SKILL.md", "skills/doctor/SKILL.md"]) {
     const source = readFileSync(path.join(pluginRoot, relative), "utf8");
-    assert.doesNotMatch(source, /(?:plugin|marketplace)\s+(?:add|install|update)[^\n]*(?:ponytail|superpowers)/i, `${relative} must not install removed behavior plugins`);
+    assert.match(source, /references\/plugins\.md#ponytail/);
+    assert.doesNotMatch(source, /superpowers/i);
     assert.doesNotMatch(source, /installing\s+railyard authorizes[\s\S]{0,100}required plugins/i, `${relative} must not invent grouped installation authority`);
   }
+  const checks = flat(readFileSync(path.join(pluginRoot, "skills/doctor/references/plugins.md"), "utf8"));
+  for (const [cli, verb] of [["codex", "add"], ["claude", "install"]]) {
+    assert.ok(checks.includes(`${cli} plugin marketplace add DietrichGebert/ponytail`));
+    assert.ok(checks.includes(`${cli} plugin ${verb} ponytail@ponytail`));
+  }
+  assert.match(checks, /agy plugin install https:\/\/github\.com\/DietrichGebert\/ponytail/);
+  assert.match(checks, /SessionStart.*SubagentStart.*UserPromptSubmit.*fresh.*worker.*unknown/i);
 });

@@ -28,7 +28,7 @@ Railyard is free and open source (MIT). Usage bills through the harness and mode
 
 ## What else gets installed?
 
-Railyard uses [Compound Engineering (EveryInc)](https://github.com/EveryInc/compound-engineering-plugin) for workflow stages only when you request them or the repository requires them. Resolve CE then; startup does not bootstrap workflow dependencies. [Ponytail (DietrichGebert)](https://github.com/DietrichGebert/ponytail) and Superpowers are not Railyard prerequisites.
+[Setup](/skills/setup/#ponytail) installs [Ponytail (DietrichGebert)](https://github.com/DietrichGebert/ponytail) with your authorization. Session startup installs nothing. Railyard uses [Compound Engineering (EveryInc)](https://github.com/EveryInc/compound-engineering-plugin) only for stages you request or the repository requires.
 
 ## Does every request need a delivery workflow?
 

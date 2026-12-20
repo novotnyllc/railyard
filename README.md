@@ -60,8 +60,12 @@ Cite the files you used. Don’t change anything.
 ```
 
 Expect commands and file references, or an explanation of what’s missing.
-[Setup](https://railyard.express/skills/setup/) checks prerequisites for
-your chosen workflow. Add [Roundhouse](https://railyard.express/roundhouse/)
+[Setup](https://railyard.express/skills/setup/) installs and verifies
+[Ponytail](https://github.com/DietrichGebert/ponytail) when you authorize
+dependency setup. Railyard applies Ultra for plans, design and scope review,
+then Full for agreed changes and checks. This works at any model effort,
+including Persistent, without changing personal defaults.
+Add [Roundhouse](https://railyard.express/roundhouse/)
 when you want to inventory machines or check which host can run a task.
 
 ## Native worker selection in Codex
@@ -202,7 +206,7 @@ repository's instructions.
 Oracle and macOS Codex recovery moved to [Agent Utilities](https://github.com/novotnyllc/agent-utilities).
 Use `agent-utilities:oracle` and `agent-utilities:cleanup-codex`.
 
-Ponytail and Superpowers are not Railyard prerequisites. Native subagents are
+Native subagents are
 the default for assigned local work; user-visible tasks go only to
 destinations the owner permits.
 

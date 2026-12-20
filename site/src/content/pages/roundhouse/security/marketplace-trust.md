@@ -31,7 +31,7 @@ The [shared marketplace](https://github.com/novotnyllc/marketplace) is a public 
 
 ## Dependencies disclosed at install
 
-Railyard uses [Compound Engineering (EveryInc)](https://github.com/EveryInc/compound-engineering-plugin) for delivery workflow stages only when requested or required. [Ponytail (DietrichGebert)](https://github.com/DietrichGebert/ponytail) and Superpowers are not Railyard prerequisites.
+Railyard uses [Compound Engineering (EveryInc)](https://github.com/EveryInc/compound-engineering-plugin) for delivery workflow stages only when requested or required. [Setup](/skills/setup/#ponytail) uses the separate [Ponytail repository](https://github.com/DietrichGebert/ponytail). Review its source and hooks separately.
 
 CE remains manager-owned and is resolved when a requested or required stage needs it. This page describes the dependency boundary.
 

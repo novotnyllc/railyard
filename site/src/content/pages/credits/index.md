@@ -22,7 +22,7 @@ Build on visible lineage and give upstream work its due. Clear attribution makes
 
 - Railyard previously shipped Oracle. [Agent Utilities](https://github.com/novotnyllc/agent-utilities) now maintains the skill adapted from [Peter Steinberger's oracle](https://github.com/steipete/oracle), MIT.
 
-- [Ponytail](https://github.com/DietrichGebert/ponytail) is credited for efficiency guidance; it is not a Railyard prerequisite.
+- [Ponytail](https://github.com/DietrichGebert/ponytail) supplies the simplicity guidance used during planning and delivery. [Setup](/skills/setup/#ponytail) installs it from upstream.
 
 ## Fleet foundations
 

@@ -23,8 +23,8 @@
   - Warn on version mismatch, stale install or stale catalog. Claude fix:
     `claude plugin marketplace update <marketplace>`, then
     `claude plugin update <name>@<marketplace>`. Codex fix:
-    `codex plugin marketplace upgrade <marketplace>`, then
-    `codex plugin add <name>@<marketplace>`. Deliberate pins and staged
+    `codex plugin marketplace upgrade <marketplace>`. Recheck before using
+    `codex plugin add <name>@<marketplace>` for a remaining gap. Deliberate pins and staged
     upgrades are not faults.
 - Compound Engineering is optional. Check only requested or required stages, including
   `ce-babysit-pr` for a CE watch. Absence is healthy for native delivery.
@@ -34,3 +34,31 @@
 - For worker routing check the current installation's Orchestrate scripts
   on Node 24. Follow the [host protocol](../../../references/provider-task-routing.md#host-protocol)
   to continue after an upgrade. Report missing components only if still unresolved.
+
+## Ponytail
+
+For each selected harness verify the marketplace and plugin source against
+[`DietrichGebert/ponytail`](https://github.com/DietrichGebert/ponytail),
+then check installed version, enabled state and skill. Stop on a source mismatch.
+For authorized setup or repair run only missing steps. Use the selected
+scope (the Claude example uses the user scope). Preserve deliberate
+pins, disabled hooks, opt-outs and personal defaults.
+
+| Harness | Missing marketplace | Missing plugin |
+| --- | --- | --- |
+| Codex | `codex plugin marketplace add DietrichGebert/ponytail` | `codex plugin add ponytail@ponytail` |
+| Claude Code | `claude plugin marketplace add DietrichGebert/ponytail` | `claude plugin install ponytail@ponytail --scope user` |
+| Antigravity | None | `agy plugin install https://github.com/DietrichGebert/ponytail` |
+
+Check Node on the hook PATH. In Codex and Claude check `SessionStart`,
+`SubagentStart` and `UserPromptSubmit`. In Codex inspect `/hooks` after
+updates, even for an unchanged version. Replacing a Git checkout can
+invalidate approval. Review changes through native controls with authority.
+Never bypass trust or reinstall a healthy plugin.
+
+Verify actual Ponytail instructions in a fresh session and its next real
+worker. A skill listing alone proves discovery. Mark unobserved activation
+unknown. A stale parent may still miss hooks after repair. Preserve its work
+and pass the [task guidance](../../../references/smallest-system.md) through
+the existing brief. Antigravity has no lifecycle hooks. Check `agy plugin list`
+and use the installed skill directly.

@@ -4,7 +4,7 @@ After dispatch, continue independent coordination only. Answer decisions and blo
 
 ## Plan execution
 
-All clients use [invocation syntax](../skills/orchestrate/SKILL.md#where-to-start).
+All clients apply [smallest system](smallest-system.md).
 Honor intent, endpoint and limits.
 
 Keep the current chat as the user's coordinator. Assign research,
@@ -38,8 +38,8 @@ Apply user and harness restrictions at every depth.
 
 Before every dispatch, follow-up, resume and phase change, even with the
 same worker, reassess model and effort. Recheck eligibility and authority
-against the original request and current restrictions. Apply both to retries,
-repairs, wrappers and helpers. For an unchanged continuation reuse verified
+against the original request and current restrictions. Apply both to retries, repairs,
+wrappers and helpers. For an unchanged continuation reuse verified
 evidence while valid. Recheck changed inputs, failures and expired readings.
 Use [safe handoffs](provider-handoffs.md#changing-settings)
 when inherited values differ. Brief-only workers cannot publish.
@@ -83,14 +83,14 @@ ordinary effort with explicit checkpoints. Preserve the endpoint. Never bypass a
 
 ## Worker briefs and evidence
 
-Brief the authorized endpoint, assigned stage, current goal, owned paths, constraints, checks and stops. Narrow steps preserve eligible ownership.
+Brief the authorized endpoint, assigned stage, current goal, owned paths, constraints, checks and stops. Pass the router's [`ponytail`](smallest-system.md) line once per fresh context or changed level, outside launch arguments.
 Name tasks at dispatch. Leave child [titles](task-titles.md) alone. Apply [readiness](../skills/orchestrate/references/readiness.md) and [Persistent preflight](persistent.md) as needed. Workers never re-enter Orchestrate or redispatch.
 
 Reuse confirmed tool identities, facts and verified evidence on unchanged inputs. Ask the owner to close gaps. Rerun only for changed inputs, missing or contradictory evidence or mandated independent checks. Send changes once. Resume eligible owners, otherwise hand off after [verified release](provider-handoffs.md#checkpoint-evidence). Keep stable instructions first and check [cache evidence](quota-aware-execution.md#manage-context). For every handoff (native and same-host), supply missing rules and only the context needed, never credentials. Caller authority and endpoint are upper bounds. Workers report changes, failures and completion as filtered decisions, failing assertions and private log paths. [Batch reports](worker-surfaces.md#tool-behavior).
 
 Verify [publication authority](publication-authority.md) independently. Only the coordinator sequences dependencies. Workers may change tactics within owned paths and permissions but cannot issue holds or approvals to one another.
 
-For motion, interaction or sound inspect a short authorized recording if tooling supports it and routing permits the data, otherwise only
+For motion, interaction or sound use an authorized recording if tooling supports it and routing permits the data, otherwise only
 permitted screenshots, frames or transcripts, or report the
 gap without sharing data. Preserve required tests and measurements.
 
@@ -116,11 +116,9 @@ Task archival and process cleanup require separate authorization.
 ## When the coordinator has nothing else to do
 
 Yield only with guaranteed resumption on child events, never in-turn
-notifications ([native follow-up](worker-surfaces.md#tool-behavior)). Otherwise wait with long timeouts, re-arming
-until complete. Poll only for concrete recovery
+notifications ([native follow-up](worker-surfaces.md#tool-behavior)). Otherwise repeat long waits until complete. Poll only for recovery
 or when the carrier lacks events and waits, with a deadline and backoff.
 
 ## User-visible tasks
 
-Before creating or forking a task, verify destination, data and retained
-history under the [visible task checks](worker-surfaces.md#user-visible-tasks).
+Before creation or fork verify destination, data and history per [visible task checks](worker-surfaces.md#user-visible-tasks).

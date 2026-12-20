@@ -768,6 +768,17 @@ test("named review pins come from the original user and require live independent
   assert.doesNotMatch(lanes + inputs, /ocx account list|display-only|check the serving account separately/i);
 });
 
+test("planning, relaunch, review and briefs share a single scope boundary", () => {
+  const policy = flat(read("references/smallest-system.md"));
+  assert.match(policy, /smallest system.*explicit requirements.*existing platform.*consequential departures/i);
+  assert.match(policy, /Ponytail Ultra.*original request.*Full.*Persistent.*opt-outs.*top-level `ponytail`.*Relay changes.*active workers/);
+  for (const file of ["skills/orchestrate/SKILL.md", "references/agent-coordination.md",
+    "references/lead-relaunch.md", "references/persistent.md", "references/whole-candidate-review.md"]) {
+    assert.match(read(file), /\(.*smallest-system\.md\)/, file);
+  }
+  assert.match(flat(read("references/agent-coordination.md")), /router's \[`ponytail`\]\(smallest-system\.md\) line once per fresh context or changed level, outside launch arguments/);
+});
+
 test("worker briefs allow recovery within scope and keep recordings supplemental", () => {
   const policy = flat(read("references/agent-coordination.md"));
   for (const skill of [deliver, orchestrate]) assert.match(skill, /agent-coordination\.md#worker-briefs-and-evidence/);
@@ -1670,7 +1681,7 @@ test("Persistent coordination needs host selection, adaptive delegation and a te
   const partial = resume({ ...trial("a"), results: results.slice(0, 1) });
   assert.deepEqual(partial.open, execution.brief.checks.slice(1));
   assert.equal(JSON.parse(partial.prompt.split("\n")[1]).nextCheck, "reader-b");
-  assert.match(partial.prompt, /team spend.*agreed scope and checks fixed.*open check.*Defer optional improvements/);
+  assert.match(partial.prompt, /team spend.*agreed scope and checks fixed.*Treat plan assumptions as proposals.*open check.*Defer optional improvements/);
   assert.doesNotMatch(partial.prompt, /run-1/);
 });
 
