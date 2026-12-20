@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { selectNative } from "./native-selection.mjs";
+import { selectBatch } from "./route.mjs";
 import { jobHistory } from "./selection-data.mjs";
 
 const model = "worker", provider = "example";
@@ -16,7 +16,7 @@ function batch(...tasks) {
   const models = [{ model, provider, levels: ["medium", "high"] },
     { model: astra, provider: "openai", levels: ["high"] }];
   return {
-    version: 2, client: "codex", batch: "batch", tasks, models,
+    client: "codex", batch: "batch", tasks, models,
     access: [{ scope: "repo", data: ["private"], tools: ["git"] }],
     constraints: [{ id: "edit", owner: { ...owner } }],
     quota: { associations: models.map(({ model, provider }) =>
@@ -28,7 +28,7 @@ function meter(input, limit, reserved = 0, reservations = []) {
   input.budgets = [{ id: "budget", limit, reserved, reservations, committed: 0, exclusive: true }];
 }
 
-const select = (input, adaptive, remaining = 100, usage = {}) => selectNative(input, {
+const select = (input, adaptive, remaining = 100, usage = {}) => selectBatch(input, {
   adaptive, now: 100,
   lookup: ({ workload }) => ({ demand: { weekly: usage[workload] ?? 1 } }),
   snapshot: { mode: () => "balanced", windows: () => ({ weekly: { remaining } }) },
@@ -104,7 +104,7 @@ test("a voluntary replacement must fit alongside its owner and mandatory metered
 test("voluntary replacement includes the mandatory review in the remaining deadline", () => {
   for (const policy of ["B", "C"]) {
     const { input, adaptive } = checkpoint(policy);
-    const choose = deadlineSeconds => selectNative({ ...input, deadlineSeconds }, {
+    const choose = deadlineSeconds => selectBatch({ ...input, deadlineSeconds }, {
       adaptive, now: 100,
       lookup: ({ workload, effort }) => ({ elapsed: workload === "review" ? 8 : effort === "high" ? 10 : 3 }),
       snapshot: { mode: () => "balanced", windows: () => ({ weekly: { remaining: 100 } }) },
@@ -124,7 +124,7 @@ test("a proposed successor reserves capacity through later previews and optional
     adaptive.evidence.push({ ...adaptive.evidence[0], id: "other", job: "second" });
     adaptive.handoffs.push({ ...adaptive.handoffs[0], id: "other", worker: "second", job: "second",
       worktree: "other", branch: "other" });
-    const choose = remaining => selectNative(input, {
+    const choose = remaining => selectBatch(input, {
       adaptive, now: 100,
       lookup: ({ effort }) => ({ demand: { weekly: effort === "high" ? 1 : 3 } }),
       snapshot: { mode: () => "balanced", windows: () => ({ weekly: { remaining } }) },
@@ -143,7 +143,7 @@ test("replacement preview respects an unavailable or capacity-consuming dependen
     const { input, adaptive } = checkpoint(policy);
     input.quota.associations[0].provider = input.models[0].provider = input.constraints[0].owner.provider = "openai";
     const usage = { implementation: 0, review: 5 };
-    const choose = remaining => selectNative(input, {
+    const choose = remaining => selectBatch(input, {
       adaptive, now: 100,
       lookup: ({ workload, effort }) => ({ demand: { weekly: effort === "medium" ? 1 : usage[workload] } }),
       snapshot: { mode: () => "balanced", windows: () => ({ weekly: { remaining } }) },
@@ -173,7 +173,7 @@ test("a confirmed successor precedes new starts and voluntary previews but still
     const { input, adaptive } = fixture;
     input.tasks[1] = task("a", "tests");
     input.constraints.push({ id: "a", pin: { model, effort: "medium" } });
-    const run = () => selectNative(input, { adaptive, now: 100,
+    const run = () => selectBatch(input, { adaptive, now: 100,
       lookup: ({ effort }) => ({ demand: { weekly: effort === "high" ? 1 : 3 } }),
       snapshot: { mode: () => "balanced", windows: () => ({ weekly: { remaining: 5 } }) },
     }).decisions;
@@ -190,7 +190,7 @@ test("a confirmed successor precedes new starts and voluntary previews but still
     assert.deepEqual(run().map(d => d.action), ["retain", "assign"]);
     input.tasks.push(task("review", "finding", ["edit"]));
     const traces = [];
-    const late = selectNative({ ...input, deadlineSeconds: 10 }, {
+    const late = selectBatch({ ...input, deadlineSeconds: 10 }, {
       adaptive, now: 100, trace: entry => traces.push(entry),
       lookup: ({ workload }) => ({ elapsed: workload === "review" ? 4 : 7 }),
       snapshot: { mode: () => "balanced", windows: () => ({}) },

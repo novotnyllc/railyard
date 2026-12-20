@@ -26,7 +26,7 @@ A Gemini usage reading cannot qualify interactive-only ACP for subagents.
 Where permitted, a verified first-party CLI may handle an independent
 unit with an approved public brief, no private data or inherited history,
 and tools restricted to the assignment. Check [CLI requirements](../skills/orchestrate/references/cli-workers-and-lanes.md)
-and match the allowance to the [serving pool or direct account](provider-task-routing.md#reuse-verified-routes). A CLI result
+and match the allowance to the [serving pool or direct account](provider-task-routing.md#launch-evidence). A CLI result
 verifies only that CLI route.
 
 ## One authorized reassignment
@@ -95,12 +95,12 @@ and [NEAR](#near) checks to every applicable handoff.
 
 Never reassign a safety, policy, permission, privacy or ambiguous refusal.
 Unknown execution state, possible duplicate effects or missing authority
-also block reassignment. Report blockers. Only a clear v1 capability decline
+also block reassignment. Report blockers. Only a clear capability decline
 can qualify for [one authorized reassignment](#one-authorized-reassignment).
 
 ## Changing settings
 
-For [native v2](native-selection.md#recovery), reassess in both directions
+For [native Codex workers](native-selection.md#recovery), reassess in both directions
 at checkpoints and whenever scope, results, failures or quota pressure
 change. Keep an eligible [warm owner](quota-aware-execution.md#manage-context)
 when justified. On confirmed mid-task exhaustion, checkpoint and move
@@ -175,9 +175,7 @@ The host can use `retentionReason` in
 to check [cleanup evidence](agent-coordination.md#worktree-ownership)
 for each worktree and branch. It performs no deletion.
 
-## Other handoffs
-
-The following binding and receipt rules apply to v1 only.
+## Bound launches
 
 Only a proven technical failure before launch permits excluding the route
 and rerunning selection once per distinct route. Keep all pins, permissions

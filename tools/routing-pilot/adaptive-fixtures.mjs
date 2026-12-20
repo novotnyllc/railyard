@@ -1,6 +1,6 @@
 // Offline synthetic fixtures only. Never use the pilot's live runner or local state.
 import { createHash } from "node:crypto";
-import { selectNative } from "../../plugins/railyard/skills/orchestrate/scripts/native-selection.mjs";
+import { selectBatch } from "../../plugins/railyard/skills/orchestrate/scripts/route.mjs";
 
 const now = 1_800_000_000;
 const astra = "gpt-6.3-astra";
@@ -15,7 +15,7 @@ const catalog = [
 const owner = { worker: "lead", model: astra, provider: "openai", effort: "persistent" };
 const task = { id: "edit", outputs: ["code"], effects: ["write"], checks: ["parser-v1"],
   scope: "public", resources: ["parser"], dependencies: [], data: "public", tools: [], endpoint: "local" };
-const request = { version: 2, batch: "synthetic", client: "codex", models: catalog,
+const request = { batch: "synthetic", client: "codex", models: catalog,
   tasks: [task, { ...task, id: "verify", outputs: ["acceptance"], effects: [], dependencies: ["edit"] }],
   constraints: [{ id: "verify", owner }], access: [{ scope: "public", data: ["public"], tools: [] }] };
 
@@ -59,12 +59,12 @@ export function digest(fixtures) {
   return createHash("sha256").update(JSON.stringify({ now, fixtures })).digest("hex");
 }
 
-// To reproduce the reference, run this file in the same location on the pinned tree.
+// See README.md for reproducing the historical reference.
 if (import.meta.main) {
   const fixtures = cases();
   console.log(digest(fixtures));
   for (const f of fixtures) {
-    const { action, model, effort, reason } = selectNative(f.input, dependencies(f)).decisions[0];
+    const { action, model, effort, reason } = selectBatch(f.input, dependencies(f)).decisions[0];
     console.log(JSON.stringify([f.name, action, model, effort, reason]));
   }
 }

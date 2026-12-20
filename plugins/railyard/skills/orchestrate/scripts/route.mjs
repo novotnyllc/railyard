@@ -1,397 +1,1014 @@
-// This process consumes a trusted harness projection, never worker output.
-// Only the harness can call its tools or attest to an effective launch.
-import { createHash } from "node:crypto";
+// Only the host supplies restrictions and observations. The work describes deliverables.
 import { fstatSync, readFileSync } from "node:fs";
 import { Socket } from "node:net";
-import { homedir } from "node:os";
-import { join } from "node:path";
 import { json as readJson } from "node:stream/consumers";
 import { setTimeout as sleep } from "node:timers/promises";
-import { isDeepStrictEqual } from "node:util";
 import { repoConfig } from "../../../hooks/repo-config.js";
-import { reviewTarget, selectNative, supportedTarget } from "./native-selection.mjs";
 import { preflight } from "./persistent.mjs";
-import { jobHistory } from "./selection-data.mjs";
-import { pooledSlug } from "./catalog.mjs";
-import { canonical, opaque, pool, bound, snapshot, recover } from "./recovery.mjs";
+import { bindingFailure, boundAssignment, clientCli, forProgram, discover, verify } from "./bindings.mjs";
+import { isDeepStrictEqual } from "node:util";
+import { canonical, opaque, pool, bound, snapshot as aggregateSnapshot, recover } from "./recovery.mjs";
+import { jobHistory, selectionData } from "./selection-data.mjs";
+import { hostEvidence, guardDecision, nativeRestriction, researchOffer, gatewayOffers } from "./adaptive-guards.mjs";
+import { handoffFor, validAttempt, unresolved, attempted } from "./adaptive-handoff.mjs";
+import { comparisonFacts, groupLoad, heldPath, meetsDeadline, pathEstimate, rankBy, rankChoices, planBatch, pressureShare, spread } from "./adaptive-comparison.mjs";
+import { forecastQuota } from "./quota-forecast.mjs";
+import { agyPool, agyProvider, agyReport, applies } from "./quota.mjs";
 
-const version = 1;
-const daybreak = ["daybreak_blue", "daybreak_red"];
-const defense = "cvp_defense"; // Railyard constraint, never a launch argument.
-const astra = "gpt-6.3-astra";
-const clientCli = { codex: "codex", claude: "claude", antigravity: "agy" };
-const levels = ["low", "medium", "high", "xhigh", "max", "persistent"];
-const mechanical = ["access", "check", "lookup", "merge", "integration", "publish"];
-const required = ["selection", "brainstorm", "planning", "architecture", "design", "acceptance", "review", "adversarial"];
-const media = ["3d-modeling", "video-processing", "audio-processing"];
-const operations = [...mechanical, ...required, ...media, "implementation", "documentation", "tests", "repair", "debug", "adaptive"];
-const taskFields = ["id", "operation", "scope", "tools", "data", "endpoint", "dependencies", "checks", "conflict", "judgment", "designCheck"];
-const list = a => Array.isArray(a) && a.every(opaque);
-const only = (obj, fields) => Object.keys(obj).every(k => fields.includes(k));
-const hash = (...parts) => createHash("sha256").update(JSON.stringify(parts)).digest("hex");
-const order = (a, b) => a < b ? -1 : a > b ? 1 : 0;
-const money = n => Number.isSafeInteger(n) && n >= 0;
+const efforts = ["low", "medium", "high", "xhigh", "max"];
+const dataClasses = ["public", "private", "regulated"];
+const fields = (row, names) => row && typeof row === "object" && !Array.isArray(row) &&
+  Object.keys(row).every(name => names.includes(name));
+const unique = (values, valid = opaque) => Array.isArray(values) && values.every(valid) && new Set(values).size === values.length;
 const blocked = reason => ({ action: "blocked", reason });
-const current = (at, start = Math.floor(Date.now() / 1000)) => Number.isSafeInteger(at) && at > 0 &&
-  Number.isSafeInteger(start) && at <= start && start <= Date.now() / 1000 && start - at < 60;
 
-function valid(t) {
-  return only(t, taskFields) && opaque(t.id) && operations.includes(t.operation) &&
-    ["public", "private", "regulated"].includes(t.data) && ["local", "external"].includes(t.endpoint) &&
-    (t.operation !== "publish" || t.endpoint === "external") && opaque(t.scope) && list(t.tools) &&
-    list(t.dependencies ?? []) && list(t.checks ?? []) &&
-    (t.designCheck === undefined || (t.judgment === "design" && t.checks?.includes(t.designCheck))) &&
-    [undefined, "semantic", "dependency", "contradiction", "reasoning"].includes(t.conflict) &&
-    [undefined, "acceptance", "design", "substantial", "exceptional"].includes(t.judgment);
+// Typed media processing requires Astra without raising the effort floor.
+const media = ["3d-modeling", "video-processing", "audio-processing"];
+// Strongest required role wins. A recommendation cannot be hidden by a lookup.
+const roles = [
+  ["adversarial", "high", ["adversarial-finding"]],
+  ["architecture", "high", ["architecture"]],
+  ["planning", "high", ["substantial-plan"]],
+  ["review", "high", ["finding"]],
+  ["acceptance", "high", ["acceptance"]],
+  ["design", "high", ["design", "recommendation"]],
+  ["planning", "high", ["plan"]],
+  ["brainstorm", "high", ["brainstorm"]],
+  ["selection", "high", ["model-choice"]],
+  ["implementation", "medium", ["code", ...media]],
+  ["repair", "medium", ["repair"]],
+  ["tests", "medium", ["tests"]],
+  ["documentation", "medium", ["documentation"]],
+  ["debug", "medium", ["diagnosis"]],
+  ["research", "medium", ["comparison"]],
+  ["integration", "low", ["integration", "publish"]],
+  ["lookup", "low", ["fact", "limit", "check"]],
+];
+const outputs = roles.flatMap(([, , names]) => names);
+
+function validTask(t) {
+  return fields(t, ["id", "outputs", "scope", "effects", "resources", "checks", "designCheck", "dependencies", "data", "tools", "endpoint"]) &&
+    opaque(t.id) && opaque(t.scope) && unique(t.outputs, v => outputs.includes(v)) && t.outputs.length &&
+    (!t.outputs.includes("publish") || t.endpoint === "external") &&
+    unique(t.checks) && t.checks.length && (t.designCheck === undefined ||
+      (t.outputs.includes("design") && t.checks.includes(t.designCheck))) &&
+    unique(t.dependencies) && unique(t.effects, v => v === "write") &&
+    (t.resources === undefined || unique(t.resources)) && dataClasses.includes(t.data) && unique(t.tools) && ["local", "external"].includes(t.endpoint);
 }
 
-function classify(t, pin) {
-  const op = t.operation;
-  const review = ["review", "adversarial"].includes(op);
-  const locked = required.includes(op) || !!t.judgment;
-  if (op === "adaptive") return { target: "persistent", reason: op, locked: true };
-  if (locked) {
-    const floor = t.judgment === "exceptional" ? "max" : "high";
-    return { locked, review, target: review && !t.conflict && !t.judgment ? reviewTarget(pin, op === "adversarial") : floor,
-      reason: t.judgment ?? t.conflict ?? op };
+function validConstraint(c, boundLaunch) {
+  const { pin, owner, history, engine, attempts = [] } = c;
+  const setting = s => canonical(s.model) && (s.provider === undefined || opaque(s.provider)) &&
+    (efforts.includes(s.effort) || (s === owner && s.model === "gpt-6.3-astra" && s.effort === "persistent"));
+  if (![undefined, "independent", "adversarial"].includes(c.review) ||
+      (engine !== undefined && !opaque(engine)) || !Array.isArray(attempts)) return false;
+  if (pin !== undefined && !(fields(pin, ["model", "provider", "effort", "originalUser",
+      ...(boundLaunch ? ["program", "account", "tenant", "route"] : [])]) &&
+      (pin.model === undefined || canonical(pin.model)) && (pin.provider === undefined || opaque(pin.provider)) &&
+      (pin.effort === undefined || efforts.includes(pin.effort) || (boundLaunch && pin.effort === "persistent")) &&
+      (pin.originalUser === undefined || (pin.originalUser === true && pin.model && pin.provider)))) return false;
+  if (boundLaunch) {
+    return fields(c, ["id", "pin", "owner", "review", "engine", "attempts"]) &&
+      (owner === undefined || (fields(owner, ["worker", "route", "effort", "verified", "switchable"]) &&
+        opaque(owner.worker) && opaque(owner.route) && owner.verified === true &&
+        [undefined, false, true].includes(owner.switchable) && [...efforts, "persistent"].includes(owner.effort))) &&
+      attempts.every(a => fields(a, ["route", "outcome"]) && opaque(a.route) && opaque(a.outcome));
   }
-  // Typed media processing requires Astra without raising the effort floor.
-  const lock = media.includes(op);
-  if (t.conflict) return { target: "high", reason: t.conflict, locked: lock };
-  return { target: mechanical.includes(op) ? "low" : "medium", reason: op, locked: lock };
+  return fields(c, ["id", "pin", "owner", "history", "engine", "review", "attempts"]) &&
+    (owner === undefined || (fields(owner, ["worker", "model", "provider", "effort", "independent", "reserved"]) &&
+      [undefined, true].includes(owner.reserved) &&
+      opaque(owner.worker) && setting(owner) && [undefined, true].includes(owner.independent))) &&
+    (history === undefined || (fields(history, ["model", "provider", "effort"]) && setting(history) && !owner)) &&
+    attempts.every(validAttempt);
 }
 
-function catalog(source) {
-  if (!source.cache) return source.models;
-  const ocx = source.cache === "ocx";
-  if (ocx && (!opaque(source.ocxPool) || !opaque(source.provider))) return;
-  const file = { codex: "models_cache.json", ocx: "opencodex-catalog.json" }[source.cache];
-  if (typeof file !== "string") return;
-  try {
-    const dir = process.env.CODEX_HOME || join(homedir(), ".codex");
-    const { models } = JSON.parse(readFileSync(join(dir, file), "utf8"));
-    return models.filter(m => !ocx || (pooledSlug(source.provider, m.slug) &&
-      (!m.owned_by || m.owned_by === source.provider) && !m.alias && !m.nativeAlias)).map(m => ({
-      slug: m.slug, enabled: m.visibility === "list" && !m.disabled && !m.hidden && m.enabled !== false,
-      levels: m.supported_reasoning_levels?.map(l => l.effort),
-    }));
-  } catch { return; }
+function validAccess(a) {
+  return fields(a, ["scope", "data", "tools", "providers", "billing", "budget", "maximum"]) && opaque(a.scope) &&
+    [undefined, "included", "metered"].includes(a.billing) &&
+    (a.billing === "metered" || (a.budget === undefined && a.maximum === undefined)) &&
+    unique(a.data, v => dataClasses.includes(v)) && unique(a.tools) &&
+    (a.providers === undefined || unique(a.providers));
 }
 
-function discover(host) {
-  // A mixed gateway may list the same slug on independent providers.
-  const modelKey = (provider, slug) => JSON.stringify([provider, slug]);
-  const sources = new Map();
-  let gaps = 0;
-  for (const s of host.sources ?? []) {
-    const rows = s?.complete === true && s.revision === host.revision && catalog(s);
-    if (!opaque(s?.name) || !Array.isArray(rows) || sources.has(s.name)) {
-      gaps++;
-      sources.set(s?.name, null);
-      continue;
+function catalog(models) {
+  const rows = new Map();
+  for (const row of models) {
+    if (!canonical(row?.model)) continue;
+    const valid = fields(row, ["model", "provider", "levels", "default"]) &&
+      (row.provider === undefined || opaque(row.provider)) &&
+      unique(row.levels, level => [...efforts, "persistent", "ultra"].includes(level)) &&
+      (row.default === undefined || row.levels.includes(row.default));
+    const prior = rows.get(row.model);
+    rows.set(row.model, valid && (!rows.has(row.model) || isDeepStrictEqual(prior, row)) ? row : null);
+  }
+  return rows;
+}
+
+function supportedTarget(target, review, levels) {
+  if (levels.includes(target)) return target;
+  if (target === "low") return "medium";
+  return review && target === "medium" ? "high" : target;
+}
+
+// Model-specific defaults never unlock the review role or resolve a conflict.
+function reviewTarget(pin, adversarial) {
+  if (!adversarial && !pin?.program) return "medium";
+  const namedFable = pin?.originalUser === true && pin.provider === "anthropic" &&
+    ["claude-fable-5-2", "anthropic/claude-fable-5-2"].includes(pin.model);
+  return namedFable && (!adversarial || pin.effort === "medium") ? "medium" : "high";
+}
+
+function derive(task, constraint, results) {
+  const requested = [...task.outputs];
+  if (constraint.review) requested.push(constraint.review === "adversarial" ? "adversarial-finding" : "finding");
+  const [operation, floor] = roles.find(([, , names]) => names.some(name => requested.includes(name)));
+  const review = requested.some(name => name === "finding" || name === "adversarial-finding");
+  const conflict = results.find(r => r.conflict)?.conflict;
+  const persistent = constraint.pin?.effort === "persistent";
+  const floored = persistent || floor === "high";
+  const locked = floored || requested.some(name => media.includes(name));
+  const target = persistent ? "persistent" : conflict ? "high" : review ? reviewTarget(constraint.pin, operation === "adversarial") : floor;
+  return { task, constraint, operation, target, review, locked, floored,
+    conflict, satisfied: results.length === task.checks.length && results.every(r => r.status === "passed") };
+}
+
+function independent({ task, constraint }, constraints, tasksById) {
+  const { history, owner } = constraint;
+  if (history || task.effects.length || task.outputs.some(name => !["finding", "adversarial-finding"].includes(name))) return false;
+  if (!owner) return true;
+  if (!owner.independent || constraints.some(c => c.id !== task.id && c.owner?.worker === owner.worker)) return false;
+  // Transferring a lane does not erase authorship of the work under review.
+  const inputs = prerequisites(task, tasksById);
+  return !constraints.some(c => inputs.has(c.id) && tasksById.get(c.id).effects.length &&
+    c.attempts?.some(a => a.outcome !== "not-started" && a.worker === owner.worker));
+}
+
+// Exact serving contracts only. This predicts effort, never a runtime observation.
+function expectedEffort({ provider, model }, effort) {
+  if (provider === "Abliterator" && model === "Abliterator/deepseek-v4.1-flash-abliterated") {
+    return effort === "xhigh" ? "high" : effort;
+  }
+  if (provider === "deepseek" && (model === "deepseek-flash" || model === "deepseek-v4-pro")) {
+    return ["medium", "xhigh"].includes(effort) ? "high" : effort;
+  }
+}
+
+function qualify(unit, rows, grant, { aliases, adaptiveMode, now, launcher, snapshot }) {
+  const { task, constraint, locked, review, target } = unit;
+  const { owner, history, pin = {}, engine, attempts = [] } = constraint;
+  if (!launcher) {
+    if (task.endpoint === "external") return blocked("publication-authority");
+    if (engine && engine !== "codex") return blocked("engine-lock");
+    if (!grant?.data.includes(task.data) || !task.tools.every(t => grant.tools.includes(t))) return blocked("permission");
+  }
+  if ((pin.originalUser && task.outputs.some(name => media.includes(name))) ||
+      (target === "persistent" && (review || pin.originalUser))) return blocked("role-conflict");
+  const astra = locked && !pin.originalUser;
+  if (astra && ((pin.model && pin.model !== "gpt-6.3-astra") || (pin.provider && pin.provider !== "openai"))) {
+    return blocked("role-conflict");
+  }
+
+  // Account for an already active specialized checker without routing its continuation.
+  const specialized = !launcher && owner?.effort === "persistent";
+  if (specialized && (task.effects.length || task.outputs.length !== 1 || unit.operation !== "acceptance")) {
+    return blocked("checkpoint-owner");
+  }
+  const candidates = [];
+  const exclusions = new Set();
+  if (unit.tracing) unit.rejected = [];
+  function consider(row) {
+    const reason = row ? eligible(row) : "conflicting-or-invalid-model";
+    if (!reason) return;
+    exclusions.add(reason);
+    if (row && unit.rejected) {
+      const { model, provider } = row;
+      const route = launcher ? row.transport : row.route;
+      for (const effort of row.levels ?? [row.effort]) unit.rejected.push([{ model, provider, route, effort }, reason]);
     }
-    const models = new Map();
-    const qualified = new Set(rows.filter(row => row?.provider).map(row => row.slug ?? row.model));
-    for (const raw of rows) {
-      const m = {
-        slug: raw?.slug ?? raw?.model, provider: raw?.provider ?? s.provider,
-        levels: raw?.levels ?? raw?.supported_reasoning_levels?.map?.(level => level?.effort),
-        enabled: raw?.enabled === true && !raw.disabled && !raw.hidden && !raw.alias && !raw.nativeAlias && (raw.visibility ?? "list") === "list",
-        cached: !!s.cache, cachePool: s.cache === "ocx" ? s.ocxPool : undefined, runtime: s.runtime,
-      };
-      if (!canonical(m.slug) || (!m.provider && qualified.has(m.slug))) { gaps++; continue; }
-      if (s.runtime && (s.cache || s.provider !== "openai" || raw?.visibility !== "list" || !opaque(m.slug))) m.enabled = false;
-      const key = modelKey(m.provider, m.slug);
-      const conflict = models.has(key) && !isDeepStrictEqual(models.get(key), m);
-      if (conflict) gaps++;
-      models.set(key, conflict ? null : m);
+  }
+  function eligible(row) {
+    const { model, provider } = row;
+    const route = launcher ? row.transport : row.route ?? "native";
+    if (row.unusable) return row.unusable;
+    // An absent listing does not invalidate an owner. Contradictory
+    // provider identity on a listed deployment requires reconciliation.
+    if (launcher) {
+      const failure = bindingFailure(unit, row, launcher);
+      if (failure) return failure;
+    } else if (owner && !specialized && rows.has(model)) {
+      const listed = rows.get(model);
+      if (!listed || (listed.provider && provider && listed.provider !== provider) ||
+          (astra && listed.provider && listed.provider !== "openai")) return "provider-conflict";
     }
-    sources.set(s.name, models);
-  }
-  const unbound = new Set();
-  for (const models of sources.values()) {
-    if (models) for (const m of models.values()) if (m?.enabled) unbound.add(m);
-  }
-  const routes = new Map();
-  const conflicts = new Set();
-  const capabilities = new Map();
-  const observations = new Map();
-  function* expand() {
-    for (const binding of host.routes) {
-      if (binding.model !== undefined) {
-        yield binding;
+    const restriction = route === "native" && nativeRestriction(unit, row);
+    if (restriction) return restriction;
+    const binding = route === "native" ? aliases.get(model) : undefined;
+    if (binding === null || (binding && provider && binding.provider !== provider)) return "provider-conflict";
+    if (astra && (model !== "gpt-6.3-astra" || (provider && provider !== "openai") ||
+        (binding && binding.provider !== "openai"))) return "role";
+    if ((pin.model && pin.model !== model) || (pin.provider && pin.provider !== provider)) return "pin";
+    if (history && (history.model !== model || (history.provider && history.provider !== provider))) return "history";
+    if ((grant?.providers && !grant.providers.includes(provider)) ||
+        (model.startsWith("google-ai-plan/") && task.data !== "public")) return "data";
+    if (!owner && !row.levels.length) return "no-adjustable-effort";
+    const mode = launcher && snapshot.mode(row);
+    if (launcher && (["exhausted", "unresolved-limit"].includes(mode) ||
+        (!row.ocxPool && !owner && !locked && ["reserve", "finish"].includes(mode)))) return mode;
+    const direct = launcher && owner && target === "low" && task.endpoint === "external" && !pin.effort && owner.switchable !== true;
+    const exact = (direct || !launcher ? owner?.effort : undefined) ?? history?.effort ?? pin.effort;
+    const supported = launcher && row.mode === "inherit" ? [row.inherited] : row.levels;
+    const floor = owner && !launcher ? target : supportedTarget(target, review, supported);
+    const requested = [exact ?? floor];
+    if (adaptiveMode && !unit.floored && !exact) {
+      requested.push(...efforts.slice(efforts.indexOf(floor) + 1, efforts.indexOf("xhigh")));
+    }
+    const seen = new Set();
+    let failure = "unsupported-effort";
+    for (const effort of requested) {
+      // A quota association may constrain a level, never authorize the provider.
+      const expected = expectedEffort(binding ?? row, effort);
+      const effective = expected ?? effort;
+      if ((pin.effort && (pin.effort !== effort || pin.effort !== effective)) ||
+          (history && history.effort !== effective) ||
+          (!specialized && efforts.indexOf(effective) < efforts.indexOf(target)) ||
+          ((launcher || !owner) && !row.levels.includes(effort)) || seen.has(effective)) continue;
+      if (launcher && owner && owner.effort !== effective && owner.switchable !== true) return "switch-or-handoff";
+      if (effort === "persistent" && target !== "persistent" && !specialized) continue;
+      if (attempted(attempts, model, effective)) {
+        unit.rejected?.push([{ model, provider, effort, route }, "attempted"]);
+        failure = "attempted";
         continue;
       }
-      // Prior delegation and inherited settings are specific to one slug.
-      const catalog = sources.get(binding.source);
-      if (!catalog || binding.proof !== "guarantee" || binding.mode === "inherit") {
-        gaps++;
-        continue;
-      }
-      for (const row of catalog.values()) {
-        if (row?.enabled && row.provider === binding.provider) yield { ...binding, model: row.slug };
-      }
+      const assignment = launcher && boundAssignment(unit, row, effort, effective, mode, launcher, direct);
+      if (launcher && !assignment) return "launch-schema";
+      seen.add(effective);
+      candidates.push({ model, provider, effort, expected, route, preferred: row.default === effort,
+        stronger: !exact && effort !== floor, quotaMode: row.quotaMode,
+        ...(launcher && { launcher: row, assignment }) });
     }
+    if (!seen.size) return failure;
   }
-  for (const r of expand()) {
-    const rows = sources.get(r.source);
-    const model = rows?.get(modelKey(r.provider, r.model)) ?? rows?.get(modelKey(undefined, r.model));
-    if (model?.enabled !== true || (model.provider && model.provider !== r.provider) || !list(model.levels) || !list(r.levels) ||
-        !list(r.tools) || ![r.host, r.provider, r.audience, r.permission].every(opaque) || !bound(r) ||
-        (model.cachePool !== undefined && model.cachePool !== r.ocxPool) ||
-        (r.ocxPool === undefined ? !opaque(r.tenant) : model.provider !== r.provider || !pooledSlug(r.provider, r.model)) ||
-        (r.engine !== undefined && !opaque(r.engine)) || !["guarantee", "delegated"].includes(r.proof)) {
-      gaps++;
-      continue;
-    }
-    const identity = [r.provider, r.account, r.host, r.ocxPool ?? r.tenant, r.audience, r.transport, r.model, r.tool, r.mode, [...r.tools].sort()];
-    const physical = hash(...identity);
-    const route = { ...r, physical, cached: model.cached, runtime: model.runtime,
-      levels: r.levels.filter(l => model.levels.includes(l) && levels.includes(l)) };
-    delete route.label;
-    delete route.source;
-    if (!route.levels.length || !route.levels.some(level => launch(route, level, host))) {
-      gaps++;
-      continue;
-    }
-    unbound.delete(model);
-    const { permission, engine, cached, runtime, ...capability } = route;
-    // Separate authorization records may share a serving capability. They
-    // cannot disagree about the actual service, billing or transport proof.
-    if ((capabilities.has(physical) && !isDeepStrictEqual(capabilities.get(physical), capability)) ||
-        (runtime && observations.has(physical) && !isDeepStrictEqual(observations.get(physical), runtime))) {
-      conflicts.add(physical);
-      continue;
-    }
-    capabilities.set(physical, capability);
-    if (runtime) observations.set(physical, runtime);
-    route.key = hash(...identity, permission, engine ?? null);
-    // Prefer the same binding's caller-specific evidence, regardless of source order.
-    const prior = routes.get(route.key);
-    if (!runtime && prior && (prior.runtime || cached)) continue;
-    route.catalogProvider = model.provider;
-    route.identity = identity;
-    routes.set(route.key, route);
+  for (const row of owner && !launcher ? [owner] : rows.values()) consider(launcher ? forProgram(row, pin) : row);
+  if (!launcher) {
+    const offer = researchOffer(unit, grant);
+    if (offer) consider(offer);
+    for (const row of gatewayOffers(unit, grant, now)) consider(row);
   }
-  return { gaps: gaps + unbound.size + conflicts.size, routes: [...routes.values()].filter(r => !conflicts.has(r.physical)) };
+  if (!candidates.length) return blocked(launcher ? [...exclusions].sort().join(",") || "missing-capability"
+    : owner ? "checkpoint-owner" : [...exclusions].join(",") || "missing-listing");
+  return { candidates };
 }
 
-function allowed(t, r, host, same) {
-  const grant = host.grants?.filter(g => g.permission === r.permission);
-  const g = grant?.length === 1 && grant[0];
-  if (!g || g.scope !== t.scope || g.audience !== r.audience || g.ocxPool !== r.ocxPool ||
-      (r.ocxPool ? g.provider !== r.provider || g.account !== undefined || g.tenant !== undefined : g.tenant !== r.tenant) ||
-      !list(g.data) || !g.data.includes(t.data) || !list(g.endpoints) || !g.endpoints.includes(t.endpoint) ||
-      !list(g.tools) || !t.tools.every(k => g.tools.includes(k) && r.tools.includes(k))) return "permission";
-  if (!["shared", "plaintext", "near"].includes(r.trust) ||
-      (r.trust !== "shared" && (r.original || ["inherit", "preserved"].includes(r.mode) || g.crossProvider !== true || r.transportVerified !== true)) ||
-      ((r.trust === "near" || r.provider === "near") && (r.trust !== "near" || r.tee !== true || g.near !== true))) return "transport";
-  if ((r.publicOnly || r.model.startsWith("google-ai-plan/")) && t.data !== "public") return "public-only";
-  if (t.endpoint === "external" && (g.publication !== true || r.original !== true || r.trust !== "shared" || (!same && r.mode !== "inherit" && r.mode !== "preserved"))) return "publication-authority";
-  if (t.operation === "adaptive" && g.persistentPreflight !== true) return "persistent-preflight";
-  if (r.paused || r.unresolved || r.overage) return "binding-limit";
+const number = value => Number.isFinite(value) && value >= 0;
+const money = value => Number.isSafeInteger(value) && value >= 0;
+const checker = unit => unit.review || unit.task.outputs.includes("acceptance");
+const keyFor = ids => JSON.stringify(ids.toSorted());
+const idsOf = group => group.map(unit => unit.task.id);
+const modes = ["balanced", "prefer-alternates", "reserve", "finish"];
+
+function groupKey({ task, constraint, boundLaunch, locked, conflict, operation, target, evidence, handoff, routes }) {
+  const { pin, history, attempts, engine, owner } = constraint;
+  if (boundLaunch || locked || pin || history || attempts?.length || conflict || handoff || evidence.commitment || routes?.cli || routes?.gateway || routes?.refused) return task.id;
+  return JSON.stringify([task.scope, task.data, task.tools.toSorted(), task.effects, operation, target, engine, owner ? undefined : evidence.job,
+    owner?.worker, owner?.model, owner?.provider, owner?.effort]);
 }
 
-// This checks schema only. Qualification enforces the caller boundary even
-// when an existing owner needs no launch arguments.
-function launch(r, effort, host) {
-  const { client } = host;
-  const fixed = r.mode === "fixed";
-  const model = r.model;
-  if (fixed && r.levels.length !== 1) return;
-  if (r.mode === "inherit") {
-    if (r.transport === "native" && r.tool === "spawn_agent" && client === "codex" && r.inherited === effort) return { fork_turns: "all" };
-    return;
-  }
-  if (r.mode === "preserved") {
-    if (client === "claude" && r.transport === "native" && r.tool === "Agent" && r.original === true &&
-        r.proof === "guarantee") return { model, effort };
-    return;
-  }
-  if (!fixed && r.mode !== "explicit") return;
-  if (r.transport === "responses") {
-    if (r.tool === "ocx" && r.ocxPool && r.provider === "openai" && !fixed && !r.tools.length) return { model, effort };
-    return;
-  }
-  if (r.transport === "native") {
-    if (client === "codex" && r.tool === "spawn_agent") {
-      return { model, fork_turns: "none", ...(!fixed && { reasoning_effort: effort }) };
-    }
-    if (client === "antigravity" && host.authorizedSwarm === true && r.tool === "swarm" && fixed) {
-      return { action: "add", model };
-    }
-    if (client !== "claude" || r.tool !== "Agent") return;
-  } else if (!(r.transport === "cli" && ["codex", "claude", "opencode", "agy"].includes(r.tool)) &&
-             !(r.transport === "ce" && r.tool === "ce-work")) return;
-  return { model, ...(!fixed && { effort }) };
+const qualityBasis = basis => /^(?:parts:)?(?:local|attempt)-v1\b/.exec(basis)?.[0] ?? basis;
+
+// Compare the ends of 95% Wilson intervals before excluding a peer on observed quality.
+function bound95({ capability: p, count: n }, sign) {
+  const z = 1.96;
+  const offset = z * z / (4 * n);
+  return (p + 2 * offset + sign * z * Math.sqrt((p * (1 - p) + offset) / n)) / (1 + 4 * offset);
 }
 
-function spend(r, host, committed) {
-  if (r.billing === "included") return 0;
-  const rows = host.budgets?.filter(b => b.id === r.budget);
-  const b = rows?.length === 1 && rows[0];
-  if (r.billing !== "metered" || !opaque(r.budget) || !b || b.exclusive !== true ||
-      ![b.limit, b.committed, b.reserved, r.maximum].every(money) || !r.maximum ||
-      r.maximum > b.limit - b.committed - b.reserved - (committed.get(r.budget) ?? 0)) return;
-  return r.maximum;
+function frontier(choices, context) {
+  const { priority, deadlineSeconds, batch } = context.input;
+  // A fixed launcher can require a higher level. Prefer exact fit and compare only known prices.
+  if (choices[0].assignment) {
+    const fit = Math.min(...choices.map(c => efforts.indexOf(c.effort)));
+    choices = choices.filter(c => efforts.indexOf(c.effort) === fit);
+  }
+  const dimensions = ["pressure", "work", "elapsed", "capability"];
+  if (choices.every(c => money(c.costMicros))) dimensions.push("costMicros");
+  // A fresh provider report weights pressure without changing the verified hold.
+  const real = c => Math.max(c.pressure, c.reported ?? 0);
+  const value = (c, k) => k === "pressure" ? (shared ?? real)(c) : c[k];
+  const compare = (a, b, k) => k === "capability" ? b[k] - a[k] : value(a, k) - value(b, k);
+  // Whole jobs, attempts and each benchmark index have different quality bases.
+  const eligible = choices.filter(b => !b.count || !choices.some(a =>
+    a.standard === b.standard && a.count && a.capability > b.capability &&
+    (!b.capability || bound95(a, -1) > bound95(b, 1))));
+  const shared = pressureShare(eligible, batch, real);
+  const measured = eligible.some(c => c.reported !== undefined);
+  const comparable = (a, b, k) => k === "pressure" || k === "costMicros" || a.basis === b.basis ||
+    (k !== "work" && a.standard === b.standard);
+  const peers = eligible.filter(b => !eligible.some(a => {
+    if (dimensions.some(k => number(a[k]) !== number(b[k]))) return false;
+    const known = dimensions.filter(k => number(a[k]) && comparable(a, b, k));
+    return known.every(k => compare(a, b, k) <= 0) && known.some(k => compare(a, b, k) < 0);
+  }));
+  const metrics = dimensions.filter(k => peers.every(c => number(c[k]) && comparable(c, peers[0], k)));
+  const first = priority === "time" ? "elapsed" : priority;
+  if (metrics.includes(first)) metrics.unshift(metrics.splice(metrics.indexOf(first), 1)[0]);
+  const trace = choices[0]?.trace;
+  if (trace) {
+    const qualified = new Set(eligible);
+    for (const c of choices) if (!qualified.has(c)) trace.exclude(c, "capability");
+    // A sole Pareto survivor wins before the priority sort. Report a
+    // separating dimension only if it explains every eliminated peer.
+    if (peers.length === 1 && eligible.length > 1) {
+      const [winner] = peers;
+      const factor = dimensions.find(k => eligible.every(c => c === winner ||
+        (comparable(winner, c, k) && compare(winner, c, k) < 0)));
+      trace.decide = () => factor ?? "dominance";
+    }
+  }
+  const draws = spread(peers, batch, measured);
+  return rankBy(peers, [
+    ["deadline", deadlineSeconds !== undefined && metrics.includes("elapsed") && (c => Number(!meetsDeadline(c, context)))],
+    ...metrics.map(key => [key, c => key === "capability" ? -c[key] : value(c, key)]),
+    ["effort", c => efforts.indexOf(c.expected ?? c.effort)],
+    ["pool-load", groupLoad(peers)],
+    draws[0],
+    ["transport", choices[0].assignment && (c => Number(c.assignment.binding.transport !== "native"))],
+    ["model-load", c => c.modelLoad],
+    draws[1],
+    ["preferred", c => -Number(c.preferred)],
+  ])[0];
 }
 
-function choose(t, host, inventory, cache, counts, committed) {
-  if (t.judgment === "design" && ["implementation", "tests", "repair", "documentation"].includes(t.operation) &&
-      !t.designCheck) return blocked("separate-design");
-  const records = name => (host[name] ?? []).filter(v => v.id === t.id);
-  const [pin = {}, extra] = records("pins");
-  const { target, locked, review, reason } = classify(t, pin);
-  const [owner, duplicate] = records("owners");
-  const prior = records("attempts");
-  if (pin.engine !== undefined && !opaque(pin.engine)) return blocked("invalid-pin");
-  if (extra || duplicate || (owner && (!opaque(owner.worker) || owner.verified !== true || review || !levels.includes(owner.effort))) ||
-      prior.some(a => a.outcome !== "not-started" || !opaque(a.route))) return blocked("reconcile-owner-or-attempt");
-  const cvp = pin.program === defense;
-  const program = cvp ? undefined : pin.program;
-  // Only the trusted host can resolve a worker named for this assignment.
-  const named = pin.originalUser === true && canonical(pin.model) && opaque(pin.provider) &&
-    (review || (!pin.program && t.operation !== "adaptive" && !media.includes(t.operation)));
-  const namedReview = review && named;
-  if (namedReview && ["design", "acceptance"].includes(t.judgment)) return blocked("role-conflict");
-  const requireAstra = locked && !named;
-  const fields = ["id", "model", "provider", "effort", "engine", "route", "program"];
-  if (named) fields.push("originalUser");
-  if (cvp) fields.push("account", "tenant");
-  if (!only(pin, fields) ||
-      (!cvp && pin.program !== undefined && !daybreak.includes(pin.program)) ||
-      (pin.model !== undefined && !canonical(pin.model)) ||
-      (pin.effort !== undefined && !levels.includes(pin.effort))) return blocked("invalid-pin");
-  if (requireAstra && ((pin.model && pin.model !== astra) || (pin.provider && pin.provider !== "openai"))) return blocked("role-conflict");
-  const peers = [];
-  const failures = new Set();
-  function qualify(r) {
-    // Bind to the actual launcher, regardless of model, provider or host.
-    // Project CE's underlying native or CLI route with its engine lock.
-    if (r.transport === "ce") return "unverified-ce-launcher";
-    if (r.transport === "cli" && r.tool === clientCli[host.client]) return "same-client-cli";
-    if (r.transport === "native" && daybreak.includes(pin.program)) return "unsupported-native-program";
-    if (named && r.proof !== "guarantee") return "unsupported-launch";
-    if ((named || pin.program) && r.catalogProvider !== r.provider) return "catalog-unconfirmed";
-    const responses = r.transport === "responses";
-    if (responses && (!namedReview || pin.program !== "daybreak_blue")) return "unsupported-launch";
-    if (cvp && (r.provider !== "anthropic" || r.proof !== "guarantee" || r.cached ||
-        (pin.account !== undefined && pin.account !== r.account) ||
-        (pin.tenant !== undefined && pin.tenant !== r.tenant))) return "role-or-pin";
-    if ((program || r.runtime) && !responses && (r.provider !== "openai" || r.transport !== "cli" ||
-        r.tool !== "codex" || r.mode !== "explicit" || r.proof !== "guarantee")) return "unsupported-launch";
-    if (program && r.ocxPool && (program !== "daybreak_blue" || !pin.model)) return "catalog-unconfirmed";
-    if ((pin.model || program) && r.cached) return "catalog-unconfirmed";
-    if (r.runtime) {
-      const { session, account, observedAt } = r.runtime;
-      if (!opaque(session) || session !== host.session || !current(observedAt) ||
-          r.ocxPool !== r.runtime.ocxPool ||
-          (r.ocxPool ? account !== undefined || r.runtime.tenant !== undefined : r.account !== account)) return "catalog-unconfirmed";
+// A budget or a window belongs to the whole batch, including future required checks.
+function charges(input, grant, binding, snapshot, demand, group) {
+  const items = [];
+  if (grant.billing === "metered") {
+    const matches = input.budgets?.filter(b => b?.id === grant.budget);
+    const budget = matches?.length === 1 && matches[0];
+    if (budget?.exclusive !== true || !opaque(grant.budget) ||
+        ![budget.limit, budget.reserved, budget.committed, grant.maximum].every(money) || !grant.maximum) return;
+    const owner = group?.[0].constraint.owner;
+    const records = budget.reservations ?? [];
+    if (!Array.isArray(records) || !records.every(r => money(r?.amount) && unique(r.ids)) ||
+        records.reduce((n, r) => n + r.amount, 0) > budget.reserved) return;
+    const identity = owner?.route ? binding : owner;
+    const carried = identity && records.find(r => r.worker === owner.worker && r.model === identity.model &&
+      r.effort === owner.effort && r.provider === identity.provider && keyFor(r.ids) === keyFor(idsOf(group)));
+    items.push(["budget:" + grant.budget, Math.max(0, grant.maximum - (carried?.amount ?? 0)),
+      budget.limit - budget.reserved - budget.committed]);
+  }
+  if (binding && snapshot) {
+    const windows = snapshot.windows(binding);
+    for (const [name, value] of Object.entries(windows)) {
+      if (!applies(name, binding.model) || !number(value?.remaining)) continue;
+      items.push([pool(binding) + ":" + name, number(demand?.[name]) ? demand[name] : null, value.remaining]);
     }
-    if (program || r.runtime) {
-      r = { ...r, key: hash(...r.identity, program ?? null, r.runtime?.session, r.permission, r.engine ?? null) };
+  }
+  return items;
+}
+
+function commit(choice, balance) {
+  for (const [key, used] of choice.charges) {
+    if (used !== null) balance.set(key, (balance.get(key) ?? 0) + used);
+  }
+}
+
+function estimateGroup(group, { standards, lookup }, settings, integration) {
+  const standard = standards.get(keyFor(idsOf(group)));
+  if (group.length === 1) {
+    const { operation, task } = group[0];
+    const check = standard?.check ?? (task.checks.length === 1 ? task.checks[0] : undefined);
+    return check && lookup({ ...settings, workload: standard?.workload ?? operation, check });
+  }
+  if (integration) return standard && lookup({ ...settings, workload: "integration", check: standard.check });
+  const whole = standard && lookup({ ...settings, workload: standard.workload, check: standard.check });
+  // Use a whole observation or its parts for each window, never both.
+  const parts = group.map(unit => estimateGroup([unit], { standards, lookup }, settings));
+  const demand = {};
+  for (const part of parts) {
+    for (const [window, amount] of Object.entries(part?.demand ?? {})) {
+      if (number(amount)) demand[window] = (demand[window] ?? 0) + amount;
     }
-    if (prior.some(a => a.route === r.key)) return "attempted";
-    if (requireAstra && (r.model !== astra || r.provider !== "openai")) return "role-conflict";
-    if ((pin.model !== undefined && pin.model !== r.model) || (pin.provider !== undefined && pin.provider !== r.provider) ||
-        (pin.engine !== undefined && pin.engine !== r.engine) || (pin.route !== undefined && pin.route !== r.key)) return "role-or-pin";
-    const same = owner?.route === r.key;
-    const denial = allowed(t, r, host, same);
-    if (denial) return denial;
-    if (owner && !same) return "release-owner";
-    if (review && (["inherit", "preserved"].includes(r.mode) || r.independent !== true)) return "independent-review";
-    const mode = cache.mode(r);
-    if (["exhausted", "unresolved-limit"].includes(mode) ||
-        (!same && !locked && ["reserve", "finish"].includes(mode))) return mode;
-    const reserve = spend(r, host, committed);
-    if (reserve === undefined) return "spend";
-    const direct = same && target === "low" && t.endpoint === "external" && !pin.effort && owner.switchable !== true;
-    const supported = r.mode === "inherit" ? [r.inherited] : r.levels;
-    const minimum = supportedTarget(target, review, supported);
-    const effort = direct ? owner.effort : pin.effort ?? minimum;
-    if (!r.levels.includes(effort) || levels.indexOf(effort) < levels.indexOf(target) ||
-        (effort === "persistent" && target !== "persistent")) return "unsupported-effort";
-    if (same && owner.effort !== effort && owner.switchable !== true) return "switch-or-handoff";
-    const args = direct ? {} : launch(r, effort, host);
-    if (!args) return "launch-schema";
-    if (program) args.program = program;
-    peers.push({ r, reserve, effort, mode, args, direct });
   }
-  for (const route of inventory) {
-    const failure = qualify(route);
-    if (failure) failures.add(failure);
+  if (whole) return { ...whole, demand: { ...demand, ...whole.demand }, parts };
+  const estimate = { demand, parts };
+  const standardBasis = qualityBasis(parts[0]?.basis);
+  if (standardBasis && parts.every(p => qualityBasis(p?.basis) === standardBasis)) {
+    const sameUnits = parts.every(p => p.basis === parts[0].basis);
+    estimate.basis = "parts:" + (sameUnits ? parts[0].basis : standardBasis);
+    if (sameUnits && parts.every(p => number(p.work))) estimate.work = parts.reduce((sum, p) => sum + p.work, 0);
+    if (parts.every(p => number(p.elapsed))) estimate.elapsed = parts.reduce((sum, p) => sum + p.elapsed, 0);
+    if (parts.every(p => number(p.capability))) {
+      const weakest = parts.reduce((a, b) => a.capability <= b.capability ? a : b);
+      estimate.capability = weakest.capability;
+      estimate.count = weakest.count;
+    }
   }
-  if (!peers.length) return blocked([...failures].sort().join(",") || "missing-capability");
-  const pressure = p => Math.max(0, ["balanced", "prefer-alternates", "reserve", "finish"].indexOf(p.mode));
-  const fit = Math.min(...peers.map(p => levels.indexOf(p.effort)));
-  const fitted = peers.filter(p => levels.indexOf(p.effort) === fit);
-  const minimum = Math.min(...fitted.map(pressure));
-  const best = fitted.filter(p => pressure(p) === minimum);
-  const priced = best.every(p => money(p.r.costMicros));
-  const used = r => counts.get(pool(r)) ?? 0;
-  const scores = new Map();
-  function score(key) {
-    if (!scores.has(key)) scores.set(key, hash(t.id, key));
-    return scores.get(key);
+  return estimate;
+}
+
+function intersect(group) {
+  const key = c => JSON.stringify([c.route, c.provider, c.model, c.effort, c.expected]);
+  const peers = group.slice(1).map(u => new Set(u.candidates.map(key)));
+  return group[0].candidates.filter(c => peers.every(options => options.has(key(c))));
+}
+
+// One comparison per placement attempt. Only the committed choice (or
+// final failed fit) reaches the host. Never copy a catalog or quota row.
+function decisionTrace(group, aliases) {
+  const admitted = new Map(), rejected = new Map();
+  const key = c => JSON.stringify([c.route ?? "native", c.provider, c.model, c.effort]);
+  function pair({ route = "native", model, provider, effort }) {
+    provider ??= route === "native" ? aliases.get(model)?.provider : undefined;
+    if (opaque(provider) && efforts.includes(effort) && canonical(model) &&
+        !model.includes("..") && !model.includes("//") && !model.includes(":/") && !model.endsWith("/")) {
+      return { route, provider, model, effort };
+    }
   }
-  const tie = (a, b) => order(score(b), score(a)) || order(a, b);
-  best.sort(({ r: a }, { r: b }) =>
-    (priced && a.costMicros - b.costMicros) || used(a) - used(b) ||
-    tie(pool(a), pool(b)) || Number(b.transport === "native") - Number(a.transport === "native") || tie(a.key, b.key));
-  const { r, reserve, effort, mode, args, direct } = best[0];
-  const { host: destination, provider, account, tenant, audience, transport, mode: launchMode, tools, permission, engine } = r;
-  const binding = { host: destination, provider, account, tenant, ocxPool: r.ocxPool, audience, transport,
-    mode: launchMode, tools, permission, engine };
-  if (reserve) committed.set(r.budget, (committed.get(r.budget) ?? 0) + reserve);
-  if (!owner) counts.set(pool(r), used(r) + 1);
+  function exclude(c, reason) {
+    admitted.delete(key(c));
+    const setting = pair(c);
+    if (setting) rejected.set(key(c), { pair: setting, reason });
+  }
+  for (const unit of group) for (const [c, reason] of unit.rejected ?? []) exclude(c, reason);
   return {
-    action: owner ? "retain" : "assign", qualified: peers.length, target, effort, reason, mode,
-    provider, model: r.model, route: r.key, revision: host.revision, binding,
-    ...(namedReview && { namedReview }),
-    ...(named && !review && { namedWorker: true }),
-    ...(program && { program }),
-    ...(r.runtime && { session: r.runtime.session, observedAt: r.runtime.observedAt }),
-    fallback: prior.length > 0, reserve, fixed: r.mode === "fixed", prepareOnly: r.proof !== "guarantee",
-    ...(owner ? { worker: owner.worker, step: direct ? "direct" : owner.effort === effort ? "continue" : "switch" }
-      : { tool: r.tool, args }),
+    include(c) { admitted.set(key(c), pair(c)); },
+    has(c) { return admitted.has(key(c)); },
+    exclude,
+    project() {
+      const eligible = [...admitted.values()].filter(Boolean);
+      const excluded = [...rejected.values()];
+      const reasons = new Set(excluded.map(c => c.reason));
+      const factor = this.decide?.() ?? (reasons.size === 1 ? excluded[0].reason : "unknown");
+      return { eligible, excluded, factor };
+    },
   };
 }
 
-function matchesProgram(d, r) {
-  if (r.program !== undefined && r.program !== d.program) return false;
-  if (d.program === undefined) return true;
-  if (d.binding?.provider !== d.provider || (!d.binding.ocxPool && !opaque(d.binding.tenant))) return false;
-  return daybreak.includes(d.program) && d.provider === "openai" &&
-    (d.action === "retain" || d.args?.program === d.program) &&
-    (r.provider === undefined || r.provider === d.provider) &&
-    (r.account === undefined || r.account === d.binding.account) &&
-    (r.tenant === undefined || r.tenant === d.binding.tenant);
+function choicesFor(group, balance, context, integration, mandatory = false, claim) {
+  const { input, snapshot, aliases, adaptiveMode, adaptive, now } = context;
+  const { grant = {} } = group[0];
+  const shortfalls = new Set();
+  const candidates = claim ? [claim] : integration ? [integration] : intersect(group);
+  const trace = group[0].tracing && !integration && !claim ? decisionTrace(group, aliases) : undefined;
+  if (trace) for (const unit of group) unit.trace = trace;
+  const choices = [];
+  for (const candidate of candidates) {
+    const { model, provider, effort, expected, preferred, route } = candidate;
+    const binding = candidate.launcher ?? (route === "native" ? aliases.get(model) : undefined);
+    trace?.include(candidate);
+    if ((!claim && heldPath(group, context, candidate, binding)) ||
+        (integration && group.some(u => nativeRestriction(u, candidate)))) {
+      trace?.exclude(candidate, "held");
+      continue;
+    }
+    const mode = route === "gateway" ? candidate.quotaMode : binding && snapshot?.mode(binding);
+    const poolKey = route === "gateway" ? "pool:gateway:" + agyPool(model) : binding && "pool:" + pool(binding);
+    const optional = !mandatory && !integration && !group[0].locked && !group[0].constraint.owner;
+    if (!claim && (["exhausted", "unresolved-limit"].includes(mode) || (optional && mode === "finish"))) {
+      trace?.exclude(candidate, mode);
+      continue;
+    }
+    const pressure = Math.max(0, modes.indexOf(mode));
+    const { reported: report } = context;
+    // Only the confirmed association on the reporting gateway reads its family window.
+    const family = binding && report && binding.provider === agyProvider && binding.ocxPool === report.ocxPool
+      && model.startsWith(agyProvider + "/") ? agyPool(model.slice(agyProvider.length + 1)) : null;
+    const reported = family ? report.pools.get(family) : undefined;
+    // Every fresh balanced reading counts the same for any provider. The draw
+    // applies it only when a peer in that comparison has a reported window.
+    const headroom = Math.max(pressure, reported ?? 0) === 0 && (mode === "balanced" || reported === 0);
+    // Complete actual windows only. Meter-only or partial pressure keeps strict ordering.
+    const view = binding && snapshot?.inspect?.(binding);
+    const actual = !!view && !view.incomplete && view.mode === mode && Object.keys(view.balances ?? {}).length > 0 &&
+      (!pressure || (reported ?? 0) <= pressure && modes.indexOf(view.meterMode) < pressure);
+    const step = route === "native" ? estimateGroup(group, context, {
+      harness: input.client, model, effort: expected ?? effort, ...(binding && { pool: binding }),
+    }, integration) : undefined;
+    const estimate = adaptiveMode && !integration ? pathEstimate(group, context, candidate, binding, step) : step;
+    if (candidate.stronger && !integration && !number(estimate?.work) && !number(estimate?.elapsed) &&
+        !group.every(u => u.evidence.change === "harder" &&
+          efforts.indexOf(effort) === efforts.indexOf(u.target) + 1)) {
+      trace?.exclude(candidate, "effort-evidence");
+      continue;
+    }
+    const demand = estimate?.demand;
+    // Outstanding obligations constrain admission even when ranking with A.
+    const useLedger = adaptiveMode || (Array.isArray(adaptive.forecast) &&
+      adaptive.forecast.some(row => row?.commitments?.length));
+    const items = charges(input, candidate.launcher ?? grant, binding, useLedger ? undefined : snapshot, demand, integration ? undefined : group);
+    if (!items) {
+      trace?.exclude(candidate, "budget");
+      continue;
+    }
+    let forecast;
+    if (useLedger) {
+      const { evidence } = group[0];
+      const commitment = group.length === 1 && !integration ? evidence.commitment : undefined;
+      // An active owner can pay for a dependent check before the checker
+      // reaches the ledger. Require a current binding on this allowance.
+      const pendingCheck = deposit => {
+        if (!group[0].constraint.owner) return false;
+        const row = adaptive.evidence?.find(e => e.commitment === deposit.commitment);
+        if (!row) return false;
+        const task = context.tasksById.get(row.id);
+        const rule = input.constraints?.find(c => c.id === row.id) ?? {};
+        const unit = derive(task, rule, []);
+        if (!checker(unit)) return false;
+        const model = rule.owner?.model ?? rule.pin?.model ??
+          (unit.locked && !rule.pin?.originalUser ? "gpt-6.3-astra" : undefined);
+        const check = aliases.get(model);
+        if (!check || pool(check) !== pool(deposit) || !applies(deposit.window, model)) return false;
+        const inputs = prerequisites(task, context.tasksById);
+        return group.some(u => inputs.has(u.task.id));
+      };
+      forecast = forecastQuota({ snapshot, binding, demand, balance, forecast: adaptive.forecast, now, aliases, pendingCheck,
+        deposits: adaptiveMode ? estimate?.deposits : undefined, commitment, admissionOnly: !adaptiveMode });
+      items.push(...forecast.charges);
+    }
+    const modelKey = route + ":" + model;
+    items.push([modelKey, 1, Infinity]);
+    if (poolKey) items.push([poolKey, 1, Infinity]);
+    // Required checks and active owners do not count as optional fan-out.
+    if (optional && mode === "reserve" && poolKey) items.push(["optional:" + poolKey, 1, 1]);
+    const providerKey = opaque(provider) && "provider:" + provider;
+    if (providerKey) items.push([providerKey, 1, Infinity]);
+    // A rejected active owner still consumes its existing reservation. A
+    // debit has no settings and must never enter ranking or execution.
+    if (claim) return [{ charges: items }];
+    const deficits = items.filter(([key, used, limit]) => {
+      const available = limit - (balance.get(key) ?? 0);
+      return used === null ? available <= 0 : used > available;
+    });
+    if (deficits.length || forecast?.blocked) {
+      trace?.exclude(candidate, deficits.some(([key]) => key.startsWith("budget:")) ? "budget" : "capacity");
+      for (const [key] of deficits) shortfalls.add(key);
+      continue;
+    }
+    const { basis, elapsed, work, capability, count } = estimate ?? {};
+    choices.push({ model, provider, effort, expected, preferred, pressure, reported, headroom, actual,
+      stronger: candidate.stronger === true,
+      charges: items, group, trace,
+      assignment: candidate.assignment, costMicros: candidate.launcher?.costMicros,
+      binding, route, mandatory, integration: !!integration, demand, recent: estimate?.recent, forecast,
+      modelLoad: balance.get(modelKey) ?? 0, poolLoad: poolKey && (balance.get(poolKey) ?? 0), poolKey,
+      providerLoad: providerKey && (balance.get(providerKey) ?? 0),
+      basis, elapsed, work, capability, count, standard: qualityBasis(basis) });
+  }
+  if (choices.length) return adaptiveMode ? rankChoices(choices, { ...context, balance }) : [frontier(choices, context)];
+  if (mandatory) for (const key of shortfalls) balance.set(key, Infinity);
+  return [];
 }
 
-function verify({ decision: d, revision, session, worker, receipt: r }) {
-  if (!["assign", "retain"].includes(d?.action) || !opaque(worker) || !opaque(revision) || d.revision !== revision ||
-      !opaque(d.id) || !canonical(d.model) || !levels.includes(d.effort) || !/^[a-f0-9]{64}$/.test(d.route) ||
-      (d.action === "retain" && d.worker !== worker) || r?.origin !== "runtime" || r.worker !== worker ||
-      ((d.namedReview || d.namedWorker) && r.provider !== d.provider) ||
-      d.binding?.ocxPool !== r.ocxPool ||
-      (r.ocxPool !== undefined && (!opaque(r.ocxPool) || !pooledSlug(d.provider, d.model) ||
-        r.provider !== d.provider || d.binding.provider !== d.provider ||
-        r.account !== undefined || r.tenant !== undefined)) ||
-      (d.session !== undefined && (!opaque(session) || session !== d.session || r.session !== session ||
-        !current(d.observedAt, r.startedAt) ||
-        (!r.ocxPool && (!opaque(r.account) || r.account !== d.binding?.account)))) ||
-      !matchesProgram(d, r) ||
-      !["id", "model", "effort", "route"].every(k => r[k] === d[k])) {
-    return { action: "hold", reason: "reconnect-by-id" };
+function selectGroup(...args) {
+  return choicesFor(...args)[0];
+}
+
+// Ready pieces have no unresolved dependencies. Checks can depend on one another.
+function planCost(pieces, integration, checks, slots) {
+  const lane = Array(slots).fill(0);
+  let work = 0;
+  for (const piece of pieces) {
+    lane[0] += piece.elapsed;
+    lane.sort((a, b) => a - b);
+    work += piece.work;
   }
-  return { action: "verified", id: d.id, route: d.route, worker };
+  const ready = lane.at(-1) + (integration?.elapsed ?? 0);
+  const finished = new Map(), workers = new Map();
+  lane.fill(ready);
+  for (const check of checks) {
+    const { task, constraint } = check.group[0];
+    const worker = constraint.owner?.worker;
+    const start = Math.max(lane[0], workers.get(worker) ?? 0,
+      ...task.dependencies.map(id => finished.get(id) ?? ready));
+    const end = start + check.elapsed;
+    lane[0] = end;
+    lane.sort((a, b) => a - b);
+    finished.set(task.id, end);
+    if (worker) workers.set(worker, end);
+    work += check.work;
+  }
+  return { work: work + (integration?.work ?? 0), elapsed: lane.at(-1) };
+}
+
+function prerequisites(task, tasksById) {
+  const ids = new Set(task.dependencies);
+  for (const id of ids) {
+    for (const dep of tasksById.get(id).dependencies) ids.add(dep);
+  }
+  return ids;
+}
+
+function split(group, whole, balance, context, checks) {
+  const { slots } = context.input;
+  if (context.adaptiveMode && (whole.route !== "native" || whole.basis === "path-v1" ||
+      group.some(u => u.evidence.context !== "cold" || u.evidence.commitment))) return;
+  if (group.length < 2 || !slots || slots < 2 || !whole.basis || !number(whole.work)) return;
+  const writes = group.filter(u => u.task.effects.length);
+  if (writes.some(u => !u.task.resources?.length) || !unique(writes.flatMap(u => u.task.resources))) return;
+  const owner = checks.find(c => {
+    const { task, operation, constraint } = c.group[0];
+    if (!constraint.owner || c.effort === "persistent") return false;
+    if (operation !== "acceptance" || task.data !== group[0].task.data ||
+        !group[0].task.tools.every(tool => task.tools.includes(tool))) return false;
+    if (writes.length && !c.group[0].prerequisites) return false;
+    const dependencies = c.group[0].prerequisites ?? prerequisites(task, context.tasksById);
+    return group.every(u => dependencies.has(u.task.id));
+  });
+  if (!owner || !number(whole.capability)) return;
+  const fits = choice => choice?.route === "native" && choice.pressure < 2 &&
+    number(choice.capability) && choice.capability >= whole.capability;
+  const proposed = new Map(balance);
+  const pieces = [];
+  for (const unit of group) {
+    const part = selectGroup([unit], proposed, context);
+    if (!fits(part)) return;
+    commit(part, proposed);
+    pieces.push(part);
+  }
+  const integration = selectGroup(group, proposed, context, owner);
+  if (!fits(integration)) return;
+  const all = [whole, ...pieces, integration, ...checks];
+  if (context.adaptiveMode && all.some(c => c.pressure >= 2 || c.forecast?.pressure >= 2)) return;
+  if (!all.every(c => c.basis === whole.basis && number(c.work) && number(c.elapsed) &&
+      c.charges.every(([, used]) => used !== null))) return;
+  const capacity = Math.min(slots, all.length);
+  const base = planCost([whole], null, checks, capacity);
+  const option = planCost(pieces, integration, checks, capacity);
+  if (option.work > base.work || option.elapsed > base.elapsed ||
+      (option.work === base.work && option.elapsed === base.elapsed)) return;
+  commit(integration, balance);
+  return pieces;
+}
+
+function decision(choice) {
+  const { group, model, effort } = choice;
+  if (choice.trace) for (const unit of group) unit.trace = choice.trace;
+  const { constraint, target, conflict, operation } = group[0];
+  const { owner } = constraint;
+  return { ids: idsOf(group), operation, target, model, effort, ...(choice.expected && { expectedEffort: choice.expected }),
+    ...(!choice.assignment && choice.route !== "native"
+      ? { action: "defer", reason: "host-" + choice.route, route: choice.route }
+      : { action: owner ? "retain" : "assign", ...(owner && { worker: owner.worker }),
+          reason: owner ? "existing-owner" : constraint.pin ? "pin" : conflict ?? choice.adaptiveReason ?? operation }),
+    ...(choice.assignment && { ...choice.assignment, qualified: group[0].candidates.length,
+      reserve: choice.charges.find(([key]) => key.startsWith("budget:"))?.[1] ?? 0 }) };
+}
+
+function ownerDebit(group, balance, context) {
+  const { owner, pin } = group[0].constraint;
+  const launcher = context.bindings?.find(r => forProgram(r, pin).key === owner.route);
+  if (context.launcher && !launcher) {
+    // A missing binding cannot prove which budget is free.
+    for (const budget of context.input.budgets ?? []) balance.set("budget:" + budget.id, Infinity);
+    return;
+  }
+  const { model, provider } = launcher ?? owner;
+  const { effort } = owner;
+  const expected = expectedEffort(context.aliases.get(model) ?? { model, provider }, effort);
+  return choicesFor(group, balance, context, undefined, true,
+    { model, provider, effort, expected, launcher, route: launcher?.transport ?? "native" })[0];
+}
+
+function compare(units, context, writers) {
+  const { tasksById, adaptiveMode } = context;
+  const balance = new Map(), mandatory = new Map(), unavailable = new Set();
+  const groups = new Map(), membership = new Map();
+  function add(unit) {
+    const key = groupKey(unit);
+    if (!groups.has(key)) groups.set(key, []);
+    const group = groups.get(key);
+    group.push(unit);
+    membership.set(unit, group);
+  }
+  function failCheck(unit) {
+    if (!checker(unit)) return;
+    for (const id of prerequisites(unit.task, tasksById)) unavailable.add(id);
+  }
+  // Reserve owners and future checks first. A qualified reviewer waiting for
+  // input protects that work. An unavailable one holds only its prerequisites.
+  for (const unit of units) {
+    if (unit.result) {
+      if (unit.result.action !== "reuse") failCheck(unit);
+    } else if (unit.constraint.owner || checker(unit)) add(unit);
+  }
+  // A changed permission, conflicting result or serious defect stops
+  // continuation without releasing the owner's already committed resources.
+  // Keep full claim IDs for carried reservations even if a member is held.
+  const active = Map.groupBy(units.filter(u => u.constraint.owner && !u.constraint.owner.reserved &&
+    u.result?.action !== "reuse"), groupKey);
+  const required = new Map([...groups, ...active]);
+  const ordered = [...required].sort(([, a], [, b]) => Number(!!b[0].constraint.owner) - Number(!!a[0].constraint.owner));
+  for (const [key, claim] of ordered) {
+    const group = groups.get(key);
+    const partial = group?.length !== claim.length;
+    const choice = group && selectGroup(group, partial ? new Map(balance) : balance, context, undefined, true);
+    const debit = active.has(key) && (!choice || partial) ? ownerDebit(claim, balance, context) : choice;
+    if (debit) commit(debit, balance);
+    if (!group) continue;
+    mandatory.set(group, choice);
+    for (const unit of group) {
+      if (!choice || (unit.defer && !["dependency", "specialized-owner"].includes(unit.defer))) failCheck(unit);
+    }
+  }
+  const checks = [...groups.values()].filter(g => checker(g[0])).map(g => mandatory.get(g)).filter(Boolean);
+  // Confirmed releases have already given up a worker. Requalify them as
+  // normal assignments, then protect the admitted continuations before
+  // proposing another release or starting unrelated optional work.
+  const successors = new Set();
+  for (const unit of units) {
+    if (!unit.released || unit.result || membership.has(unit) || unavailable.has(unit.task.id)) continue;
+    const { task } = unit;
+    const key = groupKey(unit);
+    if (task.effects.length && conflicts(writers, unit, key)) {
+      unit.result = { action: "defer", reason: "writer-in-scope" };
+      continue;
+    }
+    add(unit);
+    const group = membership.get(unit);
+    const [choice] = choicesFor(group, balance, { ...context, checks }).filter(c => {
+      if (!adaptiveMode || meetsDeadline(c, { ...context, checks })) return true;
+      c.trace?.exclude(c, "deadline");
+      return false;
+    });
+    mandatory.set(group, choice);
+    if (!choice) continue;
+    commit(choice, balance);
+    successors.add(task.id);
+    if (task.effects.length) writers.push({ key, task });
+  }
+  // Voluntary changes use the same ledger as optional work. Visit downstream
+  // checks first so a checker awaiting release cannot protect a new start.
+  for (const group of [...groups.values()].reverse()) {
+    if (!mandatory.get(group)) continue;
+    for (const unit of group) {
+      if (!unit.constraint.owner || unit.defer || !unit.handoff?.comparison || unavailable.has(unit.task.id)) continue;
+      if (checker(unit) && successors.size &&
+          [...prerequisites(unit.task, tasksById)].some(id => successors.has(id))) continue;
+      let replacement;
+      const proposal = handoffFor(unit, unit.handoff, {
+        ...context,
+        eligibleAlternative(other, next) {
+          replacement = context.preview(other, next, balance, checks);
+          return !!replacement;
+        },
+      });
+      if (proposal?.reason === "checkpoint-release" && replacement) {
+        // Keep both the active owner and its proposed successor covered
+        // through later previews and optional admissions in this batch.
+        commit(replacement, balance);
+        unit.defer = proposal.reason;
+        failCheck(unit);
+      }
+    }
+  }
+  const optional = new Map();
+  for (const unit of units) {
+    const { task, constraint } = unit;
+    if (unit.result || constraint.owner) continue;
+    if (unavailable.has(task.id)) {
+      unit.result = blocked("required-check-unavailable");
+      continue;
+    }
+    if (membership.has(unit)) continue;
+    // Only admitted starts can claim a lane or join an optional group.
+    const key = groupKey(unit);
+    if (task.effects.length) {
+      if (conflicts(writers, unit, key)) {
+        unit.result = { action: "defer", reason: "writer-in-scope" };
+        continue;
+      }
+      writers.push({ key, task });
+    }
+    add(unit);
+    optional.set(key, membership.get(unit));
+  }
+  const planned = adaptiveMode && planBatch(optional.values(), balance, { ...context, checks },
+    (group, ledger) => choicesFor(group, ledger, { ...context, checks }));
+  return units.flatMap(unit => {
+    if (unit.result) return { ids: [unit.task.id], operation: unit.operation, target: unit.target, ...unit.result };
+    const group = membership.get(unit);
+    if (unit !== group[0]) return [];
+    const held = mandatory.has(group);
+    const choice = held ? mandatory.get(group) : planned ? planned.get(group) : selectGroup(group, balance, { ...context, checks });
+    if (!choice) {
+      const reason = group.length > 1 && !intersect(group).length ? "no-common-setting" : "capacity";
+      return { ids: idsOf(group), operation: group[0].operation, target: group[0].target, ...blocked(reason) };
+    }
+    if (held) {
+      // Reserve the whole assignment once, then report readiness for each subset.
+      const fallback = !choice.assignment && choice.effort === "persistent" ? "specialized-owner" : undefined;
+      return Array.from(Map.groupBy(group, u => u.defer ?? fallback), ([reason, units]) =>
+        reason ? { ids: idsOf(units), operation: units[0].operation, target: units[0].target,
+          action: units[0].guard?.action ?? "defer", reason }
+          : decision({ ...choice, group: units }));
+    }
+    const scope = group[0].task.scope;
+    const pieces = (!adaptiveMode || optional.size === 1) &&
+      split(group, choice, balance, context, checks.filter(c => c.group[0].task.scope === scope));
+    const selected = pieces || [choice];
+    for (const part of selected) commit(part, balance);
+    return selected.map(decision);
+  });
+}
+
+function conflicts(writers, { task }, key) {
+  return writers.some(w => w.task.scope === task.scope && w.key !== key && !w.prerequisites?.has(task.id) &&
+    (!task.resources?.length || !w.task.resources?.length || task.resources.some(r => w.task.resources.includes(r))));
+}
+
+export function selectBatch(input, options = {}) {
+  return evaluate(input, options, false);
+}
+
+function evaluate(input, { lookup, snapshot, now = Math.floor(Date.now() / 1000), adaptive = {}, observe, trace, providerQuota }, shadow) {
+  const { tasks, models = [], access = [], constraints = [], results = [] } = input;
+  const launcher = input.host && { ...input.host, client: input.client };
+  if (!opaque(input.client) || !Object.hasOwn(clientCli, input.client) || !opaque(input.batch) ||
+      (input.host !== undefined ? (!fields(input.host, ["revision", "session", "sources", "routes", "grants", "checked", "authorizedSwarm"]) ||
+        !opaque(launcher.revision) || !Array.isArray(launcher.routes) || input.models !== undefined || input.access !== undefined ||
+        input.quota?.associations !== undefined || adaptive.handoffs?.length || adaptive.forecast?.length || adaptive.routes?.length || (adaptive.mode && adaptive.mode !== "baseline")) : input.client !== "codex") ||
+      !fields(input, ["host", "batch", "client", "tasks", "models", "access", "constraints", "results",
+        "quota", "budgets", "standards", "slots", "priority", "deadlineSeconds"]) ||
+      !Array.isArray(tasks) || !tasks.length || !tasks.every(validTask) || !unique(tasks.map(t => t.id)) ||
+      !Array.isArray(models) || !Array.isArray(access) || !access.every(validAccess) || !unique(access.map(a => a.scope)) ||
+      !Array.isArray(constraints) || !Array.isArray(results)) return blocked("invalid-request");
+  const tasksById = new Map(tasks.map(t => [t.id, t]));
+  const host = hostEvidence(adaptive, tasksById, shadow);
+  if (!host || !money(now)) return blocked("invalid-host");
+  const standards = new Map(), aliases = new Map();
+  if ((input.quota !== undefined && !fields(input.quota, ["associations", "readers", "readings"])) ||
+      !Array.isArray(input.budgets ?? []) || ![undefined, "time", "capability", "work"].includes(input.priority) ||
+      (input.slots !== undefined && (!money(input.slots) || !input.slots)) ||
+      (input.deadlineSeconds !== undefined && !number(input.deadlineSeconds))) return blocked("invalid-request");
+  if (input.deadlineSeconds === 0) return blocked("deadline");
+  for (const s of Array.isArray(input.standards) ? input.standards : []) {
+    if (!fields(s, ["ids", "workload", "check"]) || !opaque(s.workload) || !opaque(s.check) ||
+        !unique(s.ids, id => tasksById.has(id)) || !s.ids.length || standards.has(keyFor(s.ids))) continue;
+    standards.set(keyFor(s.ids), s);
+  }
+  for (const a of Array.isArray(input.quota?.associations) ? input.quota.associations : []) {
+    if (!canonical(a?.model) || !a.ocxPool || !bound(a)) continue;
+    const prior = aliases.get(a.model);
+    const { model, provider, allowance, ocxPool } = a;
+    aliases.set(model, prior === null || (prior && pool(prior) !== pool(a)) ? null : { model, provider, allowance, ocxPool });
+  }
+  const rules = new Map();
+  for (const c of constraints) {
+    if (!tasksById.has(c?.id) || rules.has(c.id) || !validConstraint(c, !!launcher)) return blocked("invalid-constraint");
+    rules.set(c.id, c);
+  }
+  const observations = new Map(tasks.map(t => [t.id, []]));
+  for (const r of results) {
+    if (!fields(r, ["id", "check", "status", "conflict"]) || !tasksById.get(r.id)?.checks.includes(r.check) ||
+        observations.get(r.id).some(v => v.check === r.check) || !["passed", "failed"].includes(r.status) ||
+        (r.conflict !== undefined && (r.status !== "failed" || !["contradiction", "dependency", "reasoning", "semantic"].includes(r.conflict)))) {
+      return blocked("invalid-result");
+    }
+    observations.get(r.id).push(r);
+  }
+
+  const pending = new Set([...tasksById.keys()].sort());
+  const ordered = [];
+  while (pending.size) {
+    const ready = [...pending].filter(id => tasksById.get(id).dependencies.every(dep => tasksById.has(dep) && !pending.has(dep)));
+    if (!ready.length) return blocked("invalid-dependencies");
+    for (const id of ready) {
+      pending.delete(id);
+      ordered.push({ ...derive(tasksById.get(id), rules.get(id) ?? {}, observations.get(id)), ...host.forTask(id) });
+    }
+  }
+
+  const tracing = typeof trace === "function";
+  if (tracing) for (const unit of ordered) unit.tracing = true;
+  if (launcher || aliases.size) snapshot ??= aggregateSnapshot(launcher ? { ...input.quota, routes: launcher.routes } : input.quota, now);
+  const inventory = launcher && discover(launcher);
+  if (inventory && (inventory.gaps || !inventory.routes.length) && !launcher.checked) {
+    return { action: "metadata", source: ({ codex: "list_agent_models", claude: "Agent",
+      antigravity: launcher.authorizedSwarm === true ? "swarm" : "catalog" })[input.client], projection: "sources-and-routes",
+      ...(snapshot.info?.retryReadings && { retryReadings: true }) };
+  }
+  const rows = inventory?.routes ?? catalog(models);
+  const complete = new Set(), writers = [];
+  lookup ??= selectionData(now);
+  // Trusted host option. Never read from the request, the cache or the ledger.
+  const reported = opaque(providerQuota?.ocxPool)
+    ? { ocxPool: providerQuota.ocxPool, pools: agyReport(providerQuota.report, now) } : undefined;
+  const context = { input, launcher, bindings: inventory?.routes, tasksById, aliases, standards, snapshot, now, adaptive, adaptiveMode: host.adaptiveMode, reported,
+    ...comparisonFacts(adaptive, lookup, expectedEffort) };
+  const grantFor = task => access.find(a => a.scope === task.scope);
+  context.preview = (unit, next, balance, checks) => {
+    const { owner } = unit.constraint;
+    if (!owner) return false;
+    const current = expectedEffort(aliases.get(owner.model) ?? owner, owner.effort) ?? owner.effort;
+    if (next.model === owner.model && next.effort === current) return false;
+    const other = { ...unit, constraint: { ...unit.constraint, owner: undefined }, grant: grantFor(unit.task) };
+    const result = qualify(other, rows, other.grant, context);
+    if (!result.candidates) return false;
+    return choicesFor([{ ...other, ...result }], balance, { ...context, checks }).find(c =>
+      c.route === "native" && c.model === next.model && (c.expected ?? c.effort) === next.effort &&
+      meetsDeadline(c, { ...context, checks }));
+  };
+  for (const unit of ordered) {
+    const { task, constraint } = unit;
+    if (unit.target !== "persistent" && (unit.evidence.change === "conflict" || unit.handoff?.event === "conflict")) {
+      unit.target = "high";
+    }
+    unit.boundLaunch = !!launcher;
+    unit.grant = grantFor(task);
+    // Validate release and stop evidence now. Evaluate voluntary replacement
+    // only once all mandatory reservations and dependent gates are known.
+    const handoff = handoffFor(unit, unit.handoff, { ...context, eligibleAlternative: () => false });
+    if (handoff?.released) {
+      unit.satisfied = false;
+      unit.released = true;
+    }
+    const unresolvedAttempt = launcher ? constraint.attempts?.some(a => a.outcome !== "not-started")
+      : unresolved(constraint, handoff);
+    // A settled design is an input. Never silently downgrade a genuine decision.
+    const mixed = task.outputs.includes("design") &&
+      task.outputs.some(name => ["code", "tests", "repair", "documentation"].includes(name));
+    const split = mixed && !unit.satisfied && (!task.designCheck ||
+      observations.get(task.id).some(r => r.check === task.designCheck && r.status === "passed"));
+    const decisionGuard = guardDecision(unit) ?? (split ? blocked("separate-design") : undefined);
+    unit.guard = handoff?.action === "blocked" ? handoff : unresolvedAttempt ? blocked("reconcile-attempt") :
+      decisionGuard ?? (handoff?.action ? handoff : undefined);
+    if (!task.effects.length || (!constraint.owner && !unresolvedAttempt && !handoff?.action)) continue;
+    unit.integrator = unit.operation === "acceptance" && task.outputs.includes("integration") && task.dependencies.length > 0;
+    const reserved = constraint.owner?.reserved && unit.integrator &&
+      !observations.get(task.id).length && !constraint.attempts?.length;
+    // Only the future integrator's own prerequisites may use its reserved resources.
+    if (reserved) unit.prerequisites = prerequisites(task, tasksById);
+    writers.push({ key: groupKey(unit), task, prerequisites: unit.prerequisites });
+  }
+  for (const unit of ordered) {
+    const { task, constraint, guard } = unit;
+    const { id } = task;
+    const { owner } = constraint;
+    const waiting = !task.dependencies.every(dep => complete.has(dep));
+    if (guard && !owner) {
+      unit.result = guard;
+      continue;
+    }
+    if (owner?.reserved && !unit.prerequisites) {
+      unit.result = blocked("reconcile-owner");
+      continue;
+    }
+    if (waiting && !checker(unit) && !owner) {
+      unit.result = { action: "defer", reason: "dependency" };
+      continue;
+    }
+    if (unit.review && !independent(unit, constraints, tasksById)) {
+      unit.result = blocked("independent-review");
+      continue;
+    }
+    // A passing result can neither predate its inputs nor override an invalid owner.
+    const satisfied = unit.satisfied && !waiting && !guard;
+    const result = satisfied && !owner ? null : qualify(unit, rows, unit.grant, context);
+    if (result?.action === "blocked") {
+      unit.result = guard?.action === "blocked" ? guard : result;
+      continue;
+    }
+    if (satisfied) {
+      complete.add(id);
+      unit.result = { action: "reuse", reason: "checks-passed" };
+      continue;
+    }
+    unit.candidates = result.candidates;
+    // A held owner still consumes capacity until the host confirms release.
+    if (guard) unit.defer = guard.reason;
+    else if (waiting) unit.defer = unit.integrator && owner && !owner.reserved ? "active-integration-owner" : "dependency";
+    else if (task.effects.length && conflicts(writers, unit, groupKey(unit))) {
+      if (owner) unit.defer = "writer-in-scope";
+      else unit.result = { action: "defer", reason: "writer-in-scope" };
+    } else if (owner?.reserved) unit.defer = "confirm-integration-owner";
+    else if (checker(unit) && task.effects.length && !owner) writers.push({ key: groupKey(unit), task });
+  }
+  const result = { batch: input.batch, ...(inventory && { gaps: inventory.gaps }), decisions: compare(ordered, context, writers) };
+  if (tracing) {
+    const units = new Map(ordered.map(u => [u.task.id, u]));
+    for (const { ids } of result.decisions) {
+      const unit = units.get(ids[0]);
+      const comparison = unit.trace ?? decisionTrace([unit], aliases);
+      trace({ policy: adaptive.policy ?? "A", shadow, ids: [...ids], ...comparison.project() });
+    }
+  }
+  if (adaptive.mode === "observe" && (tracing || typeof observe === "function")) {
+    const other = evaluate(input, { lookup, snapshot, now, trace, providerQuota,
+      adaptive: { ...adaptive, mode: "trial", policy: "B", probability: 1 } }, true);
+    if (typeof observe === "function") observe(other);
+  }
+  if (snapshot?.info) {
+    const { next, overdue, missing, cached, retryReadings } = snapshot.info;
+    Object.assign(result, { next, overdue, missing, cached, retryReadings });
+  }
+  return result;
 }
 
 const now = () => Math.floor(Date.now() / 1000);
 
 async function recovery(host, command) {
   if (command === "watch") {
-    const { next, cached } = snapshot(host, now()).info;
+    const { next, cached } = aggregateSnapshot(host, now()).info;
     if (!cached || next === null) return blocked("no-timer");
     await sleep(Math.max(1, (next - now()) * 1000));
   }
@@ -400,10 +1017,24 @@ async function recovery(host, command) {
 
 export async function route(input, command = "select", options = {}) {
   if (command !== "verify" && repoConfig().off) return blocked("repository-off");
-  const native = process.env.RAILYARD_CODEX_NATIVE === "1";
-  if (command === "protocol") return { version: native ? 2 : 1 };
+  if (!input) return blocked("invalid-request");
+  if (command === "verify") {
+    if (!fields(input, ["decision", "revision", "session", "worker", "receipt"])) return blocked("invalid-request");
+    return verify(input);
+  }
+  if (command === "watch" || command === "due") {
+    const { client, host, quota } = input;
+    if (!opaque(client) || !Object.hasOwn(clientCli, client) || !fields(input, ["client", "host", "quota"]) ||
+        !fields(quota, ["associations", "readings", "readers"]) ||
+        (host === undefined ? client !== "codex" || !Array.isArray(quota.associations)
+          : !fields(host, ["revision", "routes"]) || !opaque(host.revision) || !Array.isArray(host.routes) || quota.associations !== undefined)) {
+      return blocked("invalid-request");
+    }
+    return recovery({ ...quota, ...host }, command);
+  }
+  if (command !== "select") return blocked("invalid-request");
   // Keep the host's job brief out of worker selection, traces and receipts.
-  if (command === "select" && input?.execution !== undefined) {
+  if (input.execution !== undefined) {
     const { execution, ...batch } = input;
     if (!execution?.brief) return blocked("invalid-execution");
     const gate = preflight(execution);
@@ -414,18 +1045,15 @@ export async function route(input, command = "select", options = {}) {
     const { deadline, limits, usage } = gate.repaired;
     if (limits) {
       const accounted = new Set(usage.map(row => row.id));
-      const rows = batch.version === 2 ? batch.constraints : batch.host?.owners;
-      if (rows !== undefined && !Array.isArray(rows)) return blocked("invalid-request");
-      const owners = batch.version === 2 ? rows?.map(c => c?.owner) : rows;
+      if (batch.constraints !== undefined && !Array.isArray(batch.constraints)) return blocked("invalid-request");
+      const owners = batch.constraints?.map(c => c?.owner);
       if (!accounted.has("lead") || owners?.some(o => o && !accounted.has(o.worker))) return blocked("unknown-usage");
     }
-    if (batch.version === 2) {
-      const seconds = deadline - Date.now() / 1000;
-      if (batch.deadlineSeconds === undefined || (Number.isFinite(batch.deadlineSeconds) && batch.deadlineSeconds > seconds)) {
-        batch.deadlineSeconds = seconds;
-      }
+    const seconds = deadline - Date.now() / 1000;
+    if (batch.deadlineSeconds === undefined || (Number.isFinite(batch.deadlineSeconds) && batch.deadlineSeconds > seconds)) {
+      batch.deadlineSeconds = seconds;
     }
-    const result = await selectBatch(batch, command, options, native);
+    const result = dispatch(batch, options);
     if (Date.now() >= deadline * 1000) return blocked("deadline");
     if (!result.decisions) return result;
     const active = result.decisions.filter(d => d.action === "assign" || d.action === "retain");
@@ -440,78 +1068,23 @@ export async function route(input, command = "select", options = {}) {
     }
     return { ...result, deadline };
   }
-  return selectBatch(input, command, options, native);
+  if (Array.isArray(input.constraints) && input.constraints.some(c => c?.pin?.effort === "persistent")) return blocked("persistent-preflight");
+  return dispatch(input, options);
 }
 
-// Brief text only. Never switch model effort or a plugin's shared mode.
-const scopeDecisions = ["brainstorm", "planning", "architecture", "design", "review", "adversarial", "acceptance"];
-function addPonytail(decision, override, { operation, judgment } = decision) {
-  if (decision.action !== "assign" && decision.action !== "retain") return;
-  if (override === "off") {
-    decision.ponytail = "Ponytail off. Skip activation and skill loading.";
-    return;
+function dispatch(input, options) {
+  const adaptive = options.adaptive ?? {};
+  const jobs = adaptive.jobs ?? jobHistory();
+  if (jobs.unavailable) return blocked("job-history-unavailable");
+  const result = selectBatch(input, { ...options, adaptive: { ...adaptive, jobs } });
+  if (!result.decisions) return result;
+  const inherited = new Set(input.constraints?.filter(c => c.history).map(c => c.id));
+  for (const decision of result.decisions) {
+    if (decision.action !== "assign" || decision.binding) continue;
+    decision.args = inherited.has(decision.ids[0]) ? { fork_turns: "all" } :
+      { fork_turns: "none", model: decision.model, reasoning_effort: decision.effort };
   }
-  const ultra = scopeDecisions.includes(operation) || scopeDecisions.includes(judgment);
-  const level = override ? `${override} by request.` : ultra
-    ? "Ultra. Challenge assumptions against the user's need. Full for agreed work."
-    : "Full. Challenge new scope or design with Ultra.";
-  decision.ponytail = `Ponytail ${level} If rules are missing, read the trusted enabled skill once. Respect opt-outs.`;
-}
-
-async function selectBatch(input, command, options, native) {
-  const override = input?.ponytail;
-  if (override !== undefined) {
-    if (command !== "select" || !["off", "lite", "full", "ultra"].includes(override)) return blocked("invalid-request");
-    input = { ...input };
-    delete input.ponytail;
-  }
-  if (input?.version === 2) {
-    if (!native) return blocked("native-disabled");
-    if (command === "due" || command === "watch") {
-      const { quota } = input;
-      if (input.client !== "codex" || !only(input, ["version", "client", "quota"]) ||
-          !Array.isArray(quota?.associations) || !only(quota, ["associations", "readings", "readers"])) {
-        return blocked("invalid-request");
-      }
-      return recovery(quota, command);
-    }
-    if (command !== "select") return blocked("protocol-mismatch");
-    // Only the local host can attach policy. A missing switch still honors
-    // unresolved serious defects in the private job history.
-    const adaptive = options.adaptive ?? {};
-    const jobs = adaptive.jobs ?? jobHistory();
-    if (jobs.unavailable) return blocked("job-history-unavailable");
-    const result = selectNative(input, { ...options, adaptive: { ...adaptive, jobs } });
-    if (!result.decisions) return result;
-    const inherited = new Set(input.constraints?.filter(c => c.history).map(c => c.id));
-    for (const decision of result.decisions) {
-      addPonytail(decision, override);
-      if (decision.action !== "assign") continue;
-      decision.args = inherited.has(decision.ids[0]) ? { fork_turns: "all" } :
-        { fork_turns: "none", model: decision.model, reasoning_effort: decision.effort };
-    }
-    return result;
-  }
-  if (input?.version !== version) return blocked("protocol-mismatch");
-  if (command === "verify") return verify(input);
-  const { tasks, host } = input;
-  if (!only(input, ["tasks", "host", "version"]) || !Array.isArray(host?.routes) ||
-      typeof host.client !== "string" || !Object.hasOwn(clientCli, host.client) || !opaque(host.revision)) return blocked("invalid-request");
-  if (command === "due" || command === "watch") return recovery(host, command);
-  if (command !== "select" || !Array.isArray(tasks) || !tasks.length || !tasks.every(valid) ||
-      new Set(tasks.map(t => t.id)).size !== tasks.length) return blocked("invalid-request");
-  const cache = snapshot(host, now());
-  const { routes, gaps } = discover(host);
-  if ((gaps || !routes.length) && !host.checked) {
-    return { action: "metadata", source: ({ codex: "list_agent_models", claude: "Agent", antigravity: host.authorizedSwarm === true ? "swarm" : "catalog" })[host.client], projection: "sources-and-routes" };
-  }
-  const counts = new Map(), committed = new Map();
-  const decisions = tasks.toSorted((a,b) => order(a.id, b.id)).map(t => {
-    const decision = choose(t, host, routes, cache, counts, committed);
-    addPonytail(decision, override, t);
-    return { id: t.id, ...decision };
-  });
-  return { version, gaps, decisions, ...cache.info };
+  return result;
 }
 
 async function readOptionalFd3(timeoutMs = 500) {
@@ -530,7 +1103,7 @@ async function readOptionalFd3(timeoutMs = 500) {
 
 if (import.meta.main) {
   try {
-    const input = process.argv[2] === "protocol" ? undefined : JSON.parse(readFileSync(0, "utf8"));
+    const input = JSON.parse(readFileSync(0, "utf8"));
     // select --ocx-pool <id> reads the same-gateway provider report the host pipes to descriptor 3.
     const [, flag, ocxPool] = process.argv.slice(2);
     if (flag !== undefined && (flag !== "--ocx-pool" || !ocxPool || process.argv.length > 5)) throw new Error("usage");

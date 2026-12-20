@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { selectNative } from "./native-selection.mjs";
+import { selectBatch } from "./route.mjs";
 import { jobHistory } from "./selection-data.mjs";
 
 const astra = { route: "native", provider: "openai", model: "gpt-6.3-astra", effort: "medium" };
@@ -18,12 +18,12 @@ const close = { kind: "close", job: "j", id: "b", at: 3, status: "accepted", mix
 const defect = { kind: "followup", job: "j", id: "c", at: 4, defect: "serious" };
 const cleared = { kind: "disposition", job: "j", id: "d", at: 5, finding: defect.id, independent: true };
 const input = ({ model, provider, effort }) => ({
-  version: 2, batch: "batch", client: "codex", models: [{ model, provider, levels: [effort] }],
+  batch: "batch", client: "codex", models: [{ model, provider, levels: [effort] }],
   tasks: [{ id: "edit", outputs: ["code"], checks: [standard.check], dependencies: [], effects: [],
     scope: "local", data: "private", tools: [], endpoint: "local" }],
   access: [{ scope: "local", data: ["private"], tools: [] }],
 });
-const choose = (jobs, pair) => selectNative(input(pair), {
+const choose = (jobs, pair) => selectBatch(input(pair), {
   now: 10, lookup: () => undefined, adaptive: { jobs, evidence: [{ id: "edit", consequence: "visible" }] },
 }).decisions[0].action;
 
@@ -80,7 +80,7 @@ function noUid(t) {
   const root = mkdtempSync(join(tmpdir(), "history-uid-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const home = join(root, "routing");
-  const env = { PATH: "", HOME: root, RAILYARD_ROUTING_HOME: home, RAILYARD_CODEX_NATIVE: "1" };
+  const env = { PATH: "", HOME: root, RAILYARD_ROUTING_HOME: home };
   const run = (file, operation, body) => spawnSync(process.execPath,
     ["--import", "data:text/javascript,process.getuid=undefined", join(import.meta.dirname, file), operation],
     { cwd: root, input: JSON.stringify(body), env, encoding: "utf8", timeout: 5000 });

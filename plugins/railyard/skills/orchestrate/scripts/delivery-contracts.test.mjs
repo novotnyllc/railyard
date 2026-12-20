@@ -694,8 +694,8 @@ test("workers inherit restrictions while effort and open model choices follow th
 });
 
 test("bounded provider choices require permission, proven handoffs and separate encryption checks", () => {
-  assert.match(orchestrate, /provider-task-routing\.md#reuse-verified-routes/);
-  const reuse = providerRouting.split("## Reuse verified routes ")[1].split("## ")[0];
+  assert.match(surfaces, /provider-task-routing\.md#launch-evidence/);
+  const reuse = providerRouting.split("## Launch evidence ")[1].split("## ")[0];
   assert.match(reuse, /every dispatch.*#classify-before-dispatch/);
   assert.match(providerRouting, /every compatible route.*unfamiliar.*native/);
   assert.match(orchestrate, /one owner for small or coupled work.*route\.mjs.*host protocol/);
@@ -713,7 +713,7 @@ test("bounded provider choices require permission, proven handoffs and separate 
 });
 
 test("balance checkable work and reuse the same verified route across threads", () => {
-  assert.match(orchestrate, /route\.mjs.*Reuse verified routes across threads/);
+  assert.match(providerRouting, /#launch-evidence.*matching trusted evidence across threads/);
   assert.match(providerRouting, /lowest sufficient effort.*acceptance decisions/);
   assert.match(providerRouting, /acceptance check and a stop condition.*integration worker.*one focused correction.*independent review gate/);
   assert.match(providerRouting, /cost, elapsed time and accepted units per hour.*retries and integration time/);
@@ -722,7 +722,7 @@ test("balance checkable work and reuse the same verified route across threads", 
   assert.match(providerRouting, /Live evidence overrides stale records.*standalone call cannot verify delegation/);
   assert.match(providerRouting, /Prior success grants no authority.*identity, encryption and acceptance checks/);
   const cli = flat(read("skills/orchestrate/references/cli-workers-and-lanes.md"));
-  assert.match(cli, /provider-task-routing\.md#reuse-verified-routes.*surfaced catalog when current/);
+  assert.match(cli, /provider-task-routing\.md#launch-evidence.*surfaced catalog when current/);
 });
 
 test("optional NEAR reassignment stops at capability and side-effect boundaries", () => {
@@ -771,12 +771,13 @@ test("named review pins come from the original user and require live independent
 test("planning, relaunch, review and briefs share a single scope boundary", () => {
   const policy = flat(read("references/smallest-system.md"));
   assert.match(policy, /smallest system.*explicit requirements.*existing platform.*consequential departures/i);
-  assert.match(policy, /Ponytail Ultra.*original request.*Full.*Persistent.*opt-outs.*top-level `ponytail`.*Relay changes.*active workers/);
+  assert.match(policy, /Persistent.*Ponytail Ultra.*original request.*Full.*enabled skill once.*opt-outs.*Relay changes.*active workers/);
+  assert.doesNotMatch(policy, /route\.mjs|model selection/);
   for (const file of ["skills/orchestrate/SKILL.md", "references/agent-coordination.md",
     "references/lead-relaunch.md", "references/persistent.md", "references/whole-candidate-review.md"]) {
     assert.match(read(file), /\(.*smallest-system\.md\)/, file);
   }
-  assert.match(flat(read("references/agent-coordination.md")), /router's \[`ponytail`\]\(smallest-system\.md\) line once per fresh context or changed level, outside launch arguments/);
+  assert.match(flat(read("references/agent-coordination.md")), /Ponytail guidance.*once per fresh context or changed instruction/);
 });
 
 test("worker briefs allow recovery within scope and keep recordings supplemental", () => {
@@ -1128,15 +1129,14 @@ test("recovery runs the authorized reader for any OCX provider without requiring
     assert.equal(reading.availability.remaining, 1);
     assert.equal(reading.unavailable, undefined);
   }
-  const host = {
-    client: "codex", revision: "r", routes,
+  const recovery = {
     readers: routes.map(r => ({ ...r, adapter: "ocx", until: at + 300 })),
     readings: routes.map(r => ({ ...r, source: "ocx", observedAt: at - 10,
       windows: { availability: { remaining: 0, reset: at - 1 } } })),
   };
   const result = spawnSync(process.execPath, [path.join(pluginRoot, "skills/orchestrate/scripts/route.mjs"), "due"], {
     env: { RAILYARD_ROUTING_HOME: dir, RAILYARD_OCX_READER: meter },
-    input: JSON.stringify({ version: 1, host }), encoding: "utf8", timeout: 5000,
+    input: JSON.stringify({ client: "codex", host: { revision: "r", routes }, quota: recovery }), encoding: "utf8", timeout: 5000,
   });
   assert.equal(result.status, 0, result.stderr);
   assert.equal(JSON.parse(result.stdout).recovered, routes.length);
@@ -1756,12 +1756,11 @@ test("ordinary dispatch keeps client mechanics and exceptional paths conditional
   }
 });
 
-test("native host guidance separates ordinary Codex calls from v1 verification and recovery", () => {
+test("all clients share task selection and verify the launch evidence their tools require", () => {
   const native = flat(read("references/native-selection.md"));
-  const adapter = read("skills/deliver/references/ce-call-adapter.md");
-  for (const stage of [orchestrate, deliver, adapter, surfaces, handoffs]) assert.match(stage, /native-selection\.md/);
-  assert.match(providerRouting, /Repository off.*ordinary native Codex.*RAILYARD_CODEX_NATIVE=1.*host environment.*Version 1.*verify/);
-  assert.match(native, /special review programs, Persistent and original-context publication/);
+  assert.match(providerRouting, /Repository off.*one .*batch.*live Codex listing.*launcher bindings.*Claude Code.*Antigravity.*special review programs.*Persistent.*publication/);
+  assert.match(providerRouting, /binding.*worker-inputs\.md#verification/);
+  assert.doesNotMatch(providerRouting + native, /Ponytail|version:\d|RAILYARD_CODEX_NATIVE/i);
   assert.match(native, /list_agent_models.*Reuse the listing.*workspace.*access.*schema/);
   assert.match(native, /spawn_agent.*returned `args`.*"fork_turns":"none".*"reasoning_effort":"medium".*"fork_turns":"all".*Never add model or effort overrides/);
   assert.match(native, /applied call arguments, observed settings.*unknown.*tests for acceptance.*mandatory restriction/);

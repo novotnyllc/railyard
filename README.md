@@ -68,24 +68,15 @@ including Persistent, without changing personal defaults.
 Add [Roundhouse](https://railyard.express/roundhouse/)
 when you want to inventory machines or check which host can run a task.
 
-## Native worker selection in Codex
-
-For Codex with OpenCodex, enable automatic selection from the native model
-list in the environment that starts Codex.
-
-```sh
-export RAILYARD_CODEX_NATIVE=1
-```
+## Worker selection
 
 Give Orchestrate the outputs and checks. It groups related work, reserves
 capacity for decisions and independent reviews, and compares the effort
 needed to finish. A worker can hand off remaining work at a checkpoint
 when the task changes. [See an example](plugins/railyard/references/native-selection.md).
 
-For new assignments, `unset RAILYARD_CODEX_NATIVE` restores the existing
-routing path. Keep active owners through their checkpoints. Other clients
-retain their current behavior. To disable [optional benchmark refresh](plugins/railyard/references/selection-data.md)
-separately, unset `RAILYARD_AA_FEED`.
+Codex uses its native model list automatically. Claude Code and
+Antigravity use the same task and effort rules with their own launch tools.
 
 ## Choose where to stop
 

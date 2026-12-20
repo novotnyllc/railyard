@@ -64,8 +64,7 @@ for nested CE workers. Never substitute a model or lower effort under quota pres
 When the model is open, honor explicit choices, native inheritance and
 any explicitly selected CE engine. Run the [worker router](provider-task-routing.md#bounded-workers). Prescribed integration, access checks and mechanical
 publication can use Low.
-Use [native v2](native-selection.md) effort rules when enabled.
-Otherwise set the lowest sufficient effort explicitly. Escalate reasoning gaps exposed by checks.
+For [requested outputs](native-selection.md#deliverables) set the lowest sufficient effort explicitly. Escalate reasoning gaps exposed by checks.
 Justify High and above against the [next lower effort](quota-aware-execution.md#check-progress).
 
 | Effort | Fit |
@@ -76,14 +75,14 @@ Justify High and above against the [next lower effort](quota-aware-execution.md#
 | **Ultra** | Automatic parallel delegation before the coordinator splits complex work |
 | **Persistent** | Sustained work with repeatable feedback, one owner, acceptance checks and a stop condition |
 
-For v1 use [verified routes](provider-task-routing.md#reuse-verified-routes)
+Check [launch evidence](provider-task-routing.md#launch-evidence)
 for both the model and the launch tool. If a required model or effort is unavailable or unverified, stop and report before dispatch.
 For unsupported optional modes keep the selected engine and use supported
 ordinary effort with explicit checkpoints. Preserve the endpoint. Never bypass a required CE engine with a direct CLI launch.
 
 ## Worker briefs and evidence
 
-Brief the authorized endpoint, assigned stage, current goal, owned paths, constraints, checks and stops. Pass the router's [`ponytail`](smallest-system.md) line once per fresh context or changed level, outside launch arguments.
+Brief the authorized endpoint, assigned stage, current goal, owned paths, constraints, checks and stops. Include the [Ponytail guidance](smallest-system.md) once per fresh context or changed instruction.
 Name tasks at dispatch. Leave child [titles](task-titles.md) alone. Apply [readiness](../skills/orchestrate/references/readiness.md) and [Persistent preflight](persistent.md) as needed. Workers never re-enter Orchestrate or redispatch.
 
 Reuse confirmed tool identities, facts and verified evidence on unchanged inputs. Ask the owner to close gaps. Rerun only for changed inputs, missing or contradictory evidence or mandated independent checks. Send changes once. Resume eligible owners, otherwise hand off after [verified release](provider-handoffs.md#checkpoint-evidence). Keep stable instructions first and check [cache evidence](quota-aware-execution.md#manage-context). For every handoff (native and same-host), supply missing rules and only the context needed, never credentials. Caller authority and endpoint are upper bounds. Workers report changes, failures and completion as filtered decisions, failing assertions and private log paths. [Batch reports](worker-surfaces.md#tool-behavior).

@@ -47,7 +47,7 @@ would otherwise expire at reset, after required obligations and within
 existing gates. Unknown readings are not spare capacity. Keep provider
 locks where required.
 
-For [native v2](native-selection.md) compare whole assignments at equal
+Compare [whole assignments](native-selection.md) at equal
 quality. Reserve the acceptance owner and each required independent check
 first. For each applicable window deduct attributable demand once for
 reserved checks, committed workers and proposed additions. Recompute
@@ -93,20 +93,16 @@ preference. Without forecasts keep ordinary pressure and all holds.
 For a confirmed OpenCodex local send limit, follow
 [recovery guidance](quota-inputs.md#recovery) and retain existing owners.
 
-For v1 prefer exact effort fit, then lower pressure, then the lowest incremental
-cost when known for every peer. Keep the current verified owner through
-the checkpoint. For new assignments use the least-used shared allowance in
-this batch, resolving ties by a stable hash of unit and binding. Within
-that allowance prefer native transport and use the route hash for ties.
-Never compare raw quota percentages across separate allowances.
+Prefer exact effort fit for fixed launchers. At equal fit and pressure
+prefer the lowest incremental cost when known for every peer. Balance
+ties by shared allowance. Never compare raw percentages across allowances.
 
 ## Separate design
 
 Route an unresolved decision separately when possible. Reuse a verified
-decision as a passed dependency in v2. Route settled implementation
-as code and tests, omitting v1 design judgment. Only when a decision
-is inseparable from the edit include `designCheck` naming its open check
-in `checks`, alongside v1 `judgment: "design"` or v2 `design` output.
+decision as a passed dependency. Route settled implementation as code
+and tests. Only when a decision is inseparable from the edit include a
+`design` output and a `designCheck` naming its open check in `checks`.
 On `separate-design` verify which decision is still open. Preserve user
 pins and genuine decision requirements.
 

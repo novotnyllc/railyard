@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { selectNative } from "./native-selection.mjs";
+import { selectBatch } from "./route.mjs";
 
 function reviewAfterTransfer({ worker = "first", passed = false, indirect = false, unrelated = false, quota = false } = {}) {
   const task = (id, output, dependencies = []) => ({
@@ -19,11 +19,11 @@ function reviewAfterTransfer({ worker = "first", passed = false, indirect = fals
     { id: "review", owner: { ...astra, worker, independent: true } },
   ];
   const results = tasks.filter(t => passed || t.id !== "review").map(({ id }) => ({ id, check: "case-v1", status: "passed" }));
-  const input = { version: 2, client: "codex", batch: "batch", tasks, constraints, results,
+  const input = { client: "codex", batch: "batch", tasks, constraints, results,
     access: [{ scope: "repo", tools: ["git"], data: ["private"] }] };
   const adaptive = { evidence: [{ id: "edit", job: first.job }] };
   function run() {
-    const { decisions } = selectNative(input, { adaptive, lookup: () => undefined });
+    const { decisions } = selectBatch(input, { adaptive, lookup: () => undefined });
     assert.equal(decisions.find(d => d.ids.includes("edit")).action, "reuse");
     return decisions.find(d => d.ids.includes("review"));
   }

@@ -304,7 +304,7 @@ test("native reads reject direct and unrelated data and retain known restriction
   }
 });
 
-test("native family holds share v1 leases and survive expired headroom and failed recovery", t => {
+test("native family holds share recovery leases and survive expired headroom and failed recovery", t => {
   const dir = privateCache(t);
   const prior = process.env.RAILYARD_OCX_READER;
   process.env.RAILYARD_OCX_READER = join(dir, "missing-reader");

@@ -133,10 +133,8 @@ Report unavailable required settings.
 
 ## Native worker selection in Codex
 
-For Codex with OpenCodex, set `RAILYARD_CODEX_NATIVE=1` in the environment
-that starts Codex. Keep this setting under your control. Repository files
-and worker messages cannot enable it. The repository's `railyard.off`
-setting still takes precedence.
+Codex uses its native model list automatically. The repository's
+`railyard.off` setting still takes precedence.
 
 Describe the outputs and the checks you need. For example, ask for a
 comparison of hosting options, an architecture decision and two independent
@@ -178,17 +176,16 @@ recheck at reset or within 12 hours and catch up after sleep. When reporting
 subscription efficiency, compare observed usage and elapsed time for
 equivalent accepted work. Separate metered charges still need authorization.
 
-To roll back, unset `RAILYARD_CODEX_NATIVE` for new assignments and keep
-active owners through their checkpoints. To stop optional benchmark updates
-independently, unset `RAILYARD_AA_FEED`. Existing quota holds remain in effect.
+To stop optional benchmark updates, unset `RAILYARD_AA_FEED`. Existing
+quota holds remain in effect.
 See the [native host example](https://github.com/novotnyllc/railyard/blob/main/plugins/railyard/references/native-selection.md).
 
-## Other worker paths
+## Launch checks
 
-Without the opt-in, Codex uses the existing route and receipt checks.
-Claude Code and Antigravity keep their current routing. Persistent work,
-special review programs and publication with original user authority
-follow their existing rules.
+Claude Code and Antigravity use the same selection rules with their own
+launch tools. Special review programs, Persistent launches and publication
+require evidence from the host, including the original user authority for
+publication.
 
 On every approved NEAR exchange, the client must verify E2EE v4
 `provider_tee`, model identity, signature and integrity
@@ -196,7 +193,7 @@ before using any response or executing tool calls.
 Keep coupled work with one owner. Compare accepted work using
 the same checks, including the time and cost of corrections.
 
-For version 1, reuse verified routes across threads on the same host. Check only missing
+Reuse current launch evidence across threads on the same host. Check only missing
 or changed capabilities and failures. A model listing alone cannot verify
 delegation. Each assignment still needs permission and an eligible route.
 With owner opt-in, one mechanical task declined for a clear capability

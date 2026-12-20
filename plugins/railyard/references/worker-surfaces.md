@@ -30,7 +30,7 @@ Give exact model IDs, supported efforts and any requested program status by
 surface. Apply the [harness boundary](#harness-boundary) first. Use live native
 metadata for your own harness. Never launch your own app server or a test worker
 for discovery. State gaps.
-For [OpenCodex](provider-task-routing.md#reuse-verified-routes) check the
+For [OpenCodex](provider-task-routing.md#launch-evidence) check the
 provider pool only. Never consult individual logins or organizations.
 
 - Check the destination's [native worker catalog](#launch) or
@@ -63,11 +63,11 @@ Block a required pass if independence, access or settings cannot be enforced.
 | Claude Code | Current session catalog and `Agent` schema | `Agent` with returned `model` and `effort` when supported |
 | Authorized Antigravity Swarm | `swarm(action="models", all=True)` and board schema | `swarm(action="add", model=...)` only for a verified fixed effort encoded by the serving model, with the required board fields and [Swarm safeguards](../skills/orchestrate/references/antigravity-swarm.md) |
 
-For [native v2](native-selection.md), reuse the session listing and apply
+For [native Codex assignments](native-selection.md), reuse the session listing and apply
 returned `args` only for a fresh native assignment. Use the
 [trusted host projection](adaptive-host.md#transport) for any operation
 or transport restriction. An interactive listing alone cannot establish
-unattended access. Recheck the actual destination before disclosure. Only v1 requires route bindings and runtime receipts.
+unattended access. Recheck the actual destination before disclosure. Verify [bound launches](worker-inputs.md#verification) against runtime receipts.
 Check the live schema. Fixed modes omit effort. If Codex forks inherit both settings,
 use `fork_turns="none"` with explicit model and effort for a different model or
 effort where permitted. Full-history forks omit overrides. Require the original

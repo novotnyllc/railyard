@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { cases, dependencies } from "./adaptive-fixtures.mjs";
 import { accounting, example, replay, select, totals } from "./adaptive-replay.mjs";
-import { selectNative } from "../../plugins/railyard/skills/orchestrate/scripts/native-selection.mjs";
+import { selectBatch } from "../../plugins/railyard/skills/orchestrate/scripts/route.mjs";
 
 const run = replay();
 const row = name => run.rows.find(r => r.name === name);
@@ -27,7 +27,7 @@ test("frozen v0.38.0 rotates through eleven winners while guarded A, B and C are
 
 test("disabled adaptive control, observe, trial and rollback preserve guarded A and ownership", () => {
   const initial = cases()[0];
-  const disabled = selectNative(initial.input, dependencies(initial));
+  const disabled = selectBatch(initial.input, dependencies(initial));
   assert.equal(disabled.decisions[0].model, row(initial.name).A.model);
   for (const f of cases()) {
     const { A, B } = row(f.name);
