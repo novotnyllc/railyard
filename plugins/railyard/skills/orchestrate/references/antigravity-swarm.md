@@ -12,11 +12,6 @@ use native subagents where available. With or without a board, shell out to
 other authorized harnesses such as Codex, Claude Code or OpenCode as needed.
 Never launch `agy` workers from Antigravity. Report missing routes before work.
 
-## Coordinator title
-
-At kickoff use the harness title tool where available with
-[status and bee badge](../../../references/task-titles.md), e.g. `⏳🐝 <initiative>`.
-
 ## Workers
 
 - Give each worker one unit, its owned and forbidden paths, and a persistent

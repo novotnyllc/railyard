@@ -105,7 +105,7 @@ user-raised initiative. Report worker-discovered side issues instead.
 A visible task is never a way to get a different model. No separate request
 is needed within the following limits.
 
-- Check title, brief, attachments, and inherited history. By default a new
+- Check the proposed title, brief, attachments, and inherited history. By default a new
   non-forked task must use the current provider, tenant, account, and audience
   (shared no more widely), existing session data and a data class allowed by
   owner policy. Every fork, even on the same account, copies retained context
@@ -123,5 +123,5 @@ is needed within the following limits.
   A new task does not add a second PR or CI watcher or replace missing waits.
   Archiving or deleting user tasks or their worktrees needs separate authorization.
 
-Report title and native link or ID. If creation is unavailable, return a
+Report the native link or ID and any title returned at creation. If creation is unavailable, return a
 short starter prompt.

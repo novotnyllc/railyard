@@ -110,8 +110,9 @@ surface is unavailable, report that limitation without silently changing
 provider, model, account, or host. SSH command execution alone is not a remote
 agent.
 
-Use clear task titles that follow the user's and repository's conventions.
-Rename only when the material focus or resume state changes. Follow the
+Only the user-facing top-level chat updates its own
+[title](../plugins/railyard/references/task-titles.md) for meaningful changes
+or explicit requests. Leave child titles alone. Follow the
 [worktree ownership policy](../plugins/railyard/references/agent-coordination.md#worktree-ownership)
 for cleanup. Task archival and process cleanup require separate authorization.
 For macOS Codex recovery, use
