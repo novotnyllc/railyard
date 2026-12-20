@@ -181,6 +181,52 @@ test("a metered grant is an exclusive shared retry-inclusive envelope", () => {
   assert.deepEqual(invoke(input).decisions.map(d => d.action), ["assign", "blocked"]);
 });
 
+test("retained bindings protect the budget until release and credit only the matching reservation", () => {
+  const input = request([unit("edit"), unit("extra", "tests")], [astra]);
+  Object.assign(input.host.routes[0], { billing: "metered", budget: "cap", maximum: 5 });
+  const budget = { id: "cap", limit: 5, reserved: 0, committed: 0, exclusive: true };
+  input.budgets = [budget];
+  const { route, effort, model, provider } = one(input);
+  const owner = { worker: "live", route, effort, verified: true };
+  input.constraints = [{ id: "edit", owner, pin: { effort: "high" } }];
+  const actions = () => invoke(input).decisions.map(d => d.action);
+  assert.deepEqual(actions(), ["blocked", "blocked"]);
+  delete input.constraints[0].pin;
+  budget.reserved = 5;
+  budget.reservations = [{ ids: ["edit"], worker: owner.worker, model, provider, effort, amount: 5 }];
+  assert.deepEqual(actions(), ["retain", "blocked"]);
+  assert.equal(one(input).reserve, 0);
+  budget.reservations[0].provider = "other";
+  assert.deepEqual(actions(), ["blocked", "blocked"]);
+});
+
+test("bound receipts and retained workers match the effective serving effort", () => {
+  const input = request(undefined, ["deepseek-flash"]);
+  input.host.routes[0].provider = "deepseek";
+  const decision = one(input);
+  const { model, route, revision, expectedEffort: effort } = decision;
+  assert.deepEqual([decision.args.reasoning_effort, effort], ["medium", "high"]);
+  const worker = "worker";
+  const receipt = { id: "one", origin: "runtime", model, worker, route, effort };
+  const verify = () => invoke({ decision, revision, worker, receipt }, "verify").action;
+  assert.equal(verify(), "verified");
+  receipt.effort = "medium";
+  assert.equal(verify(), "hold");
+  input.constraints = [{ id: "one", owner: { worker, route, verified: true, effort } }];
+  assert.equal(one(input).step, "continue");
+});
+
+test("a bound CLI observes its own history hold", () => {
+  const input = request([{ ...unit("edit"), checks: ["suite-v1"] }], [astra]);
+  Object.assign(input.host.routes[0], { transport: "cli", tool: "claude" });
+  const jobs = { held: q => q.route === "cli", estimate: () => {}, jobs: [] };
+  const snapshot = { mode: () => "balanced", windows: () => ({}) };
+  const choose = () => selectBatch(input, { snapshot, adaptive: { jobs } }).decisions[0];
+  assert.equal(choose().action, "blocked");
+  jobs.held = () => false;
+  assert.equal(choose().tool, "claude");
+});
+
 test("a verified snapshot is private and reused locally without polling", t => {
   const dir = home(t);
   const input = request(undefined, [astra]);
@@ -268,7 +314,7 @@ test("fallback needs proof of no start and respects locks", () => {
   assert.equal(after.fallback, true);
   input.constraints[0].pin = { model: prior.model };
   assert.equal(one(input).action, "blocked");
-  for (const outcome of ["unknown", "refusal", "withdrawn", "possible-effects"]) {
+  for (const outcome of ["unknown", "refusal", "withdrawn", "possible-effects", "checkpoint-released"]) {
     input.constraints[0].attempts[0].outcome = outcome;
     assert.equal(one(input).action, "blocked");
   }
@@ -624,6 +670,43 @@ test("OCX filters the live listing before display and binds each routed slug to 
   }
 });
 
+test("OCX demand and a newly observed zero survive a binding refresh", t => {
+  const dir = home(t);
+  const prior = process.env.RAILYARD_ROUTING_HOME;
+  process.env.RAILYARD_ROUTING_HOME = dir;
+  t.after(() => {
+    if (prior === undefined) delete process.env.RAILYARD_ROUTING_HOME;
+    else process.env.RAILYARD_ROUTING_HOME = prior;
+  });
+  const input = pooled(request([unit("a"), unit("b", "tests")], [astra]));
+  input.quota.readings = [{ ...exhausted, windows: { weekly: window(80) } }];
+  const selection = selectBatch(input, { now, lookup: () => ({ demand: { weekly: 45 } }) });
+  assert.deepEqual(selection.decisions.map(d => d.action), ["assign", "blocked"]);
+  input.host.sources[0].models.push({ slug: "gap", enabled: true, levels });
+  input.quota.readings = [exhausted];
+  assert.equal(one(input, { dir }).action, "metadata");
+  input.host.checked = true;
+  delete input.quota.readings;
+  assert.equal(one(input, { dir }).action, "blocked");
+});
+
+test("finish mode holds optional work across clients and reserve protects the pool from fan-out", () => {
+  const tasks = [unit("a"), unit("b", "tests")];
+  const bound = pooled(request(tasks, [astra]));
+  const listing = { client: "codex", batch: "b", tasks, models: [{ model: astra, levels }],
+    quota: { associations: [{ ...gateway, model: astra }] },
+    access: [{ scope: "project", data: ["private"], tools: ["repo"] }] };
+  for (const input of [bound, listing]) {
+    const check = remaining => {
+      input.quota.readings = [{ ...exhausted, windows: { weekly: window(remaining) } }];
+      return invoke(input).decisions.map(d => d.action);
+    };
+    assert.deepEqual(check(5), ["blocked", "blocked"]);
+    assert.deepEqual(check(20), ["assign", "blocked"]);
+    assert.deepEqual(check(80), ["assign", "assign"]);
+  }
+});
+
 test("one logical allowance per provider survives repeated model names and aliases", () => {
   const input = pooled(request(undefined, ["same"]));
   const { host } = input;
@@ -734,6 +817,10 @@ test("same slug on two different hosts dispatches to the chosen binding", () => 
   assert.equal(decision.binding.host, "two");
   assert.equal(decision.binding.account, "a2");
   recorder.dispatch(decision);
+  recorder.input.host.routes[1] = { ...a, host: "two" };
+  const chosen = one(recorder.input);
+  recorder.input.host.routes.reverse();
+  assert.deepEqual(one(recorder.input), chosen);
 });
 
 test("a concurrent writer cannot stall the group or erase a newly observed hold", t => {

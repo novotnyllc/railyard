@@ -128,7 +128,8 @@ export function discover(host) {
     route.identity = identity;
     routes.set(route.key, route);
   }
-  return { gaps: gaps + unbound.size + conflicts.size, routes: [...routes.values()].filter(r => !conflicts.has(r.physical)) };
+  return { gaps: gaps + unbound.size + conflicts.size, routes: [...routes.values()].filter(r => !conflicts.has(r.physical))
+    .sort((a, b) => a.key.localeCompare(b.key)) };
 }
 
 function allowed(t, r, host, same, target) {
@@ -181,12 +182,18 @@ function launch(r, effort, host) {
   return { model, ...(!fixed && { effort }) };
 }
 
+export function forProgram(r, pin) {
+  const program = daybreak.includes(pin?.program) ? pin.program : null;
+  if (!program && !r.runtime) return r;
+  return { ...r, key: hash(...r.identity, program, r.runtime?.session, r.permission, r.engine ?? null) };
+}
+
 export function bindingFailure({ task, constraint, target, review }, r, host) {
   const { pin = {}, owner, engine, attempts = [] } = constraint;
   const named = pin.originalUser;
   const cvp = pin.program === defense;
   const program = cvp ? undefined : pin.program;
-  if (program && !daybreak.includes(program)) return "invalid-pin";
+  if (program !== undefined && !daybreak.includes(program)) return "invalid-pin";
   if (!cvp && (pin.account !== undefined || pin.tenant !== undefined)) return "invalid-pin";
   if (named && pin.program && !review) return "invalid-pin";
   if (r.transport === "ce") return "unverified-ce-launcher";
@@ -209,7 +216,6 @@ export function bindingFailure({ task, constraint, target, review }, r, host) {
         r.ocxPool !== r.runtime.ocxPool ||
         (r.ocxPool ? account !== undefined || r.runtime.tenant !== undefined : r.account !== account)) return "catalog-unconfirmed";
   }
-  if (program || r.runtime) r.key = hash(...r.identity, program ?? null, r.runtime?.session, r.permission, r.engine ?? null);
   if (attempts.some(a => a.route === r.key)) return "attempted";
   if ((engine !== undefined && engine !== r.engine) || (pin.route !== undefined && pin.route !== r.key)) return "role-or-pin";
   const same = owner?.route === r.key;
@@ -220,7 +226,7 @@ export function bindingFailure({ task, constraint, target, review }, r, host) {
   if (!["included", "metered"].includes(r.billing)) return "spend";
 }
 
-export function boundAssignment(unit, r, effort, mode, host, direct) {
+export function boundAssignment(unit, r, effort, effective, mode, host, direct) {
   const { owner, pin = {} } = unit.constraint;
   const program = daybreak.includes(pin.program) ? pin.program : undefined;
   const args = direct ? {} : launch(r, effort, host);
@@ -234,9 +240,9 @@ export function boundAssignment(unit, r, effort, mode, host, direct) {
     ...(pin.originalUser && (unit.review ? { namedReview: true } : { namedWorker: true })),
     ...(program && { program }),
     ...(r.runtime && { session: r.runtime.session, observedAt: r.runtime.observedAt }),
-    fallback: !!unit.constraint.attempts?.length, reserve: r.billing === "metered" ? r.maximum : 0,
+    fallback: !!unit.constraint.attempts?.length,
     fixed: r.mode === "fixed", prepareOnly: r.proof !== "guarantee",
-    ...(owner ? { step: direct ? "direct" : owner.effort === effort ? "continue" : "switch" }
+    ...(owner ? { step: direct ? "direct" : owner.effort === effective ? "continue" : "switch" }
       : { tool: r.tool, args }),
   };
 }
@@ -265,7 +271,7 @@ export function verify({ decision: d, revision, session, worker, receipt: r }) {
         !current(d.observedAt, r.startedAt) ||
         (!r.ocxPool && (!opaque(r.account) || r.account !== d.binding?.account)))) ||
       !matchesProgram(d, r) ||
-      r.id !== d.ids[0] || !["model", "effort", "route"].every(k => r[k] === d[k])) {
+      r.id !== d.ids[0] || r.model !== d.model || r.route !== d.route || r.effort !== (d.expectedEffort ?? d.effort)) {
     return { action: "hold", reason: "reconnect-by-id" };
   }
   return { action: "verified", id: d.ids[0], route: d.route, worker };

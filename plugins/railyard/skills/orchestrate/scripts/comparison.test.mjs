@@ -20,6 +20,14 @@ const metric = (work, elapsed, accepted = 10) => ({
 });
 const route = (input, lookup = () => undefined, snapshot) => selectBatch(input, { lookup, snapshot }).decisions;
 
+test("deadline comparison includes the mandatory review", () => {
+  const input = batch(task("edit"), task("review", "finding", ["edit"]));
+  const lookup = ({ workload, model }) => workload === "review" ? metric(1, 5) :
+    model === astra ? metric(1, 8) : metric(10, 3);
+  assert.equal(route({ ...input, deadlineSeconds: 10 }, lookup)[0].model, alternate);
+  assert.equal(route({ ...input, deadlineSeconds: 13 }, lookup)[0].model, astra);
+});
+
 test("native frontier compares work through acceptance, quality and time, falling back to native fit", () => {
   const input = batch(task("work"));
   for (const [evidence, expected] of [

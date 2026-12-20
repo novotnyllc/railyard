@@ -5,7 +5,7 @@ import { json as readJson } from "node:stream/consumers";
 import { setTimeout as sleep } from "node:timers/promises";
 import { repoConfig } from "../../../hooks/repo-config.js";
 import { preflight } from "./persistent.mjs";
-import { bindingFailure, boundAssignment, clientCli, discover, verify } from "./bindings.mjs";
+import { bindingFailure, boundAssignment, clientCli, forProgram, discover, verify } from "./bindings.mjs";
 import { isDeepStrictEqual } from "node:util";
 import { canonical, opaque, pool, bound, snapshot as aggregateSnapshot, recover } from "./recovery.mjs";
 import { jobHistory, selectionData } from "./selection-data.mjs";
@@ -60,25 +60,26 @@ function validConstraint(c, boundLaunch) {
   const { pin, owner, history, engine, attempts = [] } = c;
   const setting = s => canonical(s.model) && (s.provider === undefined || opaque(s.provider)) &&
     (efforts.includes(s.effort) || (s === owner && s.model === "gpt-6.3-astra" && s.effort === "persistent"));
-  if (boundLaunch) {
-    if (!fields(c, ["id", "pin", "owner", "review", "engine", "attempts"]) ||
-        (owner !== undefined && !(fields(owner, ["worker", "route", "effort", "verified", "switchable"]) &&
-          opaque(owner.worker) && opaque(owner.route) && owner.verified === true && [...efforts, "persistent"].includes(owner.effort))) ||
-        !Array.isArray(attempts) || !attempts.every(a => fields(a, ["route", "outcome"]) && opaque(a.route) && opaque(a.outcome))) return false;
-  }
-  return fields(c, ["id", "pin", "owner", "history", "engine", "review", "attempts"]) &&
-    [undefined, "independent", "adversarial"].includes(c.review) &&
-    (engine === undefined || opaque(engine)) &&
-    (pin === undefined || (fields(pin, ["model", "provider", "effort", "originalUser",
+  if (![undefined, "independent", "adversarial"].includes(c.review) ||
+      (engine !== undefined && !opaque(engine)) || !Array.isArray(attempts)) return false;
+  if (pin !== undefined && !(fields(pin, ["model", "provider", "effort", "originalUser",
       ...(boundLaunch ? ["program", "account", "tenant", "route"] : [])]) &&
       (pin.model === undefined || canonical(pin.model)) && (pin.provider === undefined || opaque(pin.provider)) &&
       (pin.effort === undefined || efforts.includes(pin.effort) || (boundLaunch && pin.effort === "persistent")) &&
-      (pin.originalUser === undefined || (pin.originalUser === true && pin.model && pin.provider)))) &&
-    (boundLaunch || ((owner === undefined || (fields(owner, ["worker", "model", "provider", "effort", "independent", "reserved"]) &&
+      (pin.originalUser === undefined || (pin.originalUser === true && pin.model && pin.provider)))) return false;
+  if (boundLaunch) {
+    return fields(c, ["id", "pin", "owner", "review", "engine", "attempts"]) &&
+      (owner === undefined || (fields(owner, ["worker", "route", "effort", "verified", "switchable"]) &&
+        opaque(owner.worker) && opaque(owner.route) && owner.verified === true &&
+        [undefined, false, true].includes(owner.switchable) && [...efforts, "persistent"].includes(owner.effort))) &&
+      attempts.every(a => fields(a, ["route", "outcome"]) && opaque(a.route) && opaque(a.outcome));
+  }
+  return fields(c, ["id", "pin", "owner", "history", "engine", "review", "attempts"]) &&
+    (owner === undefined || (fields(owner, ["worker", "model", "provider", "effort", "independent", "reserved"]) &&
       [undefined, true].includes(owner.reserved) &&
       opaque(owner.worker) && setting(owner) && [undefined, true].includes(owner.independent))) &&
     (history === undefined || (fields(history, ["model", "provider", "effort"]) && setting(history) && !owner)) &&
-    Array.isArray(attempts) && attempts.every(validAttempt)));
+    attempts.every(validAttempt);
 }
 
 function validAccess(a) {
@@ -180,12 +181,14 @@ function qualify(unit, rows, grant, { aliases, adaptiveMode, now, launcher, snap
     if (!reason) return;
     exclusions.add(reason);
     if (row && unit.rejected) {
-      const { model, provider, route } = row;
+      const { model, provider } = row;
+      const route = launcher ? row.transport : row.route;
       for (const effort of row.levels ?? [row.effort]) unit.rejected.push([{ model, provider, route, effort }, reason]);
     }
   }
   function eligible(row) {
-    const { model, provider, route = "native" } = row;
+    const { model, provider } = row;
+    const route = launcher ? row.transport : row.route ?? "native";
     if (row.unusable) return row.unusable;
     // An absent listing does not invalidate an owner. Contradictory
     // provider identity on a listed deployment requires reconciliation.
@@ -210,7 +213,7 @@ function qualify(unit, rows, grant, { aliases, adaptiveMode, now, launcher, snap
     if (!owner && !row.levels.length) return "no-adjustable-effort";
     const mode = launcher && snapshot.mode(row);
     if (launcher && (["exhausted", "unresolved-limit"].includes(mode) ||
-        (!owner && !locked && ["reserve", "finish"].includes(mode)))) return mode;
+        (!row.ocxPool && !owner && !locked && ["reserve", "finish"].includes(mode)))) return mode;
     const direct = launcher && owner && target === "low" && task.endpoint === "external" && !pin.effort && owner.switchable !== true;
     const exact = (direct || !launcher ? owner?.effort : undefined) ?? history?.effort ?? pin.effort;
     const supported = launcher && row.mode === "inherit" ? [row.inherited] : row.levels;
@@ -229,14 +232,14 @@ function qualify(unit, rows, grant, { aliases, adaptiveMode, now, launcher, snap
           (history && history.effort !== effective) ||
           (!specialized && efforts.indexOf(effective) < efforts.indexOf(target)) ||
           ((launcher || !owner) && !row.levels.includes(effort)) || seen.has(effective)) continue;
-      if (launcher && owner && owner.effort !== effort && owner.switchable !== true) return "switch-or-handoff";
+      if (launcher && owner && owner.effort !== effective && owner.switchable !== true) return "switch-or-handoff";
       if (effort === "persistent" && target !== "persistent" && !specialized) continue;
       if (attempted(attempts, model, effective)) {
         unit.rejected?.push([{ model, provider, effort, route }, "attempted"]);
         failure = "attempted";
         continue;
       }
-      const assignment = launcher && boundAssignment(unit, row, effort, mode, launcher, direct);
+      const assignment = launcher && boundAssignment(unit, row, effort, effective, mode, launcher, direct);
       if (launcher && !assignment) return "launch-schema";
       seen.add(effective);
       candidates.push({ model, provider, effort, expected, route, preferred: row.default === effort,
@@ -245,7 +248,7 @@ function qualify(unit, rows, grant, { aliases, adaptiveMode, now, launcher, snap
     }
     if (!seen.size) return failure;
   }
-  for (const row of owner && !launcher ? [owner] : rows.values()) consider(launcher ? { ...row } : row);
+  for (const row of owner && !launcher ? [owner] : rows.values()) consider(launcher ? forProgram(row, pin) : row);
   if (!launcher) {
     const offer = researchOffer(unit, grant);
     if (offer) consider(offer);
@@ -279,7 +282,8 @@ function bound95({ capability: p, count: n }, sign) {
   return (p + 2 * offset + sign * z * Math.sqrt((p * (1 - p) + offset) / n)) / (1 + 4 * offset);
 }
 
-function frontier(choices, { priority, deadlineSeconds, batch }) {
+function frontier(choices, context) {
+  const { priority, deadlineSeconds, batch } = context.input;
   // A fixed launcher can require a higher level. Prefer exact fit and compare only known prices.
   if (choices[0].assignment) {
     const fit = Math.min(...choices.map(c => efforts.indexOf(c.effort)));
@@ -322,7 +326,7 @@ function frontier(choices, { priority, deadlineSeconds, batch }) {
   }
   const draws = spread(peers, batch, measured);
   return rankBy(peers, [
-    ["deadline", deadlineSeconds !== undefined && metrics.includes("elapsed") && (c => Number(c.elapsed > deadlineSeconds))],
+    ["deadline", deadlineSeconds !== undefined && metrics.includes("elapsed") && (c => Number(!meetsDeadline(c, context)))],
     ...metrics.map(key => [key, c => key === "capability" ? -c[key] : value(c, key)]),
     ["effort", c => efforts.indexOf(c.expected ?? c.effort)],
     ["pool-load", groupLoad(peers)],
@@ -346,8 +350,9 @@ function charges(input, grant, binding, snapshot, demand, group) {
     const records = budget.reservations ?? [];
     if (!Array.isArray(records) || !records.every(r => money(r?.amount) && unique(r.ids)) ||
         records.reduce((n, r) => n + r.amount, 0) > budget.reserved) return;
-    const carried = owner && records.find(r => r.worker === owner.worker && r.model === owner.model &&
-      r.effort === owner.effort && r.provider === owner.provider && keyFor(r.ids) === keyFor(idsOf(group)));
+    const identity = owner?.route ? binding : owner;
+    const carried = identity && records.find(r => r.worker === owner.worker && r.model === identity.model &&
+      r.effort === owner.effort && r.provider === identity.provider && keyFor(r.ids) === keyFor(idsOf(group)));
     items.push(["budget:" + grant.budget, Math.max(0, grant.maximum - (carried?.amount ?? 0)),
       budget.limit - budget.reserved - budget.committed]);
   }
@@ -457,7 +462,9 @@ function choicesFor(group, balance, context, integration, mandatory = false, cla
       continue;
     }
     const mode = route === "gateway" ? candidate.quotaMode : binding && snapshot?.mode(binding);
-    if (!claim && ["exhausted", "unresolved-limit"].includes(mode)) {
+    const poolKey = route === "gateway" ? "pool:gateway:" + agyPool(model) : binding && "pool:" + pool(binding);
+    const optional = !mandatory && !integration && !group[0].locked && !group[0].constraint.owner;
+    if (!claim && (["exhausted", "unresolved-limit"].includes(mode) || (optional && mode === "finish"))) {
       trace?.exclude(candidate, mode);
       continue;
     }
@@ -474,10 +481,10 @@ function choicesFor(group, balance, context, integration, mandatory = false, cla
     const view = binding && snapshot?.inspect?.(binding);
     const actual = !!view && !view.incomplete && view.mode === mode && Object.keys(view.balances ?? {}).length > 0 &&
       (!pressure || (reported ?? 0) <= pressure && modes.indexOf(view.meterMode) < pressure);
-    const legacy = route === "native" ? estimateGroup(group, context, {
+    const step = route === "native" ? estimateGroup(group, context, {
       harness: input.client, model, effort: expected ?? effort, ...(binding && { pool: binding }),
     }, integration) : undefined;
-    const estimate = adaptiveMode && !integration ? pathEstimate(group, context, candidate, binding, legacy) : legacy;
+    const estimate = adaptiveMode && !integration ? pathEstimate(group, context, candidate, binding, step) : step;
     if (candidate.stronger && !integration && !number(estimate?.work) && !number(estimate?.elapsed) &&
         !group.every(u => u.evidence.change === "harder" &&
           efforts.indexOf(effort) === efforts.indexOf(u.target) + 1)) {
@@ -519,9 +526,10 @@ function choicesFor(group, balance, context, integration, mandatory = false, cla
       items.push(...forecast.charges);
     }
     const modelKey = route + ":" + model;
-    const poolKey = route === "gateway" ? "pool:gateway:" + agyPool(model) : binding && "pool:" + pool(binding);
     items.push([modelKey, 1, Infinity]);
     if (poolKey) items.push([poolKey, 1, Infinity]);
+    // Required checks and active owners do not count as optional fan-out.
+    if (optional && mode === "reserve" && poolKey) items.push(["optional:" + poolKey, 1, 1]);
     const providerKey = opaque(provider) && "provider:" + provider;
     if (providerKey) items.push([providerKey, 1, Infinity]);
     // A rejected active owner still consumes its existing reservation. A
@@ -546,7 +554,7 @@ function choicesFor(group, balance, context, integration, mandatory = false, cla
       providerLoad: providerKey && (balance.get(providerKey) ?? 0),
       basis, elapsed, work, capability, count, standard: qualityBasis(basis) });
   }
-  if (choices.length) return adaptiveMode ? rankChoices(choices, { ...context, balance }) : [frontier(choices, input)];
+  if (choices.length) return adaptiveMode ? rankChoices(choices, { ...context, balance }) : [frontier(choices, context)];
   if (mandatory) for (const key of shortfalls) balance.set(key, Infinity);
   return [];
 }
@@ -638,19 +646,27 @@ function decision(choice) {
   const { constraint, target, conflict, operation } = group[0];
   const { owner } = constraint;
   return { ids: idsOf(group), operation, target, model, effort, ...(choice.expected && { expectedEffort: choice.expected }),
-    ...(choice.route !== "native"
+    ...(!choice.assignment && choice.route !== "native"
       ? { action: "defer", reason: "host-" + choice.route, route: choice.route }
       : { action: owner ? "retain" : "assign", ...(owner && { worker: owner.worker }),
           reason: owner ? "existing-owner" : constraint.pin ? "pin" : conflict ?? choice.adaptiveReason ?? operation }),
-    ...(choice.assignment && { ...choice.assignment, qualified: group[0].candidates.length }) };
+    ...(choice.assignment && { ...choice.assignment, qualified: group[0].candidates.length,
+      reserve: choice.charges.find(([key]) => key.startsWith("budget:"))?.[1] ?? 0 }) };
 }
 
 function ownerDebit(group, balance, context) {
-  if (context.launcher) return;
-  const { model, provider, effort } = group[0].constraint.owner;
+  const { owner, pin } = group[0].constraint;
+  const launcher = context.bindings?.find(r => forProgram(r, pin).key === owner.route);
+  if (context.launcher && !launcher) {
+    // A missing binding cannot prove which budget is free.
+    for (const budget of context.input.budgets ?? []) balance.set("budget:" + budget.id, Infinity);
+    return;
+  }
+  const { model, provider } = launcher ?? owner;
+  const { effort } = owner;
   const expected = expectedEffort(context.aliases.get(model) ?? { model, provider }, effort);
   return choicesFor(group, balance, context, undefined, true,
-    { model, provider, effort, expected, route: "native" })[0];
+    { model, provider, effort, expected, launcher, route: launcher?.transport ?? "native" })[0];
 }
 
 function compare(units, context, writers) {
@@ -773,7 +789,7 @@ function compare(units, context, writers) {
     const group = membership.get(unit);
     if (unit !== group[0]) return [];
     const held = mandatory.has(group);
-    const choice = held ? mandatory.get(group) : planned ? planned.get(group) : selectGroup(group, balance, context);
+    const choice = held ? mandatory.get(group) : planned ? planned.get(group) : selectGroup(group, balance, { ...context, checks });
     if (!choice) {
       const reason = group.length > 1 && !intersect(group).length ? "no-common-setting" : "capacity";
       return { ids: idsOf(group), operation: group[0].operation, target: group[0].target, ...blocked(reason) };
@@ -807,7 +823,7 @@ export function selectBatch(input, options = {}) {
 function evaluate(input, { lookup, snapshot, now = Math.floor(Date.now() / 1000), adaptive = {}, observe, trace, providerQuota }, shadow) {
   const { tasks, models = [], access = [], constraints = [], results = [] } = input;
   const launcher = input.host && { ...input.host, client: input.client };
-  if (!Object.hasOwn(clientCli, input.client) || !opaque(input.batch) ||
+  if (!opaque(input.client) || !Object.hasOwn(clientCli, input.client) || !opaque(input.batch) ||
       (input.host !== undefined ? (!fields(input.host, ["revision", "session", "sources", "routes", "grants", "checked", "authorizedSwarm"]) ||
         !opaque(launcher.revision) || !Array.isArray(launcher.routes) || input.models !== undefined || input.access !== undefined ||
         input.quota?.associations !== undefined || adaptive.handoffs?.length || adaptive.forecast?.length || adaptive.routes?.length || (adaptive.mode && adaptive.mode !== "baseline")) : input.client !== "codex") ||
@@ -864,19 +880,20 @@ function evaluate(input, { lookup, snapshot, now = Math.floor(Date.now() / 1000)
 
   const tracing = typeof trace === "function";
   if (tracing) for (const unit of ordered) unit.tracing = true;
+  if (launcher || aliases.size) snapshot ??= aggregateSnapshot(launcher ? { ...input.quota, routes: launcher.routes } : input.quota, now);
   const inventory = launcher && discover(launcher);
   if (inventory && (inventory.gaps || !inventory.routes.length) && !launcher.checked) {
     return { action: "metadata", source: ({ codex: "list_agent_models", claude: "Agent",
-      antigravity: launcher.authorizedSwarm === true ? "swarm" : "catalog" })[input.client], projection: "sources-and-routes" };
+      antigravity: launcher.authorizedSwarm === true ? "swarm" : "catalog" })[input.client], projection: "sources-and-routes",
+      ...(snapshot.info?.retryReadings && { retryReadings: true }) };
   }
   const rows = inventory?.routes ?? catalog(models);
   const complete = new Set(), writers = [];
   lookup ??= selectionData(now);
-  if (launcher || aliases.size) snapshot ??= aggregateSnapshot(launcher ? { ...input.quota, routes: launcher.routes } : input.quota, now);
   // Trusted host option. Never read from the request, the cache or the ledger.
   const reported = opaque(providerQuota?.ocxPool)
     ? { ocxPool: providerQuota.ocxPool, pools: agyReport(providerQuota.report, now) } : undefined;
-  const context = { input, launcher, tasksById, aliases, standards, snapshot, now, adaptive, adaptiveMode: host.adaptiveMode, reported,
+  const context = { input, launcher, bindings: inventory?.routes, tasksById, aliases, standards, snapshot, now, adaptive, adaptiveMode: host.adaptiveMode, reported,
     ...comparisonFacts(adaptive, lookup, expectedEffort) };
   const grantFor = task => access.find(a => a.scope === task.scope);
   context.preview = (unit, next, balance, checks) => {
@@ -905,7 +922,8 @@ function evaluate(input, { lookup, snapshot, now = Math.floor(Date.now() / 1000)
       unit.satisfied = false;
       unit.released = true;
     }
-    const unresolvedAttempt = unresolved(constraint, handoff);
+    const unresolvedAttempt = launcher ? constraint.attempts?.some(a => a.outcome !== "not-started")
+      : unresolved(constraint, handoff);
     // A settled design is an input. Never silently downgrade a genuine decision.
     const mixed = task.outputs.includes("design") &&
       task.outputs.some(name => ["code", "tests", "repair", "documentation"].includes(name));
@@ -999,13 +1017,14 @@ async function recovery(host, command) {
 
 export async function route(input, command = "select", options = {}) {
   if (command !== "verify" && repoConfig().off) return blocked("repository-off");
+  if (!input) return blocked("invalid-request");
   if (command === "verify") {
     if (!fields(input, ["decision", "revision", "session", "worker", "receipt"])) return blocked("invalid-request");
     return verify(input);
   }
   if (command === "watch" || command === "due") {
     const { client, host, quota } = input;
-    if (!Object.hasOwn(clientCli, client) || !fields(input, ["client", "host", "quota"]) ||
+    if (!opaque(client) || !Object.hasOwn(clientCli, client) || !fields(input, ["client", "host", "quota"]) ||
         !fields(quota, ["associations", "readings", "readers"]) ||
         (host === undefined ? client !== "codex" || !Array.isArray(quota.associations)
           : !fields(host, ["revision", "routes"]) || !opaque(host.revision) || !Array.isArray(host.routes) || quota.associations !== undefined)) {
@@ -1013,7 +1032,7 @@ export async function route(input, command = "select", options = {}) {
     }
     return recovery({ ...quota, ...host }, command);
   }
-  if (command !== "select" || !input) return blocked("invalid-request");
+  if (command !== "select") return blocked("invalid-request");
   // Keep the host's job brief out of worker selection, traces and receipts.
   if (input.execution !== undefined) {
     const { execution, ...batch } = input;
@@ -1049,7 +1068,7 @@ export async function route(input, command = "select", options = {}) {
     }
     return { ...result, deadline };
   }
-  if (input.constraints?.some?.(c => c?.pin?.effort === "persistent")) return blocked("persistent-preflight");
+  if (Array.isArray(input.constraints) && input.constraints.some(c => c?.pin?.effort === "persistent")) return blocked("persistent-preflight");
   return dispatch(input, options);
 }
 

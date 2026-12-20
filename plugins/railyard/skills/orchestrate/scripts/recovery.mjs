@@ -236,7 +236,7 @@ function transaction(host, now, claim, retryReadings) {
       const key = pool(binding);
       if (!host.routes && binding.model !== undefined &&
           !host.associations.some(row => row.model === binding.model && pool(row) === key)) return { mode: "unknown" };
-      return inspect(states.get(key) ?? {}, binding, now, !host.routes);
+      return inspect(states.get(key) ?? {}, binding, now, !!binding.ocxPool);
     }
     return {
       info: { next: Number.isFinite(next) ? next : null, overdue, missing, cached: !!db && !retryReadings, retryReadings, due },

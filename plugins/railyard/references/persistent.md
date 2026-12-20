@@ -138,7 +138,7 @@ On follow-up, resolve a tighter cap from the time of that instruction.
 Pass the absolute Unix time in `evidence.deadline` and `timebox: true`.
 Save the returned `repaired` brief in the existing private checkpoint,
 including its deadline, before dispatch. Relay tighter limits to active
-owners immediately. For both router versions attach the trusted preflight
+owners immediately. Attach the trusted preflight
 input as top-level `execution` on **every** tracked `select`, including
 retains. Include the owner's verified selection inputs for a Persistent
 owner or an ordinary baseline measurement. A baseline allows one ordinary

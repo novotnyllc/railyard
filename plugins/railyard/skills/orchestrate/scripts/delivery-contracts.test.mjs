@@ -771,7 +771,7 @@ test("named review pins come from the original user and require live independent
 test("planning, relaunch, review and briefs share a single scope boundary", () => {
   const policy = flat(read("references/smallest-system.md"));
   assert.match(policy, /smallest system.*explicit requirements.*existing platform.*consequential departures/i);
-  assert.match(policy, /Ponytail Ultra.*original request.*Full.*Persistent.*opt-outs.*enabled skill once.*Relay changes.*active workers/);
+  assert.match(policy, /Persistent.*Ponytail Ultra.*original request.*Full.*enabled skill once.*opt-outs.*Relay changes.*active workers/);
   assert.doesNotMatch(policy, /route\.mjs|model selection/);
   for (const file of ["skills/orchestrate/SKILL.md", "references/agent-coordination.md",
     "references/lead-relaunch.md", "references/persistent.md", "references/whole-candidate-review.md"]) {

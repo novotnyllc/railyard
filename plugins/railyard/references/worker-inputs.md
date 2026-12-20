@@ -119,8 +119,9 @@ and an authorized grant. Never infer it from the current lead.
   For `metered` supply `budget` and `maximum` including retries in integer
   units of that budget. In `budgets` give each `id`, `limit`,
   `committed`, `reserved` and `exclusive:true` only for funds exclusively
-  reserved for this batch. Carry each returned `reserve` forward before
-  dispatch or reselection. Use `costMicros` only for comparable incremental
+  reserved for this batch. Carry each new `reserve` forward before dispatch
+  or reselection. Credit only [matching reservations](native-comparison.md#capacity-and-quality)
+  for retained work. Use `costMicros` only for comparable incremental
   USD millionths. Omit unknown estimates. See [quota inputs](quota-inputs.md#placement).
 - In `constraints` give the task `id`, any CE `engine` and a `pin` with required
   `model`, `provider`, `effort`, `program` or `route` hash.
@@ -135,9 +136,9 @@ and an authorized grant. Never infer it from the current lead.
   `provider:"anthropic"` and no program. Anthropic applies Defense Access automatically when available.
   In the task’s `owner` supply native `worker`, verified `route` hash, applied
   `effort`, `verified:true` and `switchable:true` only if supported.
-  Keep an owner until proven release. Keep watcher and publisher identity
-  across resumes. In `attempts` retain `route` and `outcome` for
-  each failed launch. Only `not-started` means a technical failure with
+  Keep an owner until proven release. Group coupled publication writes
+  under one task. Keep watcher and publisher identity across resumes.
+  In `attempts` retain `route` and `outcome` for each failed launch. Only `not-started` means a technical failure with
   proof of no launch. Other outcomes hold for reconciliation.
 
 ### Live catalog
