@@ -80,6 +80,11 @@ Keep wrappers and engines separate.
 
 ## Tool behavior
 
+Brief each worker to return one completion report. Interrupt early for a
+blocker, safety issue, change in authority or a dependency that unblocks
+another worker. Preserve requested updates. Skip acknowledgments, duplicate
+relays and status requests when the host already delivers results.
+
 Use the active schema for the relevant surface. Keep one [review and CI owner](review-feedback-settlement.md). The coordinator owns dependencies. Replacing the CE watcher with another watcher, timer, automation or visible task
 requires user authorization.
 

@@ -59,7 +59,7 @@ test("The startup guide keeps routine requests direct and guards orchestrated as
   assert.match(out, /railyard:recommend advises.*railyard:orchestrate handles explicit Railyard requests, coordination, long\/complex work and authorized delivery/);
   assert.doesNotMatch(out, /Start every request|Assign even one local task/);
   assert.match(out, /Coordinators delegate natively in-harness, resume eligible owners, verify without duplication/);
-  assert.match(out, /Batch reads\. Report decisions, failures, completion, log paths\..*Workers never re-enter.*Preserve scope, approvals, data boundaries/);
+  assert.match(out, /Batch reads\. Report decisions, failures, completion, evidence once\..*Workers never re-enter.*Preserve scope, approvals, data boundaries/);
   assert.doesNotMatch(out, /one independent whole review/);
   assert.doesNotMatch(out, /Within Deliver, invoke railyard:orchestrate|Load and invoke railyard:deliver/);
 });

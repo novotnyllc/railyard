@@ -20,11 +20,11 @@ Already assigned? Return evidence. Never re-enter Orchestrate or redispatch the 
 
 Before dispatch or execution check current lead model and effort from live host metadata. [Assess fit](../../references/agent-coordination.md#recommend-a-relaunch) at any level. Respect pins. Only for verified better quality or lower cost at equal quality, recommend the exact model and effort with one copyable prompt and stop. Never switch the lead automatically.
 
-On intake, follow-up and resume [repair](../../references/persistent.md#human-selected-effort) human-selected Persistent or plausible long work. For sustained roles check [persistent.mjs select](../../references/persistent.md#select-the-execution-owner). Keep the earliest team deadline and cumulative limits. Check [readiness](references/readiness.md) before unattended work.
+On intake, follow-up and resume [repair](../../references/persistent.md#human-selected-effort) human-selected Persistent or plausible long work. Freeze required checks and exclusions. For sustained roles run [persistent.mjs select](../../references/persistent.md#select-the-execution-owner). Keep the earliest team deadline and cumulative limits. Check [readiness](references/readiness.md) before unattended work.
 
 ## Delegate
 
-Delegate every substantive task within the assignment [natively within a harness](../../references/worker-surfaces.md#harness-boundary). Report blockers if no authorized route qualifies.
+Delegate every substantive task within the assignment [natively](../../references/worker-surfaces.md#harness-boundary). Report blockers if no authorized route qualifies.
 
 | Intent | Worker |
 | --- | --- |
@@ -33,18 +33,18 @@ Delegate every substantive task within the assignment [natively within a harness
 | Review | Return findings without applying fixes or publishing. For branches use `thermo-nuclear-review` (security/correctness), `thermo-nuclear-code-quality-review` (maintainability) or `thermos` (both). |
 | Setup | Setup, Doctor or Config |
 
-Offer executable plans with the client command and actual path. Planning, review, or refinement alone never authorizes implementation or publication.
+Offer executable plans with command and path. Planning, review, or refinement alone never authorizes implementation or publication.
 
 Reassess [model and effort](../../references/agent-coordination.md#model-and-effort) at dispatch, follow-up, resume and checkpoints. Check [pace](../../references/quota-aware-execution.md#read-the-shared-allowance) per group. Pass restrictions to every helper. Keep one owner for small or coupled work through repairs. Never shadow workers.
-Run `scripts/route.mjs` via the [host protocol](../../references/provider-task-routing.md#host-protocol) at every depth. Use [native v2](../../references/native-selection.md) if enabled. For v1 [Reuse verified routes across threads](../../references/provider-task-routing.md#reuse-verified-routes).
+Run `scripts/route.mjs` via the [host protocol](../../references/provider-task-routing.md#host-protocol) at every depth. Include [execution](../../references/persistent.md#long-execution) for tracked work. Use [native v2](../../references/native-selection.md) if enabled. For v1 [Reuse verified routes across threads](../../references/provider-task-routing.md#reuse-verified-routes).
 
 [Top-level title](../../references/task-titles.md). [Brief](../../references/agent-coordination.md#worker-briefs-and-evidence) once. Answer the user's latest message first. Prioritize unrelated work without losing open outcomes. Return findings once to the same eligible owner. [Wait for events](../../references/agent-coordination.md#when-the-coordinator-has-nothing-else-to-do) for decisions, exceptions, requested checkpoints or final acceptance.
 
-Batch reads and commands. Request change-only summaries, failures, completion and evidence paths. Inspect logs selectively. Consider compacting at real boundaries if supported. Preserve task/owner IDs, endpoint, scope, stops, decisions, approvals, reviewed tree, worktrees, limits, pending checks, evidence and next gate. Resume in the same chat without new workers or files.
+Batch reads and commands. Request change-only summaries, failures, completion and evidence paths. Consider compacting at real boundaries if supported. Preserve task/owner IDs, endpoint, scope, stops, decisions, approvals, reviewed tree, worktrees, limits, pending checks, evidence and next gate. Resume in the same chat without new workers or files.
 
 ## Load only when needed
 
-Reopen only changed or missing sections.
+Reuse unchanged sections.
 
 - [Model discovery](../../references/worker-surfaces.md#model-discovery) and [client mapping](../../references/worker-surfaces.md#launch). Replacements → [handoff checks](../../references/provider-handoffs.md#changing-settings).
 - Before choosing a publisher check [publication authority](../../references/publication-authority.md). Require the original request.

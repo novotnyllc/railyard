@@ -116,7 +116,7 @@ judgment, candidates, model or effort.
 | `architecture`, `substantial-plan`, `adversarial-finding` | Astra High |
 
 A mockup implementing an existing design is `code` at Medium. Separate
-new design decisions.
+new design decisions. See [mixed edits](quota-aware-execution.md#separate-design).
 Media outputs cover work or code processing geometry, video or audio,
 never incidental copies, text or docs.
 

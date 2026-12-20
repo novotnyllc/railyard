@@ -45,7 +45,7 @@ in the repaired brief and recheck. After a trial append, for example,
 ## Finite execution
 
 This migration remains bounded until a deadline is supplied.
-Record verified steps as `{"change":"Migrate reader A","outcome":"progress","passed":true}`.
+Record verified steps as `{"change":"Migrate reader A","passed":true,"results":[{"check":"reader-a","status":"passed","proof":"test-a.1"}]}`.
 
 ```json
 {
@@ -53,6 +53,7 @@ Record verified steps as `{"change":"Migrate reader A","outcome":"progress","pas
     "authorized": true, "unblocked": true, "longExecution": true,
     "objective": "Migrate both local readers to v2",
     "scope": "Readers A and B only. No writer changes or publication.",
+    "checks": ["reader-a", "reader-b", "no-legacy-imports"],
     "maxAttempts": 4, "deadline": null, "trials": [],
     "next": "Migrate reader A"
   },

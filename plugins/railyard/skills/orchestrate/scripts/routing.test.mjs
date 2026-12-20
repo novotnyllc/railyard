@@ -1345,6 +1345,115 @@ const native = (...tasks) => ({
 });
 const selected = input => invoke(input).decisions;
 
+test("execution gates cover both protocols before assigning and resuming work", () => {
+  const brief = { longExecution: true, authorized: true, unblocked: true, objective: "Migrate reader",
+    scope: "reader", done: "verified read", quality: "contracts", measure: "fixture",
+    deadline: now + 3600, checks: ["read"], maxAttempts: 4, maxStalled: 2, trials: [], next: "fix" };
+  const legacy = request();
+  legacy.host.client = "claude";
+  for (const r of legacy.host.routes) r.tool = "Agent";
+  const codex = native(fact("one", "code"));
+  for (const input of [legacy, codex]) {
+    const route = (changes, evidence = {}) => invoke({ ...input, execution: {
+      brief: { ...brief, ...changes }, evidence } });
+    const start = route({}, { deadline: now + 30 });
+    assert.equal(start.deadline, now + 30);
+    const [choice] = start.decisions;
+    assert.equal(choice.action, "assign");
+    assert.equal(route({}, { deadline: now }).reason, "deadline");
+    if (input === codex) {
+      assert.equal(invoke({ ...input, execution: { brief }, deadlineSeconds: "99999" }).reason, "invalid-request");
+    }
+    const owner = { worker: "same", effort: choice.effort };
+    if (input === legacy) input.host.owners = [{ id: "one", ...owner, route: choice.route, verified: true }];
+    else input.constraints = [{ id: "one", owner: { ...owner, model: choice.model } }];
+    assert.equal(route({}).decisions[0].action, "retain");
+    assert.equal(route({ deadline: now }).reason, "deadline");
+    assert.equal(route({ checks: undefined }).reason, "invalid-execution");
+    const trials = ["extend corpus", "more cases"].map(change => ({ change, passed: true, outcome: "progress" }));
+    assert.equal(route({ trials }).reason, "stalled");
+    const caps = { limits: { requests: 5 } };
+    const usage = [{ id: "lead", requests: 2 }, { id: "same", requests: 3 }];
+    assert.equal(route(caps, { usage, reserved: { requests: 1 } }).reason, "budget");
+    for (const row of usage) {
+      assert.equal(route(caps, { usage: [row], reserved: { requests: 1 } }).reason, "unknown-usage");
+    }
+    assert.equal(route({ limits: { requests: 6 } }, { usage, reserved: { requests: 1 } }).decisions[0].action, "retain");
+    assert.equal(route(caps).reason, "unknown-usage");
+  }
+  assert.equal(invoke({ ...codex, deadlineSeconds: 0 }).reason, "deadline");
+  const batch = { ...request([unit("a"), unit("b")]), execution: {
+    brief: { ...brief, limits: { requests: 4 } },
+    evidence: { usage: [{ id: "lead", requests: 3 }], reserved: { requests: 1 } } } };
+  assert.equal(invoke(batch).reason, "budget");
+});
+
+test("tracked owners require a verified destination and an ordinary first measurement", () => {
+  const brief = { longOptimization: true, authorized: true, unblocked: true,
+    metric: "cost", direction: "decrease", target: 5, baseline: null,
+    scope: "reader", quality: "contracts", measure: "fixture", deadline: now + 300,
+    maxAttempts: 4, maxStalled: 2, trials: [], next: "measure" };
+  const destination = { enforcesDeadline: true, verifiedAstraPersistent: true };
+  const execution = { brief, role: "owner", destination };
+  const input = request([unit("one")], [astra]);
+  input.execution = execution;
+  assert.equal(one(input).effort, "medium");
+  const batch = request([unit("one"), unit("two")], [astra]);
+  assert.equal(invoke({ ...batch, execution }).reason, "measure-once");
+  const supported = [...levels, "persistent"];
+  input.host.sources[0].models[0].levels = supported;
+  input.host.routes[0].levels = supported;
+  input.host.grants[0].persistentPreflight = true;
+  input.tasks[0].operation = "adaptive";
+  assert.equal(invoke(input).reason, "persistent-preflight");
+  brief.baseline = 10;
+  const selection = one(input);
+  assert.equal(selection.effort, "persistent");
+  destination.enforcesDeadline = false;
+  assert.equal(invoke(input).reason, "route-or-timeout");
+  execution.intake = { reasoningEffort: "persistent" };
+  execution.humanSelected = true;
+  assert.equal(invoke(input).reason, "persistent-preflight");
+  const owner = { id: "one", worker: "active", route: selection.route,
+    verified: true, effort: "persistent", switchable: true };
+  input.host.owners = [owner];
+  assert.equal(invoke(input).reason, "persistent-preflight");
+  execution.intake.worker = "other";
+  assert.equal(invoke(input).reason, "persistent-preflight");
+  execution.intake.worker = owner.worker;
+  assert.equal(one(input).step, "continue");
+  owner.effort = "medium";
+  assert.equal(invoke(input).reason, "persistent-preflight");
+  execution.hardCancellation = true;
+  destination.enforcesDeadline = true;
+  assert.equal(one(input).step, "switch");
+  destination.verifiedAstraPersistent = false;
+  assert.equal(invoke(input).reason, "route-or-timeout");
+});
+
+test("settled design does not lock new coding work or displace its live owner", () => {
+  const mixed = fact("edit", "design", "code", "tests");
+  mixed.checks.push("contract");
+  const bundle = native(mixed);
+  assert.equal(one(bundle).reason, "separate-design");
+  mixed.designCheck = "contract";
+  assert.equal(one(bundle).model, astra);
+  bundle.results = [{ id: "edit", check: "contract", status: "passed" }];
+  assert.equal(one(bundle).reason, "separate-design");
+  const legacy = request([{ ...unit("edit"), judgment: "design", checks: ["contract"] }]);
+  assert.equal(one(legacy).reason, "separate-design");
+  legacy.tasks[0].designCheck = "contract";
+  assert.equal(one(legacy).model, astra);
+  const split = native(fact("decision", "design"), { ...fact("edit", "code", "tests"), dependencies: ["decision"] });
+  const edit = () => selected(split).find(d => d.ids.includes("edit"));
+  assert.equal(edit().reason, "dependency");
+  split.results = [{ id: "decision", check: "evidence", status: "passed" }];
+  split.models = split.models.filter(m => m.model !== astra);
+  assert.equal(edit().model, "new/model");
+  split.constraints = [{ id: "edit", owner: { worker: "writer", model: "new/model", effort: "medium" } }];
+  assert.equal(edit().action, "retain");
+});
+
 test("both routers honor named workers only on the assigned task and keep review effort usable", () => {
   const model = "new/model", provider = "new";
   const pin = { model, provider, originalUser: true };
