@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { selectNative } from "./native-selection.mjs";
+import { selectBatch } from "./route.mjs";
 import { jobHistory } from "./selection-data.mjs";
 import { compareRemaining } from "./adaptive-comparison.mjs";
 
@@ -11,14 +11,14 @@ const task = (id, output = "code", dependencies = []) => ({
   outputs: [output], checks: ["suite-v1"], dependencies,
 });
 const batch = (...tasks) => ({
-  version: 2, batch: "example", client: "codex", tasks,
+  batch: "example", client: "codex", tasks,
   models: [astra, alternate].map(model => ({ model, levels: ["medium", "high", "xhigh"] })),
   access: [{ scope: "project", tools: ["repo"], data: ["private"] }],
 });
 const metric = (work, elapsed, accepted = 10) => ({
   basis: "local-v1", count: 10, accepted, capability: accepted / 10, work, elapsed,
 });
-const route = (input, lookup = () => undefined, snapshot) => selectNative(input, { lookup, snapshot }).decisions;
+const route = (input, lookup = () => undefined, snapshot) => selectBatch(input, { lookup, snapshot }).decisions;
 
 test("native frontier compares work through acceptance, quality and time, falling back to native fit", () => {
   const input = batch(task("work"));
@@ -207,7 +207,7 @@ test("native malformed optional measurements leave ordinary work eligible withou
     { quota: { associations: [null], readings: "bad" } }]) {
     assert.deepEqual(route({ ...input, ...fields }), expected);
   }
-  assert.equal(selectNative({ ...input, quota: { routes: [] } }).action, "blocked");
+  assert.equal(selectBatch({ ...input, quota: { routes: [] } }).action, "blocked");
 });
 
 test("native holds owned and uncertain writes until release even with a passed check", () => {
@@ -319,7 +319,7 @@ test("native counts an existing Persistent Astra acceptance owner without launch
   assert.equal(route(input)[1].action, "blocked");
   for (const constraint of [{ pin: { effort: "persistent" } }, { history: { model: astra, effort: "persistent" } },
     { owner: { ...owner, model: alternate } }]) {
-    assert.equal(selectNative({ ...input, constraints: [{ id: "judge", ...constraint }] }).action, "blocked");
+    assert.equal(selectBatch({ ...input, constraints: [{ id: "judge", ...constraint }] }).action, "blocked");
   }
 });
 
@@ -447,7 +447,7 @@ const evidenceFor = ({ id }) => ({ id, settled: "owner", check: "detecting", ind
   change: "local", reversible: true, consequence: "visible", context: "cold" });
 function trial(input, { lookup = () => undefined, snapshot, ...settings } = {}) {
   const adaptive = { mode: "trial", policy: "B", probability: 0.5, evidence: input.tasks.map(evidenceFor), ...settings };
-  return selectNative(input, { lookup, snapshot, adaptive, now: 1000 }).decisions;
+  return selectBatch(input, { lookup, snapshot, adaptive, now: 1000 }).decisions;
 }
 function twoPools(...tasks) {
   const input = batch(...tasks);
@@ -853,7 +853,7 @@ test("pressure, demonstrated fit, pins and required roles outrank the spread", (
 
 test("one batch spreads separate tasks by provider before model when a pool is unbound", () => {
   const scopes = Array.from({ length: 12 }, (_, i) => "s" + i);
-  const make = quota => ({ version: 2, batch: "crowd", client: "codex", ...(quota && { quota }),
+  const make = quota => ({ batch: "crowd", client: "codex", ...(quota && { quota }),
     tasks: scopes.map(scope => ({ ...task(scope), scope })),
     access: scopes.map(scope => ({ scope, tools: ["repo"], data: ["private"] })),
     models: [{ model: astra, provider: "openai", levels: ["medium"] },
@@ -866,7 +866,7 @@ test("one batch spreads separate tasks by provider before model when a pool is u
     const p = d.model === astra ? "openai" : d.model.startsWith("claude") ? "anthropic" : "google";
     return { ...n, [p]: (n[p] ?? 0) + 1 };
   }, {});
-  const adaptive = (input, snapshot) => selectNative(input, { snapshot, lookup: () => undefined,
+  const adaptive = (input, snapshot) => selectBatch(input, { snapshot, lookup: () => undefined,
     adaptive: { mode: "trial", policy: "B", probability: 0.5, evidence: input.tasks.map(evidenceFor) }, now: 1000 }).decisions;
   for (const run of [(input, snapshot) => route(input, undefined, snapshot), adaptive]) {
     assert.deepEqual(tally(run(make(bound), busy)), { anthropic: 6, google: 6 });

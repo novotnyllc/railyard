@@ -6,9 +6,8 @@ import { chmodSync, existsSync, cpSync, readFileSync, mkdtempSync, mkdirSync, wr
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { route as hostRoute } from "./route.mjs";
+import { route as hostRoute, selectBatch } from "./route.mjs";
 import { jobHistory } from "./selection-data.mjs";
-import { selectNative } from "./native-selection.mjs";
 import { guardDecision } from "./adaptive-guards.mjs";
 
 const helper = join(import.meta.dirname, "route.mjs");
@@ -16,14 +15,15 @@ const now = 1800000000;
 const astra = "gpt-6.3-astra";
 const models = [astra, "opus", "neon", "flash", "future"];
 const levels = ["low", "medium", "high", "xhigh"];
-const unit = (id, operation = "implementation") => ({
-  id, operation, tools: ["repo"], data: "private", endpoint: "local", scope: "project",
+const unit = (id, output = "code") => ({
+  id, outputs: [output], checks: ["evidence"], dependencies: [], effects: [], tools: ["repo"], data: "private", endpoint: "local", scope: "project",
 });
 function request(tasks = [unit("one")], slugs = models) {
   return {
-    version: 1, tasks,
+    client: "codex", batch: "batch", tasks, constraints: [],
+    quota: { readers: [{ account: "a0", allowance: "pool" }] },
     host: {
-      revision: "r1", client: "codex", readers: [{ account: "a0", allowance: "pool" }],
+      revision: "r1",
       sources: [{ name: "native", complete: true, revision: "r1",
         models: slugs.map(slug => ({ slug, enabled: true, levels })) }],
       routes: slugs.map((model, i) => ({
@@ -44,15 +44,13 @@ function home(t) {
   return dir;
 }
 
-function invoke(input, command = "select", { dir, time = now, file = helper, meter, path = "", args = [], optIn = input?.version === 2 ? "1" : process.env.RAILYARD_CODEX_NATIVE } = {}) {
-  // Missing history is a cold start. An invalid routing home can conceal a
-  // safety hold. Give each stateless v2 invocation a private empty directory.
-  const scratch = !dir && input?.version === 2 && mkdtempSync(join(tmpdir(), "router-state-"));
+function invoke(input, command = "select", { dir, time = now, file = helper, meter, path = "", args = [] } = {}) {
+  const scratch = !dir && mkdtempSync(join(tmpdir(), "router-state-"));
   let run;
   try {
     run = spawnSync(process.execPath, ["--import", "data:text/javascript,Date.now=()=>" + time * 1000, file, command, ...args], {
       input: JSON.stringify(input), encoding: "utf8", timeout: 5000, cwd: dir,
-      env: { PATH: path, RAILYARD_CODEX_NATIVE: optIn ?? undefined, HOME: dir ?? tmpdir(),
+      env: { PATH: path, HOME: dir ?? tmpdir(),
         RAILYARD_ROUTING_HOME: dir ?? (scratch || ""), RAILYARD_OCX_READER: meter },
     });
   } finally {
@@ -86,7 +84,7 @@ test("local discovery joins host and cache rows without a CLI or alias votes", t
   input.host.routes.push({ ...input.host.routes[0], label: "private@example" });
   const result = invoke(input, "select", { dir });
   assert.equal(result.decisions[0].qualified, 5);
-  input.host.pins = [{ id: "one", model: astra }];
+  input.constraints = [{ id: "one", pin: { model: astra } }];
   assert.equal(invoke(input, "select", { dir }).decisions[0].action, "blocked");
 });
 
@@ -101,7 +99,7 @@ test("a program-only pin cannot launch from a cached catalog", t => {
     { slug: "new-model", visibility: "list", supported_reasoning_levels: [{ effort: "medium" }] },
   ] }));
   assert.equal(one(input, { dir }).reason, "catalog-unconfirmed");
-  delete input.host.pins;
+  delete input.constraints;
   assert.equal(one(input, { dir }).action, "assign");
 });
 
@@ -131,7 +129,12 @@ test("permission, trust, destination, tools and public-only limits are per route
   assert.equal(invoke(input).decisions[0].qualified, 2);
 });
 
-const one = (input, options) => invoke(input, "select", options).decisions[0];
+const one = (input, options) => {
+  const result = invoke(input, "select", options);
+  return result.decisions?.[0] ?? result;
+};
+const recovery = ({ client, host: { revision, routes }, quota }) => ({ client, host: { revision, routes }, quota });
+const failed = (id, conflict) => ({ id, check: "evidence", status: "failed", conflict });
 const window = (remaining, hours = 1) => ({ remaining, reset: now + hours * 3600 });
 const reading = (windows, account = "a0", observedAt = now) => ({
   account, allowance: "pool", observedAt, source: "meter", windows,
@@ -153,16 +156,16 @@ test("binding exclusions outlast ordinary pressure and missing telemetry stays n
   for (const snapshot of [reading({ weekly: window(2) }), reading({ weekly: window(95), short: { remaining: 0 } }),
     reading({ weekly: window(0, 0) }, "a0", now - 301), reading({ unavailable: true }),
     reading({ monthly: {} }), reading({ paused: true })]) {
-    input.host.readings = [snapshot];
+    input.quota.readings = [snapshot];
     assert.equal(one(input).action, "blocked");
   }
   for (const snapshot of [reading({ weekly: window(2) }, "a0", now - 300), reading({ weekly: null }),
     reading({ weekly: window(0) }, "a1"), reading({ weekly: window(2, 0) })]) {
-    input.host.readings = [snapshot];
+    input.quota.readings = [snapshot];
     assert.equal(one(input).action, "assign");
   }
   input.host.routes[0].provider = "gemini";
-  input.host.readings = [reading({ weekly: window(90), "5h": window(0) })];
+  input.quota.readings = [reading({ weekly: window(90), "5h": window(0) })];
   assert.equal(one(input).action, "blocked");
 });
 
@@ -171,19 +174,19 @@ test("a metered grant is an exclusive shared retry-inclusive envelope", () => {
   Object.assign(input.host.routes[0], { billing: "metered", budget: "wallet", maximum: 6 });
   const budget = { id: "wallet", exclusive: true, limit: 10, committed: 2, reserved: 2 };
   for (const limits of [undefined, { ...budget, exclusive: false }, { ...budget, limit: 9 }, { ...budget, reserved: null }]) {
-    input.host.budgets = limits ? [limits] : [];
+    input.budgets = limits ? [limits] : [];
     assert.equal(one(input).action, "blocked");
   }
-  input.host.budgets = [budget];
+  input.budgets = [budget];
   assert.deepEqual(invoke(input).decisions.map(d => d.action), ["assign", "blocked"]);
 });
 
 test("a verified snapshot is private and reused locally without polling", t => {
   const dir = home(t);
   const input = request(undefined, [astra]);
-  input.host.readings = [reading({ weekly: window(15) })];
+  input.quota.readings = [reading({ weekly: window(15) })];
   assert.equal(one(input, { dir }).action, "blocked");
-  delete input.host.readings;
+  delete input.quota.readings;
   assert.equal(one(input, { dir, time: now + 299 }).action, "blocked");
   assert.equal(one(input, { dir, time: now + 300 }).action, "assign");
 });
@@ -192,20 +195,20 @@ test("resets trigger leased checks, not permission, and only newer refills clear
   const dir = home(t);
   const input = request(undefined, [astra]);
   const at = (seconds, windows) => {
-    input.host.readings = windows ? [reading(windows, "a0", now + seconds)] : [];
+    input.quota.readings = windows ? [reading(windows, "a0", now + seconds)] : [];
     return invoke(input, "select", { dir, time: now + seconds });
   };
-  const check = seconds => invoke(input, "due", { dir, time: now + seconds });
+  const check = seconds => invoke(recovery(input), "due", { dir, time: now + seconds });
   const weekly = window(0, 96);
   assert.equal(at(0, { weekly, "5h": window(0, 2) }).next, now + 7200);
-  input.host.readings = [];
+  input.quota.readings = [];
   assert.equal(check(7199).due.length, 0);
   assert.equal(check(7201).due.length, 1);
   assert.equal(check(7201).due.length, 0);
   assert.equal(at(7202).decisions[0].action, "blocked");
   assert.equal(at(7203, { "5h": window(95, 4) }).next, now + 43200);
   assert.equal(at(7204, { weekly: window(70, 96) }).decisions[0].action, "assign");
-  input.host.readings = [reading({ weekly })];
+  input.quota.readings = [reading({ weekly })];
   assert.equal(one(input, { dir, time: now + 7205 }).action, "assign");
   assert.equal(at(7300, { weekly: { remaining: 0 } }).next, now + 50500);
   assert.equal(at(7400, { weekly: window(0, 3) }).next, now + 10800);
@@ -231,16 +234,16 @@ test("publication cannot inherit higher effort or lose its source", () => {
   const action = one(input);
   assert.deepEqual(action.args, { fork_turns: "all" });
   assert.equal(action.effort, "low");
-  input.tasks[0].conflict = "semantic";
+  input.results = [failed(input.tasks[0].id, "semantic")];
   assert.equal(one(input).action, "blocked");
   r.inherited = "high";
   assert.equal(one(input).effort, "high");
-  delete input.tasks[0].conflict;
-  input.host.owners = [{ id: "p", worker: "w", route: action.route, effort: "high", verified: true }];
+  delete input.results;
+  input.constraints = [{ id: "p", owner: { worker: "w", route: action.route, effort: "high", verified: true } }];
   const retained = one(input);
   assert.equal(retained.action, "retain");
   assert.equal(retained.step, "direct");
-  input.host.pins = [{ id: "p", effort: "low" }];
+  input.constraints[0].pin = { effort: "low" };
   assert.equal(one(input).action, "blocked");
 });
 
@@ -249,7 +252,7 @@ test("receipt verification binds the native ID, assignment, revision and applied
   const decision = one(input);
   assert.deepEqual(decision.args, { model: astra, reasoning_effort: "medium", fork_turns: "none" });
   const receipt = { origin: "runtime", worker: "w", id: "one", model: astra, effort: "medium", route: decision.route };
-  const check = fields => invoke({ version: 1, decision, revision: "r1", worker: "w", receipt: { ...receipt, ...fields } }, "verify");
+  const check = fields => invoke({ decision, revision: "r1", worker: "w", receipt: { ...receipt, ...fields } }, "verify");
   assert.equal(check({}).action, "verified");
   for (const fields of [{ origin: "echo" }, { worker: "x" }, { model: "other" }, { effort: "high" }, { id: "x" }]) {
     assert.equal(check(fields).action, "hold");
@@ -259,14 +262,14 @@ test("receipt verification binds the native ID, assignment, revision and applied
 test("fallback needs proof of no start and respects locks", () => {
   const input = request();
   const prior = one(input);
-  input.host.attempts = [{ id: "one", route: prior.route, outcome: "not-started" }];
+  input.constraints = [{ id: "one", attempts: [{ route: prior.route, outcome: "not-started" }] }];
   const after = one(input);
   assert.notEqual(after.route, prior.route);
   assert.equal(after.fallback, true);
-  input.host.pins = [{ id: "one", model: prior.model }];
+  input.constraints[0].pin = { model: prior.model };
   assert.equal(one(input).action, "blocked");
   for (const outcome of ["unknown", "refusal", "withdrawn", "possible-effects"]) {
-    input.host.attempts[0].outcome = outcome;
+    input.constraints[0].attempts[0].outcome = outcome;
     assert.equal(one(input).action, "blocked");
   }
 });
@@ -276,28 +279,29 @@ test("same-client CLI routes cannot take assignments, retries or retained work",
     ["antigravity", "agy", "swarm"]]) {
     const input = request(undefined, [astra]);
     const { host } = input;
-    Object.assign(host, { client, authorizedSwarm: true });
+    input.client = client;
+    host.authorizedSwarm = true;
     const [r] = host.routes;
     Object.assign(r, { tool: native, mode: "fixed", levels: ["medium"], engine: "locked" });
     const shell = { ...r, tool, transport: "cli", host: "remote", costMicros: 0 };
     host.routes.push(shell);
-    host.pins = [{ id: "one", model: astra, engine: "locked" }];
+    input.constraints = [{ id: "one", pin: { model: astra }, engine: "locked" }];
     const decision = one(input);
     assert.equal(decision.tool, native);
     assert.equal(decision.qualified, 1);
-    host.attempts = [{ id: "one", route: decision.route, outcome: "not-started" }];
+    input.constraints[0].attempts = [{ route: decision.route, outcome: "not-started" }];
     assert.equal(one(input).reason, "attempted,same-client-cli");
-    delete host.attempts;
+    delete input.constraints[0].attempts;
     host.routes = [shell];
-    const owner = { id: "one", worker: "w", verified: true, effort: "medium", route: routeHash(shell) };
-    host.owners = [owner];
+    const owner = { worker: "w", verified: true, effort: "medium", route: routeHash(shell) };
+    input.constraints[0].owner = owner;
     assert.equal(one(input).reason, "same-client-cli");
     input.tasks[0] = { ...unit("one", "publish"), endpoint: "external" };
     shell.original = true;
     Object.assign(host.grants[0], { endpoints: ["external"], publication: true });
     assert.equal(one(input).reason, "same-client-cli");
-    delete host.owners;
-    input.tasks[0] = unit("one", "review");
+    delete input.constraints[0].owner;
+    input.tasks[0] = unit("one", "finding");
     Object.assign(shell, { host: "local", mode: "explicit", levels, independent: true });
     host.grants[0].endpoints = ["local"];
     assert.equal(one(input).reason, "same-client-cli");
@@ -309,11 +313,11 @@ test("CE needs the actual launcher and keeps the lock on authorized cross-client
   const { host } = input;
   const [r] = host.routes;
   Object.assign(r, { transport: "ce", tool: "ce-work", engine: "locked" });
-  host.pins = [{ id: "one", engine: "locked" }];
+  input.constraints = [{ id: "one", engine: "locked" }];
   assert.equal(one(input).reason, "unverified-ce-launcher");
   Object.assign(r, { transport: "cli", tool: "codex" });
   assert.equal(one(input).reason, "same-client-cli");
-  host.client = "claude";
+  input.client = "claude";
   assert.equal(one(input).tool, "codex");
   r.engine = "other";
   assert.equal(one(input).reason, "role-or-pin");
@@ -324,7 +328,7 @@ test("rank exact fit before pressure, then compare known costs without penalizin
   const [a, b] = input.host.routes;
   b.mode = "fixed";
   b.levels = ["medium"];
-  input.host.readings = [reading({ weekly: window(40) })];
+  input.quota.readings = [reading({ weekly: window(40) })];
   assert.equal(one(input).model, astra);
   a.levels = [];
   assert.equal(invoke(input).action, "metadata");
@@ -333,9 +337,9 @@ test("rank exact fit before pressure, then compare known costs without penalizin
   a.levels = levels;
   b.levels = ["low"];
   assert.equal(one(input).model, "other");
-  input.host.readings = [];
+  input.quota.readings = [];
   const winner = one(input).model;
-  input.host.readings = [reading({ weekly: window(90) }, winner === astra ? "a1" : "a0")];
+  input.quota.readings = [reading({ weekly: window(90) }, winner === astra ? "a1" : "a0")];
   assert.equal(one(input).model, winner);
   a.costMicros = 2;
   b.costMicros = 1;
@@ -348,51 +352,51 @@ test("requires original context, verifies fixed modes and never treats explicit 
   const input = publication();
   input.host.routes[0].original = true;
   assert.equal(one(input).action, "blocked");
-  const invalid = { version: 1, decision: { action: "assign" }, worker: "w", receipt: { origin: "runtime", worker: "w" } };
+  const invalid = { decision: { action: "assign" }, worker: "w", receipt: { origin: "runtime", worker: "w" } };
   assert.equal(invoke(invalid, "verify").action, "hold");
 });
 
 test("the leased timer leaves an unavailable reader due and releases its claim on a failed reading", t => {
   const dir = home(t);
   const input = request(undefined, [astra]);
-  input.host.readings = [reading({ weekly: window(0) })];
+  input.quota.readings = [reading({ weekly: window(0) })];
   one(input, { dir });
-  input.host.readings = [];
-  input.host.readers = [];
+  input.quota.readings = [];
+  input.quota.readers = [];
   const at = now + 3600;
-  assert.equal(invoke(input, "due", { dir, time: at }).missing, 1);
-  input.host.readers.push({ account: "a0", allowance: "pool" });
-  assert.equal(invoke(input, "due", { dir, time: at }).due.length, 1);
-  assert.equal(invoke(input, "due", { dir, time: at + 1 }).next, at + 43200);
+  assert.equal(invoke(recovery(input), "due", { dir, time: at }).missing, 1);
+  input.quota.readers.push({ account: "a0", allowance: "pool" });
+  assert.equal(invoke(recovery(input), "due", { dir, time: at }).due.length, 1);
+  assert.equal(invoke(recovery(input), "due", { dir, time: at + 1 }).next, at + 43200);
   assert.equal(one(input, { dir, time: at + 1 }).reason, "exhausted");
 });
 
 test("a fresh meter cannot erase a manual pause or an unresolved limit", t => {
   const dir = home(t);
   const input = request(undefined, [astra]);
-  input.host.readings = [reading({ paused: true, weekly: window(0) })];
+  input.quota.readings = [reading({ paused: true, weekly: window(0) })];
   one(input, { dir });
-  input.host.readings = [reading({ weekly: window(80) }, "a0", now + 1)];
+  input.quota.readings = [reading({ weekly: window(80) }, "a0", now + 1)];
   assert.equal(one(input, { dir, time: now + 1 }).action, "blocked");
 });
 
 test("role locks, independent review, engine constraints and safe owner switches survive every phase", () => {
-  const input = request(["planning", "architecture", "review", "adversarial"].map(op => unit(op, op)));
+  const input = request(["plan", "architecture", "finding", "adversarial-finding"].map(op => unit(op, op)));
   input.host.routes[0].independent = true;
   input.host.routes[0].costMicros = 10;
   for (const r of input.host.routes.slice(1)) r.costMicros = 0;
-  assert.deepEqual(invoke(input).decisions.map(d => [d.model, d.effort]), [
-    [astra, "high"], [astra, "high"], [astra, "high"], [astra, "medium"],
-  ]);
+  for (const d of invoke(input).decisions) {
+    assert.deepEqual([d.model, d.effort], [astra, d.ids[0] === "finding" ? "medium" : "high"]);
+  }
   input.host.routes[0].independent = false;
   assert.equal(one(input).action, "blocked");
   input.tasks = [unit("one")];
-  input.host.pins = [{ id: "one", engine: "bound" }];
+  input.constraints = [{ id: "one", engine: "bound" }];
   assert.equal(one(input).action, "blocked");
   input.host.routes[0].engine = "bound";
   const selection = one(input);
-  const owner = { id: "one", worker: "w", route: selection.route, effort: "high", verified: true };
-  input.host.owners = [owner];
+  const owner = { worker: "w", route: selection.route, effort: "high", verified: true };
+  input.constraints[0].owner = owner;
   assert.equal(one(input).action, "blocked");
   owner.switchable = true;
   assert.equal(one(input).step, "switch");
@@ -411,7 +415,8 @@ test("the earlier six launches and placement results remain separate observation
   const modes = ["explicit", "explicit", "explicit", "inherit", "inherit", "inherit"];
   assert.equal(modes.length, observed.retain + observed.missingModule);
   for (const mode of modes) {
-    const input = request([{ ...unit("one"), conflict: "dependency" }], [astra]);
+    const input = request(undefined, [astra]);
+    input.results = [failed("one", "dependency")];
     Object.assign(input.host.routes[0], { mode, inherited: "high" });
     const args = one(input).args;
     assert.equal(args.fork_turns === "all" ? input.host.routes[0].inherited : args.reasoning_effort, "high");
@@ -426,7 +431,7 @@ function routeHash(surface, ...access) {
 
 function recordingHost(client, tasks, slugs = models) {
   const input = request(tasks, slugs);
-  input.host.client = client;
+  input.client = client;
   for (const r of input.host.routes) {
     if (client === "claude") r.tool = "Agent";
     r.independent = true;
@@ -434,7 +439,7 @@ function recordingHost(client, tasks, slugs = models) {
   const calls = [];
   function dispatch(decision) {
     assert.equal(decision.action, "assign");
-    const { tool, args, id } = decision;
+    const { tool, args, ids: [id] } = decision;
     const worker = "w" + calls.length;
     calls.push({ tool, args, id });
     const inherited = args.fork_turns === "all";
@@ -450,7 +455,7 @@ function recordingHost(client, tasks, slugs = models) {
     const route = routeHash(surface);
     const applied = inherited ? surface.inherited : client === "codex" ? args.reasoning_effort : args.effort;
     const receipt = { origin: "runtime", worker, id, model: surface.model, effort: applied, route };
-    assert.equal(invoke({ version: 1, decision, revision: "r1", worker, receipt }, "verify").action, "verified");
+    assert.equal(invoke({ decision, revision: "r1", worker, receipt }, "verify").action, "verified");
     assert.equal(tool, client === "codex" ? "spawn_agent" : "Agent");
     return [surface.model, applied];
   }
@@ -459,11 +464,12 @@ function recordingHost(client, tasks, slugs = models) {
 
 test("six delivery roles use separate task facts at the host boundary", () => {
   const tasks = [
-    { ...unit("a"), conflict: "semantic" }, unit("b"), unit("c"), unit("d", "integration"),
-    unit("e", "access"), publication().tasks[0],
+    unit("a"), unit("b"), unit("c"), unit("d", "integration"),
+    unit("e", "fact"), publication().tasks[0],
   ];
   const recorder = recordingHost("codex", tasks, [astra]);
   const { host } = recorder.input;
+  recorder.input.results = [failed("a", "semantic")];
   host.routes.push({ ...host.routes[0], mode: "inherit", inherited: "low", original: true, permission: "external" });
   host.grants.push({ ...host.grants[0], endpoints: ["external"], permission: "external", publication: true });
   const calls = invoke(recorder.input).decisions.map(recorder.dispatch);
@@ -473,15 +479,16 @@ test("six delivery roles use separate task facts at the host boundary", () => {
 
 test("workload matrix records verified host calls separately for open and pinned tasks", t => {
   const rows = [
-    ["documentation", "medium"], ["lookup", "low"], ["check", "low"], ["tests", "medium"],
-    ["implementation", "medium"], ["repair", "high", "semantic"], ["integration", "low"],
-    ["debug", "high", "reasoning"], ["repair", "medium"], ["review", "medium"], ["planning", "high"],
+    ["documentation", "medium"], ["fact", "low"], ["check", "low"], ["tests", "medium"],
+    ["code", "medium"], ["repair", "high", "semantic"], ["integration", "low"],
+    ["diagnosis", "high", "reasoning"], ["repair", "medium"], ["finding", "medium"], ["plan", "high"],
   ];
-  const tasks = rows.map(([op,, conflict], i) => ({ ...unit("u" + String(i).padStart(2, "0"), op), conflict }));
+  const tasks = rows.map(([output], i) => unit("u" + String(i).padStart(2, "0"), output));
   const counts = {};
   for (const client of ["codex", "claude"]) {
     const recorder = recordingHost(client, tasks);
-    recorder.input.host.pins = [{ id: "u04", model: astra }];
+    recorder.input.results = rows.flatMap(([, , conflict], i) => conflict ? [failed(tasks[i].id, conflict)] : []);
+    recorder.input.constraints = [{ id: "u04", pin: { model: astra } }];
     const { decisions } = invoke(recorder.input);
     assert.equal(decisions.length, rows.length);
     for (const [i, decision] of decisions.entries()) {
@@ -497,11 +504,11 @@ test("workload matrix records verified host calls separately for open and pinned
   t.diagnostic(JSON.stringify(counts));
 });
 
-test("clean and upgraded packages resolve only their active helper, and report protocol gaps", t => {
+test("clean and upgraded packages resolve only their active helper, and reject stale requests", t => {
   for (const client of ["codex", "claude"]) {
     const dir = home(t);
     const input = request(undefined, [astra]);
-    input.host.client = client;
+    input.client = client;
     if (client === "claude") input.host.routes[0].tool = "Agent";
     const root = join(import.meta.dirname, "../../..");
     const { version } = JSON.parse(readFileSync(join(root, "." + client + "-plugin", "plugin.json")));
@@ -517,8 +524,7 @@ test("clean and upgraded packages resolve only their active helper, and report p
       cpSync(root, active, { recursive: true });
       assert.equal(one(input, { dir, file }).action, "assign");
     }
-    assert.equal(invoke({ ...input, version: 0 }, "select", { dir, file }).reason, "protocol-mismatch");
-    input.host.readings = [reading({ weekly: { ...window(20), email: "private@example" } })];
+    input.quota.readings = [reading({ weekly: { ...window(20), email: "private@example" } })];
     one(input, { dir, file });
     assert.ok(!readFileSync(join(dir, "windows.db")).includes("private@example"));
     rmSync(join(active, "skills/orchestrate/scripts/recovery.mjs"));
@@ -557,7 +563,7 @@ function pooled(input) {
   if (source.runtime) Object.assign(source.runtime, { account: undefined, ocxPool });
   Object.assign(route, { account: undefined, tenant: undefined, ocxPool });
   Object.assign(grant, { tenant: undefined, ocxPool, provider });
-  host.readers = [{ ...gateway, adapter: "ocx", until: now + 7200 }];
+  input.quota.readers = [{ ...gateway, adapter: "ocx", until: now + 7200 }];
   return input;
 }
 
@@ -633,24 +639,24 @@ test("one logical allowance per provider survives repeated model names and alias
   }
   host.routes.push({ ...route, label: "alias" });
   assert.equal(one(input).qualified, 5);
-  host.readings = [exhausted];
+  input.quota.readings = [exhausted];
   assert.equal(one(input).qualified, 4);
-  host.pins = [{ id: "one", provider: "openai" }];
+  input.constraints = [{ id: "one", pin: { provider: "openai" } }];
   assert.equal(one(input).action, "blocked");
-  host.pins[0].provider = "cursor";
+  input.constraints[0].pin.provider = "cursor";
   assert.equal(one(input).action, "assign");
 });
 
 test("a fresh burst exhaustion supersedes prior headroom despite an older weekly window", t => {
   const input = pooled(request(undefined, [astra]));
   const dir = home(t);
-  input.host.readings = [{ ...exhausted, observedAt: now - 20, windows: { "5h": window(90) } }];
+  input.quota.readings = [{ ...exhausted, observedAt: now - 20, windows: { "5h": window(90) } }];
   assert.equal(one(input, { dir }).action, "assign");
   const meter = refill(now - 60);
   meter.providers[0].pooled.windows.push({ id: "5h", kind: "burst_5h", exhausted: true, observedAt: iso(now - 1) });
   const result = spawnSync(process.execPath, ["--import", "data:text/javascript,Date.now=()=>" + now * 1000,
     join(import.meta.dirname, "quota.mjs"), "reading", "openai"], { input: JSON.stringify(meter), encoding: "utf8" });
-  input.host.readings = [{ ...exhausted, observedAt: now - 60, windows: JSON.parse(result.stdout) }];
+  input.quota.readings = [{ ...exhausted, observedAt: now - 60, windows: JSON.parse(result.stdout) }];
   assert.equal(one(input, { dir }).reason, "exhausted");
 });
 
@@ -658,24 +664,24 @@ test("pool-wide holds survive missing evidence and clear only after aggregate re
   const dir = home(t);
   const input = pooled(request(undefined, [astra]));
   const { host } = input;
-  host.readings = [{ ...exhausted, windows: { availability: window(0) } }];
+  input.quota.readings = [{ ...exhausted, windows: { availability: window(0) } }];
   assert.equal(invoke(input, "select", { dir }).next, now + 3600);
-  const [reader] = host.readers;
-  host.readers.push({ ...reader, ocxPool: "different" });
+  const [reader] = input.quota.readers;
+  input.quota.readers.push({ ...reader, ocxPool: "different" });
   assert.equal(invoke(input, "select", { dir }).missing, 1);
-  host.readers = [gateway];
-  delete host.readings;
-  assert.deepEqual(invoke(input, "due", { dir, time: now + 3600 }).due, [["gateway", "openai", "pool"]]);
-  host.readings = [{ ...exhausted, observedAt: now + 3600, windows: { weekly: window(95, 2) } }];
+  input.quota.readers = [gateway];
+  delete input.quota.readings;
+  assert.deepEqual(invoke(recovery(input), "due", { dir, time: now + 3600 }).due, [["gateway", "openai", "pool"]]);
+  input.quota.readings = [{ ...exhausted, observedAt: now + 3600, windows: { weekly: window(95, 2) } }];
   assert.equal(one(input, { dir, time: now + 3600 }).action, "blocked");
-  host.readings[0].windows.availability = { remaining: 1, reset: null };
+  input.quota.readings[0].windows.availability = { remaining: 1, reset: null };
   assert.equal(one(input, { dir, time: now + 3600 }).mode, "balanced");
 });
 
 test("a due background timer runs an authorized aggregate reader once, off the selection path", t => {
   const dir = home(t);
   const input = pooled(request(undefined, [astra]));
-  input.host.readings = [exhausted];
+  input.quota.readings = [exhausted];
   const meter = join(dir, "meter");
   writeFileSync(meter, `#!/bin/sh
 [ "$#" = 0 ] || exit 1
@@ -687,8 +693,8 @@ echo '${JSON.stringify(refill(now + 3600))}'
   assert.equal(selection.decisions[0].action, "blocked");
   assert.equal(selection.next, now + 3600);
   assert.equal(selection.missing, 0);
-  delete input.host.readings;
-  assert.equal(invoke(input, "watch", options).recovered, 1);
+  delete input.quota.readings;
+  assert.equal(invoke(recovery(input), "watch", options).recovered, 1);
   assert.equal(one(input, options).action, "assign");
   assert.equal(readFileSync(join(dir, "counter"), "utf8"), "read\n");
 });
@@ -700,7 +706,7 @@ test("one surface can have scoped grants, while conflicting proofs fail closed",
   const [surface] = host.routes;
   host.grants.push({ ...host.grants[0], scope: "other", permission: "other" });
   host.routes.push({ ...surface, permission: "other", engine: "second" });
-  host.pins = [{ id: "second", engine: "second" }];
+  input.constraints = [{ id: "second", engine: "second" }];
   const { decisions } = invoke(input);
   assert.deepEqual(decisions.map(d => d.binding.permission), ["p", "other"]);
   decisions.forEach(recorder.dispatch);
@@ -733,12 +739,12 @@ test("same slug on two different hosts dispatches to the chosen binding", () => 
 test("a concurrent writer cannot stall the group or erase a newly observed hold", t => {
   const dir = home(t);
   const input = request(undefined, [astra, "other"]);
-  input.host.readings = [reading({ weekly: window(0) })];
+  input.quota.readings = [reading({ weekly: window(0) })];
   assert.equal(one(input, { dir }).model, "other");
   const db = new DatabaseSync(join(dir, "windows.db"));
   try {
     db.exec("BEGIN IMMEDIATE");
-    input.host.readings = [reading({ weekly: window(0) }, "a1")];
+    input.quota.readings = [reading({ weekly: window(0) }, "a1")];
     const result = invoke(input, "select", { dir });
     assert.equal(result.decisions[0].action, "blocked");
     assert.equal(result.retryReadings, true);
@@ -746,7 +752,7 @@ test("a concurrent writer cannot stall the group or erase a newly observed hold"
     db.close();
   }
   assert.equal(invoke(input, "select", { dir }).cached, true);
-  delete input.host.readings;
+  delete input.quota.readings;
   assert.equal(one(input, { dir }).action, "blocked");
 });
 
@@ -755,15 +761,15 @@ test("a read-only quota cache still applies fresh readings and stored holds", {
 }, t => {
   const dir = home(t);
   const input = request(undefined, [astra, "other"]);
-  input.host.readings = [reading({ weekly: window(0) })];
+  input.quota.readings = [reading({ weekly: window(0) })];
   assert.equal(one(input, { dir }).model, "other");
   chmodSync(join(dir, "windows.db"), 0o400);
-  input.host.readings = [reading({ weekly: window(0) }, "a1")];
+  input.quota.readings = [reading({ weekly: window(0) }, "a1")];
   const result = invoke(input, "select", { dir });
   assert.equal(result.decisions[0].action, "blocked");
   assert.equal(result.retryReadings, true);
   assert.equal(result.cached, false);
-  delete input.host.readings;
+  delete input.quota.readings;
   assert.equal(one(input, { dir }).model, "other");
 });
 
@@ -779,7 +785,7 @@ test("confirmed zero survives malformed meter dates and missing short-window dur
     assert.deepEqual(windows[key], { remaining: 0, reset: null, ...(provider === "openai" && { observedAt: now }) });
     const input = request(undefined, [astra]);
     input.host.routes[0].provider = provider;
-    input.host.readings = [reading(windows)];
+    input.quota.readings = [reading(windows)];
     const result = invoke(input, "select", { dir: home(t) });
     assert.equal(result.decisions[0].reason, "exhausted");
     assert.equal(result.next, now + 43200);
@@ -806,33 +812,33 @@ test("a new grant and CE lock invalidate prior ownership and applied receipts", 
   host.grants.push({ ...host.grants[0], permission: "p2" });
   host.routes.push({ ...r, engine: "ce2", permission: "p2" });
   function choose(engine) {
-    host.pins = [{ id: "one", engine }];
+    recorder.input.constraints[0] = { ...recorder.input.constraints[0], id: "one", engine };
     return one(recorder.input);
   }
   const first = choose("ce1");
   const second = choose("ce2");
   assert.notEqual(first.route, second.route);
   recorder.dispatch(second);
-  host.owners = [{ id: "one", worker: "w", route: first.route, effort: "medium", verified: true }];
+  recorder.input.constraints[0].owner = { worker: "w", route: first.route, effort: "medium", verified: true };
   assert.equal(choose("ce2").action, "blocked");
   const receipt = { worker: "w", origin: "runtime", id: "one", model: astra, effort: "medium", route: first.route };
-  assert.equal(invoke({ version: 1, decision: second, worker: "w", revision: "r1", receipt }, "verify").action, "hold");
+  assert.equal(invoke({ decision: second, worker: "w", revision: "r1", receipt }, "verify").action, "hold");
 });
 
 test("a refill blocked after meter execution stays pending until durably saved", { skip: process.platform === "win32" }, async t => {
   const dir = home(t);
   const input = pooled(request(undefined, [astra]));
   const at = now + 3600;
-  input.host.readings = [exhausted];
+  input.quota.readings = [exhausted];
   assert.equal(one(input, { dir }).action, "blocked");
-  delete input.host.readings;
+  delete input.quota.readings;
   const meter = join(dir, "meter");
   writeFileSync(meter, '#!/bin/sh\n: > ready\nwhile [ ! -f proceed ]; do /bin/sleep 0.02; done\necho \'' +
     JSON.stringify(refill(at)) + '\'\n', { mode: 0o700 });
   const child = spawn(process.execPath, ["--import", "data:text/javascript,Date.now=()=>" + at * 1000, helper, "due"], {
     env: { PATH: "", HOME: dir, RAILYARD_ROUTING_HOME: dir, RAILYARD_OCX_READER: meter }, timeout: 5000,
   });
-  child.stdin.end(JSON.stringify(input));
+  child.stdin.end(JSON.stringify(recovery(input)));
   let output = "";
   child.stdout.on("data", chunk => output += chunk);
   const done = new Promise(resolve => child.once("close", resolve));
@@ -850,19 +856,20 @@ test("a refill blocked after meter execution stays pending until durably saved",
   assert.equal(result.next, at + 43200);
   assert.equal(result.retryReadings, true);
   assert.equal(one(input, { dir, time: at }).action, "blocked");
-  input.host.readings = result.pending;
+  input.quota.readings = result.pending;
   assert.equal(one(input, { dir, time: at }).action, "assign");
-  delete input.host.readings;
+  delete input.quota.readings;
   assert.equal(one(input, { dir, time: at }).action, "assign");
 });
 test("Antigravity can route a rebase separately from model selection, acceptance and review", () => {
   const input = request([unit("rebase", "integration")], [astra, "neon-medium"]);
-  Object.assign(input.host, { client: "antigravity", authorizedSwarm: true });
+  input.client = "antigravity";
+  input.host.authorizedSwarm = true;
   const [worker, swarm] = input.host.routes;
   Object.assign(worker, { tool: "codex", transport: "cli", independent: true, levels: ["high"] });
   Object.assign(swarm, { tool: "swarm", mode: "fixed", levels: ["medium"] });
   assert.equal(one(input).model, "neon-medium");
-  for (const op of ["selection", "planning", "acceptance", "review"]) {
+  for (const op of ["model-choice", "plan", "acceptance", "finding"]) {
     input.tasks = [unit(op, op)];
     assert.equal(one(input).model, astra);
   }
@@ -872,7 +879,7 @@ test("Antigravity can route a rebase separately from model selection, acceptance
 
 test("an authorized Swarm shares task selection and verifies the fixed serving mode", () => {
   const input = request(undefined, ["example-medium"]);
-  input.host.client = "antigravity";
+  input.client = "antigravity";
   const [r] = input.host.routes;
   Object.assign(r, { tool: "swarm", mode: "fixed", levels: ["medium"] });
   input.host.checked = true;
@@ -884,19 +891,19 @@ test("an authorized Swarm shares task selection and verifies the fixed serving m
   assert.equal(d.effort, "medium");
   const decision = { ...d, revision: input.host.revision };
   const receipt = { worker: "s1", origin: "runtime", id: "one", model: "example-medium", effort: "high", route: d.route };
-  const evidence = { version: 1, revision: input.host.revision, decision, receipt, worker: "s1" };
+  const evidence = { revision: input.host.revision, decision, receipt, worker: "s1" };
   assert.equal(invoke(evidence, "verify").action, "hold");
   receipt.effort = "medium";
   assert.equal(invoke(evidence, "verify").action, "verified");
 });
 
 function investigation(program = "daybreak_blue") {
-  const input = request([unit("one", "debug")], ["new-model"]);
+  const input = request([unit("one", "diagnosis")], ["new-model"]);
   const { host } = input;
-  host.client = "claude";
+  input.client = "claude";
   host.checked = true;
   host.session = "s1";
-  host.pins = [{ id: "one", program }];
+  input.constraints = [{ id: "one", pin: { program } }];
   Object.assign(host.routes[0], { transport: "cli", tool: "codex" });
   Object.assign(host.sources[0], { provider: "openai", runtime: {
     session: "s1", account: "a0", observedAt: now, programs: ["daybreak_blue", "daybreak_red"],
@@ -909,13 +916,13 @@ function investigation(program = "daybreak_blue") {
 test("a Codex caller never drops a requested Daybreak program or sends it to spawn_agent", () => {
   const input = namedReview();
   const { host } = input;
-  host.client = "codex";
+  input.client = "codex";
   const [route] = host.routes;
   assert.equal(one(input).reason, "same-client-cli");
   Object.assign(route, { tool: "spawn_agent", transport: "native" });
   delete host.sources[0].runtime;
   assert.equal(one(input).reason, "unsupported-native-program");
-  delete host.pins[0].program;
+  delete input.constraints[0].pin.program;
   assert.deepEqual(one(input).args, { model: route.model, fork_turns: "none", reasoning_effort: "medium" });
 });
 
@@ -924,12 +931,12 @@ test("a program pin alone cannot replace the required reviewer or act as a model
   const { host } = input;
   const [source] = host.sources;
   const [row] = source.models;
-  const pin = host.pins[0];
+  const pin = input.constraints[0].pin;
   assert.deepEqual(one(input).args, { model: row.slug, effort: "medium", program: pin.program });
   pin.model = row.slug;
-  input.tasks[0].operation = "review";
+  input.tasks[0].outputs = ["finding"];
   assert.equal(one(input).reason, "role-conflict");
-  input.tasks[0].operation = "debug";
+  input.tasks[0].outputs = ["diagnosis"];
   for (const model of ["other", "gpt-daybreak-blue-latest", "daybreak_red"]) {
     pin.model = model;
     assert.equal(one(input).action, "blocked");
@@ -959,10 +966,10 @@ test("a program pin alone cannot replace the required reviewer or act as a model
 function namedReview() {
   const input = pooled(investigation());
   const { host } = input;
-  input.tasks[0].operation = "review";
+  input.tasks[0].outputs = ["finding"];
   const [route] = host.routes;
   route.independent = true;
-  Object.assign(host.pins[0], { originalUser: true, provider: "openai", model: route.model });
+  Object.assign(input.constraints[0].pin, { originalUser: true, provider: "openai", model: route.model });
   host.sources[0].models[0].available_access_programs.daybreak_availability = "unknown";
   return input;
 }
@@ -970,7 +977,7 @@ function namedReview() {
 test("only a trusted named reviewer can replace Astra for its own review", () => {
   const input = namedReview();
   const { host } = input;
-  host.client = "antigravity";
+  input.client = "antigravity";
   const [blueRoute] = host.routes;
   const [grant] = host.grants;
   // A second independent reviewer uses an ordinary Anthropic model on the same gateway.
@@ -981,8 +988,8 @@ test("only a trusted named reviewer can replace Astra for its own review", () =>
   const other = { ...blueRoute, source: "other", provider, model, tool: "claude", permission: "other" };
   host.routes.push(other);
   host.grants.push({ ...grant, permission: "other", provider });
-  host.pins.push({ id: "two", originalUser: true, provider, model });
-  input.tasks.push(unit("two", "adversarial"), unit("three", "review"));
+  input.constraints.push({ id: "two", pin: { originalUser: true, provider, model } });
+  input.tasks.push(unit("two", "adversarial-finding"), unit("three", "finding"));
   const ordinary = request(undefined, [astra]).host;
   host.routes.push({ ...ordinary.routes[0], permission: "regular", independent: true, source: "direct", transport: "cli", tool: "codex" });
   host.grants.push({ ...ordinary.grants[0], permission: "regular" });
@@ -995,42 +1002,42 @@ test("only a trusted named reviewer can replace Astra for its own review", () =>
   assert.equal(regular.model, astra);
   assert.equal(regular.namedReview, undefined);
   assert.ok([blue, anthropic].every(d => d.namedReview === true && d.qualified === 1));
-  host.readings = [exhausted];
+  input.quota.readings = [exhausted];
   const limited = invoke(input).decisions;
   assert.deepEqual(limited.map(d => d.action), ["blocked", "assign", "assign"]);
   assert.equal(limited[2].route, anthropic.route);
-  host.attempts = [{ id: "two", route: anthropic.route, outcome: "refusal" }];
+  input.constraints[1].attempts = [{ route: anthropic.route, outcome: "refusal" }];
   assert.equal(invoke(input).decisions[2].action, "blocked");
 });
 
 test("named reviewers cannot take over design or acceptance decisions", () => {
   const input = namedReview();
   for (const judgment of ["design", "acceptance"]) {
-    input.tasks[0].judgment = judgment;
-    assert.equal(one(input).reason, "role-conflict");
+    input.tasks[0].outputs = ["finding", judgment];
+    assert.equal(one(input).reason, "independent-review");
   }
-  input.tasks[0].judgment = "substantial";
+  input.tasks[0].outputs = ["adversarial-finding"];
   assert.equal(one(input).effort, "high");
 });
 
 test("named reviews preserve authorization, independence, effort and program checks", () => {
   const input = namedReview();
   const { host } = input;
-  const [route] = host.routes, [pin] = host.pins, [grant] = host.grants;
+  const [route] = host.routes, { pin } = input.constraints[0], [grant] = host.grants;
   assert.equal(one(input).action, "assign");
   for (const changes of [{ originalUser: undefined }, { originalUser: "true" }, { model: undefined },
     { provider: undefined }, { provider: "anthropic" }, { model: "other" }, { effort: "medium" }, { program: "daybreak_red" }]) {
-    host.pins = [{ ...pin, ...changes }];
+    input.constraints[0].pin = { ...pin, ...changes };
     assert.equal(one(input).action, "blocked");
   }
-  host.pins = [pin];
-  for (const operation of ["planning", "design", "selection", "acceptance", "implementation"]) {
+  input.constraints[0].pin = pin;
+  for (const operation of ["plan", "design", "model-choice", "acceptance", "code"]) {
     input.tasks = [unit("one", operation)];
     assert.equal(one(input).action, "blocked");
   }
-  input.tasks = [{ ...unit("one", "review"), originalUser: true }];
+  input.tasks = [{ ...unit("one", "finding"), originalUser: true }];
   assert.equal(invoke(input).reason, "invalid-request");
-  input.tasks = [unit("one", "review")];
+  input.tasks = [unit("one", "finding")];
   for (const changes of [{ independent: false }, { mode: "inherit" }, { proof: "delegated" }, { ocxPool: "other" },
     { account: "other" }, { tenant: "other" }, { tool: "claude" }, { levels: ["medium"] }, { paused: true }]) {
     host.routes = [{ ...route, ...changes }];
@@ -1055,8 +1062,8 @@ test("named reviews preserve authorization, independence, effort and program che
 test("OCX Responses only accepts an explicit, tool-free, authorized Blue review", () => {
   const input = namedReview();
   const { host, tasks: [task] } = input;
-  const [route] = host.routes, [pin] = host.pins, [source] = host.sources;
-  host.client = "codex";
+  const [route] = host.routes, { pin } = input.constraints[0], [source] = host.sources;
+  input.client = "codex";
   delete source.runtime;
   delete host.session;
   const model = "gpt-6-sol";
@@ -1069,17 +1076,17 @@ test("OCX Responses only accepts an explicit, tool-free, authorized Blue review"
   assert.equal(decision.tool, "ocx");
   assert.deepEqual(decision.args, { model, effort: "high", program: "daybreak_blue" });
   assert.equal(decision.route, routeHash(route, pin.program, null));
-  const { id, effort, provider, revision } = decision;
+  const { ids: [id], effort, provider, revision } = decision;
   const receipt = { origin: "runtime", worker: "w", id, effort, provider, model, route: decision.route, ocxPool: route.ocxPool };
-  assert.equal(invoke({ version: 1, decision, revision, worker: "w", receipt }, "verify").action, "verified");
-  task.operation = "adversarial";
+  assert.equal(invoke({ decision, revision, worker: "w", receipt }, "verify").action, "verified");
+  task.outputs = ["adversarial-finding"];
   assert.equal(one(input).args.effort, "high");
   for (const change of [{ program: undefined }, { program: "daybreak_red" }, { originalUser: undefined },
       { model: undefined }, { provider: undefined }]) {
-    host.pins = [{ ...pin, ...change }];
+    input.constraints[0].pin = { ...pin, ...change };
     assert.equal(one(input).action, "blocked");
   }
-  host.pins = [pin];
+  input.constraints[0].pin = pin;
   for (const change of [{ tools: ["repo"] }, { independent: false }, { mode: "fixed", levels: ["xhigh"] },
       { tool: "codex" }, { proof: "delegated" }]) {
     host.routes = [{ ...route, ...change }];
@@ -1100,10 +1107,10 @@ test("OCX Responses only accepts an explicit, tool-free, authorized Blue review"
 test("pooled receipts may omit the program but must match the binding", () => {
   const input = namedReview();
   const decision = one(input);
-  const { id, model, program, effort, route, provider, session, revision, binding } = decision;
+  const { ids: [id], model, program, effort, route, provider, session, revision, binding } = decision;
   assert.ok(!("account" in binding) && !("tenant" in binding));
   const receipt = { origin: "runtime", worker: "w", id, model, program, effort, route, provider, session, ocxPool: binding.ocxPool };
-  const check = (changes, time = now) => invoke({ version: 1, worker: "w", decision, revision, session,
+  const check = (changes, time = now) => invoke({ worker: "w", decision, revision, session,
     receipt: { ...receipt, ...changes } }, "verify", { time }).action;
   assert.equal(check({}), "verified");
   for (const changes of [{ origin: "worker" }, { worker: "other" }, { provider: undefined }, { provider: "anthropic" },
@@ -1117,7 +1124,7 @@ test("pooled receipts may omit the program but must match the binding", () => {
 
 test("mixed ordinary and program tasks share one live CLI binding without suppressing conflicts", () => {
   const input = investigation();
-  input.tasks.push(unit("two", "debug"));
+  input.tasks.push(unit("two", "diagnosis"));
   const { host } = input;
   const live = host.sources[0];
   const check = () => {
@@ -1158,10 +1165,10 @@ test("live CLI identity and freshness still bind an explicit program request", t
 test("effective program, session, account and fresh evidence bind the dispatch and receipt", () => {
   const input = investigation();
   const decision = one(input);
-  const { id, model, effort, route, program, session } = decision;
+  const { ids: [id], model, effort, route, program, session } = decision;
   const receipt = { origin: "runtime", id, worker: "w", model, effort, route, program, session, account: "a0" };
   const check = (fields, current = session, time = now) => invoke({
-    version: 1, decision, revision: "r1", worker: "w", session: current, receipt: { ...receipt, ...fields },
+    decision, revision: "r1", worker: "w", session: current, receipt: { ...receipt, ...fields },
   }, "verify", { time });
   assert.equal(check({}).action, "verified");
   assert.equal(check({ program: undefined }).action, "verified");
@@ -1174,7 +1181,7 @@ test("effective program, session, account and fresh evidence bind the dispatch a
   assert.equal(check({ startedAt: now + 10 }, session, now + 3600).action, "verified");
   assert.equal(check({ startedAt: now + 60 }, session, now + 3600).action, "hold");
   input.host.sources[0].models[0].available_access_programs.cyber.push("daybreak_red");
-  input.host.pins[0].program = "daybreak_red";
+  input.constraints[0].pin.program = "daybreak_red";
   const red = one(input);
   assert.notEqual(red.route, route);
   input.host.session = input.host.sources[0].runtime.session = "s2";
@@ -1182,14 +1189,14 @@ test("effective program, session, account and fresh evidence bind the dispatch a
 });
 
 function defenseRequest() {
-  const input = request([unit("one", "debug")], ["new-model"]);
+  const input = request([unit("one", "diagnosis")], ["new-model"]);
   const { host } = input;
   host.checked = true;
-  host.client = "claude";
+  input.client = "claude";
   host.session = "s1";
   host.sources[0].provider = "anthropic";
   Object.assign(host.routes[0], { provider: "anthropic", tool: "Agent" });
-  host.pins = [{ id: "one", program: "cvp_defense" }];
+  input.constraints = [{ id: "one", pin: { program: "cvp_defense" } }];
   return input;
 }
 
@@ -1204,7 +1211,7 @@ test("programs require the catalog to identify the provider even for explicit mo
   }
   const ordinary = defenseRequest();
   delete ordinary.host.sources[0].provider;
-  delete ordinary.host.pins;
+  delete ordinary.constraints;
   assert.equal(one(ordinary).action, "assign");
 });
 
@@ -1212,9 +1219,9 @@ test("CVP uses the ordinary Claude binding without access evidence or extra argu
   const input = defenseRequest();
   const { host } = input;
   const [r] = host.routes;
-  input.tasks.push(unit("two", "debug"));
+  input.tasks.push(unit("two", "diagnosis"));
   for (const [transport, tool] of [["native", "Agent"], ["cli", "claude"]]) {
-    host.client = transport === "native" ? "claude" : "codex";
+    input.client = transport === "native" ? "claude" : "codex";
     Object.assign(r, { transport, tool });
     const [defense, ordinary] = invoke(input).decisions;
     assert.equal(defense.tool, tool);
@@ -1225,30 +1232,30 @@ test("CVP uses the ordinary Claude binding without access evidence or extra argu
     assert.equal(defense.route, ordinary.route);
     assert.equal(defense.program, undefined);
   }
-  input.tasks[0].operation = "review";
+  input.tasks[0].outputs = ["finding"];
   assert.equal(one(input).action, "blocked");
-  input.tasks[0].operation = "debug";
-  host.attempts = [{ id: "one", route: "other", outcome: "refusal" }];
+  input.tasks[0].outputs = ["diagnosis"];
+  input.constraints[0].attempts = [{ route: "other", outcome: "refusal" }];
   assert.equal(one(input).action, "blocked");
 });
 
 test("CVP preserves explicit constraints, provider identity and caller boundaries", () => {
   const input = defenseRequest();
   const { host } = input;
-  const [pin] = host.pins;
+  const { pin } = input.constraints[0];
   for (const change of [{ account: "a1" }, { tenant: "t2" },
     { program: "daybreak_blue", account: undefined, tenant: undefined }]) {
-    host.pins = [{ ...pin, ...change }];
+    input.constraints[0].pin = { ...pin, ...change };
     assert.equal(one(input).action, "blocked");
   }
-  host.pins = [pin];
+  input.constraints[0].pin = pin;
   const [r] = host.routes;
   host.routes = [{ ...r, proof: "delegated" }];
   assert.equal(one(input).action, "blocked");
   host.routes = [{ ...r, tool: "claude", transport: "cli" }];
   assert.equal(one(input).action, "blocked");
   const openai = investigation();
-  openai.host.pins = [pin];
+  openai.constraints = [{ id: "one", pin }];
   assert.equal(one(openai).action, "blocked");
 });
 
@@ -1319,10 +1326,10 @@ require("node:readline").createInterface({input:process.stdin}).on("line", line 
   assert.equal(live.source.models.length, 1);
   const poolInput = pooled(investigation());
   poolInput.host.sources = [live.source];
-  poolInput.host.pins[0].model = config.ocxModels[0];
+  poolInput.constraints[0].pin.model = config.ocxModels[0];
   Object.assign(poolInput.host.routes[0], { source: live.source.name, model: config.ocxModels[0] });
   assert.deepEqual(one(poolInput).args, { model: config.ocxModels[0], program: "daybreak_blue", effort: "medium" });
-  poolInput.host.pins[0].program = "daybreak_red";
+  poolInput.constraints[0].pin.program = "daybreak_red";
   live.source.models[0].available_access_programs = { cyber: ["daybreak_red"], daybreak_availability: "available" };
   assert.equal(one(poolInput).reason, "catalog-unconfirmed");
   const { source } = probe("ok", { client: "antigravity" });
@@ -1338,77 +1345,37 @@ const fact = (id, ...outputs) => ({
   dependencies: [], effects: [], scope: "shared", data: "private", tools: ["repo"], endpoint: "local",
 });
 const native = (...tasks) => ({
-  version: 2, client: "codex", batch: "batch", tasks,
+  client: "codex", batch: "batch", tasks,
   models: [{ model: "new/model", provider: "new", levels, default: "medium" },
     { model: astra, levels: [...levels, "max", "ultra", "persistent"] }],
   access: [{ scope: "shared", data: ["private"], tools: ["repo"] }],
 });
 const selected = input => invoke(input).decisions;
 
-test("Ponytail follows the decision at hand, independent of model effort and launch arguments", () => {
-  const roles = [
-    ["planning", "plan", "Ultra"], ["architecture", "architecture", "Ultra"],
-    ["brainstorm", "brainstorm", "Ultra"], ["review", "finding", "Ultra"],
-    ["acceptance", "acceptance", "Ultra"], ["implementation", "code", "Full"],
-    ["repair", "repair", "Full"], ["tests", "tests", "Full"], ["integration", "integration", "Full"],
-  ];
-  const legacy = request(roles.map(([op]) => unit(op, op)), [astra]);
-  legacy.host.routes[0].independent = true;
-  const codex = native(...roles.map(([id, output]) => fact(id, output)));
-  for (const input of [legacy, codex]) {
-    const decisions = selected(input);
-    for (const [id, , level] of roles) {
-      const d = decisions.find(row => row.id === id || row.ids?.includes(id));
-      assert.equal(d.action, "assign", id);
-      assert.match(d.ponytail, new RegExp(`^Ponytail ${level}\\.`));
-      assert.match(d.ponytail, /missing.*trusted enabled skill once.*opt-outs/);
-      assert.equal(d.args.ponytail, undefined);
-      if (id === "review" || id === "implementation") assert.equal(d.effort, "medium");
-    }
-    const pinned = selected({ ...input, ponytail: "full" });
-    assert.ok(pinned.every(d => d.ponytail.startsWith("Ponytail full by request.")));
-    assert.deepEqual(pinned.map(({ ponytail, ...rest }) => rest), decisions.map(({ ponytail, ...rest }) => rest));
-  }
-});
-
-test("execution gates cover both protocols before assigning and resuming work", () => {
+test("execution gates cover Claude and Codex before assigning and resuming work", () => {
   const brief = { longExecution: true, authorized: true, unblocked: true, objective: "Migrate reader",
     scope: "reader", done: "verified read", quality: "contracts", measure: "fixture",
     deadline: now + 3600, checks: ["read"], maxAttempts: 4, maxStalled: 2, trials: [], next: "fix" };
-  const legacy = request();
-  legacy.host.client = "claude";
-  for (const r of legacy.host.routes) r.tool = "Agent";
+  const claude = request();
+  claude.client = "claude";
+  for (const r of claude.host.routes) r.tool = "Agent";
   const codex = native(fact("one", "code"));
-  for (const input of [legacy, codex]) {
+  for (const input of [claude, codex]) {
     const route = (changes, evidence = {}) => invoke({ ...input, execution: {
       brief: { ...brief, ...changes }, evidence } });
     const start = route({}, { deadline: now + 30 });
     assert.equal(start.deadline, now + 30);
     const [choice] = start.decisions;
     assert.equal(choice.action, "assign");
-    assert.match(choice.ponytail, /^Ponytail Full/);
-    input.ponytail = "lite";
-    const [explicit] = route({}).decisions;
-    assert.match(explicit.ponytail, /^Ponytail lite by request/);
-    assert.deepEqual(explicit.args, choice.args);
-    input.ponytail = "off";
-    assert.equal(route({}).decisions[0].ponytail, "Ponytail off. Skip activation and skill loading.");
     assert.equal(route({}, { deadline: now }).reason, "deadline");
     if (input === codex) {
       assert.equal(invoke({ ...input, execution: { brief }, deadlineSeconds: "99999" }).reason, "invalid-request");
     }
     const owner = { worker: "same", effort: choice.effort };
-    if (input === legacy) input.host.owners = [{ id: "one", ...owner, route: choice.route, verified: true }];
+    if (input === claude) input.constraints = [{ id: "one", owner: { ...owner, route: choice.route, verified: true } }];
     else input.constraints = [{ id: "one", owner: { ...owner, model: choice.model } }];
     const [retained] = route({}).decisions;
     assert.equal(retained.action, "retain");
-    assert.equal(retained.ponytail, "Ponytail off. Skip activation and skill loading.");
-    input.ponytail = "ultra";
-    assert.match(route({}).decisions[0].ponytail, /^Ponytail ultra by request/);
-    input.ponytail = "unrecognized";
-    assert.equal(route({}).reason, "invalid-request");
-    delete input.ponytail;
-    assert.equal(route({}).decisions[0].ponytail, choice.ponytail);
     assert.equal(route({ deadline: now }).reason, "deadline");
     assert.equal(route({ checks: undefined }).reason, "invalid-execution");
     const trials = ["extend corpus", "more cases"].map(change => ({ change, passed: true, outcome: "progress" }));
@@ -1445,23 +1412,19 @@ test("tracked owners require a verified destination and an ordinary first measur
   input.host.sources[0].models[0].levels = supported;
   input.host.routes[0].levels = supported;
   input.host.grants[0].persistentPreflight = true;
-  input.tasks[0].operation = "adaptive";
+  input.constraints = [{ id: "one", pin: { effort: "persistent" } }];
   assert.equal(invoke(input).reason, "persistent-preflight");
   brief.baseline = 10;
   const selection = one(input);
   assert.equal(selection.effort, "persistent");
-  assert.match(selection.ponytail, /^Ponytail Full/);
-  input.tasks[0].judgment = "design";
-  assert.match(one(input).ponytail, /^Ponytail Ultra/);
-  delete input.tasks[0].judgment;
   destination.enforcesDeadline = false;
   assert.equal(invoke(input).reason, "route-or-timeout");
   execution.intake = { reasoningEffort: "persistent" };
   execution.humanSelected = true;
   assert.equal(invoke(input).reason, "persistent-preflight");
-  const owner = { id: "one", worker: "active", route: selection.route,
+  const owner = { worker: "active", route: selection.route,
     verified: true, effort: "persistent", switchable: true };
-  input.host.owners = [owner];
+  input.constraints[0].owner = owner;
   assert.equal(invoke(input).reason, "persistent-preflight");
   execution.intake.worker = "other";
   assert.equal(invoke(input).reason, "persistent-preflight");
@@ -1481,17 +1444,10 @@ test("settled design does not lock new coding work or displace its live owner", 
   mixed.checks.push("contract");
   const bundle = native(mixed);
   assert.equal(one(bundle).reason, "separate-design");
-  assert.equal(one(bundle).ponytail, undefined);
   mixed.designCheck = "contract";
   assert.equal(one(bundle).model, astra);
-  assert.match(one(bundle).ponytail, /^Ponytail Ultra/);
   bundle.results = [{ id: "edit", check: "contract", status: "passed" }];
   assert.equal(one(bundle).reason, "separate-design");
-  const legacy = request([{ ...unit("edit"), judgment: "design", checks: ["contract"] }]);
-  assert.equal(one(legacy).reason, "separate-design");
-  legacy.tasks[0].designCheck = "contract";
-  assert.equal(one(legacy).model, astra);
-  assert.match(one(legacy).ponytail, /^Ponytail Ultra/);
   const split = native(fact("decision", "design"), { ...fact("edit", "code", "tests"), dependencies: ["decision"] });
   const edit = () => selected(split).find(d => d.ids.includes("edit"));
   assert.equal(edit().reason, "dependency");
@@ -1502,71 +1458,66 @@ test("settled design does not lock new coding work or displace its live owner", 
   assert.equal(edit().action, "retain");
 });
 
-test("both routers honor named workers only on the assigned task and keep review effort usable", () => {
+test("bound and native launches honor named workers only on the assigned task and keep review effort usable", () => {
   const model = "new/model", provider = "new";
   const pin = { model, provider, originalUser: true };
-  const v1 = request([unit("one", "brainstorm")], [model]);
-  const { host } = v1;
+  const bound = request([unit("one", "brainstorm")], [model]);
+  const { host } = bound;
   host.sources[0].provider = provider;
   Object.assign(host.routes[0], { provider, independent: true });
-  host.pins = [{ id: "one", ...pin }];
-  const decision = one(v1);
-  const { id, effort, route, revision } = decision;
-  const verify = provider => invoke({ version: 1, decision, revision, worker: "w",
+  bound.constraints = [{ id: "one", pin }];
+  const decision = one(bound);
+  const { ids: [id], effort, route, revision } = decision;
+  const verify = provider => invoke({ decision, revision, worker: "w",
     receipt: { origin: "runtime", worker: "w", id, effort, route, model, provider } }, "verify").action;
   assert.deepEqual([verify(provider), verify("other"), verify()], ["verified", "hold", "hold"]);
-  const v2 = native(fact("one", "brainstorm"));
-  v2.constraints = [{ id: "one", pin }];
-  const both = () => [one(v1), selected(v2)[0]];
-  for (const [op, output, effort] of [["brainstorm", "brainstorm", "high"], ["planning", "plan", "high"],
-    ["implementation", "code", "medium"], ["review", "finding", "medium"]]) {
-    v1.tasks[0].operation = op;
-    v2.tasks[0].outputs = [output];
+  const listed = native(fact("one", "brainstorm"));
+  listed.constraints = [{ id: "one", pin }];
+  const both = () => [one(bound), selected(listed)[0]];
+  for (const [output, effort] of [["brainstorm", "high"], ["plan", "high"], ["code", "medium"], ["finding", "medium"]]) {
+    bound.tasks[0].outputs = listed.tasks[0].outputs = [output];
     for (const d of both()) assert.deepEqual([d.action, d.model, d.effort], ["assign", model, effort]);
   }
-  host.routes[0].levels = v2.models[0].levels = ["high"];
-  v2.models[0].default = "high";
+  host.routes[0].levels = listed.models[0].levels = ["high"];
+  listed.models[0].default = "high";
   assert.deepEqual(both().map(d => d.effort), ["high", "high"]);
-  host.pins[0].effort = pin.effort = "medium";
+  pin.effort = "medium";
   assert.ok(both().every(d => d.action === "blocked"));
 });
 
-test("both routers keep named Fable 5.2 reviews independent and respect the requested effort", () => {
+test("bound and native launches keep named Fable 5.2 reviews independent and respect the requested effort", () => {
   const provider = "anthropic";
   for (const model of ["claude-fable-5-2", "anthropic/claude-fable-5-2"]) {
     const pin = { originalUser: true, provider, model };
-    const v1 = request([unit("one", "adversarial")], [model]);
-    const { host } = v1;
+    const bound = request([unit("one", "adversarial-finding")], [model]);
+    const { host } = bound;
     const supported = [...levels, "max"];
     host.sources[0].provider = provider;
     host.sources[0].models[0].levels = supported;
     Object.assign(host.routes[0], { provider, levels: supported, independent: true });
-    host.pins = [{ id: "one", ...pin }];
-    const v2 = native(fact("one", "adversarial-finding"));
-    v2.models = [{ model, provider, levels: supported }];
-    v2.constraints = [{ id: "one", pin }];
-    const both = () => [one(v1), selected(v2)[0]];
+    bound.constraints = [{ id: "one", pin }];
+    const listed = native(fact("one", "adversarial-finding"));
+    listed.models = [{ model, provider, levels: supported }];
+    listed.constraints = [{ id: "one", pin }];
+    const both = () => [one(bound), selected(listed)[0]];
     for (const effort of [undefined, "medium", "high", "xhigh", "max", "low"]) {
-      host.pins[0].effort = pin.effort = effort;
+      pin.effort = effort;
       for (const d of both()) {
         if (effort === "low") assert.equal(d.action, "blocked");
         else assert.deepEqual([d.action, d.model, d.effort], ["assign", model, effort ?? "high"]);
       }
     }
     delete pin.effort;
-    delete host.pins[0].effort;
-    v1.tasks[0].operation = "review";
-    v2.tasks[0].outputs = ["finding"];
+    bound.tasks[0].outputs = listed.tasks[0].outputs = ["finding"];
     assert.deepEqual(both().map(d => d.effort), ["medium", "medium"]);
-    v1.tasks[0].conflict = "reasoning";
-    v2.results = [{ id: "one", check: "evidence", status: "failed", conflict: "reasoning" }];
+    bound.results = listed.results = [failed("one", "reasoning")];
     assert.deepEqual(both().map(d => d.effort), ["high", "high"]);
-    host.pins[0].effort = pin.effort = "medium";
+    pin.effort = "medium";
     assert.ok(both().every(d => d.action === "blocked"));
-    delete v1.tasks[0].conflict;
-    delete v2.results;
+    delete bound.results;
+    delete listed.results;
     host.routes[0].independent = false;
-    v2.tasks[0].effects = ["write"];
+    listed.tasks[0].effects = ["write"];
     assert.ok(both().every(d => d.action === "blocked"));
   }
 });
@@ -1737,25 +1688,24 @@ test("native selects only inherited settings that meet the work and honors scope
   assert.equal(pinned.action, "blocked");
 });
 
-test("native host uses the environment for new Codex assignments and honors repository off first", t => {
+test("one assignment format works without configuration and honors repository off", t => {
   const dir = home(t);
-  const input = native(fact("a"));
-  writeFileSync(join(dir, ".env"), "RAILYARD_CODEX_NATIVE=1");
-  for (const optIn of [null, "0", "true", ""]) {
-    assert.deepEqual(invoke(undefined, "protocol", { dir, optIn }), { version: 1 });
-    assert.equal(invoke(input, "select", { dir, optIn }).action, "blocked");
-    assert.equal(invoke(request(), "select", { dir, optIn }).version, 1);
-  }
-  assert.deepEqual(invoke(undefined, "protocol", { dir, optIn: "1" }), { version: 2 });
-  assert.equal(invoke(request(), "select", { dir, optIn: "1" }).version, 1);
+  const inputs = [native(fact("a", "plan")), request([unit("a", "plan")])];
   const git = join(dir, ".git");
+  for (const input of inputs) {
+    const result = invoke(input, "select", { dir });
+    const [d] = result.decisions;
+    assert.deepEqual([d.ids, d.operation, d.target, d.model], [["a"], "planning", "high", astra]);
+    assert.equal("version" in result, false);
+    assert.equal(JSON.stringify(result).includes("ponytail"), false);
+    for (const extra of [{ version: 1 }, { version: 2 }, { ponytail: "ultra" }]) {
+      assert.equal(invoke({ ...input, ...extra }, "select", { dir }).reason, "invalid-request");
+    }
+  }
+  assert.equal(invoke({}, "protocol", { dir }).action, "blocked");
   mkdirSync(git);
   writeFileSync(join(git, "railyard-off"), git);
-  for (const optIn of ["1", "0"]) {
-    assert.equal(invoke(undefined, "protocol", { dir, optIn }).reason, "repository-off");
-    assert.equal(invoke(input, "select", { dir, optIn }).reason, "repository-off");
-    assert.equal(invoke(request(), "select", { dir, optIn }).reason, "repository-off");
-  }
+  for (const input of inputs) assert.equal(invoke(input, "select", { dir }).reason, "repository-off");
 });
 
 test("native host applies exact spawn_agent arguments, keeps owners and reassesses changed work", () => {
@@ -1800,10 +1750,10 @@ test("native host preserves attempts and authority across a stale listing refres
   assert.equal(selected(input)[0].action, "blocked");
 });
 
-test("native host rejects v1 routes and missing associations for quota recovery", () => {
+test("aggregate recovery rejects route injection and missing associations for quota recovery", () => {
   for (const command of ["due", "watch"]) {
     for (const quota of [{ associations: [], routes: [] }, { readers: [{ account: "direct" }] }]) {
-      const input = { version: 2, client: "codex", quota };
+      const input = { client: "codex", quota };
       assert.equal(invoke(input, command).reason, "invalid-request");
     }
   }
@@ -1820,7 +1770,7 @@ test("native due leaves an overdue aggregate hold untouched with only a direct r
   assert.equal(invoke(input, "select", { dir, meter }).decisions[0].action, "blocked");
   delete input.quota.readings;
   const options = { dir, meter, time: now + 3601 };
-  const due = invoke({ version: 2, client: "codex", quota: input.quota }, "due", options);
+  const due = invoke({ client: "codex", quota: input.quota }, "due", options);
   assert.deepEqual([due.overdue, due.missing, due.due, due.recovered], [1, 1, [], 0]);
   const held = invoke(input, "select", options);
   assert.deepEqual([held.overdue, held.decisions[0].action], [1, "blocked"]);
@@ -1903,11 +1853,23 @@ echo '${JSON.stringify(refill(now + 3600))}'
     input.quota.associations[0].metadata = "optional";
     assert.equal(invoke(input, "select", options).decisions[0].action, "blocked");
     assert.ok(!existsSync(join(dir, "counter")));
-    const recovery = { version: 2, client: "codex", quota: input.quota };
+    const recovery = { client: "codex", quota: input.quota };
     assert.equal(invoke(recovery, command, options).recovered, 1);
     assert.equal(invoke(input, "select", options).decisions[0].args.model, astra);
     assert.equal(readFileSync(join(dir, "counter"), "utf8"), "read\n");
   }
+});
+
+test("Claude documentation uses the same tasks, dependencies and review gates as Codex", () => {
+  const guide = readFileSync(join(import.meta.dirname, "../../../references/worker-inputs.md"), "utf8");
+  const input = JSON.parse(guide.split("```json\n")[1].split("\n```")[0]);
+  const [task] = input.tasks;
+  const d = one(input);
+  assert.deepEqual([d.tool, d.args.effort, d.ids], ["Agent", "medium", [task.id]]);
+  input.tasks.push({ ...task, id: "review", outputs: ["finding"], dependencies: [task.id] });
+  assert.deepEqual(selected(input).map(d => d.action), ["blocked", "blocked"]);
+  input.results = [{ id: task.id, check: task.checks[0], status: "passed" }];
+  assert.deepEqual(selected(input).map(d => d.action), ["reuse", "blocked"]);
 });
 
 test("native documentation example reserves checker and review before applying the actual call", () => {
@@ -2001,15 +1963,9 @@ test("native keeps requested DeepSeek arguments and never launches an unadjustab
 
 const policies = [{}, { mode: "baseline" }, { mode: "observe" }, { mode: "rollback" },
   ...["A", "B", "C"].map(policy => ({ mode: "trial", policy, probability: 0.5 }))];
-const hostSelect = (input, adaptive, extra) => selectNative(input, { now, lookup: () => undefined, adaptive, ...extra });
+const hostSelect = (input, adaptive, extra) => selectBatch(input, { now, lookup: () => undefined, adaptive, ...extra });
 
 test("guarded native modes protect transitive prerequisites before combining related tasks", async t => {
-  const prior = process.env.RAILYARD_CODEX_NATIVE;
-  process.env.RAILYARD_CODEX_NATIVE = "1";
-  t.after(() => {
-    if (prior === undefined) delete process.env.RAILYARD_CODEX_NATIVE;
-    else process.env.RAILYARD_CODEX_NATIVE = prior;
-  });
   const input = native(fact("edit", "code"), fact("free", "code"),
     { ...fact("tests", "tests"), dependencies: ["edit"] },
     { ...fact("review", "finding"), dependencies: ["tests"] });
@@ -2097,12 +2053,6 @@ test("guarded native routes intersect each member and reject interactive or conf
 });
 
 test("guarded host-only CLI is an independent public offer with no native launch arguments", async t => {
-  const prior = process.env.RAILYARD_CODEX_NATIVE;
-  process.env.RAILYARD_CODEX_NATIVE = "1";
-  t.after(() => {
-    if (prior === undefined) delete process.env.RAILYARD_CODEX_NATIVE;
-    else process.env.RAILYARD_CODEX_NATIVE = prior;
-  });
   const task = { ...fact("research", "comparison"), data: "public", tools: [] };
   const input = native(task);
   input.access[0].data.push("public");
@@ -2320,7 +2270,7 @@ test("a known native forecast shortfall ranks behind a healthy direct gateway po
     authorized: true, verified: true, unattended: true, included: true, publicBrief: true, independent: true, toolsRestricted: true };
   const snapshot = { mode: () => "balanced",
     windows: () => ({ weekly: { remaining: 90, observedAt: now - 1, reset: now + 3000, seconds: 604800 } }) };
-  const select = forecast => selectNative(input, { now, snapshot, lookup: () => ({ demand: { weekly: 2 } }),
+  const select = forecast => selectBatch(input, { now, snapshot, lookup: () => ({ demand: { weekly: 2 } }),
     adaptive: { mode: "trial", policy: "B", probability: 1, jobs: jobHistory([]), forecast,
       routes: [{ id: task.id, gateway }] } }).decisions[0];
   const row = { ...primary, window: "weekly", observedAt: now - 1, reset: now + 3000, refill: "fixed" };
@@ -2331,37 +2281,37 @@ test("a known native forecast shortfall ranks behind a healthy direct gateway po
 
 const mediaWork = ["3d-modeling", "video-processing", "audio-processing"];
 
-test("v1 media processing operations require Astra at the routine effort without fallback", () => {
+test("bound media processing outputs require Astra at the routine effort without fallback", () => {
   for (const operation of mediaWork) {
     const input = request([unit("one", operation)]);
     const routine = one(input);
     assert.deepEqual([routine.action, routine.model, routine.effort], ["assign", astra, "medium"]);
-    input.tasks[0].conflict = "semantic";
+    input.results = [failed(input.tasks[0].id, "semantic")];
     assert.deepEqual([one(input).model, one(input).effort], [astra, "high"]);
-    delete input.tasks[0].conflict;
-    input.host.pins = [{ id: "one", model: astra, effort: "xhigh" }];
+    delete input.results;
+    input.constraints = [{ id: "one", pin: { model: astra, effort: "xhigh" } }];
     assert.deepEqual([one(input).model, one(input).effort], [astra, "xhigh"]);
-    input.host.pins = [{ id: "one", model: "opus" }];
+    input.constraints = [{ id: "one", pin: { model: "opus" } }];
     assert.deepEqual([one(input).action, one(input).reason], ["blocked", "role-conflict"]);
-    input.host.pins = [{ id: "one", model: "opus", provider: "opus", originalUser: true }];
+    input.constraints = [{ id: "one", pin: { model: "opus", provider: "opus", originalUser: true } }];
     assert.equal(one(input).action, "blocked");
-    delete input.host.pins;
-    input.host.readings = [reading({ weekly: window(0) })];
+    delete input.constraints;
+    input.quota.readings = [reading({ weekly: window(0) })];
     const held = one(input);
     assert.equal(held.action, "blocked");
     assert.ok(!held.model && !held.args);
     // A reserve hold defers routine work while required media work proceeds.
-    input.host.readings = [reading({ weekly: window(26, 96) })];
+    input.quota.readings = [reading({ weekly: window(26, 96) })];
     const reserved = one(input);
     assert.deepEqual([reserved.action, reserved.model, reserved.effort], ["assign", astra, "medium"]);
     const routineOnly = request([unit("one")], models.slice(0, 1));
-    routineOnly.host.readings = input.host.readings;
+    routineOnly.quota.readings = input.quota.readings;
     assert.match(one(routineOnly).reason, /reserve/);
     const missing = one(request([unit("one", operation)], models.slice(1)));
     assert.equal(missing.action, "blocked");
     assert.ok(!missing.model && !missing.args);
     const mixed = invoke(request([unit("media", operation), unit("plain"), unit("design", "design")])).decisions;
-    const setting = id => { const d = mixed.find(d => d.id === id); return [d.model, d.effort]; };
+    const setting = id => { const d = mixed.find(d => d.ids.includes(id)); return [d.model, d.effort]; };
     assert.deepEqual([setting("media"), setting("design"), setting("plain")[1]],
       [[astra, "medium"], [astra, "high"], "medium"]);
   }

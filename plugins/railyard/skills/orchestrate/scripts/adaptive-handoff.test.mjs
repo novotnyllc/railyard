@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { promisify } from "node:util";
-import { selectNative } from "./native-selection.mjs";
+import { selectBatch } from "./route.mjs";
 import { retentionReason } from "./adaptive-handoff.mjs";
 
 const model = "example/owner";
@@ -18,7 +18,7 @@ function checkpoint() {
   const task = { id, scope: "repo", data: "private", tools: ["git"], endpoint: "local", effects: ["write"],
     outputs: ["code"], checks: ["case-v1"], dependencies: [] };
   const constraint = { id, owner: { model, worker: "first", provider: "example", effort: "high" } };
-  const input = { version: 2, client: "codex", batch: "batch", models: [row(model)],
+  const input = { client: "codex", batch: "batch", models: [row(model)],
     tasks: [task], access: [{ scope: "repo", data: ["private"], tools: ["git"], providers: ["example"] }],
     constraints: [constraint] };
   const evidence = { id, job: "job", settled: "owner", check: "detecting", independent: true, reversible: true,
@@ -30,7 +30,7 @@ function checkpoint() {
   const adaptive = { mode: "trial", policy: "B", probability: 0.5, evidence: [evidence], handoffs: [h] };
   const options = { adaptive, lookup: () => undefined };
   function run() {
-    const result = selectNative(input, options);
+    const result = selectBatch(input, options);
     assert.ok(result.decisions, JSON.stringify(result));
     return result.decisions[0];
   }
@@ -106,7 +106,7 @@ test("uncertain stops, refusals and stale proof keep the writer claim across lan
   adaptive.evidence.push({ ...adaptive.evidence[0], id: "other", job: "second" });
   const verifyClaim = () => {
     held(run());
-    const other = selectNative(input, options).decisions[1];
+    const other = selectBatch(input, options).decisions[1];
     held(other);
     assert.equal(other.reason, "writer-in-scope");
   };

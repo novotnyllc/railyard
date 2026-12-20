@@ -1,11 +1,11 @@
 // Synthetic selector replay. No live runner, model client, private history or gateway.
 import { jobHistory } from "../../plugins/railyard/skills/orchestrate/scripts/selection-data.mjs";
-import { selectNative } from "../../plugins/railyard/skills/orchestrate/scripts/native-selection.mjs";
+import { selectBatch } from "../../plugins/railyard/skills/orchestrate/scripts/route.mjs";
 import { cases, dependencies, digest } from "./adaptive-fixtures.mjs";
 
 // Captured on the unmodified reference, never executed as a live policy.
 const reference = "8fae807cf709614958041a1e2044c46c3d8ac3e6";
-const checksum = "c242372e62bda0a912d38db09f1a4b4c3f26db00bd929db598450bd31df8d0d3";
+const checksum = "ff0e3de56dcdf2aff6ee6a4a49ae201e48ae5e8a89efe0ca1a167ec47011b97a";
 const historical = new Map([
   ["rotation-0", { action: "assign", model: "mythos", effort: "medium", reason: "implementation" }],
   ["rotation-1", { action: "assign", model: "opus", effort: "medium", reason: "implementation" }],
@@ -76,7 +76,7 @@ export function select(fixture, mode, policy, advice, observe) {
     ...(mode === "trial" && { policy, probability: 0.5 }),
     ...(advice && { advice: [{ id: "edit", ...advice }] }),
   };
-  const result = selectNative(structuredClone(input), { ...dependencies(fixture), adaptive, observe });
+  const result = selectBatch(structuredClone(input), { ...dependencies(fixture), adaptive, observe });
   const edit = result.decisions?.find(d => d.ids.includes("edit"));
   if (!edit) throw Error(`No decision for ${name}: ${result.reason}`);
   const { action, model, effort, reason } = edit;

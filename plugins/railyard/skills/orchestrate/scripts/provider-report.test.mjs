@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { selectNative } from "./native-selection.mjs";
+import { selectBatch } from "./route.mjs";
 import { pressureShare } from "./adaptive-comparison.mjs";
 import { agyReport } from "./quota.mjs";
 import { jobHistory } from "./selection-data.mjs";
@@ -23,7 +23,7 @@ const batches = Array.from({ length: 40 }, (_, i) => "batch-" + i);
 function request(batch, { peer = neon, peerProvider = agy, only } = {}) {
     const names = only ? [peer] : [astra, peer];
     return {
-      version: 2, client: "codex", batch,
+      client: "codex", batch,
       tasks: [{ id: "edit", scope: "project", endpoint: "local", data: "private", tools: [], outputs: ["code"],
         dependencies: [], effects: [], checks: ["suite-v1"] }],
       access: [{ scope: "project", tools: [], data: ["private"] }],
@@ -39,7 +39,7 @@ function picks(providerQuota, { snapshot, adaptive, ...shape } = {}) {
     const options = { lookup: () => undefined, snapshot: snapshot ?? { mode: () => undefined, windows: () => ({}) }, now, providerQuota };
     if (adaptive) options.adaptive = { mode: "trial", policy: "B", probability: 0.5, jobs: jobHistory([]),
       evidence: [{ id: "edit", consequence: "visible" }] };
-    const [decision] = selectNative(input, options).decisions;
+    const [decision] = selectBatch(input, options).decisions;
     return decision.action === "assign" ? decision.model : decision.action;
   });
 }
@@ -151,7 +151,7 @@ const home = t => {
   return dir;
 };
 const command = (dir, args = []) => [process.execPath, ["--import", "data:text/javascript,Date.now=()=>" + now * 1000,
-  script, "select", ...args], { cwd: dir, env: { ...process.env, RAILYARD_CODEX_NATIVE: "1", RAILYARD_ROUTING_HOME: dir } }];
+  script, "select", ...args], { cwd: dir, env: { ...process.env, RAILYARD_ROUTING_HOME: dir } }];
 const outcome = stdout => {
   const result = JSON.parse(stdout);
   return result.decisions?.[0].model ?? result.reason ?? result.decisions?.[0].action;
@@ -177,7 +177,7 @@ function trioShares(pressed, mode, policy, view = {}, { quota = unstarted, level
     const options = { lookup, snapshot, now, providerQuota: bind(quota) };
     if (policy !== "A") options.adaptive = { mode: "trial", policy, probability: 0.5, jobs: jobHistory([]),
       evidence: [{ id: "edit", consequence: "visible" }] };
-    const [decision] = selectNative(input, options).decisions;
+    const [decision] = selectBatch(input, options).decisions;
     assert.equal(decision.action, "assign");
     count[trio[decision.model]]++;
   }
@@ -237,7 +237,7 @@ test("sibling families on one allowance both win beside a single family reading"
       const options = { lookup: () => undefined, snapshot: { mode: () => undefined, windows: () => ({}) }, now, providerQuota: gem };
       if (policy !== "A") options.adaptive = { mode: "trial", policy, probability: 0.5, jobs: jobHistory([]),
         evidence: [{ id: "edit", consequence: "visible" }] };
-      return selectNative(input, options).decisions[0].model;
+      return selectBatch(input, options).decisions[0].model;
     }));
     assert.deepEqual([...won].sort(), siblings.toSorted(), policy);
   }

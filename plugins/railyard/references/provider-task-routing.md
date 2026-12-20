@@ -16,43 +16,28 @@ cost, elapsed time and accepted units per hour including retries and integration
 
 ## Host protocol
 
-Enforce the [harness boundary](worker-surfaces.md#harness-boundary). Never trial-spawn or switch leads automatically.
-Resolve `scripts/route.mjs` from Orchestrate (`../orchestrate/scripts/route.mjs` from Deliver).
-On stale paths, missing modules, empty output or protocol mismatch,
-resolve the whole skill from the client's current Railyard installation
-and continue. Consult the [plugin manager](../skills/doctor/references/plugins.md) if needed.
-Reconcile prior effects before retrying.
+Enforce the [harness boundary](worker-surfaces.md#harness-boundary).
+Run Orchestrate’s `scripts/route.mjs` from the target workspace on Node 24.
+Repository off wins. Never trial-spawn or switch leads automatically.
+If files are missing or stale, resolve the whole skill from the client's
+current Railyard installation and continue. Reconcile prior effects before retrying.
 
-Repository off wins. For ordinary native Codex starts at every depth,
-use [native v2](native-selection.md) only with `RAILYARD_CODEX_NATIVE=1` in
-the host environment. Otherwise use v1. Preserve active protocols.
-[Stop and replace](provider-handoffs.md#changing-settings)
-for setting changes.
+1. Send one [batch](native-selection.md) to `node "$router" select` on stdin.
+   Describe outputs, checks and dependencies. Keep model choices, access
+   and evidence under host control. Never include prompts or account lists.
+2. Use the [live Codex listing](worker-surfaces.md#launch) for ordinary native work. Supply
+   [launcher bindings](worker-inputs.md) for Claude Code, Antigravity,
+   cross-client tools, special review programs, Persistent launches or
+   original-context publication. On `metadata`, refresh missing evidence
+   once, set `host.checked` and report remaining gaps.
+3. Check [launch evidence](#launch-evidence). For `assign`, use only the
+   selected tool’s `args`, name and [brief](agent-coordination.md#worker-briefs-and-evidence).
+   For `retain`, reconnect by ID. [Reconcile](provider-handoffs.md#changing-settings)
+   before changing settings. Never launch for another action.
+4. For a decision with a `binding`, follow [verification](worker-inputs.md#verification).
+   Preserve [quota holds](quota-inputs.md#recovery) and continue independent work.
 
-Keep guarded selection unless the host approves [adaptive evaluation](native-selection.md).
-Verify inherited settings against child metadata when available.
-
-### Version 1
-
-1. Send [task facts and trusted evidence](worker-inputs.md#selection) as JSON to `node "$router" select` on stdin. Omit prompts and account lists.
-2. On `metadata`, relay all rows and live [launch capabilities](worker-surfaces.md#launch) once,
-   including authorized CLI and CE adapters. Retry with `checked:true` and report remaining gaps.
-3. Match `binding`, `tool` and `model` to one authorized launcher
-   enforcing all restrictions. Stop on ambiguity. For `assign`, invoke
-   once with `args` and the authorized [brief](agent-coordination.md#worker-briefs-and-evidence) including `ponytail`. Omit binding fields. Keep `prepareOnly` read-only
-   until verified. Immediate mutation requires a binding host guarantee.
-4. For `retain`, reconnect by ID. Use direct tools for `direct`. Confirm
-   settings for `continue` or verify an effective override for `switch`.
-   Never spawn on retain. Report `blocked` and continue independent work.
-5. Send the decision, current revision, native ID and independent
-   [runtime receipt](worker-inputs.md#verification) to `node "$router" verify`.
-   Proceed only on `verified`. On `hold` or possible launch reconnect by ID.
-   Never retry a refusal, uncertain effect or missing permission.
-   Apply [handoff rules](provider-handoffs.md#changing-settings).
-6. Share one snapshot. On exhaustion or overdue checks maintain the
-   [recovery timer](quota-inputs.md#recovery) outside dispatch.
-
-## Reuse verified routes
+## Launch evidence
 
 Bind each [OCX provider pool](worker-inputs.md#opencodex) separately.
 Check host, provider, pool or direct account, model, parent transport, mode,

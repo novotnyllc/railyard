@@ -36,7 +36,7 @@ Delegate every substantive task within the assignment [natively](../../reference
 Offer executable plans with command and path. Planning, review, or refinement alone never authorizes implementation or publication.
 
 Reassess [model and effort](../../references/agent-coordination.md#model-and-effort) at dispatch, follow-up, resume and checkpoints. Check [pace](../../references/quota-aware-execution.md#read-the-shared-allowance) per group. Pass restrictions to every helper. Keep one owner for small or coupled work through repairs. Never shadow workers.
-Run `scripts/route.mjs` via the [host protocol](../../references/provider-task-routing.md#host-protocol) at every depth. Include [execution](../../references/persistent.md#long-execution) for tracked work. Use [native v2](../../references/native-selection.md) if enabled. For v1 [Reuse verified routes across threads](../../references/provider-task-routing.md#reuse-verified-routes).
+Run `scripts/route.mjs` via the [host protocol](../../references/provider-task-routing.md#host-protocol) at every depth. Include [execution](../../references/persistent.md#long-execution) for tracked work.
 
 [Top-level title](../../references/task-titles.md). [Brief](../../references/agent-coordination.md#worker-briefs-and-evidence) once. Answer the user's latest message first. Prioritize unrelated work without losing open outcomes. Return findings once to the same eligible owner. [Wait for events](../../references/agent-coordination.md#when-the-coordinator-has-nothing-else-to-do) for decisions, exceptions, requested checkpoints or final acceptance.
 

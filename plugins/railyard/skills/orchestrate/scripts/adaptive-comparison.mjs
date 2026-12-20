@@ -82,7 +82,7 @@ function stratum(group, context, candidate, binding, memberCheck) {
   const provider = candidate.provider ?? binding?.provider;
   if (!check || !/-v\d+$/.test(check)) return;
   const consequence = evidence?.consequence ?? "unknown";
-  return { workload: standard?.workload ?? operation, check, provider, harness: "codex",
+  return { workload: standard?.workload ?? operation, check, provider, harness: context.input.client,
     route: candidate.route ?? "native", model: candidate.model, effort: candidate.expected ?? candidate.effort,
     consequence: group.every(u => u.evidence?.consequence === consequence) ? consequence : "unknown" };
 }

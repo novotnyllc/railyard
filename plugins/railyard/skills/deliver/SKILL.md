@@ -31,7 +31,7 @@ to draft. Preserve existing drafts, holds, branch rules and required human appro
 Keep scope and [checkpoints](../../references/quota-aware-execution.md) through release. Reuse the current owner, grants and [readiness](../orchestrate/references/readiness.md). Verify [publication authority](../../references/publication-authority.md) before each external write, including merge, release and deployment. Never invoke Orchestrate from the assigned lane or redispatch the same work.
 
 Reassess [model and effort](../../references/agent-coordination.md#model-and-effort) at dispatch and resume. Apply `route.mjs` via the [host protocol](../../references/provider-task-routing.md#host-protocol) separately to wrappers and nested workers. Require [lane isolation](../../references/agent-coordination.md#worktree-ownership). Preserve engine, publisher and watcher locks. Report new dependencies or useful fleet placement to the coordinator.
-For delegates check [available models](../../references/worker-surfaces.md#model-discovery), [native v2](../../references/native-selection.md) when enabled, [visible task permissions](../../references/agent-coordination.md#user-visible-tasks) and [briefs](../../references/agent-coordination.md#worker-briefs-and-evidence).
+For delegates check [available models](../../references/worker-surfaces.md#model-discovery), [visible task permissions](../../references/agent-coordination.md#user-visible-tasks) and [briefs](../../references/agent-coordination.md#worker-briefs-and-evidence).
 
 ## Stages
 

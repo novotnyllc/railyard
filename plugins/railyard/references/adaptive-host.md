@@ -1,8 +1,8 @@
-# Trusted local host for native v2
+# Trusted local host for Codex
 
 Use the exported `route` in [route.mjs](../skills/orchestrate/scripts/route.mjs)
 from the trusted Node 24 host in the target workspace. It checks repository
-off and the host's native opt-in before selection. The JSON CLI handles
+off before selection. The JSON CLI handles
 ordinary guarded baseline work without additional evidence. **Never drop
 known restrictions to use that CLI.** When a decision is consequential,
 a transport is restricted, a worker reaches a checkpoint or an observation
@@ -12,9 +12,10 @@ host cannot supply that evidence, hold the affected work.
 Keep [the request](native-selection.md#host-inputs) unchanged. Construct
 `options.adaptive` in the host, outside request JSON, tasks, worker replies
 and repository configuration. The selector cannot discover the host's
-permissions, stop a worker, call a provider or prove a launch. Keep v1,
-other clients, special reviews, Persistent continuation and publication on
-their existing paths. Use `selectNative` directly only in offline tests
+permissions, stop a worker, call a provider or prove a launch. Use the native Codex
+listing for adaptive trials. Keep launcher bindings and their mandatory
+checks for other clients, special reviews, Persistent launches and publication.
+Use `selectBatch` directly only in offline tests
 with injected time, history, lookup and quota.
 
 ## Control and assessment

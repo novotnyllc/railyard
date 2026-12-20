@@ -39,7 +39,7 @@ to `node "$data" merge` on stdin. Include unsuccessful work. A complete record c
 
 ## Capture an adaptive job
 
-Use this optional host workflow for an approved native v2 observation or trial.
+Use this optional host workflow for an approved native Codex observation or trial.
 Keep it off for ordinary baseline dispatch. Record each event separately on
 stdin with `node "$data" job`, or call `mergeJob(event)` from the trusted host.
 Selection never writes job events or outcomes. The aggregate quota cache

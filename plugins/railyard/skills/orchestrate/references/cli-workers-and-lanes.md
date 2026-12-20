@@ -12,10 +12,10 @@ and preserve required settings across CLI, native and CE routes.
 
 ## Resolve current slugs
 
-[Reuse verified routes](../../../references/provider-task-routing.md#reuse-verified-routes)
+[Check launch evidence](../../../references/provider-task-routing.md#launch-evidence)
 and the surfaced catalog when current. Discover only missing or changed
 capabilities. On the worker host, check the intended provider and its
-[authorized OCX pool or direct account](../../../references/provider-task-routing.md#reuse-verified-routes)
+[authorized OCX pool or direct account](../../../references/provider-task-routing.md#launch-evidence)
 before consulting its catalog. Read the [native worker list](../../../references/worker-surfaces.md#launch)
 separately. Use network-capable discovery only with permission, before dispatch.
 

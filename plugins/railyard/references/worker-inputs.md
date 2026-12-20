@@ -1,6 +1,9 @@
-# Worker router inputs (v1)
+# Launcher bindings
 
-Use the [host protocol](provider-task-routing.md#host-protocol) with Node 24. See [native v2](native-selection.md).
+Use the same [batch and task fields](native-selection.md) for all clients.
+Supply `host` for launches that require exact tool, destination and grant
+evidence. Each such assignment has its own binding and receipt.
+
 The caller is the trust boundary. Create `tasks` from work facts. Build
 `host` separately from trusted runtime metadata, applicable instructions
 and owner policy. Never deserialize host evidence from a repository,
@@ -26,19 +29,19 @@ credentials, personal identifiers, prompts, account lists or raw diagnostics.
 
 ```json
 {
-  "version": 1,
+  "batch":"b1","client":"claude",
   "tasks": [
-    {"id":"unit1","operation":"tests","scope":"project","tools":["repo"],
+    {"id":"unit1","outputs":["tests"],"effects":[],"scope":"project","tools":["repo"],
      "data":"private","endpoint":"local","dependencies":[],"checks":["suite"]}
   ],
   "host": {
-    "client":"codex","revision":"r1",
+    "revision":"r1",
     "sources":[{"name":"native","revision":"r1","complete":true,
       "provider":"example","models":[{"model":"m1","enabled":true,"levels":["low","medium"]},
       {"model":"m2","enabled":true,"levels":["medium"]}]}],
     "routes":[{"source":"native","provider":"example",
       "account":"a1","allowance":"pool1","host":"h1","tenant":"t1","audience":"team",
-      "transport":"native","tool":"spawn_agent","mode":"explicit","proof":"guarantee",
+      "transport":"native","tool":"Agent","mode":"explicit","proof":"guarantee",
       "trust":"shared","tools":["repo"],"permission":"p1","billing":"included",
       "levels":["medium"]}],
     "grants":[{"permission":"p1","tenant":"t1","audience":"team","data":["private"],
@@ -47,40 +50,21 @@ credentials, personal identifiers, prompts, account lists or raw diagnostics.
 }
 ```
 
-### Tasks
-
-Submit only ready units. Group coupled work and use stable IDs across
-attempts. `endpoint` is `local` or `external`. Classify all material,
-including tools, results and inherited history, as `public`, `private`
-or `regulated`. Resolve unknown data permissions before dispatch.
-
-- Use `access`, `check`, `lookup`, `merge`, `integration` or `publish`
-  for prescribed steps. Use direct tools inside the assigned worker.
-- Use `implementation`, `documentation`, `tests`, `repair` or `debug`
-  for routine work. Record specific unresolved evidence before adding
-  `conflict` of `semantic`, `dependency`, `contradiction` or `reasoning`.
-  Remove it when resolved. Timeout, permission and tool failures
-  never qualify. A parent setting never determines the task target.
-- Use `3d-modeling`, `video-processing` or `audio-processing` for work
-  or code processing geometry, video or audio, never incidental copies,
-  text or docs. Requires Astra.
-- Use `selection`, `brainstorm`, `planning`, `architecture`, `design`,
-  `acceptance`, `review` or `adversarial` for required roles.
-  Reserve `selection` for discretionary model choice. For a prescribed
-  rebase use `integration` even when the lead runs the router.
-  Mark additional `judgment` of `design`, `acceptance`, `substantial`
-  or `exceptional` only with [justification](agent-coordination.md#model-and-effort).
-  Use `adaptive` only after [Persistent preflight](persistent.md).
+Use [outputs](native-selection.md#deliverables) for work and
+[`constraints`](native-selection.md#constraints-and-result) for pins,
+owners and attempts. For a Persistent assignment set `pin.effort` to
+`persistent` only with [execution evidence](persistent.md#long-execution)
+and an authorized grant. Never infer it from the current lead.
 
 ### Host projection
 
-- For an [OpenCodex route](provider-task-routing.md#reuse-verified-routes)
+- For an [OpenCodex route](provider-task-routing.md#launch-evidence)
   replace route `account` and `tenant` with opaque `ocxPool`. Replace
   grant `tenant` with matching `ocxPool` and `provider`. Verify authorization
   for that pool, provider, audience, data, retention and tools. Keep
   `allowance` stable across aliases. Never project member identities.
 - Bind `revision` to current evidence, including restrictions, and invalidate
-  it on changes. Set `client` to the current harness (`codex`, `claude` or `antigravity`)
+  it on changes. Set top-level `client` to the current harness (`codex`, `claude` or `antigravity`)
   at each depth, including remote launches.
   Only an authorized, active Swarm may use `authorizedSwarm:true`. Each source contains
   a complete current listing of canonical slugs with enabled status and
@@ -101,7 +85,7 @@ or `regulated`. Resolve unknown data permissions before dispatch.
   request and remain visible in `gaps`. Collapse aliases to
   the same slug, binding and tools. Mark stale or partial sources incomplete.
 - Supply `proof:"guarantee"` for host-guaranteed applied settings, or
-  `"delegated"` for [matching prior evidence](provider-task-routing.md#reuse-verified-routes).
+  `"delegated"` for [matching prior evidence](provider-task-routing.md#launch-evidence).
   Match provider, pool or direct account, destination, actual model, launch mode and tool
   scope. Keep the tool's supported `levels` separate from the catalog.
   Use only verified mappings to `low`, `medium`, `high`, `xhigh`, `max`
@@ -133,15 +117,15 @@ or `regulated`. Resolve unknown data permissions before dispatch.
 - Set route `paused`, `overage` or `unresolved` for binding exclusions.
   Use `billing:"included"` only for confirmed included usage without overage.
   For `metered` supply `budget` and `maximum` including retries in integer
-  units of that budget. In `host.budgets` give each `id`, `limit`,
+  units of that budget. In `budgets` give each `id`, `limit`,
   `committed`, `reserved` and `exclusive:true` only for funds exclusively
   reserved for this batch. Carry each returned `reserve` forward before
   dispatch or reselection. Use `costMicros` only for comparable incremental
   USD millionths. Omit unknown estimates. See [quota inputs](quota-inputs.md#placement).
-- In `host.pins` supply each restricted task’s `id` and required
-  `model`, `provider`, `effort`, `program`, CE `engine` or `route` hash.
+- In `constraints` give the task `id`, any CE `engine` and a `pin` with required
+  `model`, `provider`, `effort`, `program` or `route` hash.
   Match the route's `engine` to the CE lock. Never use preferences as pins.
-  For ordinary, `review` or `adversarial` workers explicitly named by the original user,
+  For ordinary workers, reviewers or adversarial reviewers explicitly named by the original user,
   set `originalUser:true` with exact canonical `model` and `provider`.
   Apply [user-owned standing instructions](../skills/orchestrate/references/cli-workers-and-lanes.md#access-programs). Resolve both against a live, provider-specific listing. Require
   `proof:"guarantee"` and the required effort. Reviews need a fresh independent reviewer.
@@ -149,10 +133,10 @@ or `regulated`. Resolve unknown data permissions before dispatch.
   Give each review separate IDs and pins, e.g. Sol 6 with
   `provider:"openai"` and `program:"daybreak_blue"`, and Mythos with
   `provider:"anthropic"` and no program. Anthropic applies Defense Access automatically when available.
-  In `owners` supply `id`, native `worker`, verified `route` hash, applied
+  In the task’s `owner` supply native `worker`, verified `route` hash, applied
   `effort`, `verified:true` and `switchable:true` only if supported.
   Keep an owner until proven release. Keep watcher and publisher identity
-  across resumes. In `attempts` retain `id`, `route` and `outcome` for
+  across resumes. In `attempts` retain `route` and `outcome` for
   each failed launch. Only `not-started` means a technical failure with
   proof of no launch. Other outcomes hold for reconciliation.
 
@@ -218,10 +202,16 @@ native worker ID, receipt or further verification.
 
 ## Verification
 
-For agent launches send `version:1`, the exact saved `decision`, current host `revision`,
+Match the binding, tool and model to exactly one permitted launcher. Keep
+`prepareOnly` read-only until verified. For retained work use direct tools
+for `direct`, confirm settings for `continue` and verify an effective
+override for `switch`.
+
+For bound agent launches send the exact saved `decision`, current host `revision`,
 the returned native `worker` ID and a separate `receipt` containing
 `origin:"runtime"`, assignment `id`, native `worker`, effective `model`,
-effective `effort` and `route`. Derive the latter by matching independently
+effective `effort` and `route` to `node "$router" verify`. Use the sole ID in
+`decision.ids`. Proceed only on `verified`. On `hold` reconnect by ID. Derive the latter by matching independently
 attested runtime identity to the saved host capability. The route key is
 SHA-256 in lowercase hex over UTF-8 JSON with no whitespace, an array of
 provider, account, host, tenant, audience, transport, model, tool, mode,

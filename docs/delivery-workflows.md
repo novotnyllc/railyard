@@ -91,14 +91,13 @@ worker returns evidence to Orchestrate without re-entering intake. Give each
 mutable scope one writer and a clear validation boundary. Serialize
 shared-file integration and dependent changes.
 
-For ordinary Codex workers, `RAILYARD_CODEX_NATIVE=1` in the host environment
-enables [selection from the native list](../plugins/railyard/references/native-selection.md).
+[Worker selection](../plugins/railyard/references/native-selection.md)
+uses the current client's capabilities and the required outputs.
 Keep the acceptance owner and independent reviewers in the batch. Reuse
 current facts. Assign checks, evidence and decisions according to their
 outputs. When effort or model must change, [stop and reconcile the previous owner](../plugins/railyard/references/provider-handoffs.md#changing-settings)
 before assigning the remaining work. Preserve any CE engine, watcher and
-publisher across handoffs. Unset the flag to use the existing route protocol
-for new assignments. A blocked task keeps its restrictions on either path.
+publisher across handoffs. A blocked task keeps its restrictions.
 
 Visible tasks are user-owned. A coordinator may create one when it serves the
 authorized work and an owner-controlled policy permits the destination's

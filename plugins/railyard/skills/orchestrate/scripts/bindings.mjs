@@ -1,0 +1,272 @@
+// Validate trusted launcher metadata and translate a selected setting to tool arguments.
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
+import { isDeepStrictEqual } from "node:util";
+import { pooledSlug } from "./catalog.mjs";
+import { canonical, opaque, bound } from "./recovery.mjs";
+
+const daybreak = ["daybreak_blue", "daybreak_red"];
+const defense = "cvp_defense"; // Railyard constraint, never a launch argument.
+export const clientCli = { codex: "codex", claude: "claude", antigravity: "agy" };
+const levels = ["low", "medium", "high", "xhigh", "max", "persistent"];
+const list = a => Array.isArray(a) && a.every(opaque);
+const hash = (...parts) => createHash("sha256").update(JSON.stringify(parts)).digest("hex");
+const current = (at, start = Math.floor(Date.now() / 1000)) => Number.isSafeInteger(at) && at > 0 &&
+  Number.isSafeInteger(start) && at <= start && start <= Date.now() / 1000 && start - at < 60;
+
+function catalog(source) {
+  if (!source.cache) return source.models;
+  const ocx = source.cache === "ocx";
+  if (ocx && (!opaque(source.ocxPool) || !opaque(source.provider))) return;
+  const file = { codex: "models_cache.json", ocx: "opencodex-catalog.json" }[source.cache];
+  if (typeof file !== "string") return;
+  try {
+    const dir = process.env.CODEX_HOME || join(homedir(), ".codex");
+    const { models } = JSON.parse(readFileSync(join(dir, file), "utf8"));
+    return models.filter(m => !ocx || (pooledSlug(source.provider, m.slug) &&
+      (!m.owned_by || m.owned_by === source.provider) && !m.alias && !m.nativeAlias)).map(m => ({
+      slug: m.slug, enabled: m.visibility === "list" && !m.disabled && !m.hidden && m.enabled !== false,
+      levels: m.supported_reasoning_levels?.map(l => l.effort),
+    }));
+  } catch { return; }
+}
+
+export function discover(host) {
+  // A mixed gateway may list the same slug on independent providers.
+  const modelKey = (provider, slug) => JSON.stringify([provider, slug]);
+  const sources = new Map();
+  let gaps = 0;
+  for (const s of host.sources ?? []) {
+    const rows = s?.complete === true && s.revision === host.revision && catalog(s);
+    if (!opaque(s?.name) || !Array.isArray(rows) || sources.has(s.name)) {
+      gaps++;
+      sources.set(s?.name, null);
+      continue;
+    }
+    const models = new Map();
+    const qualified = new Set(rows.filter(row => row?.provider).map(row => row.slug ?? row.model));
+    for (const raw of rows) {
+      const m = {
+        slug: raw?.slug ?? raw?.model, provider: raw?.provider ?? s.provider,
+        levels: raw?.levels ?? raw?.supported_reasoning_levels?.map?.(level => level?.effort),
+        enabled: raw?.enabled === true && !raw.disabled && !raw.hidden && !raw.alias && !raw.nativeAlias && (raw.visibility ?? "list") === "list",
+        cached: !!s.cache, cachePool: s.cache === "ocx" ? s.ocxPool : undefined, runtime: s.runtime,
+      };
+      if (!canonical(m.slug) || (!m.provider && qualified.has(m.slug))) { gaps++; continue; }
+      if (s.runtime && (s.cache || s.provider !== "openai" || raw?.visibility !== "list" || !opaque(m.slug))) m.enabled = false;
+      const key = modelKey(m.provider, m.slug);
+      const conflict = models.has(key) && !isDeepStrictEqual(models.get(key), m);
+      if (conflict) gaps++;
+      models.set(key, conflict ? null : m);
+    }
+    sources.set(s.name, models);
+  }
+  const unbound = new Set();
+  for (const models of sources.values()) {
+    if (models) for (const m of models.values()) if (m?.enabled) unbound.add(m);
+  }
+  const routes = new Map();
+  const conflicts = new Set();
+  const capabilities = new Map();
+  const observations = new Map();
+  function* expand() {
+    for (const binding of host.routes) {
+      if (binding.model !== undefined) {
+        yield binding;
+        continue;
+      }
+      // Prior delegation and inherited settings are specific to one slug.
+      const catalog = sources.get(binding.source);
+      if (!catalog || binding.proof !== "guarantee" || binding.mode === "inherit") {
+        gaps++;
+        continue;
+      }
+      for (const row of catalog.values()) {
+        if (row?.enabled && row.provider === binding.provider) yield { ...binding, model: row.slug };
+      }
+    }
+  }
+  for (const r of expand()) {
+    const rows = sources.get(r.source);
+    const model = rows?.get(modelKey(r.provider, r.model)) ?? rows?.get(modelKey(undefined, r.model));
+    if (model?.enabled !== true || (model.provider && model.provider !== r.provider) || !list(model.levels) || !list(r.levels) ||
+        !list(r.tools) || ![r.host, r.provider, r.audience, r.permission].every(opaque) || !bound(r) ||
+        (model.cachePool !== undefined && model.cachePool !== r.ocxPool) ||
+        (r.ocxPool === undefined ? !opaque(r.tenant) : model.provider !== r.provider || !pooledSlug(r.provider, r.model)) ||
+        (r.engine !== undefined && !opaque(r.engine)) || !["guarantee", "delegated"].includes(r.proof)) {
+      gaps++;
+      continue;
+    }
+    const identity = [r.provider, r.account, r.host, r.ocxPool ?? r.tenant, r.audience, r.transport, r.model, r.tool, r.mode, [...r.tools].sort()];
+    const physical = hash(...identity);
+    const route = { ...r, physical, cached: model.cached, runtime: model.runtime,
+      levels: r.levels.filter(l => model.levels.includes(l) && levels.includes(l)) };
+    delete route.label;
+    delete route.source;
+    if (!route.levels.length || !route.levels.some(level => launch(route, level, host))) {
+      gaps++;
+      continue;
+    }
+    unbound.delete(model);
+    const { permission, engine, cached, runtime, ...capability } = route;
+    // Separate authorization records may share a serving capability. They
+    // cannot disagree about the actual service, billing or transport proof.
+    if ((capabilities.has(physical) && !isDeepStrictEqual(capabilities.get(physical), capability)) ||
+        (runtime && observations.has(physical) && !isDeepStrictEqual(observations.get(physical), runtime))) {
+      conflicts.add(physical);
+      continue;
+    }
+    capabilities.set(physical, capability);
+    if (runtime) observations.set(physical, runtime);
+    route.key = hash(...identity, permission, engine ?? null);
+    // Prefer the same binding's caller-specific evidence, regardless of source order.
+    const prior = routes.get(route.key);
+    if (!runtime && prior && (prior.runtime || cached)) continue;
+    route.catalogProvider = model.provider;
+    route.identity = identity;
+    routes.set(route.key, route);
+  }
+  return { gaps: gaps + unbound.size + conflicts.size, routes: [...routes.values()].filter(r => !conflicts.has(r.physical)) };
+}
+
+function allowed(t, r, host, same, target) {
+  const grant = host.grants?.filter(g => g.permission === r.permission);
+  const g = grant?.length === 1 && grant[0];
+  if (!g || g.scope !== t.scope || g.audience !== r.audience || g.ocxPool !== r.ocxPool ||
+      (r.ocxPool ? g.provider !== r.provider || g.account !== undefined || g.tenant !== undefined : g.tenant !== r.tenant) ||
+      !list(g.data) || !g.data.includes(t.data) || !list(g.endpoints) || !g.endpoints.includes(t.endpoint) ||
+      !list(g.tools) || !t.tools.every(k => g.tools.includes(k) && r.tools.includes(k))) return "permission";
+  if (!["shared", "plaintext", "near"].includes(r.trust) ||
+      (r.trust !== "shared" && (r.original || ["inherit", "preserved"].includes(r.mode) || g.crossProvider !== true || r.transportVerified !== true)) ||
+      ((r.trust === "near" || r.provider === "near") && (r.trust !== "near" || r.tee !== true || g.near !== true))) return "transport";
+  if ((r.publicOnly || r.model.startsWith("google-ai-plan/")) && t.data !== "public") return "public-only";
+  if (t.endpoint === "external" && (g.publication !== true || r.original !== true || r.trust !== "shared" || (!same && r.mode !== "inherit" && r.mode !== "preserved"))) return "publication-authority";
+  if (target === "persistent" && g.persistentPreflight !== true) return "persistent-preflight";
+  if (r.paused || r.unresolved || r.overage) return "binding-limit";
+}
+
+// This checks schema only. Qualification enforces the caller boundary even
+// when an existing owner needs no launch arguments.
+function launch(r, effort, host) {
+  const { client } = host;
+  const fixed = r.mode === "fixed";
+  const model = r.model;
+  if (fixed && r.levels.length !== 1) return;
+  if (r.mode === "inherit") {
+    if (r.transport === "native" && r.tool === "spawn_agent" && client === "codex" && r.inherited === effort) return { fork_turns: "all" };
+    return;
+  }
+  if (r.mode === "preserved") {
+    if (client === "claude" && r.transport === "native" && r.tool === "Agent" && r.original === true &&
+        r.proof === "guarantee") return { model, effort };
+    return;
+  }
+  if (!fixed && r.mode !== "explicit") return;
+  if (r.transport === "responses") {
+    if (r.tool === "ocx" && r.ocxPool && r.provider === "openai" && !fixed && !r.tools.length) return { model, effort };
+    return;
+  }
+  if (r.transport === "native") {
+    if (client === "codex" && r.tool === "spawn_agent") {
+      return { model, fork_turns: "none", ...(!fixed && { reasoning_effort: effort }) };
+    }
+    if (client === "antigravity" && host.authorizedSwarm === true && r.tool === "swarm" && fixed) {
+      return { action: "add", model };
+    }
+    if (client !== "claude" || r.tool !== "Agent") return;
+  } else if (!(r.transport === "cli" && ["codex", "claude", "opencode", "agy"].includes(r.tool)) &&
+             !(r.transport === "ce" && r.tool === "ce-work")) return;
+  return { model, ...(!fixed && { effort }) };
+}
+
+export function bindingFailure({ task, constraint, target, review }, r, host) {
+  const { pin = {}, owner, engine, attempts = [] } = constraint;
+  const named = pin.originalUser;
+  const cvp = pin.program === defense;
+  const program = cvp ? undefined : pin.program;
+  if (program && !daybreak.includes(program)) return "invalid-pin";
+  if (!cvp && (pin.account !== undefined || pin.tenant !== undefined)) return "invalid-pin";
+  if (named && pin.program && !review) return "invalid-pin";
+  if (r.transport === "ce") return "unverified-ce-launcher";
+  if (r.transport === "cli" && r.tool === clientCli[host.client]) return "same-client-cli";
+  if (r.transport === "native" && program) return "unsupported-native-program";
+  if (named && r.proof !== "guarantee") return "unsupported-launch";
+  if ((named || pin.program) && r.catalogProvider !== r.provider) return "catalog-unconfirmed";
+  const responses = r.transport === "responses";
+  if (responses && (!named || !review || program !== "daybreak_blue")) return "unsupported-launch";
+  if (cvp && (r.provider !== "anthropic" || r.proof !== "guarantee" || r.cached ||
+      (pin.account !== undefined && pin.account !== r.account) ||
+      (pin.tenant !== undefined && pin.tenant !== r.tenant))) return "role-or-pin";
+  if ((program || r.runtime) && !responses && (r.provider !== "openai" || r.transport !== "cli" ||
+      r.tool !== "codex" || r.mode !== "explicit" || r.proof !== "guarantee")) return "unsupported-launch";
+  if (program && r.ocxPool && (program !== "daybreak_blue" || !pin.model)) return "catalog-unconfirmed";
+  if ((pin.model || program) && r.cached) return "catalog-unconfirmed";
+  if (r.runtime) {
+    const { session, account, observedAt } = r.runtime;
+    if (!opaque(session) || session !== host.session || !current(observedAt) ||
+        r.ocxPool !== r.runtime.ocxPool ||
+        (r.ocxPool ? account !== undefined || r.runtime.tenant !== undefined : r.account !== account)) return "catalog-unconfirmed";
+  }
+  if (program || r.runtime) r.key = hash(...r.identity, program ?? null, r.runtime?.session, r.permission, r.engine ?? null);
+  if (attempts.some(a => a.route === r.key)) return "attempted";
+  if ((engine !== undefined && engine !== r.engine) || (pin.route !== undefined && pin.route !== r.key)) return "role-or-pin";
+  const same = owner?.route === r.key;
+  const denial = allowed(task, r, host, same, target);
+  if (denial) return denial;
+  if (owner && !same) return "release-owner";
+  if (review && (owner || ["inherit", "preserved"].includes(r.mode) || r.independent !== true)) return "independent-review";
+  if (!["included", "metered"].includes(r.billing)) return "spend";
+}
+
+export function boundAssignment(unit, r, effort, mode, host, direct) {
+  const { owner, pin = {} } = unit.constraint;
+  const program = daybreak.includes(pin.program) ? pin.program : undefined;
+  const args = direct ? {} : launch(r, effort, host);
+  if (!args) return;
+  if (program) args.program = program;
+  const { host: destination, provider, account, tenant, audience, transport, mode: launchMode, tools, permission, engine } = r;
+  const binding = { host: destination, provider, account, tenant, ocxPool: r.ocxPool, audience, transport,
+    mode: launchMode, tools, permission, engine };
+  return {
+    mode, provider, route: r.key, revision: host.revision, binding,
+    ...(pin.originalUser && (unit.review ? { namedReview: true } : { namedWorker: true })),
+    ...(program && { program }),
+    ...(r.runtime && { session: r.runtime.session, observedAt: r.runtime.observedAt }),
+    fallback: !!unit.constraint.attempts?.length, reserve: r.billing === "metered" ? r.maximum : 0,
+    fixed: r.mode === "fixed", prepareOnly: r.proof !== "guarantee",
+    ...(owner ? { step: direct ? "direct" : owner.effort === effort ? "continue" : "switch" }
+      : { tool: r.tool, args }),
+  };
+}
+
+function matchesProgram(d, r) {
+  if (r.program !== undefined && r.program !== d.program) return false;
+  if (d.program === undefined) return true;
+  if (d.binding?.provider !== d.provider || (!d.binding.ocxPool && !opaque(d.binding.tenant))) return false;
+  return daybreak.includes(d.program) && d.provider === "openai" &&
+    (d.action === "retain" || d.args?.program === d.program) &&
+    (r.provider === undefined || r.provider === d.provider) &&
+    (r.account === undefined || r.account === d.binding.account) &&
+    (r.tenant === undefined || r.tenant === d.binding.tenant);
+}
+
+export function verify({ decision: d, revision, session, worker, receipt: r }) {
+  if (!["assign", "retain"].includes(d?.action) || !opaque(worker) || !opaque(revision) || d.revision !== revision ||
+      d.ids?.length !== 1 || !opaque(d.ids[0]) || !canonical(d.model) || !levels.includes(d.effort) || !/^[a-f0-9]{64}$/.test(d.route) ||
+      (d.action === "retain" && d.worker !== worker) || r?.origin !== "runtime" || r.worker !== worker ||
+      ((d.namedReview || d.namedWorker) && r.provider !== d.provider) ||
+      d.binding?.ocxPool !== r.ocxPool ||
+      (r.ocxPool !== undefined && (!opaque(r.ocxPool) || !pooledSlug(d.provider, d.model) ||
+        r.provider !== d.provider || d.binding.provider !== d.provider ||
+        r.account !== undefined || r.tenant !== undefined)) ||
+      (d.session !== undefined && (!opaque(session) || session !== d.session || r.session !== session ||
+        !current(d.observedAt, r.startedAt) ||
+        (!r.ocxPool && (!opaque(r.account) || r.account !== d.binding?.account)))) ||
+      !matchesProgram(d, r) ||
+      r.id !== d.ids[0] || !["model", "effort", "route"].every(k => r[k] === d[k])) {
+    return { action: "hold", reason: "reconnect-by-id" };
+  }
+  return { action: "verified", id: d.ids[0], route: d.route, worker };
+}

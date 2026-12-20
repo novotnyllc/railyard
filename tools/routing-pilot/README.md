@@ -11,7 +11,7 @@ node tools/routing-pilot/adaptive-replay.mjs
 node --test tools/routing-pilot/adaptive-replay.test.mjs
 ```
 
-The replay uses synthetic public tasks, invented catalog entries, a fixed clock and injected history and quota. The frozen reference contains the edit decisions from unmodified `8fae807`. To reproduce them, copy only `adaptive-fixtures.mjs` into the same directory on that revision and run it with Node 24. Its first line is the SHA-256 of the fixture inputs. The remaining lines report the decision, model, effort and reason for each edit.
+The replay uses synthetic public tasks, invented catalog entries, a fixed clock and injected history and quota. The frozen reference contains the edit decisions from unmodified `8fae807`. To reproduce them, use the fixture script from commit `1e91175` on the reference tree with Node 24. The current fixtures omit the former request version. Its first line is the SHA-256 of the fixture inputs. The remaining lines report the decision, model, effort and reason for each edit.
 
 | Column | Meaning |
 | --- | --- |

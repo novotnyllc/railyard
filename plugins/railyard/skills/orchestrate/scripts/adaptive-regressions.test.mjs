@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { selectNative } from "./native-selection.mjs";
+import { selectBatch } from "./route.mjs";
 import { jobHistory } from "./selection-data.mjs";
 
 const allowance = { provider: "example", allowance: "main", ocxPool: "aggregate" };
@@ -11,13 +11,13 @@ const task = (id, dependencies = [], output = "code") => ({
 });
 function select(tasks, { models = [worker], constraints, deadlineSeconds, lookup = () => undefined,
   remaining, ...adaptive } = {}) {
-  const input = { version: 2, batch: "batch", client: "codex", tasks, models, constraints, deadlineSeconds,
+  const input = { batch: "batch", client: "codex", tasks, models, constraints, deadlineSeconds,
     access: [{ scope: "project", tools: [], data: ["private"] }] };
   if (remaining !== undefined) input.quota = { associations: models.map(({ model, provider }) => ({ ...allowance, model, provider })) };
   const snapshot = { mode: () => "balanced", windows: () => ({ weekly: { remaining } }) };
   const evidence = tasks.map(({ id }) => ({ id, consequence: "visible", reversible: true,
     independent: true, settled: "owner", check: "detecting" }));
-  return selectNative(input, { lookup, snapshot, now: 1000,
+  return selectBatch(input, { lookup, snapshot, now: 1000,
     adaptive: { mode: "trial", policy: "B", probability: 1, evidence, ...adaptive } }).decisions;
 }
 

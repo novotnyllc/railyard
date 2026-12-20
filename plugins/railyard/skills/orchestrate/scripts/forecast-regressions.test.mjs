@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { jobHistory } from "./selection-data.mjs";
-import { selectNative } from "./native-selection.mjs";
+import { selectBatch } from "./route.mjs";
 
 const primary = { ocxPool: "one", provider: "openai", allowance: "common" };
 const secondary = { ocxPool: "two", provider: "anthropic", allowance: "common" };
@@ -18,7 +18,7 @@ function decisions({ ids = ["edit"], grouped = false, remaining = 7, jobs, forec
   const tasks = ids.map(id => ({ id, scope: grouped ? "project" : id, endpoint: "local", data: "private", tools: [],
     outputs: ["code"], dependencies: [], effects: [], checks: ["suite-v1"] }));
   const input = {
-    version: 2, client: "codex", batch, tasks,
+    client: "codex", batch, tasks,
     access: [...new Set(tasks.map(t => t.scope))].map(scope => ({ scope, tools: [], data: ["private"] })),
     models: [{ model: pair.model, provider: primary.provider, levels: ["medium"] }],
     quota: { associations: [{ ...primary, model: pair.model }, { ...secondary, model: "other" }] },
@@ -30,7 +30,7 @@ function decisions({ ids = ["edit"], grouped = false, remaining = 7, jobs, forec
     mode: b => !alternate && b.provider === secondary.provider ? "exhausted" : "balanced",
     windows: () => ({ weekly: { remaining, observedAt: 1000, reset: 2200, seconds: 604800 } }),
   };
-  return selectNative(input, { snapshot, adaptive, lookup, observe, now: 1000 }).decisions;
+  return selectBatch(input, { snapshot, adaptive, lookup, observe, now: 1000 }).decisions;
 }
 const select = options => decisions(options).map(d => d.action);
 
@@ -96,7 +96,7 @@ test("a current review is charged once whether its prerequisite is active or new
     { model: pair.model, provider: primary.provider, levels: ["high"] }];
   const base = { scope: "project", endpoint: "local", data: "private", tools: [], checks: ["suite-v1"] };
   const input = {
-    version: 2, client: "codex", batch: "test", models,
+    client: "codex", batch: "test", models,
     tasks: [{ ...base, id: "edit", outputs: ["code"], effects: ["write"], dependencies: [] },
       { ...base, id: "review", outputs: ["finding"], effects: [], dependencies: ["edit"] }],
     access: [{ scope: "project", tools: [], data: ["private"] }],
@@ -106,7 +106,7 @@ test("a current review is charged once whether its prerequisite is active or new
     { ...worker, route: "native" });
   for (const policy of ["B", "C"]) for (const active of [true, false]) {
     input.constraints = active ? [{ id: "edit", owner: { ...worker, worker: "current" } }] : [];
-    const run = (commitment, cost = 3, shortLimit) => selectNative(input, {
+    const run = (commitment, cost = 3, shortLimit) => selectBatch(input, {
       adaptive: { mode: "trial", policy, probability: 0.5, jobs,
         evidence: [{ id: "edit", consequence: "visible" }, { id: "review", commitment }] },
       lookup: ({ workload }) => workload === "review" ? { demand: { weekly: cost, ...(shortLimit && { "5h": 3 }) } } : undefined,

@@ -5,7 +5,7 @@ checkpoints. Resolve the Node helper relative to this reference.
 
 ## Placement
 
-For [native v2](native-selection.md), pass optional `quota.associations`
+For [native Codex listings](native-selection.md), pass optional `quota.associations`
 from the host. Each entry links an exact native `model` to a known
 `{ocxPool, provider, allowance}` triple. Omit unknown associations. Never
 build routes or discover models through a quota reader. Pass only trusted
@@ -19,12 +19,12 @@ aggregate observations for these triples in `quota.readings`, for example
 }
 ```
 
-For [v1](worker-inputs.md), pass available snapshots in `host.readings`.
+For [bound launches](worker-inputs.md), omit associations and use `quota.readings`.
 Match the [route](worker-inputs.md#host-projection). Use an opaque
 `account` scoped to provider and tenant for direct routes. For OCX use
 opaque `ocxPool` and `provider` instead.
 
-In both versions include `allowance`, `source`, `observedAt` (UTC Unix
+Include `allowance`, `source`, `observedAt` (UTC Unix
 seconds) and `windows` from an authorized host or reader. Share an
 observation across aliases. Never reuse a key after a binding change.
 Omit missing observations. Preserve original timestamps.
@@ -49,7 +49,7 @@ If concurrent spend cannot be bounded, exclude the route.
 
 In the [trusted host](adaptive-host.md), preserve the approved policy and pass
 `await route(input, "select", { adaptive: { ...existingPolicy, forecast } })`.
-Only offline tests call `selectNative` directly. Keep forecasts out of the task,
+Only offline tests call `selectBatch` directly. Keep forecasts out of the task,
 worker brief and quota cache. Use one entry per exact aggregate window.
 Match the current observation and reset in Unix seconds. Amounts are
 percentage points of this window only.
@@ -89,13 +89,11 @@ Use one background `node "$router" watch` per active host through the
 Codex background shell, Claude Code background Bash tool or an authorized
 Swarm background shell. Use the same input for `due` and `watch`.
 
-- In v2 send only `version:2`, `client:"codex"` and `quota` containing
-  `associations` and authorized aggregate `readers`. Include `quota.readings`
-  when saving observations via `due`.
-- In v1 reuse the host projection without `readings`, adding authorized
-  `host.readers`. Include `host.readings` when saving via `due`.
+Send `client` and `quota` with authorized `readers` and any new `readings`.
+Use `quota.associations` for native Codex. For bound launches include
+`host` with only `revision` and `routes` and omit associations.
 
-List readers by `{ocxPool, provider, allowance}` or, for direct v1 routes,
+List readers by `{ocxPool, provider, allowance}` or, for direct routes,
 `{account, allowance}`. Start when `next` is non-null. Cancel and
 re-arm if the earliest deadline changes. Stop at session end. With no
 durable background tool report the gap and use `due` at active checkpoints.
@@ -187,7 +185,7 @@ reading. A snapshot is an observation, never a reservation. Add no polling.
 It returns `pools.gemini` and `pools["third-party"]` windows plus `models`,
 mapping each advertised ID to its pool. Gemini and its Orchestrator IDs
 share one pool. Claude Opus and Sonnet share the other. Bucket IDs decide
-the pool, never display names. For a v1 direct route use a separate
+the pool, never display names. For a direct route use a separate
 `allowance` per pool, that pool as `windows` and the exact `source`
 `antigravity-usage`. Skip routes with a null pool or model. A full unused
 window has a null reset and `unstarted: true`. Only a fresh reading with
