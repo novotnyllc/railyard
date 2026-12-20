@@ -472,9 +472,15 @@ test("task titles use the unified status prefixes", () => {
     assert.doesNotMatch(readFileSync(file, "utf8"), /🧭|🛠|🧪|⏸/u, path.relative(pluginRoot, file));
   }
   const flatTitles = flat(titles);
-  assert.match(flatTitles, /starts or resumes work from `🚀`, `❓`, `⚠️`, or `✅`.*at the start of that turn/);
+  assert.match(flatTitles, /Only a user-facing top-level chat manages its own.*meaningful status or focus change.*explicit user request.*Skip routine follow-ups, waits and resumes/);
   assert.match(flatTitles, /Keep an explicit user-provided title and update only its status prefix/);
-  assert.match(flatTitles, /parent sets.*Verify once on that ID.*Workers skip title discovery.*generic or inherited title.*missing ID once/);
+  assert.match(flatTitles, /returned ID and title.*Skip readbacks and retries/);
+  assert.match(flatTitles, /descriptive native task names.*Neither parents nor workers look up, verify or rename child titles.*visible tasks.*forks.*reviews.*resumed workers.*Swarm members/);
+  assert.match(orchestrate, /Top-level title.*task-titles\.md/);
+  assert.match(surfaces, /native link or ID and any title returned at creation/);
+  for (const file of shippedInstructionFiles) {
+    assert.doesNotMatch(flat(readFileSync(file, "utf8")), /Parents handle .?titles|parent sets each visible title|fix a known generic or inherited title|At kickoff use the harness title tool/i, file);
+  }
 });
 
 test("native follow-up distinguishes delivery from completion", () => {
@@ -566,7 +572,7 @@ test("ordinary work uses documented behavior across stages and investigates actu
   }
   assert.ok(readiness.includes("Trust documented behavior. Do the authorized work and check the result."));
   assert.match(readiness, /local edit.*relevant tests.*without an access probe or documentation lookup.*unexpected option.*investigate that mismatch.*retry/i);
-  assert.match(briefs, /authorized endpoint.*current goal.*constraints.*reuse confirmed titles, tool identities, facts and verified evidence.*eligible owners/i);
+  assert.match(briefs, /authorized endpoint.*current goal.*constraints.*reuse confirmed tool identities, facts and verified evidence.*eligible owners/i);
   assert.doesNotMatch(readiness, /non-mutating checks|consults? one|qualified reviewer/);
 });
 

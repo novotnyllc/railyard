@@ -51,9 +51,9 @@ Report a missing authorized delegation route as a blocker.
   local-only work with local workers. One worker can use the named CLI or
   approved SSH for a bounded operation.
 
-The parent handles visible titles once per confirmed ID alongside dispatch.
-Repository and user title instructions take precedence over the default
-[task-title guidance](../../plugins/railyard/references/task-titles.md).
+Only the user-facing top-level chat manages its own
+[title](../../plugins/railyard/references/task-titles.md).
+Give workers descriptive native names at dispatch and leave child titles alone.
 
 ## Private repository publication
 

@@ -12,21 +12,19 @@ override it. Keep an explicit user-provided title and update only its status pre
 | `⚠️` | Blocked or failed |
 | `✅` | Complete or planning handed off |
 
-When a thread starts or resumes work from `🚀`, `❓`, `⚠️`, or `✅`, restore
-its active status at the start of that turn, before substantive work.
-Orchestrator and Swarm threads keep `🐝` after every status. Brainstorming or refinement
-stays active or `❓`. For a separate execution thread start it at `⏳🐝`
-and mark planning `✅`.
+Only a user-facing top-level chat manages its own concise title. Set it once
+where supported. Change it only for a meaningful status or focus change or
+an explicit user request. Skip routine follow-ups, waits and resumes.
+Use the returned ID and title when available. Skip readbacks and retries.
 
-Where supported, the parent sets each visible title at creation or as soon
-as the real ID arrives. Verify once on that ID alongside other dispatch
-work. Tell workers the parent handles titles. Update only for status or
-material focus changes. Report missing tools or failures once.
+Orchestrator and Swarm chats keep `🐝` after every status. Brainstorming or
+refinement stays active or `❓`. At handoff planning ends `✅` and separate
+execution starts `⏳🐝`.
 
-Workers skip title discovery and repeat checks. Only for a visible task
-without parent confirmation or ownership, fix a known generic or inherited title
-before work with the available tool and confirmed ID. Report a missing ID once
-with the result. Skip naming on unsupported hosts.
+Give workers descriptive native task names at dispatch. Neither parents nor
+workers look up, verify or rename child titles. This includes visible tasks,
+delegated forks, reviews, resumed workers and Swarm members. No fallback
+for generic or inherited titles.
 
 Never create a task just to title it. In one clear repository use `#123`
 or `PR #456`, otherwise include `owner/repo`.
