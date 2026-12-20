@@ -7,8 +7,8 @@ description: "Coordinate explicit Railyard requests, long or complex tasks, mult
 
 ## Where to start
 
-Give the outcome or approved plan path. All clients share
-[plan execution](../../references/agent-coordination.md#plan-execution).
+Give the outcome or plan path. Apply [smallest system](../../references/smallest-system.md)
+before planning or [execution](../../references/agent-coordination.md#plan-execution).
 
 - Codex `$railyard:orchestrate <plan-path>`
 - Claude Code `/railyard:orchestrate <plan-path>`

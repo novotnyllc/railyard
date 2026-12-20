@@ -13,7 +13,8 @@ one table. Propose only gaps. Route breakage to `railyard:doctor`.
   for Railyard and selected Roundhouse, Agent Utilities and Compound
   Engineering plugins. Check relevant marketplaces
   `novotnyllc/marketplace` and `EveryInc/compound-engineering-plugin`.
-- Railyard needs only Node. Check other tools for the selected operation
+- Check Node and [Ponytail](../doctor/references/plugins.md#ponytail) for each selected harness.
+  Check other tools for the selected operation
   (`gh`, `gh-stack` and its skills, tmux, jq, chezmoi, op, Xcode/Tart, fleet YAML).
   Check credential presence only (`gh auth status`, `op` sign-in, documented
   keys). Direct missing secrets to dotfiles or 1Password. Never read,
@@ -24,7 +25,8 @@ one table. Propose only gaps. Route breakage to `railyard:doctor`.
 
 ## Install and verify
 
-Install only named items. Prepare the exact operation before asking for
+Include upstream Ponytail in authorized Railyard dependency setup. For
+individual installs change only named items. Prepare the exact operation before asking for
 missing authority. Follow current plugin manager help. Preserve disabled
 plugins, hooks, settings and caches. Verify installed and enabled status.
 

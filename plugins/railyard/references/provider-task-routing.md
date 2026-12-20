@@ -39,7 +39,7 @@ Verify inherited settings against child metadata when available.
    including authorized CLI and CE adapters. Retry with `checked:true` and report remaining gaps.
 3. Match `binding`, `tool` and `model` to one authorized launcher
    enforcing all restrictions. Stop on ambiguity. For `assign`, invoke
-   once with `args` and the authorized brief. Omit binding fields. Keep `prepareOnly` read-only
+   once with `args` and the authorized [brief](agent-coordination.md#worker-briefs-and-evidence) including `ponytail`. Omit binding fields. Keep `prepareOnly` read-only
    until verified. Immediate mutation requires a binding host guarantee.
 4. For `retain`, reconnect by ID. Use direct tools for `direct`. Confirm
    settings for `continue` or verify an effective override for `switch`.

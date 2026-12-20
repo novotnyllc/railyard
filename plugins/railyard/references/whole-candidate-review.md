@@ -11,7 +11,9 @@ Use the user's explicit choice for this push or the repository's
 `railyard.review` setting (`railyard:config`). `light` is the default.
 `checks` runs the repository's checks only.
 
-For light and full require an independent reviewer even for Astra builds. Default to
+For light and full first check each proposed component against the original
+request using [smallest system](smallest-system.md).
+Require an independent reviewer even for Astra builds. Default to
 Astra 6.3 unless the original user explicitly names a model for that pass.
 Apply [model and effort](agent-coordination.md#model-and-effort) to CE,
 Thermos and read-only reviewers. Enforce the [harness boundary](worker-surfaces.md#harness-boundary)
@@ -54,8 +56,9 @@ and candidate. Run the repository's checks on that candidate.
   For shared resource selection, check both identity and eligibility through
   final dispatch, including grouped work and time limits. If those interactions
   lack executable evidence, require focused specialist coverage before approval.
-  If available, include Ponytail Review questions about load, coverage
-  and complexity in the same review brief. Reserve paired Thermos passes
+  Ask about load, coverage and complexity. When enabled and available,
+  use Ponytail Review for these questions in the same review brief.
+  Reserve paired Thermos passes
   for requested specialist or full review.
 - **Before first push.** Deduplicate findings, fix serious and medium
   defects and verify fixes and affected behavior in one focused pass.

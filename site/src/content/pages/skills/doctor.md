@@ -19,6 +19,8 @@ to a running turn. See [Orchestrate](/skills/orchestrate/#when-to-use-persistent
 
 ## What it adds
 
+For [Ponytail](/skills/setup/#ponytail), Doctor distinguishes installed skills from active instructions. A Codex marketplace refresh can change hook trust even at the same version. Doctor checks the current hooks and looks for the instructions in a fresh session and its next real worker. It marks unobserved activation unknown.
+
 Doctor reports a read-only health table for the requested surface: installed plugins, relevant tools or a concrete runtime problem. Fleet readiness, account checks, and store health are inspected when that scope is requested. An unselected specialist is not a routine delivery failure.
 
 A quick local pass covers both harnesses on this host: declared marketplaces missing from the `claude` or `codex` marketplace list, and Railyard, Roundhouse, and agent-utilities versions that differ between Claude and Codex or trail the newest marketplace catalog. Each row is pass, warn, or fail with a one-line fix, or unknown inside a sandbox, and reports names and versions only.

@@ -46,7 +46,8 @@ the blocker if the cause is outside the parser. Return the diff and test output.
 
 For Persistent put the stopping rule **in the copyable request**. Name
 what must work, what stays out, and the evidence that finishes the job.
-Use the agreed plan as the boundary. Preserve all required checks. For
+Apply [smallest system](smallest-system.md) before turning a plan into scope.
+Preserve all required checks. For
 open-ended goals choose a finite, representative evaluation before work.
 Keep its workload and success criteria fixed across attempts. For each
 extension require a specific unmet criterion, a material new failure, or

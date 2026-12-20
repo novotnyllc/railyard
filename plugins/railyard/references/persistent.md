@@ -68,6 +68,7 @@ Neither a pasted request nor a settings receipt confirms the new selection. Veri
 
 ## Repair the prompt automatically
 
+Check [smallest system](smallest-system.md) before fixing scope or checks from a plan.
 Keep the original request, restrictions and endpoint. Recover missing facts
 from verified requirements, protocols, tests, results and approved limits.
 Apply new restrictions immediately. Separate unrelated requests. After an

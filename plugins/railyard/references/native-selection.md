@@ -196,8 +196,8 @@ settings. Stop the affected unit if a restriction cannot be enforced.
 No v1 `host.routes`, binding, warm-up, receipt or `verify` step is required.
 
 For `assign`, call `spawn_agent` or its active equivalent once for the group.
-Use exactly the returned `args` plus a task name and authorized brief.
-The example's host call follows.
+Use exactly the returned `args` plus a task name and authorized
+[brief](agent-coordination.md#worker-briefs-and-evidence) including `ponytail`. Example before adding that line follows.
 
 ```json
 {"task_name":"facts","message":"Compare the authorized options and return citations.",
