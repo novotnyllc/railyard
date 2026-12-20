@@ -1487,7 +1487,8 @@ test("Persistent prompts separate a user timebox and work estimate from the host
   assert.doesNotMatch(instruction(hostOnly), /min left|\d{3,} min/);
   assert.doesNotMatch(instruction(run({})), /\d+ min/);
 
-  const trial = { change: capped.repaired.next, outcome: "progress", passed: true };
+  const trial = { change: capped.repaired.next, passed: true,
+    results: [{ check: "reader-a", status: "passed", proof: "contract-a" }] };
   const resumed = persistent({ brief: { ...capped.repaired, next: "check B", trials: [trial] },
     evidence: { deadline: host, estimateMinutes: 10 } });
   assert.equal(resumed.repaired.deadline, hour);
@@ -1507,23 +1508,63 @@ test("execution follow-ups retain prior attempts and stop on completion, exhaust
   const first = JSON.parse(read("skills/orchestrate/references/persistent-examples.md").split("```json\n")[3].split("\n```")[0]);
   first.brief.deadline = Math.floor(Date.now() / 1000) + 600;
   const brief = persistent(first).repaired;
-  const trial = (change, outcome = "progress") => ({ change, outcome, passed: true });
+  const trial = (change, ...checks) => ({ change, passed: true,
+    results: checks.map(check => ({ check, status: "passed", proof: "proof-" + check })) });
   const resume = (...trials) => persistent({ brief: { ...brief, next: "finish B", trials } });
-  const a = trial(brief.next);
-  const b = trial("start B", "stalled");
-  const c = trial("check B");
+  const a = trial(brief.next, "reader-a");
+  const b = trial("start B");
+  const c = trial("check B", "reader-b");
   const result = resume(a, b, c);
   assert.equal(result.attemptsLeft, 1);
   assert.equal(result.stalled, 0);
   assert.equal(result.prompt.includes(a.change), false);
   assert.deepEqual(result.repaired.trials, [a, b, c]);
   assert.equal(resume(a, b, c, trial("adapt B")).reason, "budget");
-  assert.equal(resume(a, b, trial("check B", "stalled")).reason, "stalled");
+  assert.equal(resume(a, b, trial("check B")).reason, "stalled");
   assert.equal(resume(a, trial(" FINISH B ")).reason, "repeat");
-  assert.equal(resume(a, trial("prove B", "done")).reason, "done");
+  assert.equal(resume(a, trial("prove B", "reader-b", "no-legacy-imports")).reason, "done");
   assert.equal(resume({ ...a, outcome: "done", passed: false }).reason, "quality");
   assert.equal(resume(a, trial("retry", "unknown")).reason, "unverified");
+  assert.equal(resume(a, { ...b, outcome: "done" }).reason, "unverified");
+  assert.equal(resume(a, trial("endpoint too early", "no-legacy-imports")).reason, "unverified");
+  assert.equal(resume(a, { ...b, results: [{ check: "reader-b", status: "passed" }] }).reason, "unverified");
+  assert.equal(resume(a, { ...b, outcome: "progress" }, { ...a, change: "renamed pass" }).reason, "stalled");
+  assert.equal(persistent({ brief, evidence: { checks: [...brief.checks, "more"] } }).conflict, "checks");
+  for (const nextCheck of ["reader-a", "optional-extra"]) {
+    assert.equal(persistent({ brief: { ...brief, trials: [a], next: "another step", nextCheck } }).reason, "outside-open-checks");
+  }
+  const failed = { ...b, results: [{ check: "reader-a", status: "failed", proof: "regression" }] };
+  assert.equal(resume(failed, { ...a, results: [{ check: "reader-a", status: "passed", proof: "regression" }] }).reason, "unverified");
+  assert.equal(resume(a, failed, { ...a, change: "stale proof" }).reason, "unverified");
+  assert.equal(resume(a, failed, { change: "recheck", passed: true,
+    results: [{ check: "reader-a", status: "passed", proof: "retested" }] }).reason, "stalled");
   assert.equal(persistent({ brief: result.repaired, evidence: { trials: [] } }).conflict, "trials");
+});
+
+test("cumulative team usage survives handoff without double counting or leaking thread history", () => {
+  const first = JSON.parse(read("skills/orchestrate/references/persistent-examples.md").split("```json\n")[3].split("\n```")[0]);
+  first.brief.deadline = Math.floor(Date.now() / 1000) + 600;
+  const lead = { id: "lead", requests: 3, input: 100, cached: 80, output: 15 };
+  const worker = { id: "retired", requests: 4, input: 110, cached: 60, output: 25 };
+  const evidence = { ...first.evidence, usage: [lead, worker], reserved: { requests: 2, tokens: 50 } };
+  const initial = persistent({ brief: { ...first.brief, limits: { requests: 9, tokens: 300 } }, evidence });
+  assert.deepEqual(initial.team, { requests: 7, input: 210, cached: 140, uncached: 70, output: 40, tokens: 250 });
+  assert.doesNotMatch(initial.prompt, /retired|"usage"/);
+  const resume = update => persistent({ brief: initial.repaired, evidence: { ...evidence, ...update } });
+  assert.deepEqual(resume({}).team, initial.team);
+  assert.equal(resume({ limits: { tokens: 299 } }).reason, "budget");
+  assert.equal(resume({ limits: { tokens: 500 } }).repaired.limits.tokens, 300);
+  assert.equal(resume({ reserved: undefined }).reason, "missing-reservation");
+  assert.equal(resume({ usage: undefined }).reason, "unknown-usage");
+  for (const usage of [[lead], [lead, worker, worker], [lead, { ...worker, input: 90 }],
+    [lead, { ...worker, input: 111, cached: 109 }],
+    [lead, { ...worker, cached: 111 }], [lead, { ...worker, requests: -1 }]]) {
+    assert.equal(resume({ usage }).reason, "invalid-usage");
+  }
+  const usage = [lead, worker, { id: "repair", requests: 1, input: 20, output: 4 }];
+  assert.equal(resume({ usage }).reason, "budget");
+  assert.equal(resume({ usage, reserved: { requests: 1, tokens: 26 } }).team.cached, null);
+  assert.equal(resume({ usage, limits: { uncached: 100 }, reserved: { requests: 1, tokens: 26, uncached: 1 } }).reason, "unknown-usage");
 });
 
 test("select checks the execution owner independently of the coordinator", () => {
@@ -1622,8 +1663,15 @@ test("Persistent coordination needs host selection, adaptive delegation and a te
   assert.equal(resume(trial("a")).attemptsLeft, 3);
   assert.equal(resume(trial("a"), trial("b")).reason, "stalled");
   assert.equal(resume({ ...trial("a"), passed: false }).reason, "quality");
-  assert.equal(resume(trial("a", "done")).reason, "done");
-  assert.equal(resume(...["a", "b", "c", "d"].map(key => trial(key, "progress"))).reason, "budget");
+  const results = execution.brief.checks.map(check => ({ check, status: "passed", proof: "run-1" }));
+  assert.equal(resume({ ...trial("a"), results }).reason, "done");
+  assert.equal(resume(trial("a", "done")).reason, "unverified");
+  assert.equal(resume(trial("a", "progress"), trial("b", "progress")).reason, "stalled");
+  const partial = resume({ ...trial("a"), results: results.slice(0, 1) });
+  assert.deepEqual(partial.open, execution.brief.checks.slice(1));
+  assert.equal(JSON.parse(partial.prompt.split("\n")[1]).nextCheck, "reader-b");
+  assert.match(partial.prompt, /team spend.*agreed scope and checks fixed.*open check.*Defer optional improvements/);
+  assert.doesNotMatch(partial.prompt, /run-1/);
 });
 
 test("Recommend checks fit without delegating discretionary model selection", () => {
@@ -1657,6 +1705,7 @@ test("direct launch compares live lead settings before delegating and stops for 
   assert.match(policy, /team cutoff.*Persistent lead.*worker results.*Persistent worker.*one owner/);
   assert.match(policy, /unavailable.*same goal.*bounded alternative only where permitted/);
   assert.match(policy, /cannot be verified.*fixed choice.*stop.*one code block.*progress.*plan-only or review-only.*remaining budget.*deadline/);
+  assert.match(policy, /stopping rule.*in the copyable request.*what stays out.*finite, representative evaluation.*fixed across attempts.*unmet criterion.*Defer optional improvements/);
   assert.match(policy, /\$railyard:orchestrate.*\/railyard:orchestrate.*client supports it.*\/compact.*submit it separately.*Stop after/);
 });
 

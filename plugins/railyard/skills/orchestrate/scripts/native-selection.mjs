@@ -40,9 +40,11 @@ const roles = [
 const outputs = roles.flatMap(([, , names]) => names);
 
 function validTask(t) {
-  return fields(t, ["id", "outputs", "scope", "effects", "resources", "checks", "dependencies", "data", "tools", "endpoint"]) &&
+  return fields(t, ["id", "outputs", "scope", "effects", "resources", "checks", "designCheck", "dependencies", "data", "tools", "endpoint"]) &&
     opaque(t.id) && opaque(t.scope) && unique(t.outputs, v => outputs.includes(v)) && t.outputs.length &&
-    unique(t.checks) && t.checks.length && unique(t.dependencies) && unique(t.effects, v => v === "write") &&
+    unique(t.checks) && t.checks.length && (t.designCheck === undefined ||
+      (t.outputs.includes("design") && t.checks.includes(t.designCheck))) &&
+    unique(t.dependencies) && unique(t.effects, v => v === "write") &&
     (t.resources === undefined || unique(t.resources)) && dataClasses.includes(t.data) && unique(t.tools) && ["local", "external"].includes(t.endpoint);
 }
 
@@ -773,6 +775,7 @@ function evaluate(input, { lookup, snapshot, now = Math.floor(Date.now() / 1000)
       !Array.isArray(input.budgets ?? []) || ![undefined, "time", "capability", "work"].includes(input.priority) ||
       (input.slots !== undefined && (!money(input.slots) || !input.slots)) ||
       (input.deadlineSeconds !== undefined && !number(input.deadlineSeconds))) return blocked("invalid-request");
+  if (input.deadlineSeconds === 0) return blocked("deadline");
   for (const s of Array.isArray(input.standards) ? input.standards : []) {
     if (!fields(s, ["ids", "workload", "check"]) || !opaque(s.workload) || !opaque(s.check) ||
         !unique(s.ids, id => tasksById.has(id)) || !s.ids.length || standards.has(keyFor(s.ids))) continue;
@@ -848,7 +851,12 @@ function evaluate(input, { lookup, snapshot, now = Math.floor(Date.now() / 1000)
       unit.released = true;
     }
     const unresolvedAttempt = unresolved(constraint, handoff);
-    const decisionGuard = guardDecision(unit);
+    // A settled design is an input. Never silently downgrade a genuine decision.
+    const mixed = task.outputs.includes("design") &&
+      task.outputs.some(name => ["code", "tests", "repair", "documentation"].includes(name));
+    const split = mixed && !unit.satisfied && (!task.designCheck ||
+      observations.get(task.id).some(r => r.check === task.designCheck && r.status === "passed"));
+    const decisionGuard = guardDecision(unit) ?? (split ? blocked("separate-design") : undefined);
     unit.guard = handoff?.action === "blocked" ? handoff : unresolvedAttempt ? blocked("reconcile-attempt") :
       decisionGuard ?? (handoff?.action ? handoff : undefined);
     if (!task.effects.length || (!constraint.owner && !unresolvedAttempt && !handoff?.action)) continue;

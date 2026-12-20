@@ -1,6 +1,8 @@
 // Validate a structured Persistent brief locally. Never execute prompt text.
 import { readFileSync } from "node:fs";
 import { isDeepStrictEqual } from "node:util";
+import { opaque } from "./recovery.mjs";
+import { teamUsage } from "./quota.mjs";
 
 const present = value => typeof value === "string" && value.trim().length > 0;
 const positive = value => Number.isSafeInteger(value) && value > 0;
@@ -10,7 +12,40 @@ const key = change => change.trim().toLowerCase();
 const optimizationFields = ["metric", "direction", "target", "baseline"];
 const executionFields = ["objective", "done"];
 
-function assess(brief) {
+// The last agreed check verifies the endpoint. A reopened check needs fresh
+// proof, but toggling the same result cannot repeatedly reset the stall limit.
+function executionProgress(checks, open) {
+  const required = new Set(checks);
+  const credited = new Set();
+  const observed = new Map();
+  return trial => {
+    const { results = [], outcome } = trial;
+    if (!Array.isArray(results) || ![undefined, "progress", "stalled", "done"].includes(outcome)) return;
+    const batch = new Set();
+    let advanced = false;
+    for (const result of results) {
+      const { check, status, proof } = result ?? {};
+      if (!required.has(check) || batch.has(check) || !opaque(proof) ||
+          !["passed", "failed"].includes(status)) return;
+      batch.add(check);
+      const receipt = check + ":" + proof;
+      if (observed.has(receipt) && (observed.get(receipt) !== status ||
+          (status === "passed" && open.has(check)))) return;
+      observed.set(receipt, status);
+      if (status === "failed") open.add(check);
+      else {
+        if (!credited.has(check)) advanced = true;
+        open.delete(check);
+        credited.add(check);
+      }
+    }
+    if (!open.size) return "done";
+    if (!open.has(checks.at(-1)) || outcome === "done") return;
+    return advanced ? "progress" : "stalled";
+  };
+}
+
+function assess(brief, reserved, previous) {
   if (brief?.authorized !== true || brief.unblocked !== true) {
     return { decision: "blocked", reason: "authority-or-blocker" };
   }
@@ -37,7 +72,23 @@ function assess(brief) {
   if (!positive(maxAttempts)) missing.push("maxAttempts");
   if (!positive(maxStalled) || maxStalled > maxAttempts) missing.push("maxStalled");
   if (!Array.isArray(trials)) missing.push("trials");
+  if (execution && (!Array.isArray(brief.checks) || !brief.checks.length ||
+      !brief.checks.every(opaque) || new Set(brief.checks).size !== brief.checks.length)) missing.push("checks");
   if (missing.length) return { decision: "bounded", missing };
+
+  const { limits, usage } = brief;
+  const team = usage === undefined ? undefined : teamUsage(usage, previous);
+  if (usage !== undefined && !team) return { decision: "blocked", reason: "invalid-usage" };
+  if (limits !== undefined) {
+    if (!validLimits(limits)) return { decision: "blocked", reason: "invalid-limits" };
+    for (const [unit, cap] of Object.entries(limits)) {
+      const used = team?.[unit], reserve = reserved?.[unit];
+      if (used == null) return { decision: "blocked", reason: "unknown-usage" };
+      if (used >= cap) return { decision: "stop", reason: "budget" };
+      if (!positive(reserve)) return { decision: "blocked", reason: "missing-reservation" };
+      if (reserve > cap - used) return { decision: "stop", reason: "budget" };
+    }
+  }
 
   if (!execution && baseline === null && !trials.length) {
     if (next !== undefined && !present(next)) return { decision: "bounded", missing: ["next"] };
@@ -51,18 +102,21 @@ function assess(brief) {
   const seen = new Set();
   if (!execution && sign * best >= sign * target) return { decision: "stop", reason: "target" };
 
+  const open = execution && new Set(brief.checks);
+  const progress = execution && executionProgress(brief.checks, open);
   for (const trial of trials) {
-    const verified = execution ? ["progress", "stalled", "done"].includes(trial?.outcome)
-      : Number.isFinite(trial?.value);
-    if (!present(trial?.change) || !verified) {
+    if (!present(trial?.change)) return { decision: "blocked", reason: "unverified" };
+    if (trial.passed !== true) return { decision: "stop", reason: "quality" };
+    const outcome = execution && progress(trial);
+    if (!(execution ? outcome : Number.isFinite(trial.value))) {
       return { decision: "blocked", reason: "unverified" };
     }
-    if (trial.passed !== true) return { decision: "stop", reason: "quality" };
     if (seen.has(key(trial.change))) return { decision: "stop", reason: "repeat" };
     seen.add(key(trial.change));
     if (execution) {
-      if (trial.outcome === "done") return { decision: "stop", reason: "done" };
-      stalled = trial.outcome === "progress" ? 0 : stalled + 1;
+      if (outcome === "done") return seen.size === trials.length ? { decision: "stop", reason: "done" }
+        : { decision: "blocked", reason: "reconcile-completion" };
+      stalled = outcome === "progress" ? 0 : stalled + 1;
     } else {
       if (sign * trial.value >= sign * target) return { decision: "stop", reason: "target" };
       if (sign * trial.value > sign * best) {
@@ -76,9 +130,18 @@ function assess(brief) {
 
   if (!present(next)) return { decision: "bounded", missing: ["next"] };
   if (seen.has(key(next))) return { decision: "stop", reason: "repeat" };
-  return { decision: "persistent", best, attemptsLeft: maxAttempts - trials.length, stalled };
+  if (execution && brief.nextCheck !== undefined && !open.has(brief.nextCheck)) {
+    return { decision: "blocked", reason: "outside-open-checks" };
+  }
+  return { decision: "persistent", best, attemptsLeft: maxAttempts - trials.length, stalled,
+    ...(team && { team }), ...(execution && { open: [...open], nextCheck: brief.nextCheck ?? open.values().next().value }) };
 }
 
+function validLimits(limits) {
+  return limits && typeof limits === "object" && !Array.isArray(limits) && Object.keys(limits).length > 0 &&
+    Object.entries(limits).every(([k, n]) =>
+      ["requests", "input", "cached", "uncached", "output", "tokens"].includes(k) && positive(n));
+}
 
 // Only the caller can attest to authority and the actual execution history.
 function repair({ brief, evidence, role }) {
@@ -89,7 +152,7 @@ function repair({ brief, evidence, role }) {
   const repaired = {};
   for (const field of ["authorized", "unblocked", "longOptimization", "longExecution", "trials", "scope",
     "measure", "quality", "deadline", "timebox", "estimateMinutes", "maxAttempts", "maxStalled", "next", ...optimizationFields,
-    ...executionFields]) {
+    "checks", "nextCheck", ...executionFields]) {
     let known = evidence?.[field];
     const absent = (field === "baseline" && brief[field] === null) ||
       (field === "deadline" && brief[field] === null && known !== undefined) ||
@@ -116,19 +179,33 @@ function repair({ brief, evidence, role }) {
   }
   if (!execution && repaired.baseline === undefined) repaired.baseline = null;
 
-  const result = assess(repaired);
+  for (const caps of [brief.limits, evidence?.limits]) {
+    if (caps === undefined) continue;
+    if (!validLimits(caps)) return { decision: "blocked", reason: "invalid-limits" };
+    repaired.limits ??= {};
+    for (const [unit, cap] of Object.entries(caps)) {
+      repaired.limits[unit] = Math.min(repaired.limits[unit] ?? cap, cap);
+    }
+  }
+  if (evidence?.usage !== undefined) {
+    if (brief.usage !== undefined && !teamUsage(brief.usage)) return { decision: "blocked", reason: "invalid-usage" };
+    repaired.usage = evidence.usage;
+  } else if (repaired.limits) return { decision: "blocked", reason: "unknown-usage" };
+  else if (brief.usage !== undefined) repaired.usage = brief.usage;
+
+  const result = assess(repaired, evidence?.reserved, brief.usage);
   if (!["persistent", "measure-once"].includes(result.decision)) return result;
   // Keep the full history local. Send only the remaining budget and current experiment.
-  const { trials, ...plan } = repaired;
-  repaired.trials = trials.map(({ change, value, outcome, passed }) =>
-    execution ? { change, outcome, passed } : { change, value, passed });
+  const { trials, checks, usage, ...plan } = repaired;
+  repaired.trials = trials.map(({ change, value, results = [], passed }) =>
+    execution ? { change, passed, results: results.map(({ check, status, proof }) => ({ check, status, proof })) }
+      : { change, value, passed });
   const instruction = role === "coordinator"
     ? "Delegate the next step within the shared limits. Choose worker effort independently. " +
-      "Recheck before every dispatch. Stop on completion, stalls, failed checks, blockers or limits. " +
-      "Reserve time for handoff. Report verified results and gaps. Do not implement."
+      "Check remaining work and team spend before dispatch or resume. Reserve time for verification and handoff. " +
+      "Report blockers and completion once. Do not implement."
     : execution
-    ? "Perform only the next step within the original scope and limits. Verify progress and quality. " +
-      "Stop on completion, deadline, budget, stalls, failed checks or blockers. Return evidence and recheck before continuing."
+    ? "Perform only the next required step. Return proof or a blocker once."
     : result.decision === "measure-once"
     ? "Measure and verify baseline once at ordinary effort. Stop before making changes."
     : "Run only the next experiment in scope. Verify quality, measure by the protocol and compare with the best verified value. " +
@@ -147,13 +224,19 @@ function repair({ brief, evidence, role }) {
       : ` Host limit ${stopBy}. Use only the time the work needs.`) +
       (estimate ? ` Working estimate ${estimate} min. Reassess it from current work and stop early when done.`
         : " Estimate from current work and stop when done.");
-  const prompt = instruction + time + "\n" + JSON.stringify({ ...plan, best, attemptsLeft, stalled });
+  const bounds = execution
+    ? " Keep the agreed scope and checks fixed unless the user changes them. Work only toward the selected open check. " +
+      "Reopen only affected checks on new evidence. Defer optional improvements. " +
+      "Stop on completion, deadline, budget, stalls, failed quality or blockers."
+    : role === "coordinator" ? " Keep the target and workload fixed. Stop at the target, stalls, failed checks or limits." : "";
+  const prompt = instruction + bounds + time + "\n" +
+    JSON.stringify({ ...plan, nextCheck: result.nextCheck, best, attemptsLeft, stalled, team: result.team });
   return { ...result, repaired, prompt };
 }
 
 // Use only the host selection projected by the caller. Prompt text is never a selector.
-function preflight(input) {
-  if (input?.role === "coordinator") return select(input);
+export function preflight(input) {
+  if (input?.role !== undefined || input?.destination !== undefined) return select(input);
   if (input?.intake === undefined && !input?.brief) return assess(input);
   const result = repair(input);
   if (input.intake === undefined || input.intake?.reasoningEffort === "persistent" ||
@@ -199,13 +282,15 @@ function select(input) {
     cutoff: cooperative && !baseline ? "cooperative" : "enforced" };
 }
 
-let input;
-try {
-  input = JSON.parse(readFileSync(0, "utf8"));
-} catch {
-  // Malformed input provides no evidence of permission.
+if (import.meta.main) {
+  let input;
+  try {
+    input = JSON.parse(readFileSync(0, "utf8"));
+  } catch {
+    // Malformed input provides no evidence of permission.
+  }
+  const mode = process.argv[2];
+  const result = mode === "select" ? select(input) : mode === undefined ? preflight(input)
+    : { decision: "blocked", reason: "unknown-mode" };
+  console.log(JSON.stringify(result));
 }
-const mode = process.argv[2];
-const result = mode === "select" ? select(input) : mode === undefined ? preflight(input)
-  : { decision: "blocked", reason: "unknown-mode" };
-console.log(JSON.stringify(result));

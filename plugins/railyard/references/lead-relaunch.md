@@ -44,8 +44,21 @@ parser suite pass. Estimate 15 minutes. Stop early once both pass, or report
 the blocker if the cause is outside the parser. Return the diff and test output.
 ```
 
-For Persistent include the next checkpoint, remaining budget, any deadline,
-stopping conditions and handoff. No placeholders or invented authority.
+For Persistent put the stopping rule **in the copyable request**. Name
+what must work, what stays out, and the evidence that finishes the job.
+Use the agreed plan as the boundary. Preserve all required checks. For
+open-ended goals choose a finite, representative evaluation before work.
+Keep its workload and success criteria fixed across attempts. For each
+extension require a specific unmet criterion, a material new failure, or
+explicit user direction. Defer optional improvements. Include the next
+checkpoint, remaining budget, any deadline, stopping conditions and handoff.
+Reserve time for final verification and delivery. No placeholders or invented authority.
+
+For example, when authorized to ship a migration, include a concrete limit
+like “Verify both readers on the agreed fixtures, then ship and confirm a
+live read. Leave the writer unchanged. Reopen a check only if the inputs
+change or new evidence contradicts it. At the first passing build, move to
+release verification. Stop after the live read or report the exact blocker.”
 
 For ordinary questions and short standalone tasks, give a direct prompt
 unless orchestration was requested. For coordinated, long or complex work

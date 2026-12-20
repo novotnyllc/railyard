@@ -6,6 +6,39 @@ const checkpoints = new Map([
   ["inquiry", 20], ["mechanical", 40], ["routine", 75], ["complex", 150], ["review", 40],
 ]);
 
+// A complete cumulative snapshot, one row per thread including retired owners.
+// Missing counters stay unknown. Neither a repeated snapshot nor a cache hit
+// adds a second charge.
+export function teamUsage(rows, previous = []) {
+  if (!Array.isArray(rows) || !Array.isArray(previous)) return;
+  const counters = ["requests", "input", "cached", "output"];
+  const total = { requests: 0, input: 0, cached: 0, output: 0 };
+  const seen = new Map();
+  for (const row of rows) {
+    if (typeof row?.id !== "string" || !/^[a-zA-Z0-9_.-]{1,128}$/.test(row.id) ||
+        Object.keys(row).some(k => k !== "id" && !counters.includes(k)) ||
+        seen.has(row.id) || (row.input != null && row.cached > row.input)) return;
+    seen.set(row.id, row);
+    for (const k of counters) {
+      const n = row[k];
+      if (n != null && (!Number.isSafeInteger(n) || n < 0)) return;
+      total[k] = total[k] === null || n == null ? null : total[k] + n;
+      if (total[k] !== null && !Number.isSafeInteger(total[k])) return;
+    }
+  }
+  for (const old of previous) {
+    const row = seen.get(old?.id);
+    if (!row || counters.some(k => old[k] != null && (row[k] == null || row[k] < old[k]))) return;
+    if (old.input != null && old.cached != null && row.input - row.cached < old.input - old.cached) return;
+  }
+  if (!seen.size) return;
+  const { input, cached, output } = total;
+  total.uncached = input === null || cached === null ? null : input - cached;
+  total.tokens = input === null || output === null ? null : input + output;
+  if (total.tokens !== null && !Number.isSafeInteger(total.tokens)) return;
+  return total;
+}
+
 const week = 7 * 24 * 3600;
 
 const modes = ["balanced", "prefer-alternates", "reserve", "finish"];

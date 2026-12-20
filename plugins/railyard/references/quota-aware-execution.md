@@ -100,6 +100,21 @@ this batch, resolving ties by a stable hash of unit and binding. Within
 that allowance prefer native transport and use the route hash for ties.
 Never compare raw quota percentages across separate allowances.
 
+## Separate design
+
+Route an unresolved decision separately when possible. Reuse a verified
+decision as a passed dependency in v2. Route settled implementation
+as code and tests, omitting v1 design judgment. Only when a decision
+is inseparable from the edit include `designCheck` naming its open check
+in `checks`, alongside v1 `judgment: "design"` or v2 `design` output.
+On `separate-design` verify which decision is still open. Preserve user
+pins and genuine decision requirements.
+
+Bind owners to stable task IDs. A new independent task reuses prior proof
+and gets a fresh selection. Keep the same writer through fixes.
+Use [verified release](provider-handoffs.md#checkpoint-evidence) before
+transferring unfinished work.
+
 ## Check progress
 
 Include model, effort, acceptance check and first checkpoint in the brief.
@@ -115,7 +130,9 @@ Reuse the owner, evidence and limits without adding a monitor.
 Reassess after 20 model requests for inquiry, 40 for mechanical or review,
 75 for routine work and 150 for complex work. Count retries since assignment
 or last reassessment. Without telemetry mark counts unknown and use a
-milestone. Compare verified progress with remaining work and cost. Renew
+milestone. At these checkpoints include [available team usage](persistent.md#team-usage).
+Compare the remaining checks with cumulative work. If none advanced,
+cut optional work and target the actual gap. Renew
 the interval, narrow the next check, compact or escalate a specific gap.
 A checkpoint never ends the assignment.
 For cost measurement or efficiency comparisons, account once at completion

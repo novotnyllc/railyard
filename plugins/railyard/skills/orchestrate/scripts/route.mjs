@@ -10,6 +10,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { isDeepStrictEqual } from "node:util";
 import { repoConfig } from "../../../hooks/repo-config.js";
 import { reviewTarget, selectNative, supportedTarget } from "./native-selection.mjs";
+import { preflight } from "./persistent.mjs";
 import { jobHistory } from "./selection-data.mjs";
 import { pooledSlug } from "./catalog.mjs";
 import { canonical, opaque, pool, bound, snapshot, recover } from "./recovery.mjs";
@@ -24,7 +25,7 @@ const mechanical = ["access", "check", "lookup", "merge", "integration", "publis
 const required = ["selection", "brainstorm", "planning", "architecture", "design", "acceptance", "review", "adversarial"];
 const media = ["3d-modeling", "video-processing", "audio-processing"];
 const operations = [...mechanical, ...required, ...media, "implementation", "documentation", "tests", "repair", "debug", "adaptive"];
-const taskFields = ["id", "operation", "scope", "tools", "data", "endpoint", "dependencies", "checks", "conflict", "judgment"];
+const taskFields = ["id", "operation", "scope", "tools", "data", "endpoint", "dependencies", "checks", "conflict", "judgment", "designCheck"];
 const list = a => Array.isArray(a) && a.every(opaque);
 const only = (obj, fields) => Object.keys(obj).every(k => fields.includes(k));
 const hash = (...parts) => createHash("sha256").update(JSON.stringify(parts)).digest("hex");
@@ -39,6 +40,7 @@ function valid(t) {
     ["public", "private", "regulated"].includes(t.data) && ["local", "external"].includes(t.endpoint) &&
     (t.operation !== "publish" || t.endpoint === "external") && opaque(t.scope) && list(t.tools) &&
     list(t.dependencies ?? []) && list(t.checks ?? []) &&
+    (t.designCheck === undefined || (t.judgment === "design" && t.checks?.includes(t.designCheck))) &&
     [undefined, "semantic", "dependency", "contradiction", "reasoning"].includes(t.conflict) &&
     [undefined, "acceptance", "design", "substantial", "exceptional"].includes(t.judgment);
 }
@@ -235,6 +237,8 @@ function spend(r, host, committed) {
 }
 
 function choose(t, host, inventory, cache, counts, committed) {
+  if (t.judgment === "design" && ["implementation", "tests", "repair", "documentation"].includes(t.operation) &&
+      !t.designCheck) return blocked("separate-design");
   const records = name => (host[name] ?? []).filter(v => v.id === t.id);
   const [pin = {}, extra] = records("pins");
   const { target, locked, review, reason } = classify(t, pin);
@@ -398,6 +402,48 @@ export async function route(input, command = "select", options = {}) {
   if (command !== "verify" && repoConfig().off) return blocked("repository-off");
   const native = process.env.RAILYARD_CODEX_NATIVE === "1";
   if (command === "protocol") return { version: native ? 2 : 1 };
+  // Keep the host's job brief out of worker selection, traces and receipts.
+  if (command === "select" && input?.execution !== undefined) {
+    const { execution, ...batch } = input;
+    if (!execution?.brief) return blocked("invalid-execution");
+    const gate = preflight(execution);
+    const baseline = gate.decision === "measure-once" && gate.effort === "ordinary";
+    if ((!baseline && gate.decision !== "persistent") || !gate.repaired?.deadline) {
+      return blocked(gate.reason ?? "invalid-execution");
+    }
+    const { deadline, limits, usage } = gate.repaired;
+    if (limits) {
+      const accounted = new Set(usage.map(row => row.id));
+      const rows = batch.version === 2 ? batch.constraints : batch.host?.owners;
+      if (rows !== undefined && !Array.isArray(rows)) return blocked("invalid-request");
+      const owners = batch.version === 2 ? rows?.map(c => c?.owner) : rows;
+      if (!accounted.has("lead") || owners?.some(o => o && !accounted.has(o.worker))) return blocked("unknown-usage");
+    }
+    if (batch.version === 2) {
+      const seconds = deadline - Date.now() / 1000;
+      if (batch.deadlineSeconds === undefined || (Number.isFinite(batch.deadlineSeconds) && batch.deadlineSeconds > seconds)) {
+        batch.deadlineSeconds = seconds;
+      }
+    }
+    const result = await selectBatch(batch, command, options, native);
+    if (Date.now() >= deadline * 1000) return blocked("deadline");
+    if (!result.decisions) return result;
+    const active = result.decisions.filter(d => d.action === "assign" || d.action === "retain");
+    if (baseline && active.length > 1) return blocked("measure-once");
+    if (active.some(d => d.effort === "persistent" && (execution.role !== "owner" ||
+      gate.effort !== "persistent" || (gate.cutoff !== "enforced" &&
+        (d.action !== "retain" || d.step === "switch" || d.worker !== execution.intake.worker))))) {
+      return blocked("persistent-preflight");
+    }
+    if (limits?.requests && active.length > execution.evidence.reserved.requests) {
+      return blocked("budget");
+    }
+    return { ...result, deadline };
+  }
+  return selectBatch(input, command, options, native);
+}
+
+async function selectBatch(input, command, options, native) {
   if (input?.version === 2) {
     if (!native) return blocked("native-disabled");
     if (command === "due" || command === "watch") {

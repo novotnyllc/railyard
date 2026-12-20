@@ -17,6 +17,8 @@ Block if policy requires a guarantee the pool cannot provide.
 
 ## Selection
 
+[Separate design](quota-aware-execution.md#separate-design) before routing edits.
+
 This example shows one eligible route. Relay every actual row,
 including unfamiliar models, through the same projection. Opaque identifiers
 use 1–128 letters, digits, dots, underscores or hyphens. Exclude

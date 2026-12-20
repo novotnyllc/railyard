@@ -111,11 +111,62 @@ stateless helper cannot establish authority, change effort or enforce limits.
 
 ## Long execution
 
-Use `longExecution` for a finite staged assignment. Require `objective`,
-`done`, exclusions, repeatable checks and a quality floor. Return evidence
-immediately if complete. Record each step with `change`, `passed` and
-`outcome`. Use `progress` for verified advances, `stalled` for no advance
-and `done` for verified completion.
+Use `longExecution` for a finite assignment. Before work, freeze the
+`objective`, `scope` with exclusions, `done`, quality floor and `checks`.
+Use distinct opaque IDs for the required checks and their standards,
+including intermediate milestones and known blockers. Put the endpoint
+proof last. Reuse the plan's checks. Choose a finite representative
+workload up front where the user left evaluation open.
+
+Each step targets the first open check unless `nextCheck` selects another
+open ID. Update it with `next` on resume. A new idea, example or benchmark
+does not extend the release criteria. Defer extras. Reopen affected checks
+for changed inputs or material contrary evidence. Preserve required safety,
+independence and delivery gates. Only explicit user changes revise scope.
+Carry attempts, limits and unaffected proof forward.
+
+Append one trial per attempt with `change`, `passed` for the quality floor
+and `results` for **changed checks only**. Each result has `check`, `status`
+(`passed` or `failed`) and an opaque `proof` reference verified by the host.
+Use an empty list for no advance. A first verified pass earns progress
+once. A failure reopens that check and needs fresh proof. Only all passes,
+including the final endpoint, finish the job. Never preset an outcome.
+Recover legacy evidence before resuming. Prose alone earns no credit.
+
+On follow-up, resolve a tighter cap from the time of that instruction.
+Pass the absolute Unix time in `evidence.deadline` and `timebox: true`.
+Save the returned `repaired` brief in the existing private checkpoint,
+including its deadline, before dispatch. Relay tighter limits to active
+owners immediately. For both router versions attach the trusted preflight
+input as top-level `execution` on **every** tracked `select`, including
+retains. Include the owner's verified selection inputs for a Persistent
+owner or an ordinary baseline measurement. A baseline allows one ordinary
+assignment after grouping. For cooperative continuation, identify the
+active Persistent owner with `intake.worker` matching `owner.worker`.
+Switching effort or launching a new owner requires enforcement.
+Check the returned deadline immediately before launch
+or direct follow-up. On a hold, reconcile pending effects without starting
+more work. Never drop the brief to bypass a stop.
+
+### Team usage
+
+At existing checkpoints include available cumulative `evidence.usage`
+for this job. Supply one row per opaque thread `id`, including lead,
+replacements, retired workers and reviewers. Use `lead` for the coordinator
+and the same opaque ID as `owner.worker` for each owner. Map native IDs
+consistently, without counting aliases twice. Use `requests`, `input`
+(including `cached`), `cached` and `output` (including reasoning). Count
+each response once including retries and compactions. Use cumulative
+counters or sum unique deltas before projection. Leave missing counters
+unknown. Keep previous rows and reconcile any decrease.
+
+For explicit caps use `limits` on the brief or evidence, keyed by those
+units, `uncached` (input minus cached), or `tokens` (input plus output).
+Supply a fresh complete snapshot and `evidence.reserved` per capped unit
+for remaining in-flight work, the proposed batch and required verification.
+Keep reservations out of consumed usage. Unknown capped usage blocks
+expansion. Without a cap use the existing [checkpoints](quota-aware-execution.md#check-progress).
+Shared provider percentages cannot measure one job.
 
 ## Bound every run
 
