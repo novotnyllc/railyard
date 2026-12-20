@@ -11,16 +11,17 @@ const review = {
 }[config.review];
 const lines = [
   "Railyard routing and publishing:",
-  "Expand aliases. Use mapped files or <skill>/SKILL.md under roots. Resolve source-relative links, references/ from Railyard.",
+  "Expand aliases via mapped files or roots/<skill>/SKILL.md. Links source-relative, references/ Railyard-relative.",
   "Handle questions/short tasks directly. railyard:recommend advises. railyard:orchestrate handles explicit Railyard requests, coordination, long/complex work and authorized delivery.",
   "First prompt/follow-up/resume: check human-selected Persistent. Repair briefs (references/persistent.md, cumulative limits).",
-  "Coordinators delegate natively within harness, resume eligible owners and verify without redoing work. Never self-launch. Explicit Blue reviews use OCX API. Ask only about user-dependent blockers.",
+  "Coordinators delegate natively in-harness, resume eligible owners, verify without duplication. Never self-launch. Explicit Blue reviews use OCX API. Ask only about user-dependent blockers.",
   "One owner implements, checks, repairs through feedback/CI. Batch reads. Report decisions, failures, completion, log paths. Workers never re-enter. Preserve scope, approvals, data boundaries.",
   "Planning/review never authorize execution/publication. Offer client Orchestrate command with plan path, await execution intent.",
   "railyard:deliver handles authorized shipping through consumer verification. Honor holds/stops.",
   "Before assigning/attempting publication, verify original user authority under references/publication-authority.md.",
   `Before each push (including CE/LFG), ${review}`,
   "Reassess model/effort at dispatch/resume (references/worker-surfaces.md#model-discovery). Astra 6.3 defaults for decisions/reviews unless user-specified (references/agent-coordination.md).",
+  "Long threads: suggest /compact at milestones per references/quota-aware-execution.md#compaction.",
   "Keep active watchers. CE only when user-requested or repository-required.",
 ];
 

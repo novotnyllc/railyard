@@ -170,8 +170,15 @@ when settings must change there. API capabilities alone grant no access.
 
 Do not assume reuse across efforts, models, deployments or providers.
 
-At roughly 120k+ tokens, stay warm near completion
-or when estimates or handoff fidelity are uncertain. Compact only if future
-requests × removable context outweighs summary work plus the fresh rebuild
-of retained context, accounting for cache reuse. Include a cold summary when cache
-reuse is uncertain. Preserve authority, decisions, constraints and proof.
+### Compaction
+
+At a settled milestone in a substantial thread (roughly 120k+ tokens),
+briefly suggest `/compact` in the final reply only if supported and safe.
+Skip near completion, after recent compaction, for short or uncertain follow-up,
+or if continuity or savings are uncertain. Stay warm in these cases.
+Preserve owner IDs, authority, scope, stops, decisions, constraints, proof
+and pending checks. Use existing evidence without extra calls or probes.
+Compact or suggest it only if expected savings across future reads of
+removable context, accounting for cache reuse, exceed summary work plus
+the fresh rebuild of retained context. Include a cold summary when cache
+reuse is uncertain.
