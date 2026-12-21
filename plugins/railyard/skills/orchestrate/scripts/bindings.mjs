@@ -193,7 +193,7 @@ const ownList = a => Array.isArray(a) && Object.getPrototypeOf(a) === Array.prot
   Object.getOwnPropertySymbols(a).length === 0 &&
   Object.getOwnPropertyNames(a).length === a.length + 1 &&
   Array.from({ length: a.length }, (_, i) => Object.getOwnPropertyDescriptor(a, String(i)))
-    .every(d => d && d.enumerable && "value" in d && opaque(d.value));
+    .every(d => d && d.enumerable && Object.hasOwn(d, "value") && opaque(d.value));
 
 // Compute the canonical SHA-256 route key solely from independently observed own fields.
 export function routeKey(r) {

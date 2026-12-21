@@ -10,6 +10,8 @@ export { routeKey };
 const blocked = reason => ({ action: "blocked", reason });
 const forbiddenKeys = new Set(["__proto__", "constructor", "prototype"]);
 const own = (obj, key) => obj !== null && obj !== undefined && Object.hasOwn(obj, key) ? obj[key] : undefined;
+const setOwn = (obj, key, value) =>
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true });
 
 function isPlainObject(value) {
   if (value === null || typeof value !== "object" || Array.isArray(value)) return false;
@@ -17,31 +19,39 @@ function isPlainObject(value) {
   return proto === Object.prototype || proto === null;
 }
 
-// Reject non-plain prototypes, sparse/mutated arrays, symbols, accessors, non-enumerable
-// own properties, cycles, and prototype-mutating keys throughout the input tree.
-function isSafeTree(value, seen = new Set()) {
-  if (value === null || typeof value !== "object") return true;
-  if (seen.has(value) || Object.getOwnPropertySymbols(value).length) return false;
+// Validate and clone into null-prototype objects so prototype pollution, inherited setters,
+// sparse/mutated arrays, symbols, accessors, non-enumerable properties, and cycles fail closed.
+function sanitizeTree(value, seen = new Set()) {
+  if (value === null || typeof value !== "object") return { ok: true, value };
+  if (seen.has(value) || Object.getOwnPropertySymbols(value).length) return { ok: false };
   seen.add(value);
   if (Array.isArray(value)) {
-    if (Object.getPrototypeOf(value) !== Array.prototype) return false;
+    if (Object.getPrototypeOf(value) !== Array.prototype) return { ok: false };
     const names = Object.getOwnPropertyNames(value);
-    if (names.length !== value.length + 1) return false;
+    if (names.length !== value.length + 1) return { ok: false };
+    const out = [];
     for (let i = 0; i < value.length; i++) {
       const desc = Object.getOwnPropertyDescriptor(value, String(i));
-      if (!desc || !desc.enumerable || !("value" in desc) || !isSafeTree(desc.value, seen)) return false;
+      if (!desc || !desc.enumerable || !Object.hasOwn(desc, "value")) return { ok: false };
+      const item = sanitizeTree(desc.value, seen);
+      if (!item.ok) return { ok: false };
+      setOwn(out, String(i), item.value);
     }
     seen.delete(value);
-    return true;
+    return { ok: true, value: out };
   }
-  if (!isPlainObject(value)) return false;
+  if (!isPlainObject(value)) return { ok: false };
+  const out = Object.create(null);
   for (const key of Object.getOwnPropertyNames(value)) {
-    if (forbiddenKeys.has(key)) return false;
+    if (forbiddenKeys.has(key)) return { ok: false };
     const desc = Object.getOwnPropertyDescriptor(value, key);
-    if (!desc || !desc.enumerable || !("value" in desc) || !isSafeTree(desc.value, seen)) return false;
+    if (!desc || !desc.enumerable || !Object.hasOwn(desc, "value")) return { ok: false };
+    const child = sanitizeTree(desc.value, seen);
+    if (!child.ok) return { ok: false };
+    setOwn(out, key, child.value);
   }
   seen.delete(value);
-  return true;
+  return { ok: true, value: out };
 }
 
 const fields = (row, names) => isPlainObject(row) &&
@@ -71,14 +81,14 @@ const observedFields = [
 ];
 
 function safeMerge(base, override) {
-  const out = {};
+  const out = Object.create(null);
   if (base) {
     for (const [k, v] of Object.entries(base)) {
-      if (v !== undefined) Object.defineProperty(out, k, { value: v, enumerable: true, writable: true, configurable: true });
+      if (v !== undefined) setOwn(out, k, v);
     }
   }
   for (const [k, v] of Object.entries(override)) {
-    if (v !== undefined) Object.defineProperty(out, k, { value: v, enumerable: true, writable: true, configurable: true });
+    if (v !== undefined) setOwn(out, k, v);
   }
   return out;
 }
@@ -90,17 +100,17 @@ function expandHost(host) {
   const routes = own(host, "routes");
   const hostRevision = own(host, "revision");
   if (routeDefaults !== undefined && !fields(routeDefaults, safeRouteDefaultFields)) return null;
-  const expanded = {};
+  const expanded = Object.create(null);
   for (const [k, v] of Object.entries(host)) {
-    if (k !== "routeDefaults" && k !== "sources" && k !== "routes" && v !== undefined) expanded[k] = v;
+    if (k !== "routeDefaults" && k !== "sources" && k !== "routes" && v !== undefined) setOwn(expanded, k, v);
   }
   if (sources !== undefined) {
     if (!Array.isArray(sources)) return null;
-    expanded.sources = sources.map(source => {
+    setOwn(expanded, "sources", sources.map(source => {
       if (!isPlainObject(source)) return source;
       return own(source, "revision") === undefined && hostRevision !== undefined
         ? safeMerge(source, { revision: hostRevision }) : safeMerge(null, source);
-    });
+    }));
   }
   if (routes !== undefined) {
     if (!Array.isArray(routes)) return null;
@@ -111,16 +121,18 @@ function expandHost(host) {
         return null;
       }
       const merged = safeMerge(routeDefaults, row);
-      if (own(merged, "tools") !== undefined) merged.tools = sortStrings(merged.tools);
+      if (own(merged, "tools") !== undefined) setOwn(merged, "tools", sortStrings(merged.tools));
       out.push(merged);
     }
-    expanded.routes = out;
+    setOwn(expanded, "routes", out);
   }
   return expanded;
 }
 
-export function expandSelect(spec) {
-  if (!isSafeTree(spec) || !fields(spec, selectTopFields)) return blocked("invalid-request");
+export function expandSelect(rawSpec) {
+  const sanitized = sanitizeTree(rawSpec);
+  if (!sanitized.ok || !fields(sanitized.value, selectTopFields)) return blocked("invalid-request");
+  const spec = sanitized.value;
   const defaults = own(spec, "defaults");
   const tasks = own(spec, "tasks");
   const constraints = own(spec, "constraints");
@@ -146,34 +158,36 @@ export function expandSelect(spec) {
   for (const raw of tasks) {
     // Keep tasks strictly work facts; authority-bearing constraints stay separate at top-level.
     if (!fields(raw, taskFields)) return blocked("invalid-request");
-    const task = {};
+    const task = Object.create(null);
     for (const key of taskFields) {
       const value = own(raw, key) !== undefined ? own(raw, key) : own(defaults, key);
       if (value !== undefined) {
-        task[key] = sortedTaskArrayFields.includes(key) ? sortStrings(value) : Array.isArray(value) ? [...value] : value;
+        setOwn(task, key, sortedTaskArrayFields.includes(key) ? sortStrings(value) : Array.isArray(value) ? [...value] : value);
       }
     }
     // Never default effects to [] — missing effects must fail closed rather than silently disabling writer isolation.
-    if (own(task, "dependencies") === undefined) task.dependencies = [];
+    if (own(task, "dependencies") === undefined) setOwn(task, "dependencies", []);
     expandedTasks.push(task);
   }
 
-  const packet = {};
+  const packet = Object.create(null);
   for (const [k, v] of Object.entries(spec)) {
-    if (k !== "defaults" && k !== "tasks" && k !== "constraints" && k !== "host" && v !== undefined) packet[k] = v;
+    if (k !== "defaults" && k !== "tasks" && k !== "constraints" && k !== "host" && v !== undefined) setOwn(packet, k, v);
   }
-  packet.tasks = expandedTasks;
-  if (constraints !== undefined) packet.constraints = constraints.map(c => safeMerge(null, c));
+  setOwn(packet, "tasks", expandedTasks);
+  if (constraints !== undefined) setOwn(packet, "constraints", constraints.map(c => safeMerge(null, c)));
   if (host !== undefined) {
     const expandedHost = expandHost(host);
     if (!expandedHost) return blocked("invalid-request");
-    packet.host = expandedHost;
+    setOwn(packet, "host", expandedHost);
   }
   return packet;
 }
 
-export function expandVerify(spec) {
-  if (!isSafeTree(spec) || !fields(spec, verifyTopFields)) return blocked("invalid-request");
+export function expandVerify(rawSpec) {
+  const sanitized = sanitizeTree(rawSpec);
+  if (!sanitized.ok || !fields(sanitized.value, verifyTopFields)) return blocked("invalid-request");
+  const spec = sanitized.value;
   const decision = own(spec, "decision");
   const revision = own(spec, "revision");
   const session = own(spec, "session");
@@ -207,27 +221,30 @@ export function expandVerify(spec) {
   const tenant = own(observed, "tenant");
   const obsSession = own(observed, "session");
   const program = own(observed, "program");
-  const receipt = {
-    origin: "runtime",
-    id,
-    worker: obsWorker,
-    model,
-    effort,
-    route: key,
-    provider,
-    ...(ocxPool !== undefined ? { ocxPool } : { account, tenant }),
-    ...(obsSession != null && { session: obsSession }),
-    ...(program != null && { program }),
-    ...(startedAt !== undefined && { startedAt }),
-  };
+  const receipt = Object.create(null);
+  setOwn(receipt, "origin", "runtime");
+  setOwn(receipt, "id", id);
+  setOwn(receipt, "worker", obsWorker);
+  setOwn(receipt, "model", model);
+  setOwn(receipt, "effort", effort);
+  setOwn(receipt, "route", key);
+  setOwn(receipt, "provider", provider);
+  if (ocxPool !== undefined) setOwn(receipt, "ocxPool", ocxPool);
+  else {
+    setOwn(receipt, "account", account);
+    setOwn(receipt, "tenant", tenant);
+  }
+  if (obsSession != null) setOwn(receipt, "session", obsSession);
+  if (program != null) setOwn(receipt, "program", program);
+  if (startedAt !== undefined) setOwn(receipt, "startedAt", startedAt);
 
-  return {
-    decision,
-    revision,
-    ...(session !== undefined && { session }),
-    worker,
-    receipt,
-  };
+  const out = Object.create(null);
+  setOwn(out, "decision", decision);
+  setOwn(out, "revision", revision);
+  if (session !== undefined) setOwn(out, "session", session);
+  setOwn(out, "worker", worker);
+  setOwn(out, "receipt", receipt);
+  return out;
 }
 
 export async function runPacket(spec, command = "select", options = {}) {

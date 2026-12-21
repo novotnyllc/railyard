@@ -142,7 +142,7 @@ test("select-packet expands compact specs cleanly and matches route.mjs select a
   assert.deepEqual(expanded.tasks[0].tools, ["git", "repo"]);
   assert.deepEqual(expanded.tasks[0].checks, ["suite", "lint"]);
   assert.deepEqual(expanded.host.routes[0].tools, ["git", "repo"]);
-  assert.deepEqual(expanded.constraints, [{ id: "impl", pin: { model: astra } }]);
+  assert.deepEqual(JSON.parse(JSON.stringify(expanded.constraints)), [{ id: "impl", pin: { model: astra } }]);
 
   const viaPacket = await runPacket(spec, "select", opts);
   const viaRoute = await hostRoute(expanded, "select", opts);
@@ -549,6 +549,45 @@ test("select-packet rejects prototype tricks, inherited limits bypass, privilege
     }, "verify")).reason, "invalid-receipt");
   } finally {
     delete Object.prototype.account;
+  }
+
+  // 14. Object.prototype pollution (effects, route, setter on deadlineSeconds, descriptor value) cannot bypass checks.
+  const specNoEffects = compactBoundSpec();
+  delete specNoEffects.defaults.effects;
+  Object.defineProperty(Object.prototype, "effects", { value: [], configurable: true, writable: true });
+  try {
+    assert.equal((await runPacket(specNoEffects, "select", opts)).reason, "invalid-request");
+  } finally {
+    delete Object.prototype.effects;
+  }
+
+  const decisionNoRoute = { ...decision };
+  delete decisionNoRoute.route;
+  Object.defineProperty(Object.prototype, "route", { value: decision.route, configurable: true, writable: true });
+  try {
+    assert.equal((await runPacket({
+      decision: decisionNoRoute, revision: "r1", worker: "w1", observed: baseObserved,
+    }, "verify")).action, "hold");
+  } finally {
+    delete Object.prototype.route;
+  }
+
+  Object.defineProperty(Object.prototype, "deadlineSeconds", { set() {}, configurable: true });
+  try {
+    assert.equal((await runPacket(compactBoundSpec({ deadlineSeconds: 0 }), "select", opts)).reason, "deadline");
+  } finally {
+    delete Object.prototype.deadlineSeconds;
+  }
+
+  const getterObserved = { ...baseObserved };
+  Object.defineProperty(getterObserved, "id", { enumerable: true, get: () => decision.ids[0] });
+  Object.defineProperty(Object.prototype, "value", { value: "default", configurable: true, writable: true });
+  try {
+    assert.equal((await runPacket({
+      decision, revision: "r1", worker: "w1", observed: getterObserved,
+    }, "verify")).action, "blocked");
+  } finally {
+    delete Object.prototype.value;
   }
 });
 
