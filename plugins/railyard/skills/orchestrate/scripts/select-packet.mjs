@@ -8,8 +8,34 @@ import { readOptionalFd3, route } from "./route.mjs";
 export { routeKey };
 
 const blocked = reason => ({ action: "blocked", reason });
-const isObject = value => value !== null && typeof value === "object" && !Array.isArray(value);
-const fields = (row, names) => isObject(row) && Object.keys(row).every(name => names.includes(name));
+const forbiddenKeys = new Set(["__proto__", "constructor", "prototype"]);
+
+function isPlainObject(value) {
+  if (value === null || typeof value !== "object" || Array.isArray(value)) return false;
+  const proto = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
+}
+
+// Reject non-plain prototypes and prototype-mutating keys throughout the input tree.
+function isSafeTree(value, seen = new Set()) {
+  if (value === null || typeof value !== "object") return true;
+  if (seen.has(value)) return false;
+  seen.add(value);
+  if (Array.isArray(value)) {
+    for (const item of value) if (!isSafeTree(item, seen)) return false;
+    seen.delete(value);
+    return true;
+  }
+  if (!isPlainObject(value)) return false;
+  for (const key of Object.keys(value)) {
+    if (forbiddenKeys.has(key) || !isSafeTree(value[key], seen)) return false;
+  }
+  seen.delete(value);
+  return true;
+}
+
+const fields = (row, names) => isPlainObject(row) &&
+  Object.keys(row).every(name => !forbiddenKeys.has(name) && names.includes(name));
 const sortStrings = values => Array.isArray(values) && values.every(v => typeof v === "string")
   ? [...values].sort() : values;
 
@@ -19,58 +45,54 @@ const selectTopFields = [
 ];
 const taskDefaultFields = ["scope", "data", "endpoint", "tools", "effects", "checks", "dependencies", "resources"];
 const taskFields = ["id", "outputs", "designCheck", ...taskDefaultFields];
-const inlineConstraintFields = ["pin", "owner", "history", "engine", "review", "attempts"];
 const sortedTaskArrayFields = ["tools", "effects", "dependencies", "resources"];
 
 const hostFields = ["revision", "session", "sources", "routes", "grants", "checked", "authorizedSwarm", "routeDefaults"];
-// Only non-privileged route plumbing may be shared via routeDefaults.
-// Trust/authority/capability flags (original, independent, publication, tee, etc.) stay explicit per route.
-const safeRouteDefaultFields = [
-  "source", "provider", "account", "allowance", "ocxPool", "host", "tenant", "audience",
-  "transport", "tool", "mode", "proof", "trust", "tools", "permission", "billing", "levels",
-];
+// Only non-authority mechanical launcher plumbing may be shared via routeDefaults.
+// Binding-specific identity, permission, trust, proof, billing, budget, and capability flags stay explicit per route.
+const safeRouteDefaultFields = ["source", "host", "audience", "transport", "tool", "mode", "tools", "levels"];
 
 const verifyTopFields = ["decision", "revision", "session", "worker", "observed"];
 // "route" is intentionally excluded so callers cannot copy decision.route into observed input.
 const observedFields = [
   "origin", "id", "worker", "model", "effort", "provider", "account", "ocxPool", "host",
   "tenant", "audience", "transport", "tool", "mode", "tools", "permission", "engine",
-  "program", "session", "runtime", "startedAt",
+  "program", "session", "startedAt",
 ];
+
+function safeMerge(base, override) {
+  const out = {};
+  if (base) {
+    for (const [k, v] of Object.entries(base)) {
+      if (v !== undefined) Object.defineProperty(out, k, { value: v, enumerable: true, writable: true, configurable: true });
+    }
+  }
+  for (const [k, v] of Object.entries(override)) {
+    if (v !== undefined) Object.defineProperty(out, k, { value: v, enumerable: true, writable: true, configurable: true });
+  }
+  return out;
+}
 
 function expandHost(host) {
   if (!fields(host, hostFields)) return null;
   const { routeDefaults, sources, routes, ...rest } = host;
-  if (routeDefaults !== undefined) {
-    if (!fields(routeDefaults, safeRouteDefaultFields)) return null;
-    if (routeDefaults.ocxPool !== undefined &&
-        (routeDefaults.account !== undefined || routeDefaults.tenant !== undefined)) return null;
-  }
+  if (routeDefaults !== undefined && !fields(routeDefaults, safeRouteDefaultFields)) return null;
   const expanded = { ...rest };
   if (sources !== undefined) {
     if (!Array.isArray(sources)) return null;
     expanded.sources = sources.map(source => {
-      if (!isObject(source)) return source;
+      if (!isPlainObject(source)) return source;
       return source.revision === undefined && host.revision !== undefined
-        ? { ...source, revision: host.revision } : { ...source };
+        ? safeMerge(source, { revision: host.revision }) : safeMerge(null, source);
     });
   }
   if (routes !== undefined) {
     if (!Array.isArray(routes)) return null;
     const out = [];
     for (const row of routes) {
-      if (!isObject(row)) return null;
-      if (routeDefaults !== undefined) {
-        const defaultOcx = routeDefaults.ocxPool !== undefined;
-        const rowOcx = row.ocxPool !== undefined;
-        const rowDirect = row.account !== undefined || row.tenant !== undefined;
-        const defaultDirect = routeDefaults.account !== undefined || routeDefaults.tenant !== undefined;
-        if ((defaultOcx && rowDirect) || (rowOcx && defaultDirect)) return null;
-      }
-      const merged = routeDefaults ? { ...routeDefaults } : {};
-      for (const [k, v] of Object.entries(row)) {
-        if (v !== undefined) merged[k] = v;
-      }
+      if (!isPlainObject(row)) return null;
+      if ((row.budget !== undefined || row.maximum !== undefined) && row.billing !== "metered") return null;
+      const merged = safeMerge(routeDefaults, row);
       if (merged.tools !== undefined) merged.tools = sortStrings(merged.tools);
       out.push(merged);
     }
@@ -80,7 +102,7 @@ function expandHost(host) {
 }
 
 export function expandSelect(spec) {
-  if (!fields(spec, selectTopFields)) return blocked("invalid-request");
+  if (!isSafeTree(spec) || !fields(spec, selectTopFields)) return blocked("invalid-request");
   const { defaults, tasks, constraints, host, ...rest } = spec;
   if (defaults !== undefined) {
     if (!fields(defaults, taskDefaultFields)) return blocked("invalid-request");
@@ -91,50 +113,25 @@ export function expandSelect(spec) {
   if (!Array.isArray(tasks) || !tasks.length) return blocked("invalid-request");
   if (constraints !== undefined && !Array.isArray(constraints)) return blocked("invalid-constraint");
 
-  const mergedConstraints = [];
-  const seenConstraintIds = new Set();
-  for (const c of constraints ?? []) {
-    if (!isObject(c) || typeof c.id !== "string" || seenConstraintIds.has(c.id)) {
-      return blocked("invalid-constraint");
-    }
-    seenConstraintIds.add(c.id);
-    mergedConstraints.push({ ...c });
-  }
-
   const expandedTasks = [];
-  const allowedTaskInputFields = [...taskFields, ...inlineConstraintFields];
   for (const raw of tasks) {
-    if (!fields(raw, allowedTaskInputFields)) return blocked("invalid-request");
+    // Keep tasks strictly work facts; authority-bearing constraints stay separate at top-level.
+    if (!fields(raw, taskFields)) return blocked("invalid-request");
     const task = {};
     for (const key of taskFields) {
-      const value = raw[key] !== undefined ? raw[key] : defaults?.[key];
+      const value = Object.hasOwn(raw, key) && raw[key] !== undefined
+        ? raw[key] : (defaults && Object.hasOwn(defaults, key) ? defaults[key] : undefined);
       if (value !== undefined) {
         task[key] = sortedTaskArrayFields.includes(key) ? sortStrings(value) : Array.isArray(value) ? [...value] : value;
       }
     }
+    // Never default effects to [] — missing effects must fail closed rather than silently disabling writer isolation.
     if (task.dependencies === undefined) task.dependencies = [];
-    if (task.effects === undefined) task.effects = [];
     expandedTasks.push(task);
-
-    const inline = {};
-    let hasInline = false;
-    for (const key of inlineConstraintFields) {
-      if (raw[key] !== undefined) {
-        inline[key] = raw[key];
-        hasInline = true;
-      }
-    }
-    if (hasInline) {
-      if (typeof task.id !== "string" || seenConstraintIds.has(task.id)) {
-        return blocked("invalid-constraint");
-      }
-      seenConstraintIds.add(task.id);
-      mergedConstraints.push({ id: task.id, ...inline });
-    }
   }
 
   const packet = { ...rest, tasks: expandedTasks };
-  if (mergedConstraints.length || constraints !== undefined) packet.constraints = mergedConstraints;
+  if (constraints !== undefined) packet.constraints = constraints.map(c => isPlainObject(c) ? safeMerge(null, c) : c);
   if (host !== undefined) {
     const expandedHost = expandHost(host);
     if (!expandedHost) return blocked("invalid-request");
@@ -144,9 +141,9 @@ export function expandSelect(spec) {
 }
 
 export function expandVerify(spec) {
-  if (!fields(spec, verifyTopFields)) return blocked("invalid-request");
+  if (!isSafeTree(spec) || !fields(spec, verifyTopFields)) return blocked("invalid-request");
   const { decision, revision, session, worker, observed } = spec;
-  if (!isObject(decision) || !opaque(revision) || !opaque(worker) ||
+  if (!isPlainObject(decision) || !opaque(revision) || !opaque(worker) ||
       (session !== undefined && !opaque(session))) {
     return blocked("invalid-request");
   }
@@ -206,7 +203,7 @@ function parseCli(argv) {
     } else if (arg === "--ocx-pool") {
       if (ocxPool !== undefined || i + 1 >= argv.length) return null;
       ocxPool = argv[++i];
-      if (!opaque(ocxPool)) return null;
+      if (ocxPool.startsWith("-") || !opaque(ocxPool)) return null;
     } else if (!arg.startsWith("-") && command === undefined && (arg === "select" || arg === "verify")) {
       command = arg;
     } else {

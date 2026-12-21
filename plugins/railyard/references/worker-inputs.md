@@ -219,24 +219,24 @@ the returned native `worker` ID and a separate `receipt` (`origin:"runtime"`,
 assignment `id`, native `worker`, effective `model`, effective `effort` and
 `route`) to `node "$router" verify` (or `select-packet.mjs verify --run`, which
 computes `route` strictly from independently observed runtime fields, never from
-`decision`). Use the sole ID in `decision.ids`. Proceed only on `verified`; on
-`hold` reconnect by ID. Derive `route` from independently attested runtime
-identity matching the saved host capability: SHA-256 lowercase hex over compact
-UTF-8 JSON array of provider, account, host, tenant, audience, transport, model,
-tool, mode, sorted tools, permission and engine (`null` when absent). For OCX
-encode account as `null` and put `ocxPool` in the tenant slot. For `runtime`
-routes and Daybreak decisions insert program and session (`null` when absent)
-before permission.
+`decision`; Daybreak observations require `program`, while runtimes omitting
+echoed `program` use `route.mjs verify` directly). Use the sole ID in
+`decision.ids`. Proceed only on `verified`; on `hold` reconnect by ID. Derive
+`route` from independently attested runtime identity matching the saved host
+capability: SHA-256 lowercase hex over compact UTF-8 JSON array of provider,
+account, host, tenant, audience, transport, model, tool, mode, sorted tools,
+permission and engine (`null` when absent). For OCX encode account as `null`
+and put `ocxPool` in the tenant slot. For `runtime` routes and Daybreak
+decisions insert program and session (`null` when absent) before permission.
 Require effective `provider` for `namedReview:true`, `namedWorker:true` and all OCX receipts.
 For OCX require matching `ocxPool` and omit account and tenant.
 For session-bound decisions supply current top-level `session` and verify
 `session`, direct `account` where applicable and model settings independently.
 The receipt may omit `program`. Stop on mismatch.
-Verify within the same 60 seconds or supply independently attested
-`receipt.startedAt` in epoch seconds within that window. Hold on stale
-evidence or missing receipt. Use the same effective identity for pins, prior
-attempts, retained owners and receipts.
-Changing a grant or CE engine requires fresh authorization. Verify every field
-before using the matching hash. Self-reports or requested arguments cannot
+Verify within 60 seconds or supply independently attested `receipt.startedAt`
+in epoch seconds within that window. Hold on stale evidence or missing receipt.
+Use the same effective identity for pins, prior attempts, retained owners and
+receipts. Changing a grant or CE engine requires fresh authorization. Verify
+every field before using the hash. Self-reports or requested arguments cannot
 attest to applied settings. Keep only the verified redacted receipt; hold on
 unknown identity.

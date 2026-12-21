@@ -191,6 +191,7 @@ export function forProgram(r, pin) {
 // Compute the canonical SHA-256 route key solely from independently observed fields.
 export function routeKey(r) {
   if (!r || typeof r !== "object" || Array.isArray(r) ||
+      ![Object.prototype, null].includes(Object.getPrototypeOf(r)) ||
       !canonical(r.model) || !list(r.tools) ||
       ![r.provider, r.host, r.audience, r.transport, r.tool, r.mode, r.permission].every(opaque) ||
       (r.engine != null && !opaque(r.engine)) ||
@@ -204,10 +205,9 @@ export function routeKey(r) {
   const hasSession = r.session !== undefined && r.session !== null;
   if (hasProgram && !daybreak.includes(r.program)) return null;
   if (hasSession && !opaque(r.session)) return null;
-  if (r.runtime !== undefined && typeof r.runtime !== "boolean") return null;
   const identity = [r.provider, r.account, r.host, r.ocxPool ?? r.tenant, r.audience,
     r.transport, r.model, r.tool, r.mode, [...r.tools].sort()];
-  if (hasProgram || hasSession || r.runtime === true) {
+  if (hasProgram || hasSession) {
     return hash(...identity, hasProgram ? r.program : null, hasSession ? r.session : null, r.permission, r.engine ?? null);
   }
   return hash(...identity, r.permission, r.engine ?? null);

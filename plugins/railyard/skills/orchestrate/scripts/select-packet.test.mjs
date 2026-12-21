@@ -12,13 +12,19 @@ const now = 1800000000;
 const astra = "gpt-6.3-astra";
 const levels = ["low", "medium", "high", "xhigh"];
 
+// Deterministic in-process host options so unit tests never touch live routing state.
+const isolatedOptions = () => ({
+  snapshot: { mode: () => "balanced", windows: () => ({}) },
+  adaptive: { jobs: { held: () => false, estimate: () => undefined, jobs: [] } },
+});
+
 function home(t) {
   const dir = mkdtempSync(join(tmpdir(), "select-packet-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   return dir;
 }
 
-function invoke(input, args = ["--run"], { dir, time = now } = {}) {
+function invoke(input, args = ["--run"], { dir, time = now, raw } = {}) {
   const scratch = !dir && mkdtempSync(join(tmpdir(), "select-packet-state-"));
   let run;
   try {
@@ -26,7 +32,7 @@ function invoke(input, args = ["--run"], { dir, time = now } = {}) {
       "--import", "data:text/javascript,Date.now=()=>" + time * 1000,
       helper, ...args,
     ], {
-      input: JSON.stringify(input), encoding: "utf8", timeout: 5000, cwd: dir,
+      input: raw ?? JSON.stringify(input), encoding: "utf8", timeout: 5000, cwd: dir,
       env: { PATH: "", HOME: dir ?? tmpdir(), RAILYARD_ROUTING_HOME: dir ?? (scratch || "") },
     });
   } finally {
@@ -44,6 +50,7 @@ function compactBoundSpec(overrides = {}) {
       scope: "project",
       data: "private",
       endpoint: "local",
+      effects: [],
       tools: ["repo", "git"],
       checks: ["suite", "lint"],
     },
@@ -62,33 +69,34 @@ function compactBoundSpec(overrides = {}) {
       }],
       routeDefaults: {
         source: "native",
-        allowance: "pool",
         host: "local",
-        tenant: "t1",
         audience: "team",
         transport: "native",
         tool: "spawn_agent",
         mode: "explicit",
-        proof: "guarantee",
-        trust: "shared",
         tools: ["repo", "git"],
-        permission: "p1",
-        billing: "included",
         levels,
       },
       routes: [
-        { model: astra, provider: "openai", account: "a0" },
-        { model: "opus", provider: "anthropic", account: "a1" },
+        {
+          model: astra, provider: "openai", account: "a0", allowance: "pool0",
+          tenant: "t1", proof: "guarantee", trust: "shared", permission: "p-openai", billing: "included",
+        },
+        {
+          model: "opus", provider: "anthropic", account: "a1", allowance: "pool1",
+          tenant: "t2", proof: "guarantee", trust: "shared", permission: "p-anthropic", billing: "included",
+        },
       ],
-      grants: [{
-        permission: "p1",
-        tenant: "t1",
-        audience: "team",
-        data: ["private", "public"],
-        endpoints: ["local"],
-        scope: "project",
-        tools: ["repo", "git"],
-      }],
+      grants: [
+        {
+          permission: "p-openai", tenant: "t1", audience: "team",
+          data: ["private", "public"], endpoints: ["local"], scope: "project", tools: ["repo", "git"],
+        },
+        {
+          permission: "p-anthropic", tenant: "t2", audience: "team",
+          data: ["private", "public"], endpoints: ["local"], scope: "project", tools: ["repo", "git"],
+        },
+      ],
     },
     ...overrides,
   };
@@ -117,11 +125,13 @@ function observedFromDirect(decision, extra = {}) {
 }
 
 test("select-packet expands compact specs cleanly and matches route.mjs select and bound retain", async () => {
+  const opts = isolatedOptions();
   const spec = compactBoundSpec({
     tasks: [
-      { id: "impl", outputs: ["code"], pin: { model: astra } },
+      { id: "impl", outputs: ["code"] },
       { id: "tests", outputs: ["tests"], dependencies: ["impl"] },
     ],
+    constraints: [{ id: "impl", pin: { model: astra } }],
   });
   const expanded = expandSelect(spec);
   assert.equal(expanded.action, undefined);
@@ -134,8 +144,8 @@ test("select-packet expands compact specs cleanly and matches route.mjs select a
   assert.deepEqual(expanded.host.routes[0].tools, ["git", "repo"]);
   assert.deepEqual(expanded.constraints, [{ id: "impl", pin: { model: astra } }]);
 
-  const viaPacket = await runPacket(spec, "select");
-  const viaRoute = await hostRoute(expanded, "select");
+  const viaPacket = await runPacket(spec, "select", opts);
+  const viaRoute = await hostRoute(expanded, "select", opts);
   assert.deepEqual(viaPacket, viaRoute);
   const first = viaPacket.decisions[0];
   assert.equal(first.action, "assign");
@@ -143,38 +153,43 @@ test("select-packet expands compact specs cleanly and matches route.mjs select a
 
   // Bound continuation still routes through route.mjs select and returns retain/continue.
   const followUp = compactBoundSpec({
-    tasks: [{
+    tasks: [{ id: "impl", outputs: ["code"] }],
+    constraints: [{
       id: "impl",
-      outputs: ["code"],
       owner: { worker: "w1", route: first.route, effort: first.effort, verified: true },
     }],
   });
-  const retained = (await runPacket(followUp, "select")).decisions[0];
+  const retained = (await runPacket(followUp, "select", opts)).decisions[0];
   assert.equal(retained.action, "retain");
   assert.equal(retained.step, "continue");
   assert.equal(retained.worker, "w1");
 });
 
 test("select-packet preserves all route.mjs authorization, separation, review, and #148 execution blocks", async () => {
+  const opts = isolatedOptions();
+
   // 1. publication-authority block
   const pubSpec = compactBoundSpec({
     tasks: [{ id: "ship", outputs: ["publish"], endpoint: "external" }],
   });
-  pubSpec.host.grants[0].endpoints.push("external");
-  pubSpec.host.grants[0].publication = true;
-  assert.equal((await runPacket(pubSpec, "select")).decisions[0].reason, "publication-authority");
+  for (const grant of pubSpec.host.grants) {
+    grant.endpoints.push("external");
+    grant.publication = true;
+  }
+  assert.equal((await runPacket(pubSpec, "select", opts)).decisions[0].reason, "publication-authority");
 
   // 2. separate-design block
   const designSpec = compactBoundSpec({
     tasks: [{ id: "mix", outputs: ["design", "code"] }],
   });
-  assert.equal((await runPacket(designSpec, "select")).decisions[0].reason, "separate-design");
+  assert.equal((await runPacket(designSpec, "select", opts)).decisions[0].reason, "separate-design");
 
   // 3. independent-review block (route lacks independent: true)
   const reviewSpec = compactBoundSpec({
-    tasks: [{ id: "rev", outputs: ["finding"], review: "independent" }],
+    tasks: [{ id: "rev", outputs: ["finding"] }],
+    constraints: [{ id: "rev", review: "independent" }],
   });
-  assert.equal((await runPacket(reviewSpec, "select")).decisions[0].reason, "independent-review");
+  assert.equal((await runPacket(reviewSpec, "select", opts)).decisions[0].reason, "independent-review");
 
   // 4. metered budget block
   const meteredSpec = compactBoundSpec();
@@ -184,10 +199,10 @@ test("select-packet preserves all route.mjs authorization, separation, review, a
   meteredSpec.host.routes.pop();
   meteredSpec.host.sources[0].models.pop();
   meteredSpec.budgets = [{ id: "wallet", exclusive: true, limit: 10, committed: 6, reserved: 0 }];
-  assert.equal((await runPacket(meteredSpec, "select")).decisions[0].action, "blocked");
+  assert.equal((await runPacket(meteredSpec, "select", opts)).decisions[0].action, "blocked");
 
   // 5. deadlineSeconds: 0 block
-  assert.deepEqual(await runPacket(compactBoundSpec({ deadlineSeconds: 0 }), "select"), {
+  assert.deepEqual(await runPacket(compactBoundSpec({ deadlineSeconds: 0 }), "select", opts), {
     action: "blocked",
     reason: "deadline",
   });
@@ -203,7 +218,7 @@ test("select-packet preserves all route.mjs authorization, separation, review, a
       deadline: 1, maxAttempts: 3, maxStalled: 2, trials: [], next: "step-1",
     },
   };
-  assert.deepEqual(await runPacket(compactBoundSpec({ execution: expiredExecution }), "select"), {
+  assert.deepEqual(await runPacket(compactBoundSpec({ execution: expiredExecution }), "select", opts), {
     action: "blocked",
     reason: "deadline",
   });
@@ -224,26 +239,29 @@ test("select-packet preserves all route.mjs authorization, separation, review, a
       reserved: { requests: 1 },
     },
   };
-  assert.deepEqual(await runPacket(compactBoundSpec({ execution: budgetExhaustedExecution }), "select"), {
+  assert.deepEqual(await runPacket(compactBoundSpec({ execution: budgetExhaustedExecution }), "select", opts), {
     action: "blocked",
     reason: "budget",
   });
 
   // 7. persistent-preflight block when execution is omitted
   const persistentSpec = compactBoundSpec({
-    tasks: [{ id: "long", outputs: ["code"], pin: { effort: "persistent" } }],
+    tasks: [{ id: "long", outputs: ["code"] }],
+    constraints: [{ id: "long", pin: { effort: "persistent" } }],
   });
-  assert.deepEqual(await runPacket(persistentSpec, "select"), {
+  assert.deepEqual(await runPacket(persistentSpec, "select", opts), {
     action: "blocked",
     reason: "persistent-preflight",
   });
 });
 
 test("select-packet verify computes route keys strictly from observed runtime fields and never copies decision fields", async () => {
+  const opts = isolatedOptions();
   const spec = compactBoundSpec({
-    tasks: [{ id: "impl", outputs: ["code"], pin: { model: astra } }],
+    tasks: [{ id: "impl", outputs: ["code"] }],
+    constraints: [{ id: "impl", pin: { model: astra } }],
   });
-  const decision = (await runPacket(spec, "select")).decisions[0];
+  const decision = (await runPacket(spec, "select", opts)).decisions[0];
   assert.equal(decision.action, "assign");
 
   const observed = observedFromDirect(decision, { tools: ["git", "repo"] });
@@ -272,24 +290,24 @@ test("select-packet verify computes route keys strictly from observed runtime fi
     assert.equal(res.action, "hold", JSON.stringify(patch));
   }
 
-  // Attempting to copy decision.route or forge origin is rejected fail-closed.
-  assert.equal(expandVerify({
-    decision, revision: "r1", worker: "w1", observed: { ...observed, route: decision.route },
-  }).reason, "invalid-receipt");
-  assert.equal(expandVerify({
-    decision, revision: "r1", worker: "w1", observed: { ...observed, origin: "decision" },
-  }).reason, "invalid-receipt");
+  // Attempting to copy decision.route, forge origin, or pass removed runtime boolean is rejected fail-closed.
+  for (const bad of [{ route: decision.route }, { origin: "decision" }, { runtime: false }]) {
+    assert.equal(expandVerify({
+      decision, revision: "r1", worker: "w1", observed: { ...observed, ...bad },
+    }).reason, "invalid-receipt", JSON.stringify(bad));
+  }
 });
 
-test("select-packet verify handles OCX pooled routes and runtime/Daybreak sessions without reading decision", async () => {
+test("select-packet verify handles OCX pooled routes and Daybreak sessions while direct route.mjs keeps optional program", async () => {
+  const opts = isolatedOptions();
   const at = Math.floor(Date.now() / 1000);
   const spec = {
     client: "claude",
     batch: "b2",
-    defaults: { scope: "project", data: "private", endpoint: "local", tools: ["repo"], checks: ["rev"] },
-    tasks: [{
+    defaults: { scope: "project", data: "private", endpoint: "local", effects: [], tools: ["repo"], checks: ["rev"] },
+    tasks: [{ id: "rev1", outputs: ["finding"] }],
+    constraints: [{
       id: "rev1",
-      outputs: ["finding"],
       review: "independent",
       pin: { originalUser: true, provider: "openai", model: "gpt-6-sol", program: "daybreak_blue" },
     }],
@@ -334,7 +352,7 @@ test("select-packet verify handles OCX pooled routes and runtime/Daybreak sessio
       }],
     },
   };
-  const decision = (await runPacket(spec, "select")).decisions[0];
+  const decision = (await runPacket(spec, "select", opts)).decisions[0];
   assert.equal(decision.action, "assign");
   assert.equal(decision.program, "daybreak_blue");
   assert.equal(decision.session, "s2");
@@ -366,7 +384,13 @@ test("select-packet verify handles OCX pooled routes and runtime/Daybreak sessio
   const ok = await runPacket({ decision, revision: "r2", session: "s2", worker: "w-ocx", observed }, "verify");
   assert.equal(ok.action, "verified");
 
-  // Omitting observed session or program must NOT borrow them from decision -> verify holds.
+  // Direct route.mjs verify preserves the optional-program receipt contract when program is omitted on the wire.
+  const { program: _omitted, ...wireReceipt } = packet.receipt;
+  assert.equal((await hostRoute({
+    decision, revision: "r2", session: "s2", worker: "w-ocx", receipt: wireReceipt,
+  }, "verify")).action, "verified");
+
+  // Omitting observed session or program in select-packet must NOT copy them from decision -> verify holds.
   for (const omit of [{ session: undefined }, { program: undefined }]) {
     const res = await runPacket({
       decision, revision: "r2", session: "s2", worker: "w-ocx", observed: { ...observed, ...omit },
@@ -375,19 +399,72 @@ test("select-packet verify handles OCX pooled routes and runtime/Daybreak sessio
   }
 });
 
-test("select-packet rejects invalid overrides, duplicate constraints, stale sources, and unsupported commands", async () => {
-  // Unsupported command (e.g. a hypothetical "continue" bypass path)
-  assert.deepEqual(await runPacket(compactBoundSpec(), "continue"), {
+test("select-packet rejects prototype tricks, inherited limits bypass, privilege defaults, missing effects, and inline constraints", async () => {
+  const opts = isolatedOptions();
+
+  // 1. Inherited execution properties on non-plain objects must be rejected (never silently dropped).
+  const expiredExecution = {
+    role: "owner",
+    destination: { verifiedAstraPersistent: true, enforcesDeadline: true },
+    brief: {
+      authorized: true, unblocked: true, longExecution: true,
+      objective: "finish", done: "all green", scope: "project",
+      measure: "tests", quality: "suite", checks: ["suite"],
+      deadline: 1, maxAttempts: 3, maxStalled: 2, trials: [], next: "step-1",
+    },
+  };
+  const withInherited = Object.assign(Object.create({ execution: expiredExecution }), expandSelect(compactBoundSpec()));
+  assert.equal((await runPacket(withInherited, "select", opts)).reason, "invalid-request");
+
+  // 2. JSON __proto__ keys must be rejected fail-closed.
+  const protoSpec = JSON.parse(JSON.stringify(compactBoundSpec()));
+  delete protoSpec.host.routes[0].account;
+  const rawWithProto = JSON.stringify(protoSpec).replace(
+    '"provider":"openai"',
+    '"provider":"openai","__proto__":{"account":"a0"}',
+  );
+  assert.equal(invoke(null, ["select", "--run"], { raw: rawWithProto }).reason, "invalid-request");
+  assert.equal(routeKey(Object.assign(Object.create({ account: "a0" }), {
+    provider: "openai", host: "local", tenant: "t1", audience: "team",
+    transport: "native", model: astra, tool: "spawn_agent", mode: "explicit",
+    tools: ["repo"], permission: "p1",
+  })), null);
+
+  // 3. Unsupported command (e.g. a hypothetical "continue" bypass path)
+  assert.deepEqual(await runPacket(compactBoundSpec(), "continue", opts), {
     action: "blocked",
     reason: "invalid-request",
   });
 
-  // Unknown top-level fields (e.g. hostFile/stateFile)
+  // 4. Unknown top-level fields (e.g. hostFile/stateFile)
   for (const bad of [{ hostFile: "/tmp/h.json" }, { stateFile: "/tmp/s.json" }, { bypass: true }]) {
     assert.equal(expandSelect(compactBoundSpec(bad)).reason, "invalid-request");
   }
 
-  // Disallowed trust/authority fields inside defaults
+  // 5. Missing effects must NOT default to [] (would silently disable writer isolation).
+  const noEffects = compactBoundSpec({
+    tasks: [
+      { id: "w1", outputs: ["code"], resources: ["repo"] },
+      { id: "w2", outputs: ["repair"], resources: ["repo"] },
+    ],
+  });
+  delete noEffects.defaults.effects;
+  assert.equal((await runPacket(noEffects, "select", opts)).reason, "invalid-request");
+
+  // 6. Inline authority-bearing constraint fields on tasks are rejected (must stay in top-level constraints).
+  for (const inline of [
+    { history: { model: astra, provider: "openai", effort: "medium" } },
+    { pin: { originalUser: true, model: "opus", provider: "anthropic" } },
+    { owner: { worker: "w1", route: "a".repeat(64), effort: "medium", verified: true } },
+    { review: "independent" },
+    { engine: "ce" },
+  ]) {
+    assert.equal(expandSelect(compactBoundSpec({
+      tasks: [{ id: "impl", outputs: ["code"], ...inline }],
+    })).reason, "invalid-request", JSON.stringify(inline));
+  }
+
+  // 7. Disallowed trust/authority fields inside defaults
   for (const badDefault of [
     { pin: { model: astra } },
     { owner: { worker: "w1" } },
@@ -399,8 +476,17 @@ test("select-packet rejects invalid overrides, duplicate constraints, stale sour
     assert.equal(expandSelect(spec).reason, "invalid-request", JSON.stringify(badDefault));
   }
 
-  // Privileged/capability/budget flags forbidden inside host.routeDefaults
+  // 8. Binding-specific authorization/trust/proof/billing/identity flags forbidden inside host.routeDefaults
   for (const badRouteDefault of [
+    { permission: "p-openai" },
+    { trust: "shared" },
+    { proof: "guarantee" },
+    { billing: "included" },
+    { provider: "openai" },
+    { account: "a0" },
+    { tenant: "t1" },
+    { ocxPool: "gw1" },
+    { allowance: "pool0" },
     { original: true },
     { independent: true },
     { publication: true },
@@ -410,37 +496,31 @@ test("select-packet rejects invalid overrides, duplicate constraints, stale sour
     { engine: "ce" },
     { budget: "wallet" },
     { maximum: 5 },
-    { ocxPool: "gw1", account: "a0" },
   ]) {
     const spec = compactBoundSpec();
     spec.host.routeDefaults = { ...spec.host.routeDefaults, ...badRouteDefault };
     assert.equal(expandSelect(spec).reason, "invalid-request", JSON.stringify(badRouteDefault));
   }
 
-  // Contradictory OCX row with direct routeDefaults rejected
-  const mixed = compactBoundSpec();
-  mixed.host.routes.push({ model: "openai/gpt-6-sol", provider: "openai", ocxPool: "gw1" });
-  assert.equal(expandSelect(mixed).reason, "invalid-request");
+  // 9. Budget/maximum on a route without explicit billing:"metered" is rejected.
+  const badBudgetRoute = compactBoundSpec();
+  badBudgetRoute.host.routes[0].budget = "wallet";
+  badBudgetRoute.host.routes[0].maximum = 10;
+  assert.equal(expandSelect(badBudgetRoute).reason, "invalid-request");
 
-  // Duplicate constraint ID across top-level constraints and inline task constraint rejected
-  const dup = compactBoundSpec({
-    tasks: [{ id: "impl", outputs: ["code"], pin: { model: astra } }],
-    constraints: [{ id: "impl", pin: { model: "opus" } }],
-  });
-  assert.equal(expandSelect(dup).reason, "invalid-constraint");
-
-  // Stale explicit source revision is preserved (never overwritten with host.revision)
+  // 10. Stale explicit source revision is preserved (never overwritten with host.revision).
   const stale = compactBoundSpec();
   stale.host.sources[0].revision = "r0";
   const expanded = expandSelect(stale);
   assert.equal(expanded.host.sources[0].revision, "r0");
-  assert.equal((await runPacket(stale, "select")).action, "metadata");
+  assert.equal((await runPacket(stale, "select", opts)).action, "metadata");
 });
 
 test("select-packet CLI stays stateless and supports expand-only and --run for select and verify", t => {
   const dir = home(t);
   const spec = compactBoundSpec({
-    tasks: [{ id: "impl", outputs: ["code"], pin: { model: astra } }],
+    tasks: [{ id: "impl", outputs: ["code"] }],
+    constraints: [{ id: "impl", pin: { model: astra } }],
   });
 
   // Expand-only mode writes no files and returns expanded packet
@@ -460,9 +540,15 @@ test("select-packet CLI stays stateless and supports expand-only and --run for s
   }, ["verify", "--run"], { dir });
   assert.equal(verified.action, "verified");
 
-  // Reject invalid CLI combinations
-  assert.equal(invoke(spec, ["verify", "--ocx-pool", "gw1", "--run"], { dir }).reason, "invalid-request");
-  assert.equal(invoke(spec, ["select", "--ocx-pool", "gw1"], { dir }).reason, "invalid-request");
-  assert.equal(invoke(spec, ["continue", "--run"], { dir }).reason, "invalid-request");
-  assert.equal(invoke(spec, ["--unknown"], { dir }).reason, "invalid-request");
+  // Reject invalid CLI combinations including option-shaped --ocx-pool values
+  for (const args of [
+    ["verify", "--ocx-pool", "gw1", "--run"],
+    ["select", "--ocx-pool", "gw1"],
+    ["select", "--run", "--ocx-pool", "--run"],
+    ["select", "--run", "--ocx-pool", "--unknown"],
+    ["continue", "--run"],
+    ["--unknown"],
+  ]) {
+    assert.equal(invoke(spec, args, { dir }).reason, "invalid-request", JSON.stringify(args));
+  }
 });
