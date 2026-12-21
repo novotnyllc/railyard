@@ -514,6 +514,42 @@ test("select-packet rejects prototype tricks, inherited limits bypass, privilege
   const expanded = expandSelect(stale);
   assert.equal(expanded.host.sources[0].revision, "r0");
   assert.equal((await runPacket(stale, "select", opts)).action, "metadata");
+
+  // 11. Duplicate constraint IDs fail closed even in expand-only mode.
+  assert.equal(expandSelect(compactBoundSpec({
+    constraints: [{ id: "impl" }, { id: "impl" }],
+  })).reason, "invalid-constraint");
+
+  // 12. Non-enumerable constraints/limits fail closed (never silently discarded).
+  const hiddenDeadline = compactBoundSpec();
+  Object.defineProperty(hiddenDeadline, "deadlineSeconds", { value: 0 });
+  assert.equal((await runPacket(hiddenDeadline, "select", opts)).reason, "invalid-request");
+  const hiddenPin = compactBoundSpec({ constraints: [{ id: "impl" }] });
+  Object.defineProperty(hiddenPin.constraints[0], "pin", { value: { model: "opus" } });
+  assert.equal((await runPacket(hiddenPin, "select", opts)).reason, "invalid-request");
+
+  // 13. Custom array prototypes, sparse arrays, and Object.prototype pollution cannot satisfy verification.
+  const decision = (await runPacket(compactBoundSpec({
+    constraints: [{ id: "impl", pin: { model: astra } }],
+  }), "select", opts)).decisions[0];
+  const baseObserved = observedFromDirect(decision);
+  const forgedTools = Object.setPrototypeOf(Array(2), Object.assign(Object.create(Array.prototype), { 0: "git", 1: "repo" }));
+  assert.equal((await runPacket({
+    decision, revision: "r1", worker: "w1", observed: { ...baseObserved, tools: forgedTools },
+  }, "verify")).reason, "invalid-request");
+  assert.equal(routeKey({ ...baseObserved, tools: forgedTools }), null);
+
+  const missingAccount = { ...baseObserved };
+  delete missingAccount.account;
+  Object.defineProperty(Object.prototype, "account", { value: "a0", configurable: true, writable: true });
+  try {
+    assert.equal(routeKey(missingAccount), null);
+    assert.equal((await runPacket({
+      decision, revision: "r1", worker: "w1", observed: missingAccount,
+    }, "verify")).reason, "invalid-receipt");
+  } finally {
+    delete Object.prototype.account;
+  }
 });
 
 test("select-packet CLI stays stateless and supports expand-only and --run for select and verify", t => {

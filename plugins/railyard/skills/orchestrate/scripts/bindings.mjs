@@ -188,29 +188,43 @@ export function forProgram(r, pin) {
   return { ...r, key: hash(...r.identity, program, r.runtime?.session, r.permission, r.engine ?? null) };
 }
 
-// Compute the canonical SHA-256 route key solely from independently observed fields.
+const own = (obj, key) => Object.hasOwn(obj, key) ? obj[key] : undefined;
+const ownList = a => Array.isArray(a) && Object.getPrototypeOf(a) === Array.prototype &&
+  Object.getOwnPropertySymbols(a).length === 0 &&
+  Object.getOwnPropertyNames(a).length === a.length + 1 &&
+  Array.from({ length: a.length }, (_, i) => Object.getOwnPropertyDescriptor(a, String(i)))
+    .every(d => d && d.enumerable && "value" in d && opaque(d.value));
+
+// Compute the canonical SHA-256 route key solely from independently observed own fields.
 export function routeKey(r) {
   if (!r || typeof r !== "object" || Array.isArray(r) ||
-      ![Object.prototype, null].includes(Object.getPrototypeOf(r)) ||
-      !canonical(r.model) || !list(r.tools) ||
-      ![r.provider, r.host, r.audience, r.transport, r.tool, r.mode, r.permission].every(opaque) ||
-      (r.engine != null && !opaque(r.engine)) ||
-      (r.ocxPool === undefined
-        ? !opaque(r.account) || !opaque(r.tenant)
-        : !opaque(r.ocxPool) || !pooledSlug(r.provider, r.model) ||
-          r.account !== undefined || r.tenant !== undefined)) {
+      ![Object.prototype, null].includes(Object.getPrototypeOf(r))) {
     return null;
   }
-  const hasProgram = r.program !== undefined && r.program !== null;
-  const hasSession = r.session !== undefined && r.session !== null;
-  if (hasProgram && !daybreak.includes(r.program)) return null;
-  if (hasSession && !opaque(r.session)) return null;
-  const identity = [r.provider, r.account, r.host, r.ocxPool ?? r.tenant, r.audience,
-    r.transport, r.model, r.tool, r.mode, [...r.tools].sort()];
-  if (hasProgram || hasSession) {
-    return hash(...identity, hasProgram ? r.program : null, hasSession ? r.session : null, r.permission, r.engine ?? null);
+  const model = own(r, "model"), tools = own(r, "tools"), provider = own(r, "provider"),
+    host = own(r, "host"), audience = own(r, "audience"), transport = own(r, "transport"),
+    tool = own(r, "tool"), mode = own(r, "mode"), permission = own(r, "permission"),
+    engine = own(r, "engine"), ocxPool = own(r, "ocxPool"), account = own(r, "account"),
+    tenant = own(r, "tenant"), program = own(r, "program"), session = own(r, "session");
+  if (!canonical(model) || !ownList(tools) ||
+      ![provider, host, audience, transport, tool, mode, permission].every(opaque) ||
+      (engine != null && !opaque(engine)) ||
+      (ocxPool === undefined
+        ? !opaque(account) || !opaque(tenant)
+        : !opaque(ocxPool) || !pooledSlug(provider, model) ||
+          account !== undefined || tenant !== undefined)) {
+    return null;
   }
-  return hash(...identity, r.permission, r.engine ?? null);
+  const hasProgram = program !== undefined && program !== null;
+  const hasSession = session !== undefined && session !== null;
+  if (hasProgram && !daybreak.includes(program)) return null;
+  if (hasSession && !opaque(session)) return null;
+  const identity = [provider, account, host, ocxPool ?? tenant, audience,
+    transport, model, tool, mode, [...tools].sort()];
+  if (hasProgram || hasSession) {
+    return hash(...identity, hasProgram ? program : null, hasSession ? session : null, permission, engine ?? null);
+  }
+  return hash(...identity, permission, engine ?? null);
 }
 
 export function bindingFailure({ task, constraint, target, review }, r, host) {
