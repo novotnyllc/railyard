@@ -80,10 +80,33 @@ Keep wrappers and engines separate.
 
 ## Tool behavior
 
-Brief each worker to return one completion report. Interrupt early for a
-blocker, safety issue, change in authority or a dependency that unblocks
-another worker. Preserve requested updates. Skip acknowledgments, duplicate
-relays and status requests when the host already delivers results.
+Delegation is hub-and-spoke by default: workers message only the coordinator.
+Forbid peer-to-peer `send_message` unless the coordinator explicitly authorizes
+a direct checkpoint transfer or named peer unblock in the brief (single payload,
+zero acknowledgments). Brief each worker to deliver completion results in its
+final return message rather than mid-run status sends; reserve mid-run
+interrupts for actionable blockers, safety issues, authority changes, requested
+updates or a coordinator-designated peer unblock. Coordinators batch pending
+follow-ups to the same worker into one turn and suppress standalone
+acknowledgments, duplicate relays and status requests when the host already
+delivers results.
+
+Prefer completion events and synchronous command completion for finite local
+builds, tests and linters: redirect verbose output to a private log file and
+print only exit status, failing assertions and log path. Never force shell
+`timeout` on deployments or break reconnectable remote jobs; preserve real exit
+status. Prohibit 1–5s interactive `wait` or `write_stdin(chars: "")` polling
+loops. When async waiting is required, use long yields (30–60s+ within tool and
+deadline limits) with backoff, and batch `wait_agent` across active workers
+instead of alternating short waits with `list_agents` snapshots.
+
+Verification and delivery workers may bundle compatible checks within a single
+approval boundary into one reviewable script per phase (for example, one
+read-only verification script for a single target environment) with explicit
+script review before execution, scoped credentials and targets, redacted logs,
+strict error propagation and immediate stop on denial. Never bundle unrelated
+privileged operations or cross-boundary mutations to evade review
+([publication authority](publication-authority.md#check-each-external-write)).
 
 Use the active schema for the relevant surface. Keep one [review and CI owner](review-feedback-settlement.md). The coordinator owns dependencies. Replacing the CE watcher with another watcher, timer, automation or visible task
 requires user authorization.

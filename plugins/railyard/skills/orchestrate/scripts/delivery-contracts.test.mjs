@@ -21,6 +21,7 @@ import "./history-regressions.test.mjs";
 import "./owner-reservations.test.mjs";
 import "./review-independence.test.mjs";
 import "./provider-report.test.mjs";
+import "./select-packet.test.mjs";
 
 const pluginRoot = fileURLToPath(new URL("../../../", import.meta.url));
 const read = (relative) => readFileSync(path.join(pluginRoot, relative), "utf8");
@@ -1837,4 +1838,36 @@ test("Antigravity usage yields both direct pools by bucket ID with model lookup"
     { window: "5h", remaining_fraction: 1 }];
   assert.equal(quota(["place"], { task: "tests", independent: true, checkable: true, observedAt: Math.floor(Date.now() / 1000),
     eligible: ["gemini"], capacity: [quota(["capacity", "gemini"], snapshot)] }).action, "assign");
+});
+
+test("orchestration efficiency guidance enforces hub-and-spoke, long yields, read discipline, advisory checkpoints and single-boundary scripts", () => {
+  const policy = flat(read("references/agent-coordination.md"));
+  const inputs = flat(read("references/worker-inputs.md"));
+  const quotaRules = flat(read("references/quota-aware-execution.md"));
+
+  // Hub-and-spoke messaging & final return reporting
+  assert.match(policy, /hub-and-spoke.*message only the coordinator.*forbid peer `send_message`.*final message.*batch follow-ups/);
+  assert.match(surfaces, /hub-and-spoke.*message only the coordinator.*Forbid peer-to-peer `send_message`.*final return message.*batch pending follow-ups/);
+
+  // Completion-driven execution & long-yield waits
+  assert.match(policy, /batch `wait_agent`.*long yields \(30–60s\+.*never 1–5s `wait`\/`write_stdin`\/`list_agents`/);
+  assert.match(surfaces, /synchronous command completion.*private log file.*Never force shell `timeout` on deployments.*Prohibit 1–5s.*long yields \(30–60s\+.*batch `wait_agent`/);
+
+  // Coordinator read discipline & stateless select-packet helper
+  assert.match(policy, /Delegate repo `rg`\/`sed` source\/log reads to workers/);
+  assert.match(policy, /`route\.mjs`\/`select-packet\.mjs` \(no JS REPL macros\)/);
+  assert.match(inputs, /stateless `select-packet\.mjs`.*`--run`.*route\.mjs select.*no durable host state file.*action:"retain".*step:"continue"/);
+  assert.match(inputs, /select-packet\.mjs verify --run.*strictly from independently observed runtime fields, never from `decision`/);
+
+  // Advisory context/compaction checkpoints with verified release
+  assert.match(quotaRules, /advisory at existing checkpoints.*`unknown`.*~180k\+ tokens.*~3\+ compactions.*verified release.*provider-handoffs\.md#checkpoint-evidence.*route\.mjs select.*Persistent and bound-launch handoff exclusions/);
+  assert.match(policy, /context\/compaction signals\]\(quota-aware-execution\.md#compaction\)/);
+
+  // Coupled ownership & optional revision-specific orientation artifact
+  assert.match(policy, /shared contracts under few domain owners.*not per-file lanes.*specialist review\/verification separate/);
+  assert.match(policy, /revision-specific orientation artifact.*same scope\/data boundary/);
+
+  // Scoped single-boundary verification scripts
+  assert.match(surfaces, /compatible checks within a single approval boundary.*reviewable script per phase.*explicit script review.*stop on denial.*Never bundle unrelated privileged operations or cross-boundary mutations/);
+  assert.match(deliver, /compatible checks within a single approval boundary.*reviewable script per phase.*explicit script review.*stop on denial.*Never bundle unrelated privileged operations or cross-boundary mutations/);
 });
