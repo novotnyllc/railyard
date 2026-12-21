@@ -1087,7 +1087,7 @@ function dispatch(input, options) {
   return result;
 }
 
-async function readOptionalFd3(timeoutMs = 500) {
+export async function readOptionalFd3(timeoutMs = 500) {
   const stat = fstatSync(3);
   if (stat.isFile()) return JSON.parse(readFileSync(3, "utf8"));
   if (!stat.isFIFO() && !stat.isSocket()) return undefined;

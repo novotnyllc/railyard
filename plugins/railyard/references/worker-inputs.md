@@ -52,9 +52,15 @@ credentials, personal identifiers, prompts, account lists or raw diagnostics.
 
 Use [outputs](native-selection.md#deliverables) for work and
 [`constraints`](native-selection.md#constraints-and-result) for pins,
-owners and attempts. For a Persistent assignment set `pin.effort` to
-`persistent` only with [execution evidence](persistent.md#long-execution)
-and an authorized grant. Never infer it from the current lead.
+owners and attempts. Set `pin.effort:"persistent"` only with
+[execution evidence](persistent.md#long-execution) and an authorized grant;
+never infer it from the lead.
+
+To avoid bespoke JS REPL routing macros, expand compact live specs with the
+stateless `select-packet.mjs` helper (`--run` invokes `route.mjs select` or
+`verify` directly, keeping all authorization, receipts and execution limits on
+one gate with no durable host state file). Bound continuations already return
+`action:"retain"` with `step:"continue"`.
 
 ### Host projection
 
@@ -209,26 +215,28 @@ for `direct`, confirm settings for `continue` and verify an effective
 override for `switch`.
 
 For bound agent launches send the exact saved `decision`, current host `revision`,
-the returned native `worker` ID and a separate `receipt` containing
-`origin:"runtime"`, assignment `id`, native `worker`, effective `model`,
-effective `effort` and `route` to `node "$router" verify`. Use the sole ID in
-`decision.ids`. Proceed only on `verified`. On `hold` reconnect by ID. Derive the latter by matching independently
-attested runtime identity to the saved host capability. The route key is
-SHA-256 in lowercase hex over UTF-8 JSON with no whitespace, an array of
-provider, account, host, tenant, audience, transport, model, tool, mode,
-sorted tool list, permission and engine (JSON null when absent). For OCX
-encode account as null and use `ocxPool` in the tenant position. For
-`runtime` routes and Daybreak decisions insert program and session
-(each null when absent) just before permission.
+the returned native `worker` ID and a separate `receipt` (`origin:"runtime"`,
+assignment `id`, native `worker`, effective `model`, effective `effort` and
+`route`) to `node "$router" verify` (or `select-packet.mjs verify --run`, which
+computes `route` strictly from independently observed runtime fields, never from
+`decision`). Use the sole ID in `decision.ids`. Proceed only on `verified`; on
+`hold` reconnect by ID. Derive `route` from independently attested runtime
+identity matching the saved host capability: SHA-256 lowercase hex over compact
+UTF-8 JSON array of provider, account, host, tenant, audience, transport, model,
+tool, mode, sorted tools, permission and engine (`null` when absent). For OCX
+encode account as `null` and put `ocxPool` in the tenant slot. For `runtime`
+routes and Daybreak decisions insert program and session (`null` when absent)
+before permission.
 Require effective `provider` for `namedReview:true`, `namedWorker:true` and all OCX receipts.
 For OCX require matching `ocxPool` and omit account and tenant.
-For session-bound decisions supply the current `session` at the top level
-and verify `session`, direct `account` where applicable and model
-settings independently. The receipt may omit `program`. Stop on a mismatch.
-Verify within the same 60 seconds or supply an independently attested
+For session-bound decisions supply current top-level `session` and verify
+`session`, direct `account` where applicable and model settings independently.
+The receipt may omit `program`. Stop on mismatch.
+Verify within the same 60 seconds or supply independently attested
 `receipt.startedAt` in epoch seconds within that window. Hold on stale
-evidence or a missing receipt. Use the same effective identity for
-pins, prior attempts, retained owners and receipts.
-Changing a grant or CE engine requires a fresh authorization check. Verify every field before using the matching hash.
-A self-report or requested arguments cannot attest to applied settings.
-Keep only the verified redacted receipt. Hold on unknown identity.
+evidence or missing receipt. Use the same effective identity for pins, prior
+attempts, retained owners and receipts.
+Changing a grant or CE engine requires fresh authorization. Verify every field
+before using the matching hash. Self-reports or requested arguments cannot
+attest to applied settings. Keep only the verified redacted receipt; hold on
+unknown identity.

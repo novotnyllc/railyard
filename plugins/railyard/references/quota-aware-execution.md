@@ -126,8 +126,9 @@ Reuse the owner, evidence and limits without adding a monitor.
 Reassess after 20 model requests for inquiry, 40 for mechanical or review,
 75 for routine work and 150 for complex work. Count retries since assignment
 or last reassessment. Without telemetry mark counts unknown and use a
-milestone. At these checkpoints include [available team usage](persistent.md#team-usage).
-Compare the remaining checks with cumulative work. If none advanced,
+milestone. At these checkpoints include [available team usage](persistent.md#team-usage)
+and evaluate advisory [context and compaction signals](#compaction) when
+per-worker usage is observed. Compare the remaining checks with cumulative work. If none advanced,
 cut optional work and target the actual gap. Renew
 the interval, narrow the next check, compact or escalate a specific gap.
 A checkpoint never ends the assignment.
@@ -195,3 +196,19 @@ Compact or suggest it only if expected savings across future reads of
 removable context, accounting for cache reuse, exceed summary work plus
 the fresh rebuild of retained context. Include a cold summary when cache
 reuse is uncertain.
+
+Keep context and compaction thresholds advisory at existing checkpoints; missing
+per-worker telemetry stays `unknown`. When observed on a worker:
+
+- **High context (~180k+ tokens on large-window models):** Apply the cache-aware
+  milestone compaction rule above or plan a clean milestone handoff rather than
+  coasting to 400k–740k tokens per turn.
+- **Repeated compactions (~3+ compactions on the same worker):** Treat as a
+  degradation signal; stop feeding incremental follow-ups and perform a
+  [verified release](provider-handoffs.md#checkpoint-evidence) (confirmed
+  termination, settled writes and effects, preserved reservations and exclusive
+  lane transfer) before calling `route.mjs select` for a fresh owner with a
+  file-backed summary.
+
+Preserve cache-reuse skips near completion or trivial remaining work, and
+respect Persistent and bound-launch handoff exclusions.
