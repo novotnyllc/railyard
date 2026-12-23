@@ -1588,11 +1588,11 @@ test("a Blue request without a proven launcher returns a handoff and never a Sta
   metered.budgets[0].limit = 2;
   metered.tasks.push(unit("two", "finding"));
   metered.constraints.push({ ...metered.constraints[0], id: "two" });
-  assert.deepEqual(invoke(metered).decisions.map(d => d.handoff?.model), ["gpt-6-sol", "gpt-6-sol"]);
+  assert.deepEqual(invoke(metered).decisions.map(d => d.handoff?.model ?? d.reason), ["gpt-6-sol", "capacity"]);
   // A review waiting on the user holds the work that needs it.
   metered.tasks = [unit("code"), { ...unit("one", "finding"), dependencies: ["code"] }];
   metered.constraints.pop();
-  assert.deepEqual(invoke(metered).decisions.map(d => d.reason), ["required-check-unavailable", "unsupported-native-program"]);
+  assert.deepEqual(invoke(metered).decisions.map(d => [d.reason, d.handoff]), [["required-check-unavailable", undefined], ["unsupported-native-program", undefined]]);
   // A handoff still needs permission for the data.
   const denied = blueRequest(rows);
   denied.host.grants[0].data = ["public"];
@@ -1682,6 +1682,109 @@ test("Blue receipts bind the launcher and hold on an observed Standard run", () 
       { route: routeHash(route) }, { sandbox: "workspace-write" }, { sandbox: undefined },
       { sandbox: "workspace-write", route: routeKey({ ...observed, sandbox: "workspace-write" }) }]) assert.equal(check(change), "hold");
   }
+});
+
+test("an owner or an unresolved launch never turns into a handoff", () => {
+  const model = "gpt-6-sol";
+  const input = blueRequest([[model, ["native", "exec"]]], "code");
+  const [rule] = input.constraints;
+  const exec = one(input);
+  assert.equal(exec.tool, "codex");
+  const ordinary = one({ ...input, constraints: [] });
+  assert.equal(ordinary.tool, "spawn_agent");
+  const owner = { worker: "w", route: ordinary.route, effort: ordinary.effort, verified: true };
+  for (const routes of [input.host.routes, input.host.routes.toReversed(), [input.host.routes[0]]]) {
+    const host = { ...input.host, routes };
+    for (const outcome of ["refusal", "denied", "unknown"]) {
+      for (const holder of [owner, undefined]) {
+        const { action, reason, handoff } = one({ ...input, host, constraints: [{ ...rule, owner: holder, attempts: [{ route: exec.route, outcome }] }] });
+        assert.deepEqual([action, reason, handoff], ["blocked", "reconcile-attempt", undefined]);
+      }
+    }
+    const kept = one({ ...input, host, constraints: [{ ...rule, owner }] });
+    assert.deepEqual([kept.action, kept.handoff], ["blocked", undefined]);
+  }
+  // The blocked owner still holds its own reservation and nothing more.
+  const [native] = input.host.routes;
+  Object.assign(native, { billing: "metered", budget: "x", maximum: 5 });
+  input.host.routes = [native];
+  input.constraints = [{ ...rule, owner }];
+  input.tasks.push(unit("two"));
+  const reservations = [{ ids: ["one"], amount: 5, worker: "w", model, effort: owner.effort, provider: "openai" }];
+  for (const [limit, action] of [[10, "assign"], [9, "blocked"]]) {
+    input.budgets = [{ id: "x", limit, reserved: 5, committed: 0, exclusive: true, reservations }];
+    assert.deepEqual(invoke(input).decisions.map(d => d.action), ["blocked", action]);
+  }
+});
+
+test("duplicate launcher records settle on the narrowest known access in any order", () => {
+  const model = "gpt-6-sol";
+  const each = (input, change, check) => {
+    change.forEach((facts, i) => Object.assign(input.host.routes[i], facts));
+    // A second grant for the same launcher must not widen it either.
+    for (const permission of ["p", "p2"]) {
+      input.host.routes[1].permission = permission;
+      input.host.grants = [input.host.grants[0], { ...input.host.grants[0], permission: "p2" }];
+      for (const routes of [input.host.routes, input.host.routes.toReversed()]) check(one({ ...input, host: { ...input.host, routes, checked: true } }));
+    }
+  };
+  for (const isolated of [false, undefined]) {
+    each(blueRequest([[model, ["proven", "proven", "exec"]]]), [{ sandbox: "workspace-write", isolated }, { sandbox: "workspace-write", isolated: true }],
+      d => assert.deepEqual([d.tool, d.sandbox], ["codex", "read-only"]));
+  }
+  each(blueRequest([[model, ["proven", "proven", "exec"]]]), [{ sandbox: undefined, isolated: true }, { sandbox: "workspace-write", isolated: true }],
+    d => assert.deepEqual([d.tool, d.sandbox], ["spawn_agent", "workspace-write"]));
+  const write = names => {
+    const input = blueRequest([[model, names]], "code");
+    input.tasks[0].effects = ["write"];
+    return input;
+  };
+  each(write(["proven", "proven"]), [{ sandbox: "read-only" }, { sandbox: undefined }],
+    d => assert.deepEqual([d.action, d.reason, d.handoff], ["blocked", "sandbox", undefined]));
+  each(write(["proven", "native"]), [{ sandbox: "read-only" }, {}],
+    d => assert.deepEqual([d.action, d.reason, d.handoff], ["blocked", "sandbox", undefined]));
+  // Ordinary work cannot write in a session known to be read-only. Its reads keep the plain route.
+  const mixed = write(["proven", "native"]);
+  mixed.constraints = [];
+  each(mixed, [{ sandbox: "read-only" }, {}], d => assert.match(d.reason, /sandbox/));
+  mixed.tasks[0].effects = [];
+  each(mixed, [{ sandbox: "read-only" }, {}], d => assert.deepEqual([d.tool, d.sandbox, d.program], ["spawn_agent", undefined, undefined]));
+});
+
+test("a handoff never holds a writer slot and waits for real writers, inputs and checks", () => {
+  const model = "gpt-6-sol";
+  const batch = (names, ids = ["one", "two"]) => {
+    const input = blueRequest([[model, names]], "code");
+    input.tasks = ids.map(id => ({ ...unit(id), effects: ["write"] }));
+    return input;
+  };
+  const seen = input => Object.fromEntries(invoke(input).decisions.map(d => [d.ids[0], d.handoff ? "handoff" : d.action === "assign" ? d.tool : d.reason]));
+  // The Blue write is "one". It sorts before "two" and after "a".
+  assert.deepEqual(seen(batch(["native"])), { one: "writer-in-scope", two: "spawn_agent" });
+  assert.deepEqual(seen(batch(["native"], ["one", "a"])), { one: "writer-in-scope", a: "spawn_agent" });
+  assert.deepEqual(seen(batch(["native"], ["one"])), { one: "handoff" });
+  const apart = batch(["native"]);
+  apart.tasks[0].resources = ["x"];
+  apart.tasks[1].resources = ["y"];
+  assert.deepEqual(seen(apart), { one: "handoff", two: "spawn_agent" });
+  // The user should not get two overlapping writes at once.
+  const both = batch(["native"]);
+  both.constraints.push({ ...both.constraints[0], id: "two" });
+  assert.deepEqual(seen(both), { one: "handoff", two: "writer-in-scope" });
+  // A handoff waits for its inputs and for any required check that cannot run.
+  const waiting = batch(["native"]);
+  waiting.tasks[0].dependencies = ["two"];
+  assert.deepEqual(seen(waiting), { one: "dependency", two: "spawn_agent" });
+  const review = batch(["native"]);
+  review.tasks[0] = { ...unit("one", "finding"), dependencies: ["two"] };
+  assert.deepEqual(seen(review), { one: "unsupported-native-program", two: "required-check-unavailable" });
+  review.results = [{ id: "two", check: "evidence", status: "passed" }];
+  assert.equal(seen(review).one, "handoff");
+  const gated = batch(["native"], ["one"]);
+  gated.tasks.push({ ...unit("check", "acceptance"), dependencies: ["one"] });
+  assert.deepEqual(seen(gated).one, "required-check-unavailable");
+  // A real Blue write still launches and holds the scope as any writer does.
+  assert.deepEqual(seen(batch(["native", "exec"])), { one: "codex", two: "writer-in-scope" });
 });
 
 test("the packet helper stays closed for sandboxed launches that route.mjs verifies", () => {

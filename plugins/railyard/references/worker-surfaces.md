@@ -115,10 +115,10 @@ first, then the earliest launcher below that can run it.
    returned `args` to the [documented command](../skills/orchestrate/references/cli-workers-and-lanes.md#access-programs).
    Reviews and other tasks without write effects always return `read-only`. The
    command uses the configured provider, including a gateway. Add no provider
-   override, bypass flag or wider access. Request any approval the host requires.
+   override, bypass flag or wider access. Request any required approval.
 3. **User handoff.** Include the ordinary `spawn_agent` routes. If nothing can
-   enforce Blue, selection blocks with `unsupported-native-program` and a
-   `handoff`. It grants no access beyond the task. Give the user its exact model
+   enforce Blue, selection blocks with `unsupported-native-program`. Once
+   inputs and writers are clear it adds a `handoff`. It grants no access beyond the task. Give the user its exact model
    and effort with a self-contained prompt. Ask them to open a fresh Codex chat, turn Daybreak on in the model
    menu below the composer, select the model and check both before sending. If
    `hidden` is set, say that the menu may omit the model. An authorized thread

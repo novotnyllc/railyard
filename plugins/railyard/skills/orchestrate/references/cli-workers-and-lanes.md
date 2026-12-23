@@ -112,7 +112,8 @@ Use `read-only` for every review and any task without edits. Use
 `workspace-write` only for authorized edits within the approved mode. Never use
 `danger-full-access` or a bypass flag. `codex exec review` rejects the program flag.
 
-A decision's `sandbox` is part of its route. Build the receipt from the session
+State the same `sandbox` on every record of one launcher. A decision's
+`sandbox` is part of its route. Build the receipt from the session
 ID, model, effort and sandbox that the command prints. Compute its `route` with
 `routeKey` in `bindings.mjs` and run `route.mjs verify` directly, because
 `select-packet.mjs` does not accept `sandbox`. To resume, repeat the program and

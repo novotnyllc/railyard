@@ -644,12 +644,8 @@ function choicesFor(group, balance, context, integration, mandatory = false, cla
   return [];
 }
 
-function selectGroup(group, ...args) {
-  const [choice] = choicesFor(group, ...args);
-  if (!choice?.assignment?.handoff) return choice;
-  // The setting fits the limits, but no launcher can enforce Blue. Nothing is reserved or started.
-  const { model, effort, assignment: { program }, binding: { hidden } } = choice;
-  group[0].result = { ...blocked("unsupported-native-program"), handoff: { model, effort, program, ...(hidden && { hidden }) } };
+function selectGroup(...args) {
+  return choicesFor(...args)[0];
 }
 
 // Ready pieces have no unresolved dependencies. Checks can depend on one another.
@@ -875,14 +871,13 @@ function compare(units, context, writers) {
   }
   const planned = adaptiveMode && planBatch(optional.values(), balance, { ...context, checks },
     (group, ledger, admit) => choicesFor(group, ledger, { ...context, checks, admit }));
-  return units.flatMap(unit => {
+  const decisions = units.flatMap(unit => {
     if (unit.result) return { ids: [unit.task.id], operation: unit.operation, target: unit.target, ...unit.result };
     const group = membership.get(unit);
     if (unit !== group[0]) return [];
     const held = mandatory.has(group);
     const choice = held ? mandatory.get(group) : planned ? planned.get(group) : selectGroup(group, balance, { ...context, checks });
     if (!choice) {
-      if (unit.result) return { ids: [unit.task.id], operation: unit.operation, target: unit.target, ...unit.result };
       const reason = group.length > 1 && !intersect(group).length ? "no-common-setting" : "capacity";
       return { ids: idsOf(group), operation: group[0].operation, target: group[0].target, ...blocked(reason) };
     }
@@ -901,6 +896,25 @@ function compare(units, context, writers) {
     for (const part of selected) commit(part, balance);
     return selected.map(decision);
   });
+  // The user starts these outside the batch, so they claim nothing from it and
+  // are offered last, within whatever the real work left.
+  for (const unit of units) {
+    if (!unit.userOnly) continue;
+    const { task } = unit, key = groupKey(unit);
+    const [choice] = choicesFor([unit], balance, { ...context, checks }, undefined, checker(unit));
+    let offer;
+    if (unavailable.has(task.id)) offer = blocked("required-check-unavailable");
+    else if (task.effects.length && conflicts(writers, unit, key)) offer = { action: "defer", reason: "writer-in-scope" };
+    else if (!choice) offer = blocked("capacity");
+    else {
+      commit(choice, balance);
+      if (task.effects.length) writers.push({ key, task });
+      const { model, effort, assignment: { program }, binding: { hidden } } = choice;
+      offer = { handoff: { model, effort, program, ...(hidden && { hidden }) } };
+    }
+    Object.assign(decisions.find(d => d.ids[0] === task.id), offer);
+  }
+  return decisions;
 }
 
 function conflicts(writers, { task }, key) {
@@ -1069,6 +1083,11 @@ function evaluate(input, { lookup, snapshot, now = Math.floor(Date.now() / 1000)
       continue;
     }
     unit.candidates = result.candidates;
+    if (unit.candidates[0].assignment?.handoff) {
+      unit.result = blocked("unsupported-native-program");
+      unit.userOnly = !waiting;
+      continue;
+    }
     // A held owner still consumes capacity until the host confirms release.
     if (guard) unit.defer = guard.reason;
     else if (waiting) unit.defer = unit.integrator && owner && !owner.reserved ? "active-integration-owner" : "dependency";
