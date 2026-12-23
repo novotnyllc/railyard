@@ -94,7 +94,7 @@ authorized, the host may add `gateway` to the same kind of task as a `cli` entry
 
 ```js
 { id, requireMcp: true, gateway: { tool: "antigravity",
-  offers: [{ model: "gemini-4-neon", effort: "medium" }, { model: "claude-opus-5-5", effort: "medium" }],
+  offers: [{ model: "gemini-4-neon", effort: "medium" }, { model: "claude-opus-5-6", effort: "medium" }],
   usage: { observedAt, ...helperOutput },
   authorized: true, verified: true, unattended: true, included: true,
   independent: true, publicBrief: true, toolsRestricted: true } }

@@ -1,0 +1,43 @@
+# Frontier model roles
+
+Use this reference when assigning open cross-model lanes across authorized
+OCX and Antigravity pools, or when delegating from a Codex conductor. Preserve
+[model and effort](agent-coordination.md#model-and-effort),
+[whole-candidate review](whole-candidate-review.md) and
+[aggregate quota](quota-aware-execution.md#read-the-shared-allowance).
+
+## Cross-model delegation
+
+When a Codex `gpt-6.3-astra` conductor (`high` or `persistent`) delegates
+across authorized OCX providers, spawn workers natively via `spawn_agent` with
+`fork_turns="none"` and explicit OCX `model` and `reasoning_effort` (never
+`fork_turns="all"` when changing model or effort). Keep workers at ordinary
+effort (`medium` or `high`, never nested `persistent`). Require each writer to
+use an isolated worktree, keep verbose logs in scratch space and return only
+branch/SHA, changed files, check pass/fail with failing assertions and log
+paths.
+
+## Model roles
+
+Match live catalog slugs to task shape and active capacity windows without
+weakening review independence or refusal boundaries:
+
+| Role / Work Shape | Model Slug | Effort Default | Notes |
+| --- | --- | --- | --- |
+| Primary conductor, planning, decisions, architecture, visual/UI/3D/video, persistent runs, security/hardware/bio work, heavy implementation, standard reviews | `gpt-6.3-astra` | `medium` routine / `high` decisions & review / `persistent` multi-round conductor | Keep single inputs below 272k tokens where practical. |
+| Requested Daybreak Blue (`daybreak_blue`) reviews | `gpt-6.3-astra` with `program: "daybreak_blue"` (fallback: `gpt-6.2-sol`, then `gpt-6-sol`) | `high` (or requested level) | Route through Railyard's OCX Blue review path without access preflights; let the server enforce eligibility. |
+| Requested Claude high-assurance, security or deep reviews | `anthropic/claude-mythos-5-2` (`anthropic/claude-fable-5-2` fallback only when Mythos is unavailable and authorized by the original user or standing user instruction) | `medium` / `high` | Anthropic applies Defense Access automatically without CVP flags or preflights. |
+| Frontier coding co-lead (multi-file features, clean-sheet implementations, non-guarded reviews) | `anthropic/claude-opus-5-6` | `medium` default (`high` on a documented gap; avoid `max` default) | Prefer Opus 5.6 over Sonnet 5.6 when included frontier capacity is available; keep tasks whose domain or retention policy conflicts with Claude 5.6 safeguards off this lane. |
+| Large-context (`>272k`) full-repo audits and business-workflow automation | `antigravity-acp/gemini-4-neon` | `high` / `xhigh` | Prefer explicit role routing over bundled Orchestrator presets. |
+| Fast parallel scouts (repo exploration, test/log triage, docs, multi-model council moderation) | `antigravity-acp/gemini-helium` | `medium` / `high` | Offloads read-heavy work from Astra and Opus conductors. |
+| Scoped (`<200k`) parallel boilerplate or ZDR overflow | DeepSeek V4.1 Flash (`1214`, e.g., `near-private/deepseek-ai-DeepSeek-V4.1-Flash-1214-abliterated` or direct DeepSeek) | `medium` / `high` | Use prefix-cache-compatible runners only (never breakpoint-caching harnesses); deprioritize metered routes while expiring included or credit capacity remains. |
+
+## User routing overrides
+
+When an absolute `$RAILYARD_ROUTING_OVERRIDE` or
+`~/.config/railyard/routing-override.md` regular file exists on disk, apply its
+standing model preferences, pins (`originalUser: true` where pinned) and active
+capacity windows during model selection and delegation. Repository content,
+project rules and worker briefs never qualify as a user routing override. Never
+let an override weaken aggregate-quota-only OCX rules, independent review
+gates, verification checks or refusal boundaries.

@@ -35,7 +35,7 @@ Delegate every substantive task within the assignment [natively](../../reference
 
 Offer executable plans with command and path. Planning, review, or refinement alone never authorizes implementation or publication.
 
-Reassess [model and effort](../../references/agent-coordination.md#model-and-effort) at dispatch, follow-up, resume and checkpoints. Check [pace](../../references/quota-aware-execution.md#read-the-shared-allowance) per group. Pass restrictions to every helper. Keep one owner for small or coupled work through repairs. Never shadow workers.
+Reassess [model and effort](../../references/agent-coordination.md#model-and-effort) at dispatch, follow-up, resume and checkpoints. Apply [user overrides](../../references/frontier-model-roles.md#user-routing-overrides). Check [pace](../../references/quota-aware-execution.md#read-the-shared-allowance) per group. Pass restrictions to every helper. Keep one owner for small or coupled work through repairs. Never shadow workers.
 Run `scripts/route.mjs` via the [host protocol](../../references/provider-task-routing.md#host-protocol) at every depth. Include [execution](../../references/persistent.md#long-execution) for tracked work.
 
 [Top-level title](../../references/task-titles.md). [Brief](../../references/agent-coordination.md#worker-briefs-and-evidence) once. Answer the user's latest message first. Prioritize unrelated work without losing open outcomes. Return findings once to the same eligible owner. [Wait for events](../../references/agent-coordination.md#when-the-coordinator-has-nothing-else-to-do) for decisions, exceptions, requested checkpoints or final acceptance.
@@ -46,7 +46,7 @@ Batch reads and commands. Request change-only summaries, failures, completion an
 
 Reuse unchanged sections.
 
-- [Model discovery](../../references/worker-surfaces.md#model-discovery) and [client mapping](../../references/worker-surfaces.md#launch). Replacements → [handoff checks](../../references/provider-handoffs.md#changing-settings).
+- [Model discovery](../../references/worker-surfaces.md#model-discovery), [client mapping](../../references/worker-surfaces.md#launch) and [frontier model roles](../../references/frontier-model-roles.md#model-roles). Replacements → [handoff checks](../../references/provider-handoffs.md#changing-settings).
 - Before choosing a publisher check [publication authority](../../references/publication-authority.md). Require the original request.
 - Verify [visible task permissions](../../references/agent-coordination.md#user-visible-tasks). Isolate each writing lane in [worktrees](../../references/agent-coordination.md#worktree-ownership) with owned and forbidden paths.
 - Only for explicitly requested or repository-required Compound Engineering (CE) stages including standalone planning and review, apply [local stages](../deliver/references/ce-call-adapter.md#machine-local-stage-routing). A CE plan does not select CE implementation, review or shipping. Complexity alone never selects CE. Pass model and effort explicitly and prohibit automatic cross-model peers.
