@@ -172,6 +172,11 @@ export function projectJobs(jobs, merge, lookup) {
     (!task.provider || task.provider === h.provider) &&
     (!task.consequence || task.consequence === "unknown" || h.consequence === "unknown" ||
       h.consequence === task.consequence));
+  // Recent starts on one provider path and effort, for every model the caller accepts.
+  const starts = (task, accepts) => (recent.get(standard(task)) ?? []).filter(key => {
+    const [, route, provider, model, effort] = JSON.parse(key);
+    return route === task.route && provider === task.provider && effort === task.effort && accepts(model);
+  }).length;
   function estimate(task) {
     const key = path(task), rows = paths.get(key);
     if (!rows) return;
@@ -190,5 +195,5 @@ export function projectJobs(jobs, merge, lookup) {
     if (charges) result.charges = charges;
     return result;
   }
-  return { jobs, held, estimate, model: task => lookup(path(task), task) };
+  return { jobs, held, estimate, starts, model: task => lookup(path(task), task) };
 }

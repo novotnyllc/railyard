@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { selectBatch } from "./route.mjs";
 import { jobHistory } from "./selection-data.mjs";
-import { compareRemaining, rankBy } from "./adaptive-comparison.mjs";
+import { compareRemaining, planBatch, rankBy, rankChoices } from "./adaptive-comparison.mjs";
 
 const astra = "gpt-6.3-astra";
 const alternate = "new/model";
@@ -1117,13 +1117,14 @@ test("Claude siblings leave every provider's share unchanged", () => {
     if (bound || !jobs.length) assert.deepEqual(sequence([...older, ...(jobs.length ? [] : [sonnet]), opus]), alone, [policy, bound].join());
   }
   // An unbound sibling moves the whole comparison from pools to providers. The draw
-  // changes, and Claude fit and every provider's chance to win remain.
+  // changes and every provider can still win. No verified allowance links Haiku to Opus,
+  // so fit cannot order them. Binding every listed model restores it.
   const mixed = Array.from({ length: 90 }, (_, i) => {
     const models = [...peers, ...claudeRows([opus, "claude-haiku-4-5"])];
     return model(["code"], { models, batch: "m" + i, quota: { associations: models.slice(0, 3)
       .map(({ model, provider }) => ({ ...pools[provider], model })) } });
   });
-  assert.deepEqual([...new Set(mixed)].sort(), [astra, "gemini-4-neon", opus].sort());
+  assert.deepEqual([...new Set(mixed)].sort(), [astra, "claude-haiku-4-5", "gemini-4-neon", opus].sort());
 });
 
 test("sibling order is transitive and leaves every other model in its place", () => {
@@ -1180,4 +1181,110 @@ test("traces and reasons name Claude fit when it decides", () => {
   // Two unknown siblings still report a lack of evidence.
   const [tied] = claude(["code"], { policy: "B", models: claudeRows(["claude-haiku-4-5", "claude-fable-5"]) });
   assert.equal(tied.reason, "insufficient-evidence");
+});
+
+const allowanceOf = { openai: open, google: { provider: "google", ocxPool: "three", allowance: "three" }, anthropic: other };
+const rowFor = name => ({ model: name, levels: ["medium"],
+  provider: name === astra ? "openai" : name.startsWith("claude") ? "anthropic" : "google" });
+const startsOf = (...names) => names.flatMap((name, i) => {
+  const { provider } = rowFor(name);
+  return attempt("h" + i, name, { work: 1, elapsed: 1 }, 10 * i + 1).map(e => e.kind === "start" ? { ...e,
+    requested: { ...e.requested, provider }, observed: { ...e.observed, provider } } : e);
+});
+
+test("sampled, old and unlisted Claude siblings never change another provider's share", () => {
+  const neon = "gemini-4-neon", haiku = "claude-haiku-4-5";
+  const modes = by => ({ mode: b => by[b.provider], windows: () => metered("balanced").windows(),
+    inspect: b => metered(by[b.provider]).inspect() });
+  const calm = modes({ anthropic: "unknown", openai: "unknown" });
+  const pressed = modes({ anthropic: "balanced", openai: "prefer-alternates" });
+  const oldest = first => startsOf(first, ...Array(30).fill(neon), opus, astra);
+  // The first start has left the recent window. Later mixes keep several siblings inside it.
+  const histories = [oldest(sonnet), oldest(haiku), startsOf(sonnet, sonnet, haiku, opus, astra), startsOf(sonnet, opus, astra, astra), []];
+  let shared = 0;
+  for (const policy of everyPolicy) for (const snapshot of [calm, pressed]) for (const events of histories) {
+    const jobs = jobHistory(events);
+    const sequence = names => Array.from({ length: 90 }, (_, i) => {
+      const models = [...names, astra].map(rowFor);
+      const quota = { associations: models.map(({ model, provider }) => ({ ...allowanceOf[provider], model })) };
+      return model(["code"], { policy, snapshot, jobs, models, quota, batch: "n" + i, tasks: [task("work")] }) === astra;
+    }).join();
+    const alone = sequence([opus]);
+    for (const names of [[sonnet, opus], [opus, haiku], [haiku, "claude-mythos-5-2", opus, sonnet]]) {
+      assert.equal(sequence(names), alone, [policy, snapshot === pressed, events.length, names].join());
+    }
+    if (alone.includes("true") && alone.includes("false")) shared++;
+  }
+  assert.ok(shared >= 8, "both providers must stay in play for the comparison to mean anything");
+});
+
+test("a sibling's sampling moves no other model inside one allowance", () => {
+  const group = [{ task: task("work"), constraint: {}, evidence: {} }];
+  const choice = (model, recent) => ({ model, recent, provider: "antigravity-acp", poolKey: "pool:one", route: "native",
+    effort: "medium", pressure: 0, verified: true, group, modelLoad: 0 });
+  const rows = [choice(opus, 2), choice(sonnet, 0), choice("gemini-4-neon", 1)];
+  const rules = [["recent", c => c.recent], ["model-load", c => c.modelLoad]];
+  for (const order of orders(rows)) {
+    assert.deepEqual(rankBy(order, rules, true).map(c => c.model), [opus, "gemini-4-neon", sonnet]);
+  }
+});
+
+test("Claude models on separate verified allowances are never treated as siblings", () => {
+  const associations = [{ ...other, allowance: "x", model: opus }, { ...other, allowance: "y", model: sonnet }];
+  for (const policy of everyPolicy) {
+    const traces = [], won = new Set();
+    for (let i = 0; i < 40; i++) {
+      won.add(model(["code"], { policy, batch: "n" + i, tasks: [task("work")], quota: { associations },
+        models: [opus, sonnet, "gemini-4-neon"].map(rowFor), trace: row => traces.push(row) }));
+    }
+    assert.deepEqual([...won].sort(), [opus, sonnet, "gemini-4-neon"].sort(), policy);
+    assert.ok(traces.every(t => t.factor !== "claude-fit"), policy);
+  }
+});
+
+test("final deadline and batch exclusions are settled before siblings are ordered", () => {
+  const haiku = "claude-haiku-4-5";
+  const local = (accepted, elapsed, basis = "local-v1") => ({ ...metric(1, elapsed, accepted), basis });
+  const measured = { [opus]: local(8, 2), [haiku]: local(9, 8), [sonnet]: local(8, 2, "attempt-v1") };
+  function pick(names, deadlineSeconds, rows, policy) {
+    const traces = [];
+    const tasks = [task("work"), task("review", "finding", ["work"])];
+    const [choice] = claude(["code"], { policy, tasks, deadlineSeconds, trace: row => traces.push(row),
+      models: [...names.map(rowFor), { model: astra, provider: "openai", levels: ["medium", "high"] }],
+      quota: { associations: [...names, astra].map(name => ({ ...allowanceOf[rowFor(name).provider], model: name })) },
+      constraints: [{ id: "work", attempts: [{ model: astra, outcome: "not-started" }] }],
+      lookup: q => q.workload === "review" ? { elapsed: 5 } : rows[q.model] });
+    return [choice, traces.find(t => t.ids.includes("work"))];
+  }
+  for (const policy of ["B", "C"]) {
+    for (const [names, deadline] of [[[opus, haiku, sonnet], 10], [[sonnet, haiku, opus], 10], [[opus, sonnet], 10], [[opus, haiku, sonnet], 7]]) {
+      const [choice, trace] = pick(names, deadline, measured, policy);
+      assert.equal(choice.model, opus, [policy, names, deadline].join());
+      if (names.includes(haiku)) assert.equal(trace.excluded.find(e => e.pair.model === haiku).reason, "deadline");
+    }
+    // A timely and better Haiku still wins on the same check.
+    assert.equal(pick([opus, haiku, sonnet], 20, { [opus]: local(8, 2), [haiku]: local(9, 2) }, policy)[0].model, haiku);
+    // After late Opus leaves, two unmeasured providers remain and only the draw decides.
+    const [tied, trace] = pick([opus, sonnet, "gemini-4-neon"], 10, { [opus]: local(8, 8) }, policy);
+    assert.deepEqual([tied.reason, trace.factor], ["insufficient-evidence", "tie"], policy);
+  }
+  // A choice that appears only after another job was placed cannot join or reorder this one.
+  const group = id => [{ task: task(id), constraint: {}, operation: "implementation", target: "medium",
+    evidence: evidenceFor({ id }) }];
+  const [first, second] = [group("a"), group("b")];
+  const row = (group, model, extra) => ({ group, model, provider: "anthropic", poolKey: "pool:one", poolLoad: 0, modelLoad: 0,
+    route: "native", effort: "medium", pressure: 0, verified: true, charges: [["slot", 1, Infinity]], ...extra });
+  const quality = (capability, standard) => ({ capability, standard, basis: standard, count: 10, work: 1, elapsed: 2 });
+  const seen = [];
+  const context = { input: { batch: "x" } };
+  const planned = planBatch([first, second], new Map(), context, (group, ledger, admit) => {
+    if (group === first) return rankChoices([row(first, opus)], { ...context, admit });
+    const late = ledger.size ? [row(second, haiku, quality(.9, "one"))] : [];
+    const ranked = rankChoices([row(second, opus, quality(.8, "one")), row(second, sonnet, quality(.8, "two")), ...late,
+      row(second, "claude-fable-5")], { ...context, admit });
+    seen.push(ranked.map(c => c.model));
+    return ranked;
+  });
+  assert.equal(planned.get(second).model, opus);
+  assert.ok(seen.length > 1 && seen.every(models => !models.includes(haiku)));
 });

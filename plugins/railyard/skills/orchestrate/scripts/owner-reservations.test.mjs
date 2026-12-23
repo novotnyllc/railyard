@@ -206,6 +206,28 @@ test("a confirmed successor precedes new starts and voluntary previews but still
 });
 
 test("an active or finished owner on a retired model completes without becoming a successor", () => {
+  for (const policy of ["B", "C"]) {
+    // A replacement that misses the deadline cannot reorder the ones that remain.
+    const fixture = checkpoint(policy);
+    const { input, adaptive } = fixture;
+    const [opus, haiku, sonnet] = ["claude-opus-5-6", "claude-haiku-4-5", "claude-sonnet-5-6"];
+    input.models = [...[opus, haiku, sonnet].map(model => ({ model, provider: "anthropic", levels: ["medium"] })),
+      { model: astra, provider: "openai", levels: ["medium", "high"] }];
+    input.quota.associations = input.models.map(({ model, provider }) => ({ model, provider, ocxPool: "shared", allowance: provider }));
+    input.constraints[0].owner = { worker: "current", model: "claude-opus-5-5", provider: "anthropic", effort: "high" };
+    confirmRelease(fixture);
+    input.constraints[0].attempts[0].model = adaptive.handoffs[0].proof.model = "claude-opus-5-5";
+    input.access[0].providers = ["anthropic"];
+    const row = (accepted, elapsed, basis = "local-v1") => ({ basis, count: 10, accepted, capability: accepted / 10, work: 1, elapsed });
+    const rows = { [opus]: row(8, 2), [haiku]: row(9, 8), [sonnet]: row(8, 2, "attempt-v1") };
+    input.access[0].providers.push("openai");
+    input.constraints[0].pin = { provider: "anthropic" };
+    const view = { mode: "balanced", incomplete: false, balances: { weekly: { remaining: 90 } } };
+    const [choice] = selectBatch({ ...input, deadlineSeconds: 10 }, { adaptive, now: 100,
+      lookup: ({ workload, model }) => workload === "review" ? { elapsed: 5 } : rows[model],
+      snapshot: { mode: () => "balanced", inspect: () => view, windows: () => view.balances } }).decisions;
+    assert.deepEqual([choice.action, choice.model], ["assign", opus]);
+  }
   const stale = "claude-opus-5-5", current = "claude-opus-5-6";
   const held = { worker: "current", model: stale, provider: "anthropic", effort: "medium" };
   function setup(...tasks) {

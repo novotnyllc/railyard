@@ -53,14 +53,17 @@ export function discover(host) {
         levels: raw?.levels ?? raw?.supported_reasoning_levels?.map?.(level => level?.effort),
         enabled: raw?.enabled === true && !raw.disabled && !raw.hidden && !raw.alias && !raw.nativeAlias && (raw.visibility ?? "list") === "list",
         cached: !!s.cache, cachePool: s.cache === "ocx" ? s.ocxPool : undefined, runtime: s.runtime,
-        programs: raw?.programs ?? accessPrograms(raw).programs,
+        programs: list(raw?.programs) ? raw.programs : accessPrograms(raw).programs,
       };
       if (!canonical(m.slug) || (!m.provider && qualified.has(m.slug))) { gaps++; continue; }
       if (s.runtime && (s.cache || s.provider !== "openai" || raw?.visibility !== "list" || !opaque(m.slug))) m.enabled = false;
       const key = modelKey(m.provider, m.slug);
-      // Contradictory advice about programs must not disqualify the model itself.
-      const conflict = models.has(key) && !isDeepStrictEqual({ ...models.get(key), programs: m.programs }, m);
+      // Contradictory advice about programs must not disqualify the model itself,
+      // and only a program every duplicate advertises counts.
+      const prior = models.get(key);
+      const conflict = models.has(key) && !isDeepStrictEqual({ ...prior, programs: m.programs }, m);
       if (conflict) gaps++;
+      else if (prior) m.programs = agreed(prior.programs, m.programs);
       models.set(key, conflict ? null : m);
     }
     sources.set(s.name, models);
@@ -73,6 +76,7 @@ export function discover(host) {
   const conflicts = new Set();
   const capabilities = new Map();
   const observations = new Map();
+  const advice = new Map();
   function* expand() {
     for (const binding of host.routes) {
       if (binding.model !== undefined) {
@@ -122,6 +126,10 @@ export function discover(host) {
     }
     capabilities.set(physical, capability);
     if (runtime) observations.set(physical, runtime);
+    // Caller-specific evidence outranks a listing, which outranks a cache. Equals must agree.
+    const rank = runtime ? 2 : cached ? 0 : 1, known = advice.get(physical);
+    if (!known || rank > known.rank) advice.set(physical, { rank, programs });
+    else if (rank === known.rank) known.programs = agreed(known.programs, programs);
     route.key = hash(...identity, permission, engine ?? null);
     // Prefer the same binding's caller-specific evidence, regardless of source order.
     const prior = routes.get(route.key);
@@ -131,8 +139,11 @@ export function discover(host) {
     routes.set(route.key, route);
   }
   return { gaps: gaps + unbound.size + conflicts.size, routes: [...routes.values()].filter(r => !conflicts.has(r.physical))
+    .map(r => ({ ...r, programs: advice.get(r.physical).programs }))
     .sort((a, b) => a.key.localeCompare(b.key)) };
 }
+
+const agreed = (a, b) => a?.filter(program => b?.includes(program));
 
 function allowed(t, r, host, target) {
   const grant = host.grants?.filter(g => g.permission === r.permission);

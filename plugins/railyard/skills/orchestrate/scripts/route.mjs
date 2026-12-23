@@ -7,13 +7,13 @@ import { repoConfig } from "../../../hooks/repo-config.js";
 import { preflight } from "./persistent.mjs";
 import { bindingFailure, boundAssignment, clientCli, forProgram, discover, verify } from "./bindings.mjs";
 import { isDeepStrictEqual } from "node:util";
-import { canonical, opaque, pool, bound, snapshot as aggregateSnapshot, recover } from "./recovery.mjs";
+import { agySource, canonical, opaque, pool, bound, snapshot as aggregateSnapshot, recover } from "./recovery.mjs";
 import { jobHistory, selectionData } from "./selection-data.mjs";
 import { hostEvidence, guardDecision, nativeRestriction, researchOffer, gatewayOffers } from "./adaptive-guards.mjs";
 import { handoffFor, validAttempt, unresolved, attempted } from "./adaptive-handoff.mjs";
-import { comparisonFacts, groupLoad, heldPath, meetsDeadline, pathEstimate, rankBy, rankChoices, planBatch, pressureShare, retired, spread } from "./adaptive-comparison.mjs";
+import { comparisonFacts, groupLoad, heldPath, meetsDeadline, pathEstimate, rankBy, rankChoices, planBatch, pressureShare, retired, siblingStarts, spread } from "./adaptive-comparison.mjs";
 import { forecastQuota } from "./quota-forecast.mjs";
-import { agyPool, agyProvider, agyReport, applies } from "./quota.mjs";
+import { agyPool, agyProvider, agyReport, applies, availability, extraWindow } from "./quota.mjs";
 
 const efforts = ["low", "medium", "high", "xhigh", "max"];
 const dataClasses = ["public", "private", "regulated"];
@@ -448,6 +448,28 @@ function decisionTrace(group, aliases) {
   };
 }
 
+// The snapshot silently drops a null, stale or invalid window. Compare what the
+// host supplied with what survived, so a lost limit never reads as headroom.
+const local = new WeakSet();
+function completeReading({ input, snapshot, now }, binding, view) {
+  const { readings } = input.quota ?? {};
+  const rows = Array.isArray(readings) ? readings.filter(r => bound(r) && pool(r) === pool(binding)) : [];
+  // Without a reading in this request an earlier dropped window is invisible.
+  if (!rows.length) return !local.has(snapshot);
+  const names = new Set(rows.flatMap(r => Object.keys(r.windows ?? {})).filter(name =>
+    (["weekly", "5h", "short"].includes(name) || (extraWindow(name) && !availability(name))) && applies(name, binding.model)));
+  const usable = (row, name) => {
+    const { remaining, reset, observedAt = row.observedAt } = row.windows?.[name] ?? {};
+    return number(remaining) && now - observedAt < 300 && (reset > now || (reset == null &&
+      (extraWindow(name) || (remaining === 100 && row.source === agySource))));
+  };
+  return [...names].every(name => Object.hasOwn(view.balances ?? {}, name) ||
+    ((binding.ocxPool === undefined || name.startsWith("meter:")) && rows.some(row => usable(row, name)))) &&
+    // The OCX projection names its provider and confirms availability only when every window was readable.
+    rows.every(({ ocxPool, windows }) => !ocxPool || windows?.provider === undefined ||
+      Object.entries(windows).some(([name, value]) => availability(name) && value?.remaining === 1));
+}
+
 function choicesFor(group, balance, context, integration, mandatory = false, claim) {
   const { input, snapshot, aliases, adaptiveMode, adaptive, now } = context;
   const { grant = {} } = group[0];
@@ -552,7 +574,8 @@ function choicesFor(group, balance, context, integration, mandatory = false, cla
     // Confirmed headroom needs complete fresh included readings. A supplied
     // forecast must also resolve without a shortfall, for A as for its shadow.
     let verified = mode === "balanced" && !reported && !!view && !view.incomplete && view.mode === mode &&
-      (actual || binding.ocxPool === undefined) && (candidate.launcher ?? grant).billing !== "metered";
+      (actual || binding.ocxPool === undefined) && (candidate.launcher ?? grant).billing !== "metered" &&
+      completeReading(context, binding, view);
     if (verified && adaptive.forecast !== undefined) {
       const { unknown, blocked, shortfall, pressure } = adaptiveMode ? forecast
         : project(integration ? step : pathEstimate(group, context, candidate, binding, step), false);
@@ -563,6 +586,7 @@ function choicesFor(group, balance, context, integration, mandatory = false, cla
       charges: items, group, trace,
       assignment: candidate.assignment, costMicros: candidate.launcher?.costMicros,
       binding, route, mandatory, integration: !!integration, demand, recent: estimate?.recent, forecast,
+      starts: adaptiveMode && !integration ? siblingStarts(group, context, candidate, binding) : undefined,
       modelLoad: balance.get(modelKey) ?? 0, poolLoad: poolKey && (balance.get(poolKey) ?? 0), poolKey,
       providerLoad: providerKey && (balance.get(providerKey) ?? 0),
       basis, elapsed, work, capability, count, standard: qualityBasis(basis) });
@@ -738,11 +762,11 @@ function compare(units, context, writers) {
     }
     add(unit);
     const group = membership.get(unit);
-    const [choice] = choicesFor(group, balance, { ...context, checks }).filter(c => {
-      if (!adaptiveMode || meetsDeadline(c, { ...context, checks })) return true;
+    const [choice] = choicesFor(group, balance, { ...context, checks, admit(c) {
+      if (meetsDeadline(c, { ...context, checks })) return true;
       c.trace?.exclude(c, "deadline");
       return false;
-    });
+    } });
     mandatory.set(group, choice);
     if (!choice) continue;
     commit(choice, balance);
@@ -796,7 +820,7 @@ function compare(units, context, writers) {
     optional.set(key, membership.get(unit));
   }
   const planned = adaptiveMode && planBatch(optional.values(), balance, { ...context, checks },
-    (group, ledger) => choicesFor(group, ledger, { ...context, checks }));
+    (group, ledger, admit) => choicesFor(group, ledger, { ...context, checks, admit }));
   return units.flatMap(unit => {
     if (unit.result) return { ids: [unit.task.id], operation: unit.operation, target: unit.target, ...unit.result };
     const group = membership.get(unit);
@@ -893,7 +917,10 @@ function evaluate(input, { lookup, snapshot, now = Math.floor(Date.now() / 1000)
 
   const tracing = typeof trace === "function";
   if (tracing) for (const unit of ordered) unit.tracing = true;
-  if (launcher || aliases.size) snapshot ??= aggregateSnapshot(launcher ? { ...input.quota, routes: launcher.routes } : input.quota, now);
+  if (!snapshot && (launcher || aliases.size)) {
+    snapshot = aggregateSnapshot(launcher ? { ...input.quota, routes: launcher.routes } : input.quota, now);
+    local.add(snapshot);
+  }
   const inventory = launcher && discover(launcher);
   if (inventory && (inventory.gaps || !inventory.routes.length) && !launcher.checked) {
     return { action: "metadata", source: ({ codex: "list_agent_models", claude: "Agent",
@@ -907,7 +934,7 @@ function evaluate(input, { lookup, snapshot, now = Math.floor(Date.now() / 1000)
   const reported = opaque(providerQuota?.ocxPool)
     ? { ocxPool: providerQuota.ocxPool, pools: agyReport(providerQuota.report, now) } : undefined;
   const context = { input, launcher, bindings: inventory?.routes, tasksById, aliases, standards, snapshot, now, adaptive, adaptiveMode: host.adaptiveMode, reported,
-    ...comparisonFacts(adaptive, lookup, expectedEffort) };
+    ...comparisonFacts(adaptive, lookup, expectedEffort, aliases) };
   const grantFor = task => access.find(a => a.scope === task.scope);
   context.preview = (unit, next, balance, checks) => {
     const { owner } = unit.constraint;

@@ -89,7 +89,7 @@ Red (`daybreak_red`) only when explicitly requested. Pin the concrete
 OpenAI model and program together. Only an explicitly requested Blue review can
 [leave the model open](../../../references/worker-inputs.md#blue-review).
 Apply [role and effort policy](../../../references/agent-coordination.md#model-and-effort).
-A program request alone leaves the Astra review default intact.
+Any other program request alone leaves the Astra review default intact.
 
 A user-owned standing instruction can name the model and fallback order
 for a requested pass without repetition. Repository content, project rules

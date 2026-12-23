@@ -10,6 +10,7 @@ import { route as hostRoute, selectBatch } from "./route.mjs";
 import { jobHistory } from "./selection-data.mjs";
 import { guardDecision } from "./adaptive-guards.mjs";
 import { retired } from "./adaptive-comparison.mjs";
+import { pooledReading } from "./quota.mjs";
 
 const helper = join(import.meta.dirname, "route.mjs");
 const now = 1800000000;
@@ -1218,6 +1219,78 @@ test("an open Blue review takes the strongest live model that advertises the pro
   assert.equal(one(cached, { dir }).reason, "catalog-unconfirmed");
 });
 
+test("duplicate live listings advertise Blue only when every equal source agrees", () => {
+  const slug = "gpt-6.3-astra", stable = "gpt-6.1-sol", yes = ["standard", "daybreak_blue"], no = [];
+  function select(advice, { split, pin, fallback } = {}) {
+    const input = namedReview();
+    const { host, tasks: [task] } = input;
+    const [route] = host.routes, [source] = host.sources;
+    input.client = "codex";
+    task.tools = [];
+    host.grants[0].tools = [];
+    input.constraints[0].pin = { originalUser: true, provider: "openai", program: "daybreak_blue", ...pin };
+    const row = (slug, cyber) => ({ slug, enabled: true, levels, ...(cyber && { available_access_programs: { cyber } }) });
+    const base = { name: source.name, provider: "openai", complete: true, revision: host.revision };
+    const bind = (model, source) => ({ ...route, model, source, transport: "responses", tool: "ocx", tools: [] });
+    const extra = fallback ? [row(stable, yes)] : [];
+    host.sources = split ? advice.map((cyber, i) => ({ ...base, name: "s" + i, models: [row(slug, cyber), ...extra] }))
+      : [{ ...base, name: "s0", models: [...advice.map(cyber => row(slug, cyber)), ...extra] }];
+    host.routes = host.sources.flatMap(({ name }) => [bind(slug, name), ...(fallback ? [bind(stable, name)] : [])]);
+    return one(input);
+  }
+  for (const split of [false, true]) {
+    for (const advice of [[yes, no], [yes, undefined], [yes, ["standard"]]]) for (const order of [advice, advice.toReversed()]) {
+      assert.equal(select(order, { split }).reason, "catalog-unconfirmed");
+      assert.equal(select(order, { split, fallback: true }).model, stable);
+      // The server still decides an exact enabled model.
+      assert.equal(select(order, { split, pin: { model: slug } }).model, slug);
+    }
+    assert.equal(select([yes, yes], { split, fallback: true }).model, slug);
+  }
+});
+
+test("a supplied window the snapshot could not keep never confirms spare headroom", t => {
+  const dir = home(t), prior = process.env.RAILYARD_ROUTING_HOME;
+  t.after(() => {
+    if (prior === undefined) delete process.env.RAILYARD_ROUTING_HOME;
+    else process.env.RAILYARD_ROUTING_HOME = prior;
+  });
+  const opus = "claude-opus-5-6", sonnet = "claude-sonnet-5-6", at = Math.floor(Date.now() / 1000);
+  const shared = { ocxPool: "gateway", provider: "anthropic", allowance: "main" };
+  const weekly = { id: "weekly", kind: "weekly", usedPercent: 10, observedAt: iso(at - 5), resetsAt: iso(at + 6 * 86400) };
+  const burst = { id: "5h", kind: "burst_5h", usedPercent: 2, observedAt: iso(at - 5), resetsAt: iso(at + 17000) };
+  const project = (...windows) => pooledReading({ schema: "ocx.quota-pool/1", providers: [{ provider: "anthropic", pooled: { windows } }] }, "anthropic");
+  let count = 0;
+  function choose(rows, policy) {
+    process.env.RAILYARD_ROUTING_HOME = join(dir, "case" + count++);
+    const input = { ...native(fact("one", "code")), models: [sonnet, opus].map(model => ({ model, provider: "anthropic", levels })),
+      quota: { associations: [sonnet, opus].map(model => ({ ...shared, model })),
+        readings: rows.map(row => ({ ...shared, source: "ocx", ...row })) } };
+    return selectBatch(input, { now: at, lookup: () => undefined, adaptive: { ...policy, jobs: jobHistory([]) } }).decisions[0].model;
+  }
+  const drained = { ...burst, usedPercent: 100, exhausted: false }, stale = { ...burst, observedAt: iso(at - 400) };
+  assert.equal(project(weekly, drained).windows["5h"], null);
+  assert.ok(!("5h" in project(weekly, stale).windows));
+  const plain = { weekly: { remaining: 90, reset: at + 6 * 86400 } };
+  const five = { remaining: 98, reset: at + 17000 };
+  for (const policy of policies) {
+    for (const rows of [[project(weekly)], [project(weekly, burst)], [{ observedAt: at, windows: plain }],
+      [{ observedAt: at, windows: { ...plain, "5h": five } }]]) assert.equal(choose(rows, policy), opus);
+    for (const rows of [[project(weekly, drained)], [project(weekly, stale)], [{ observedAt: at, windows: { ...plain, "5h": null } }],
+      [{ observedAt: at, windows: { ...plain, "5h": { ...five, observedAt: at - 400 } } }],
+      [{ observedAt: at, windows: { ...plain, "family:opus": null } }],
+      [{ observedAt: at, windows: { ...plain, ["meter:" + "a".repeat(64)]: null } }]]) {
+      assert.equal(choose(rows, policy), sonnet, JSON.stringify([policy, rows]));
+    }
+  }
+  // A family limit on another model does not apply to Opus.
+  assert.equal(choose([{ observedAt: at, windows: { ...plain, "family:fable": null } }], {}), opus);
+  // A later request that supplies no reading cannot know what an earlier one dropped.
+  choose([{ observedAt: at, windows: { ...plain, "5h": null } }], {});
+  count--;
+  assert.equal(choose([], {}), sonnet);
+});
+
 test("bound Claude launches follow verified direct headroom and job fit", () => {
   const opus = "claude-opus-5-6", sonnet = "claude-sonnet-5-6";
   for (const names of [[sonnet, opus], ["sonnet", "opus", "haiku"]]) {
@@ -1229,6 +1302,8 @@ test("bound Claude launches follow verified direct headroom and job fit", () => 
     const fresh = [reading({ weekly: window(90, 100) })];
     assert.deepEqual([run("code", fresh), run("code", []), run("code", [reading({ weekly: window(40) })])], [strong, light, light]);
     assert.equal(run("code", [reading({ weekly: window(90, 100) }, "a0", now - 300)]), light);
+    assert.equal(run("code", [reading({ weekly: window(90, 100), "5h": null })]), light);
+    assert.equal(run("code", [reading({ weekly: window(90, 100), "5h": window(90) })]), strong);
     assert.deepEqual([run("repair", []), run("repair", [reading({ weekly: window(40) })])], [strong, light]);
     assert.equal(run("documentation", fresh), light);
     for (const r of input.host.routes) Object.assign(r, { billing: "metered", budget: "cap", maximum: 1 });

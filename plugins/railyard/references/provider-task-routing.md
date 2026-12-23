@@ -18,8 +18,8 @@ cost, elapsed time and accepted units per hour including retries and integration
 
 Among equal Claude peers at the selected effort the router prefers Opus 5.6
 for diagnosis, risky work and High or above, for `repair` without known
-pressure, and for `code` and `tests` on verified balanced headroom. Other work
-prefers Sonnet 5.6. After Sonnet fails a check prefer Opus over more Sonnet effort.
+pressure, and for `code` and `tests` when this request's readings verify
+balanced headroom. Other work prefers Sonnet 5.6. After Sonnet fails a check prefer Opus over more Sonnet effort.
 Opus 5.5 and Sonnet 5.5 take no new assignments. Current owners finish.
 A safeguard refusal stops that task. Receipts cannot show an undisclosed
 provider fallback.
