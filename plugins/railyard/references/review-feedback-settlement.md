@@ -2,7 +2,7 @@
 
 One owner per PR. The delivery owner monitors the current head via forge events or bounded waits with backoff. Check required jobs, approvals, threads, queue and holds. Empty checks alone do not prove CI is absent. If CE or LFG already owns the watch, pass it this policy and let it finish. Never race a second watcher. Before takeover, reconcile the last head, unfinished repairs and pending writes and confirm release of the previous owner.
 
-Group feedback and CI failures by cause. Reproduce failures against the affected head. Before every repair push apply the [review gate](whole-candidate-review.md) and [publication authority](publication-authority.md). Invalidate stale checks and re-evaluate readiness on every head change.
+Group feedback and CI failures by cause. Reproduce failures against the affected head. Before every repair push apply the [review gate](whole-candidate-review.md). Invalidate stale checks and re-evaluate readiness on every head change.
 
 ## Batch repairs
 

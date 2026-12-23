@@ -61,9 +61,8 @@ publishing. Use `mode:return-to-caller` for units handing off to that worker.
 
 ## Publishing
 
-Run publishing steps of CE and LFG in the assigned publisher's session
-under [publication authority](../../../references/publication-authority.md).
-Helpers without original user context prepare locally and return results
+Run publishing steps of CE and LFG in the assigned publisher's session.
+Other helpers prepare locally and return results
 before any external write, including PR replies, holds and repair pushes.
 
 Give each publisher, including LFG and CE feedback or CI repairs, the
@@ -116,7 +115,7 @@ handoff, review, or safe publication cannot complete.
 
 ## Merge authorization at publication
 
-Carry Deliver's endpoint into CE. Apply [merge authorization at publication](../../../references/publication-authority.md#merge-authorization-at-publication) for every publisher, including LFG and repairs.
+Carry Deliver's endpoint into CE. Apply [merge authorization at publication](../../../references/merge-queues.md#holds) for every publisher, including LFG and repairs.
 
 ## Watch ownership
 

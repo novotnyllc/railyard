@@ -70,8 +70,7 @@ or transport restriction. An interactive listing alone cannot establish
 unattended access. Recheck the actual destination before disclosure. Verify [bound launches](worker-inputs.md#verification) against runtime receipts.
 Check the live schema. Fixed modes omit effort. If Codex forks inherit both settings,
 use `fork_turns="none"` with explicit model and effort for a different model or
-effort where permitted. Full-history forks omit overrides. Require the original
-user turn for publication. A fresh brief cannot confer it.
+effort where permitted. Full-history forks omit overrides.
 
 For authorized [CLI workers](../skills/orchestrate/references/cli-workers-and-lanes.md)
 or [CE](../skills/deliver/references/ce-call-adapter.md#machine-local-stage-routing)
@@ -105,8 +104,7 @@ approval boundary into one reviewable script per phase (for example, one
 read-only verification script for a single target environment) with explicit
 script review before execution, scoped credentials and targets, redacted logs,
 strict error propagation and immediate stop on denial. Never bundle unrelated
-privileged operations or cross-boundary mutations to evade review
-([publication authority](publication-authority.md#check-each-external-write)).
+privileged operations or cross-boundary mutations to evade review.
 
 Use the active schema for the relevant surface. Keep one [review and CI owner](review-feedback-settlement.md). The coordinator owns dependencies. Replacing the CE watcher with another watcher, timer, automation or visible task
 requires user authorization.

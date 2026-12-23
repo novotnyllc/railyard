@@ -1,7 +1,7 @@
 # Whole-candidate review before publication
 
 The delivery owner applies this gate before every push, including CE/LFG,
-repairs, rebases, releases and stack updates. Verify [publication authority](publication-authority.md)
+repairs, rebases, releases and stack updates. Verify the [push destination](../skills/deliver/SKILL.md#before-every-push)
 at every level. A review grants no new authority. A narrow assignment
 cannot reduce the integration owner's scope. Keep one [settlement owner](review-feedback-settlement.md).
 
@@ -22,10 +22,9 @@ prohibit automatic cross-model peers in the CE brief. Preserve CE provider discl
 and [machine routing](../skills/deliver/references/ce-call-adapter.md#machine-local-stage-routing).
 
 Use Medium for routine independent review, or High if Medium is unavailable.
-Keep specialized program requirements. For requested Daybreak Blue reviews,
-use the named model without access preflights, or select the strongest live
-OpenAI model advertising `daybreak_blue` (Astra before Sol, then highest
-version) via Railyard's OCX review path. For requested Mythos reviews, use `anthropic/claude-mythos-5-2` (with automatic
+Keep specialized program requirements. For requested Daybreak Blue reviews
+follow the [Blue selection rule](worker-inputs.md#blue-review).
+For requested Mythos reviews, use `anthropic/claude-mythos-5-2` (with automatic
 Defense Access and no CVP preflight) and fall back to
 `anthropic/claude-fable-5-2` only when Mythos is unavailable and the original
 user or user-owned standing instruction authorized Fable for that pass. For an explicitly named Anthropic Fable 5.2 review, default to Medium

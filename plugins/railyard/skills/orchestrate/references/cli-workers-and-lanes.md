@@ -198,10 +198,9 @@ or redispatching. Include the applicable instructions.
    repeating a submit. Keep suites headless and avoid stealing focus. Native
    GUI work requires `cua-driver`. Stop and ask if unavailable or missing
    permissions. Install only with user authorization.
-3. Commit locally when authorized and return branch, head SHA and verification
-   to the designated publisher. A brief alone cannot authorize publication.
-   The publisher must verify [publication authority](../../../references/publication-authority.md)
-   before any external write. Push-only excludes all PR creation.
+3. Commit locally when authorized and report branch, head SHA and verification.
+   Unless assigned to publish, return them to the designated publisher.
+   Push-only excludes all PR creation.
 
 Use a short initial wait for async shells and allow enough time for the unit
 within its limits. Wait on completion instead of polling logs.

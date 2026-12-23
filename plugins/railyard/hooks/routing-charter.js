@@ -38,7 +38,7 @@ const lines = [
   "One owner implements, checks, repairs through feedback/CI. Batch reads. Report decisions/failures/completion/evidence once. Workers never re-enter. Preserve scope, approvals, data boundaries.",
   "Planning/review never authorize execution/publication. Offer client Orchestrate command/plan path, await execution intent.",
   "railyard:deliver ships through consumer verification. Honor holds/stops.",
-  "Before assigning/attempting publication, verify original user authority under references/publication-authority.md.",
+  "Open new PRs ready for review, never as drafts.",
   `Before each push (including CE/LFG), ${review}`,
   "Reassess model/effort at dispatch/resume (references/worker-surfaces.md#model-discovery). Astra 6.3 defaults for decisions/reviews unless user-specified (references/agent-coordination.md).",
   ...(overridePath ? [`User override: ${overridePath}.`] : []),

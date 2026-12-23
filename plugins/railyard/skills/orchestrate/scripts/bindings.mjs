@@ -134,7 +134,7 @@ export function discover(host) {
     .sort((a, b) => a.key.localeCompare(b.key)) };
 }
 
-function allowed(t, r, host, same, target) {
+function allowed(t, r, host, target) {
   const grant = host.grants?.filter(g => g.permission === r.permission);
   const g = grant?.length === 1 && grant[0];
   if (!g || g.scope !== t.scope || g.audience !== r.audience || g.ocxPool !== r.ocxPool ||
@@ -145,7 +145,7 @@ function allowed(t, r, host, same, target) {
       (r.trust !== "shared" && (r.original || ["inherit", "preserved"].includes(r.mode) || g.crossProvider !== true || r.transportVerified !== true)) ||
       ((r.trust === "near" || r.provider === "near") && (r.trust !== "near" || r.tee !== true || g.near !== true))) return "transport";
   if ((r.publicOnly || r.model.startsWith("google-ai-plan/")) && t.data !== "public") return "public-only";
-  if (t.endpoint === "external" && (g.publication !== true || r.original !== true || r.trust !== "shared" || (!same && r.mode !== "inherit" && r.mode !== "preserved"))) return "publication-authority";
+  if (t.endpoint === "external" && (g.publication !== true || r.trust !== "shared")) return "publication-authority";
   if (target === "persistent" && g.persistentPreflight !== true) return "persistent-preflight";
   if (r.paused || r.unresolved || r.overage) return "binding-limit";
 }
@@ -261,7 +261,7 @@ export function bindingFailure({ task, constraint, target, review }, r, host) {
   if (attempts.some(a => a.route === r.key)) return "attempted";
   if ((engine !== undefined && engine !== r.engine) || (pin.route !== undefined && pin.route !== r.key)) return "role-or-pin";
   const same = owner?.route === r.key;
-  const denial = allowed(task, r, host, same, target);
+  const denial = allowed(task, r, host, target);
   if (denial) return denial;
   if (owner && !same) return "release-owner";
   if (review && (owner || ["inherit", "preserved"].includes(r.mode) || r.independent !== true)) return "independent-review";
