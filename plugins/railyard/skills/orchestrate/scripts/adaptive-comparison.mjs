@@ -51,18 +51,18 @@ export function pressureShare(peers, batch, pressure) {
     !c.forecast?.shortfall && pressure(c) >= 0 && pressure(c) <= 2 &&
     (c.actual === true || (pressure(c) === 0 && c.reported === 0)) && usage(c);
   const cost = c => [c.expected ?? c.effort, c.demand, usage(c), rotation(c), !!c.forecast?.expiring];
+  const record = c => [c.basis, c.work, c.elapsed, c.capability];
+  const measured = c => record(c).some(value => value !== undefined);
+  // Claude models on one allowance under the same pressure can stand in for each other.
+  const stands = (c, test) => !!claudeModel(c) && peers.some(s => s !== c && claudeModel(s) &&
+    s.poolKey === c.poolKey && pressure(s) === pressure(c) && test(s));
+  // One without any record leaves the share to a measured sibling. Any other
+  // difference in results or cost keeps the real pressure for every row.
+  const behind = new Set(peers.filter(c => !measured(c) && stands(c, measured)));
+  const rest = peers.filter(c => !behind.has(c));
   if (!peers.every(c => routine(c) && isDeepStrictEqual(cost(c), cost(peers[0]))) ||
-      new Set(peers.map(pressure)).size < 2) return;
-  // Every row must cost the same. A Claude sibling with a different or missing
-  // quality record leaves the share to the one that matches and ranks last.
-  const record = c => [c.basis, c.work, c.elapsed, c.capability, c.count];
-  const other = peers.find(c => !claudeModel(c));
-  const matched = (other ? [other] : peers.toSorted((a, b) => lexical(identity(a), identity(b))))
-    .map(first => peers.filter(c => isDeepStrictEqual(record(c), record(first))))
-    .find(same => peers.every(c => same.includes(c) ||
-      (claudeModel(c) && same.some(s => claudeModel(s) && s.poolKey === c.poolKey && s.model !== c.model))));
-  if (!matched) return;
-  const behind = new Set(peers.filter(c => !matched.includes(c)));
+      new Set(rest.map(pressure)).size < 2 || !rest.some(first => rest.every(c =>
+        isDeepStrictEqual(record(c), record(first)) && (c.count === first.count || stands(c, s => s.count === first.count))))) return;
   return c => behind.has(c) ? Infinity : (c.poolLoad + draw([batch, groupId(c.group), c.poolKey]) / 2 ** 48) * (1 + pressure(c));
 }
 

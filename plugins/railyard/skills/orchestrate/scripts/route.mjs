@@ -461,6 +461,9 @@ function completeReading({ input, snapshot, now }, binding, view) {
     (["weekly", "5h", "short"].includes(name) || (extraWindow(name) && !availability(name))) && applies(name, binding.model));
   const meter = name => name.startsWith("meter:");
   const at = (row, name) => row.windows[name]?.observedAt ?? row.observedAt;
+  // The OCX projection names its provider. It dates a row by the oldest window
+  // and keeps no time for a null one, so a null there stays unresolved.
+  const projected = row => row.ocxPool !== undefined && row.windows?.provider !== undefined;
   const usable = (row, name) => {
     const { remaining, reset } = row.windows[name] ?? {}, age = now - at(row, name);
     return number(remaining) && age >= 0 && age < 300 && (reset > now || (reset == null &&
@@ -468,12 +471,12 @@ function completeReading({ input, snapshot, now }, binding, view) {
   };
   return names.some(name => !meter(name)) && names.every(name => {
     const seen = rows.filter(r => Object.hasOwn(r.windows ?? {}, name)), latest = Math.max(...seen.map(r => at(r, name)));
-    return seen.every(r => at(r, name) < latest || usable(r, name)) &&
+    return seen.every(r => usable(r, name) || (at(r, name) < latest && !(projected(r) && r.windows[name] === null))) &&
       (binding.ocxPool === undefined || meter(name) || Object.hasOwn(view.balances, name));
   }) &&
-    // The OCX projection names its provider and confirms availability only when every window was readable.
-    rows.every(({ ocxPool, windows }) => !ocxPool || windows?.provider === undefined ||
-      Object.entries(windows).some(([name, value]) => availability(name) && value?.remaining === 1));
+    // It also confirms availability only when every window was readable.
+    rows.every(row => !projected(row) ||
+      Object.entries(row.windows).some(([name, value]) => availability(name) && value?.remaining === 1));
 }
 
 function choicesFor(group, balance, context, integration, mandatory = false, claim) {

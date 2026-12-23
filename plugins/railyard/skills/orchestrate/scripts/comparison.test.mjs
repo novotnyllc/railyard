@@ -1340,3 +1340,40 @@ test("equal Claude models report the draw that chose them, whatever their recent
     assert.ok(sequence([haiku, neon], startsOf(haiku, haiku, neon)).every(row => row.join() === [neon, "implementation", "recent"].join()));
   }
 });
+
+test("a pressure share never hides a better or less pressed Claude sibling", () => {
+  // Pressure can differ inside one allowance when a family limit applies to one model.
+  const view = by => ({ mode: b => by(b), windows: () => metered("balanced").windows(), inspect: b => metered(by(b)).inspect() });
+  const wins = (names, rows, by, policy) => {
+    const counts = {};
+    for (let i = 0; i < 90; i++) {
+      const models = names.map(rowFor);
+      const quota = { associations: models.map(({ model, provider }) => ({ ...allowanceOf[provider], model })) };
+      const picked = model(["code"], { policy, snapshot: view(by), models, quota, batch: "a" + i, lookup: q => rows[q.model] });
+      counts[picked] = (counts[picked] ?? 0) + 1;
+    }
+    return counts;
+  };
+  const record = (accepted, count = 10) => ({ basis: "local-v1", count, accepted, capability: accepted / count,
+    work: 1, elapsed: 1, demand: { weekly: 1 } });
+  const opusPressed = b => b.model === opus ? "prefer-alternates" : "balanced";
+  const astraPressed = b => b.provider === "openai" ? "prefer-alternates" : "balanced";
+  const claudePressed = b => b.provider === "anthropic" ? "prefer-alternates" : "balanced";
+  for (const policy of everyPolicy) {
+    for (const names of orders([opus, sonnet])) {
+      for (const rows of [{ [opus]: record(8), [sonnet]: record(9) }, { [opus]: record(9), [sonnet]: record(8) }, { [opus]: record(8) }]) {
+        assert.deepEqual(wins(names, rows, opusPressed, policy), { [sonnet]: 90 }, JSON.stringify([policy, rows]));
+      }
+    }
+    for (const names of orders([astra, sonnet, opus])) {
+      // The stronger record wins inside the healthy allowance, and pressure stays strict.
+      assert.deepEqual(wins(names, { [astra]: record(8), [sonnet]: record(8), [opus]: record(9) }, astraPressed, policy), { [opus]: 90 }, policy);
+      assert.deepEqual(wins(names, { [astra]: record(8), [sonnet]: record(8), [opus]: record(9) }, claudePressed, policy), { [astra]: 90 }, policy);
+    }
+    // The same results over more starts are the same evidence, so the share survives.
+    const rows = { [astra]: record(10), [opus]: record(10), [sonnet]: record(20, 20) };
+    const alone = wins([astra, opus], rows, claudePressed, policy);
+    assert.ok(alone[opus] > 0 && alone[astra] > alone[opus]);
+    assert.deepEqual(wins([astra, opus, sonnet], rows, claudePressed, policy), { [astra]: alone[astra], [sonnet]: alone[opus] }, policy);
+  }
+});
