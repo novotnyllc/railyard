@@ -12,7 +12,7 @@ import { join } from "node:path";
 
 const now = 2_000_000;
 const agy = "antigravity-acp";
-const astra = "gpt-6.3-astra", neon = agy + "/gemini-4-neon", opus = agy + "/claude-opus-5-5";
+const astra = "gpt-6.3-astra", neon = agy + "/gemini-4-neon", opus = agy + "/claude-opus-5-6";
 const window = (label, percent, hours = 2) => ({ label, percent, resetAt: (now + hours * 3600) * 1000 });
 const windows = (gem, cla = 10) => [window("Gem", gem), window("Gem (Weekly)", 10, 100),
   window("Cla", cla), window("Cla (Weekly)", 10, 100)];
@@ -95,7 +95,7 @@ test("Antigravity families stay separate and never weight another provider", () 
   assert.deepEqual(picks(bind(windows(5, 95))), picks(bind(windows(5, 5))));
   assert.equal(share(picks(bind(windows(5, 95)), { peer: opus }), opus), 0);
   assert.equal(share(picks(bind(windows(5, 95)), { peer: agy + "/claude-sonnet-5" }), agy + "/claude-sonnet-5"), 0);
-  const direct = { peer: "claude-opus-5-5", peerProvider: "anthropic" };
+  const direct = { peer: "claude-opus-5-6", peerProvider: "anthropic" };
   assert.deepEqual(picks(bind(windows(95, 95)), direct), picks(undefined, direct));
   const fable = { peer: agy + "/claude-fable-5" };
   assert.deepEqual(picks(bind(windows(95, 95)), fable), picks(undefined, fable));
@@ -129,7 +129,7 @@ test("fresh balanced readings from any provider share the same bounded tie edge"
 
 test("a report that reaches no peer in the comparison leaves measured peers unweighted", () => {
   // Only the direct Anthropic allowance is measured and no listed model is an Antigravity one.
-  const direct = { peer: "claude-opus-5-5", peerProvider: "anthropic",
+  const direct = { peer: "claude-opus-5-6", peerProvider: "anthropic",
     snapshot: { mode: b => b.provider === "anthropic" ? "balanced" : undefined, windows: () => ({}) } };
   const plain = picks(undefined, direct);
   assert.ok(share(plain, astra) > 0 && share(plain, astra) < batches.length);
@@ -157,7 +157,7 @@ const outcome = stdout => {
   return result.decisions?.[0].model ?? result.reason ?? result.decisions?.[0].action;
 };
 
-const claude = "claude-opus-5-5";
+const claude = "claude-opus-5-6";
 const trio = { [astra]: "openai", [neon]: agy, [claude]: "anthropic" };
 const unstarted = [{ label: "Gem", percent: 0 }, { label: "Gem (Weekly)", percent: 0 }];
 // One pool reports 26% weekly remaining four days out. Its peers are measured healthy.

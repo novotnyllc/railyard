@@ -14,9 +14,10 @@ const lexical = (a, b) => a < b ? -1 : a > b ? 1 : 0;
 // rows and assumes no quota. Every group gets one draw however many aliases or
 // listing positions it has. Rows without usable identity keep listing order.
 const draw = parts => Number.parseInt(createHash("sha256").update(JSON.stringify(parts)).digest("hex").slice(0, 12), 16);
+const ownerOf = peers => peers.every(c => typeof c.poolKey === "string") ? c => c.poolKey :
+  peers.every(c => typeof c.provider === "string" && c.provider) ? c => "provider:" + c.provider : undefined;
 export function spread(peers, batch, measured = peers.some(c => c.reported !== undefined)) {
-  const owner = peers.every(c => typeof c.poolKey === "string") ? c => c.poolKey :
-    peers.every(c => typeof c.provider === "string" && c.provider) ? c => "provider:" + c.provider : undefined;
+  const owner = ownerOf(peers);
   if (!owner) return [["spread", false], ["spread", false]];
   // When this comparison includes a reported window, fresh measured headroom
   // halves its owner draw against unknown capacity. The bound keeps every peer
@@ -170,6 +171,69 @@ const canLearn = c => c.group.every(({ evidence: e }) => e?.reversible === true 
   e.independent === true && e.check === "detecting" && e.consequence === "visible");
 
 const level = c => levels.indexOf(c.expected ?? c.effort);
+
+// Existing owners may finish on these models. New assignments never start on them.
+export const retired = model => /(?:^|\/)claude-(?:opus|sonnet)-5[-.]5(?:$|[-@])/.test(model);
+
+// Newest recognized version per family. A later or unfamiliar slug keeps its own place.
+const claudeVersions = { opus: 506, sonnet: 506, haiku: 505, fable: 502, mythos: 502 };
+function claudeModel({ model, provider, binding }) {
+  if ((provider ?? binding?.provider) === "anthropic" && ["opus", "sonnet", "haiku", "fable"].includes(model)) {
+    return { family: model, version: claudeVersions[model] };
+  }
+  const [, family, major, minor = 0] =
+    /(?:^|\/)claude-(opus|sonnet|haiku|fable|mythos)-(\d+)(?:[-.](\d{1,2}))?(?:[-@]\d{8})?$/.exec(model) ?? [];
+  const version = major * 100 + Number(minor);
+  if (version <= claudeVersions[family]) return { family, version };
+}
+
+// Read every output and member. A group shares one derived operation, which can hide a stronger signal.
+function prefersOpus(c) {
+  const outputs = new Set(c.group.flatMap(u => u.task.outputs));
+  if (level(c) >= levels.indexOf("high") || outputs.has("diagnosis") || c.group.some(({ evidence: e }) =>
+    e?.change === "harder" || e?.consequence === "silent" || e?.reversible === false)) return true;
+  if (outputs.has("repair")) return Math.max(c.pressure, c.reported ?? 0) === 0;
+  return c.verified && (outputs.has("code") || outputs.has("tests"));
+}
+
+function claudeFit(peers) {
+  const models = new Map(peers.map(c => [c, claudeModel(c)]).filter(([, m]) => m));
+  const current = (c, family) => models.get(c)?.version === 506 && models.get(c).family === family;
+  return { name: "claude-fit", has: c => models.has(c), order(rows) {
+    const opus = rows.filter(c => current(c, "opus")).every(prefersOpus);
+    const tier = c => current(c, opus ? "opus" : "sonnet") ? 0 : current(c, opus ? "sonnet" : "opus") ? 1 : 2;
+    return (a, b) => tier(a) - tier(b);
+  } };
+}
+
+// An open Blue pin takes the strongest advertised family, then its highest version.
+const daybreakFit = { name: "daybreak-fit", has: c => c.provider === "openai", order: () => (a, b) => {
+  const [first, second] = [a, b].map(c => {
+    const [, major = 0, minor = 0, family] = /^gpt-(\d+)(?:\.(\d+))?(?:-(.+?)(?:-\d+)*)?$/.exec(c.model) ?? [];
+    return [["luna", "terra", "sol", "astra"].indexOf(family), Number(major), Number(minor)];
+  });
+  return second[0] - first[0] || second[1] - first[1] || second[2] - first[2];
+} };
+
+// Partition recognized siblings that tie on every shared criterion, best sibling first.
+// Removing the best undominated row each time keeps partial evidence free of cycles.
+function siblingClasses(ranked, shared) {
+  const pin = ranked[0].group[0].constraint.pin;
+  const fit = pin?.program === "daybreak_blue" && !pin.model ? daybreakFit : claudeFit(ranked);
+  const owner = ownerOf(ranked) ?? (c => c.poolKey ?? c.provider);
+  const classes = Map.groupBy(ranked.filter(c => fit.has(c) && owner(c)),
+    c => JSON.stringify([owner(c), c.route, level(c), ...shared.map(([, value]) => String(value(c)))]));
+  const better = (a, b) => a.standard && a.standard === b.standard && quality(a.capability) &&
+    quality(b.capability) && a.capability > b.capability;
+  return [...classes.values()].filter(rows => rows.length > 1).map(rows => {
+    const prefer = fit.order(rows);
+    const left = rows.toSorted(prefer);
+    const order = [];
+    while (left.length) order.push(...left.splice(left.findIndex(b => !left.some(a => better(a, b))), 1));
+    return { name: fit.name, rows: order, decides: (a, b) => better(a, b) || prefer(a, b) !== 0 };
+  });
+}
+
 // A role floor, an exact setting and the next step for harder work are not
 // optional. A media model lock or a model-only pin implies no effort.
 const optional = c => c.stronger === true && !c.integration && !c.mandatory &&
@@ -243,7 +307,11 @@ function sharedDemand(peers, balance) {
 // Use the actual ordering for diagnostics, before any stable tie-break.
 // Batch placement may remove contenders, so resolve the runner-up only at dispatch.
 export function rankBy(peers, criteria, adaptive = false) {
-  const order = criteria.filter(([, value]) => value);
+  // Siblings rotate as one. A sibling that is never chosen would otherwise
+  // stay unsampled and win every later rotation for its provider.
+  const leads = new Map();
+  const order = criteria.filter(([, value]) => value).map(([name, value]) =>
+    [name, name === "recent" ? c => value(leads.get(c) ?? c) : value]);
   // A draw breaks a tie without becoming a reason for it.
   const decisive = order.filter(([name]) => name !== "spread");
   function compare(a, b, explain = false, rules = order) {
@@ -253,13 +321,30 @@ export function rankBy(peers, criteria, adaptive = false) {
     }
     return explain ? "tie" : 0;
   }
-  const ranked = peers.toSorted((a, b) => compare(a, b) || (adaptive ? lexical(identity(a), identity(b)) : 0));
-  const trace = ranked[0]?.trace;
-  if (trace && ranked.length > 1) trace.decide = () => {
+  const sort = rules => peers.toSorted((a, b) => compare(a, b, false, rules) || (adaptive ? lexical(identity(a), identity(b)) : 0));
+  if (peers.length < 2) return sort(order);
+  const unsampled = order.filter(([name]) => name !== "recent");
+  const shared = unsampled.slice(0, unsampled.findIndex(([name]) => name === "model-load"));
+  const classes = siblingClasses(sort(unsampled), shared);
+  for (const { rows } of classes) for (const c of rows) leads.set(c, rows[0]);
+  const before = sort(order);
+  // Reorder siblings only among the positions they already hold.
+  const ranked = [...before];
+  for (const { rows } of classes) {
+    const members = new Set(rows);
+    let next = 0;
+    before.forEach((c, i) => { if (members.has(c)) ranked[i] = rows[next++]; });
+  }
+  function sibling(first, second, prior) {
+    const found = classes.find(({ rows }) => rows.includes(first));
+    return found && (first !== prior || (found.rows.includes(second) && found.decides(first, second))) && found.name;
+  }
+  const { trace } = ranked[0];
+  if (trace) trace.decide = () => {
     const [first, second] = ranked.filter(c => trace.has(c));
-    return second && compare(first, second, true);
+    return second && (sibling(first, second, before.find(c => trace.has(c))) || compare(first, second, true));
   };
-  if (adaptive && ranked.length > 1 && !compare(ranked[0], ranked[1], false, decisive)) {
+  if (adaptive && !sibling(ranked[0], ranked[1], before[0]) && !compare(ranked[0], ranked[1], false, decisive)) {
     return ranked.with(0, { ...ranked[0], adaptiveReason: "insufficient-evidence" });
   }
   return ranked;

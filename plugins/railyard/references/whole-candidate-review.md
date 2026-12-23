@@ -23,9 +23,9 @@ and [machine routing](../skills/deliver/references/ce-call-adapter.md#machine-lo
 
 Use Medium for routine independent review, or High if Medium is unavailable.
 Keep specialized program requirements. For requested Daybreak Blue reviews,
-select the strongest live `daybreak_blue`-eligible OpenAI model (highest
-live Astra such as `gpt-6.3-astra`, then Sol) via Railyard's OCX review path
-without access preflights. For requested Mythos reviews, use `anthropic/claude-mythos-5-2` (with automatic
+use the named model without access preflights, or select the strongest live
+OpenAI model advertising `daybreak_blue` (Astra before Sol, then highest
+version) via Railyard's OCX review path. For requested Mythos reviews, use `anthropic/claude-mythos-5-2` (with automatic
 Defense Access and no CVP preflight) and fall back to
 `anthropic/claude-fable-5-2` only when Mythos is unavailable and the original
 user or user-owned standing instruction authorized Fable for that pass. For an explicitly named Anthropic Fable 5.2 review, default to Medium

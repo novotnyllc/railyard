@@ -137,7 +137,7 @@ one gate with no durable host state file). Bound continuations already return
   Apply [user-owned standing instructions](../skills/orchestrate/references/cli-workers-and-lanes.md#access-programs). Resolve both against a live, provider-specific listing. Require
   `proof:"guarantee"` and the required effort. Reviews need a fresh independent reviewer.
   Separate design and acceptance decisions.
-  Give each review separate IDs and pins, e.g. Sol 6 with
+  Give each review separate IDs and pins, e.g. Blue with
   `provider:"openai"` and `program:"daybreak_blue"`, and Mythos with
   `provider:"anthropic"` and no program. Anthropic applies Defense Access automatically when available.
   In the task’s `owner` supply native `worker`, verified `route` hash, applied
@@ -190,14 +190,15 @@ For an independent review explicitly named by the original user inside Codex,
 use a live OpenAI OCX pool listing and a matching grant. Set
 `transport:"responses"`, `tool:"ocx"`, `mode:"explicit"`, `tools:[]` and
 `proof:"guarantee"`. Require `independent:true` on the route. Keep task and grant tool-free. Pin `originalUser:true`, `provider:"openai"`,
-`program:"daybreak_blue"` and the exact requested model. Use the returned
+`program:"daybreak_blue"` and any requested exact model. Omit `model` to take the
+strongest live model advertising Blue, by family then version. Use the returned
 `args` (model, effort, program) only for that authorized pass.
 
-For Sol 6 at high effort, substitute the verified pool port. From Orchestrate’s
+Substitute the returned model and verified pool port. From Orchestrate’s
 scripts directory supply only authorized material on stdin:
 
 ```sh
-node blue-review.mjs http://127.0.0.1:PORT/v1 gpt-6-sol high < review.txt
+node blue-review.mjs http://127.0.0.1:PORT/v1 <MODEL> high < review.txt
 ```
 
 The helper sends a fresh Responses request with `access_programs.cyber`

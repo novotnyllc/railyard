@@ -17,9 +17,11 @@ from report import encode, parse, require, sha
 # Keep each replacement on the same provider and in the same model family.
 ROUTES = {
     "A": r"gpt-[0-9]+(?:\.[0-9]+)+-astra(?:-[0-9]+)*",
-    "C": r"anthropic/claude-opus-[0-9]+(?:[.-][0-9]+)+",
+    "C": r"anthropic/claude-opus-(?!5\.5(?![0-9]))[0-9]+(?:[.-][0-9]+)+",
     "F": r"Abliterator/deepseek-v[0-9]+(?:\.[0-9]+)*-flash-abliterated",
 }
+# Saved receipts from this model stay replayable. It takes no new requests.
+RETIRED = re.compile(r"anthropic/claude-opus-5-5(?![0-9])")
 MAXIMUM = {"A": 15, "C": 12, "F": 6}
 
 
@@ -133,6 +135,8 @@ class Delta:
             require(re.fullmatch(pattern, old[m]) and re.fullmatch(pattern, self.models[m]),
                     "unsupported model or provider")
         self._plan([cell for row in p.slots for cell in row.split()])
+        require(not self.caps.get("C") or not RETIRED.match(self.models["C"]),
+                "delta would send requests to a retired model")
 
     def _plan(self, order):
         parent = self.data
@@ -256,7 +260,8 @@ class Delta:
                 migration = parse(Path(__file__).with_name("compatibility.json").read_bytes())
                 original = (old == migration["from"] and self.old_limit == 8192
                             and set(self.passing) == set("ACDEGIK"))
-                require(current == migration["to"] and (original or old == migration["transportFrom"]),
+                require(current == migration["to"] and (original or old in (
+                            migration["transportFrom"], migration["opusFrom"])),
                         "harness source changed")
         settings.update(models=self.models.copy(), flashOutputLimit=self.flash_limit,
                         reason="Flash output budget" if self.flash_limit != self.old_limit

@@ -75,6 +75,11 @@ interactive-only access excludes that entry. Recheck all
 owns verification and the current grants. An omitted list means the host
 has already qualified its native transport for that task.
 
+Model retirement stops new assignments only. Never apply it by filtering
+discovery. Keep each active owner's route, association and commitments until
+confirmed reconciliation. Without authoritative owner identity hold the
+task and [reconcile](provider-handoffs.md#changing-settings).
+
 When an MCP route is required set `requireMcp: true`. Neither native nor
 CLI substitution qualifies. Only a [gateway offer](#direct-antigravity-gateway)
 can serve that task. For a separately

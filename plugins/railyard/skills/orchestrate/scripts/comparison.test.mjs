@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { selectBatch } from "./route.mjs";
 import { jobHistory } from "./selection-data.mjs";
-import { compareRemaining } from "./adaptive-comparison.mjs";
+import { compareRemaining, rankBy } from "./adaptive-comparison.mjs";
 
 const astra = "gpt-6.3-astra";
 const alternate = "new/model";
@@ -796,7 +796,7 @@ test("adaptive deadlines include serialized checkers and leave complete path tot
 const crowded = ["gpt-6.3", "gpt-6.3-codex", "gpt-6.3-mini"];
 const providers = [
   ...[astra, ...crowded].map(model => ({ model, provider: "openai", levels: ["medium", "high"], default: "medium" })),
-  { model: "claude-opus-5-5", provider: "anthropic", levels: ["medium", "high"] },
+  { model: "claude-opus-5-6", provider: "anthropic", levels: ["medium", "high"] },
   { model: "gemini-4-neon", provider: "google", levels: ["medium", "high"] },
 ];
 const providerOf = model => providers.find(m => m.model === model).provider;
@@ -813,7 +813,7 @@ function shares(make, run = route, n = 90) {
 }
 const spreadBatch = (...tasks) => ({ ...batch(...tasks), models: structuredClone(providers) });
 const partly = () => ({ ...spreadBatch(task("edit")), quota: { associations: [
-  ...[astra, ...crowded].map(model => ({ ...open, model })), { ...other, model: "claude-opus-5-5" }] } });
+  ...[astra, ...crowded].map(model => ({ ...open, model })), { ...other, model: "claude-opus-5-6" }] } });
 
 test("equivalent identified providers share automatic work without alias or order advantage", () => {
   for (const make of [() => spreadBatch(task("edit")), partly]) {
@@ -865,10 +865,10 @@ test("one batch spreads separate tasks by provider before model when a pool is u
     tasks: scopes.map(scope => ({ ...task(scope), scope })),
     access: scopes.map(scope => ({ scope, tools: ["repo"], data: ["private"] })),
     models: [{ model: astra, provider: "openai", levels: ["medium"] },
-      ...["claude-fable-5", "claude-opus-5-5"].map(model => ({ model, provider: "anthropic", levels: ["medium"] })),
+      ...["claude-fable-5", "claude-opus-5-6"].map(model => ({ model, provider: "anthropic", levels: ["medium"] })),
       { model: "gemini-4-neon", provider: "google", levels: ["medium"] }] });
   const bound = { associations: [{ ...open, model: astra },
-    ...["claude-fable-5", "claude-opus-5-5"].map(model => ({ ...other, model }))] };
+    ...["claude-fable-5", "claude-opus-5-6"].map(model => ({ ...other, model }))] };
   const busy = quota(b => b.provider === "openai" ? "prefer-alternates" : "balanced");
   const tally = decisions => decisions.reduce((n, d) => {
     const p = d.model === astra ? "openai" : d.model.startsWith("claude") ? "anthropic" : "google";
@@ -903,10 +903,10 @@ test("an extra alias in one pool does not win that pool the odd assignment", () 
     access: ["a", "b", "c"].map(scope => ({ scope, tools: ["repo"], data: ["private"] })),
     models: [{ model: astra, provider: "openai", levels: ["medium"] },
       ...(aliased ? [{ model: "gpt-6.3", provider: "openai", levels: ["medium"] }] : []),
-      { model: "claude-opus-5-5", provider: "anthropic", levels: ["medium"] }],
+      { model: "claude-opus-5-6", provider: "anthropic", levels: ["medium"] }],
     quota: { associations: [{ ...open, model: astra }, { ...open, model: "gpt-6.3" },
-      { ...other, model: "claude-opus-5-5" }] } });
-  const pools = decisions => decisions.map(d => d.model === "claude-opus-5-5" ? "two" : "one").join();
+      { ...other, model: "claude-opus-5-6" }] } });
+  const pools = decisions => decisions.map(d => d.model === "claude-opus-5-6" ? "two" : "one").join();
   for (const run of [route, ...["A", "B", "C"].map(policy => input => trial(input, { policy }))]) {
     for (let i = 0; i < 30; i++) {
       const plain = make(false)(), crowded = make(true)();
@@ -947,4 +947,237 @@ test("meter-only pressure and projected shortfalls survive an unread peer", () =
       { lookup: measured, snapshot, forecast, policy })[0].model));
     assert.deepEqual([...picks], [alternate], policy + rows);
   }
+});
+
+const opus = "claude-opus-5-6", sonnet = "claude-sonnet-5-6";
+const older = ["claude-opus-5", "claude-opus-4-8", "claude-sonnet-5", "claude-haiku-5-5", "claude-haiku-4-5",
+  "claude-fable-5-2", "claude-fable-5", "claude-mythos-5-2"];
+const claudeLevels = ["low", "medium", "high", "xhigh", "max", "ultra"];
+const everyPolicy = ["A", "B", "C"];
+const orders = rows => rows.length < 2 ? [rows] :
+  rows.flatMap((row, i) => orders(rows.toSpliced(i, 1)).map(rest => [row, ...rest]));
+const claudeRows = (models = [sonnet, opus], provider = "anthropic") =>
+  models.map(model => ({ model, provider, levels: claudeLevels }));
+// A complete fresh reading. The mocks elsewhere expose no inspection and never confirm headroom.
+const metered = (mode, view = {}) => {
+  const balances = { weekly: { remaining: 90, observedAt: 1000, reset: 2200, seconds: 604800 } };
+  return { mode: () => mode, windows: () => balances, inspect: () => ({ mode, incomplete: false, balances, ...view }) };
+};
+function claude(outputs = ["code"], { models = claudeRows(), mode = "balanced", view, policy = "A", snapshot = metered(mode, view),
+  lookup, rule, forecast, jobs = jobHistory([]), evidence = {}, trace, ...changes } = {}) {
+  const input = { ...batch({ ...task("work"), outputs }), models,
+    quota: { associations: models.map(({ model }) => ({ ...other, model })) }, ...changes };
+  if (rule) input.constraints = [{ id: "work", ...rule }];
+  return selectBatch(input, { snapshot, lookup: lookup ?? (() => undefined), now: 1000, trace,
+    adaptive: { mode: "trial", policy, probability: 0.5, jobs, forecast,
+      evidence: input.tasks.map(t => ({ ...evidenceFor(t), ...evidence })) } }).decisions;
+}
+const model = (...args) => { const [d] = claude(...args); return d.action === "assign" ? d.model : d.reason; };
+
+test("open Claude work follows the job and verified headroom under every policy", () => {
+  const matrix = {
+    code: [opus, sonnet, sonnet], tests: [opus, sonnet, sonnet], repair: [opus, opus, sonnet],
+    diagnosis: [opus, opus, opus], documentation: [sonnet, sonnet, sonnet], comparison: [sonnet, sonnet, sonnet],
+    fact: [sonnet, sonnet, sonnet], limit: [sonnet, sonnet, sonnet], check: [sonnet, sonnet, sonnet],
+    integration: [sonnet, sonnet, sonnet],
+  };
+  for (const policy of everyPolicy) for (const [output, [balanced, unknown, pressed]] of Object.entries(matrix)) {
+    for (const [mode, expected] of [["balanced", balanced], ["unknown", unknown], ["prefer-alternates", pressed], ["reserve", pressed]]) {
+      for (const models of [claudeRows(), claudeRows().toReversed(), claudeRows(["opus", "sonnet", "haiku", "fable"])]) {
+        const alias = models.length > 2 ? expected.split("-")[1] : expected;
+        assert.equal(model([output], { mode, policy, models }), alias, [policy, output, mode].join());
+      }
+    }
+  }
+});
+
+test("only complete, included and unprojected balance readings prefer Opus for routine edits", () => {
+  const forecast = upcoming => [{ ...other, window: "weekly", observedAt: 1000, reset: 2200, refill: "fixed", upcoming }];
+  const lookup = () => ({ demand: { weekly: 1 } });
+  const paid = { access: [{ scope: "project", tools: ["repo"], data: ["private"], billing: "metered", budget: "cap", maximum: 1 }],
+    budgets: [{ id: "cap", limit: 9, reserved: 0, committed: 0, exclusive: true }] };
+  for (const policy of everyPolicy) for (const output of ["code", "tests"]) {
+    for (const [settings, expected] of [[{}, opus], [{ lookup }, opus], [{ lookup, forecast: forecast(0) }, opus],
+      [{ lookup, forecast: forecast(95) }, sonnet], [{ lookup, forecast: [] }, sonnet], [{ forecast: forecast(0) }, sonnet],
+      [{ view: { incomplete: true } }, sonnet], [{ view: { balances: {} } }, sonnet],
+      [{ snapshot: { mode: () => "balanced", windows: () => ({}) } }, sonnet], [{ quota: undefined }, sonnet], [paid, sonnet]]) {
+      assert.equal(model([output], { policy, ...settings }), expected, JSON.stringify([policy, output, settings]));
+    }
+    // A shortfall limits routine work only. Diagnosis still needs the stronger model.
+    assert.equal(model(["diagnosis"], { policy, lookup, forecast: forecast(95) }), opus);
+  }
+  // Baseline and its shadow must read one supplied projection the same way.
+  for (const [upcoming, expected] of [[0, opus], [95, sonnet]]) {
+    let shadow;
+    const input = { ...batch(task("work")), models: claudeRows(),
+      quota: { associations: [opus, sonnet].map(model => ({ ...other, model })) } };
+    const live = selectBatch(input, { snapshot: metered("balanced"), lookup, now: 1000, observe: result => { shadow = result.decisions[0]; },
+      adaptive: { mode: "observe", jobs: jobHistory([]), forecast: forecast(upcoming) } }).decisions[0];
+    assert.deepEqual([live.model, shadow.model], [expected, expected]);
+  }
+});
+
+test("a different Claude choice carries its own measured charge", () => {
+  const scopes = ["a", "b"];
+  const view = { balances: { weekly: { remaining: 5 } } };
+  const run = (charge, policy) => claude(["code"], { policy, tasks: scopes.map(scope => ({ ...task(scope), scope })),
+    access: scopes.map(scope => ({ scope, tools: ["repo"], data: ["private"] })),
+    snapshot: { ...metered("balanced", view), windows: () => view.balances },
+    lookup: q => ({ demand: { weekly: q.model === opus ? 3 : charge } }) }).map(d => d.model ?? d.reason);
+  for (const policy of everyPolicy) {
+    // Adaptive ranking also puts lower measured demand on one window ahead of fit.
+    assert.deepEqual(run(2, policy).sort(), [policy === "A" ? opus : sonnet, sonnet], policy);
+    assert.deepEqual(run(3, policy).sort(), ["capacity", opus], policy);
+  }
+});
+
+test("the strongest output, member, risk or effort decides the Claude preference", () => {
+  for (const policy of everyPolicy) {
+    const mode = "reserve";
+    assert.equal(model(["code", "diagnosis"], { policy, mode }), opus);
+    assert.equal(model(["code", "repair"], { policy, mode: "unknown" }), opus);
+    assert.equal(model(["code", "documentation"], { policy, mode }), sonnet);
+    // One group can hide a member's stronger signal behind the shared operation.
+    const grouped = claude(["code"], { policy, mode: "unknown", tasks: [task("a"), { ...task("b"), outputs: ["code", "diagnosis"] }] });
+    assert.deepEqual(grouped.map(d => [d.ids, d.model]), [[["a", "b"], opus]]);
+    for (const risk of [{ change: "harder" }, { consequence: "silent" }, { reversible: false }]) {
+      const [choice] = claude(["documentation"], { policy, mode: "unknown", evidence: risk });
+      assert.deepEqual([choice.model, choice.effort === "max" || choice.effort === "xhigh"], [opus, false], JSON.stringify(risk));
+    }
+    assert.equal(model(["code"], { policy, evidence: { consequence: "silent", check: "weak" } }), "detecting-check-required");
+    assert.equal(model(["code"], { policy, evidence: { change: "conflict" } }), "decision-required");
+    const results = [{ id: "work", check: "suite-v1", status: "failed", conflict: "semantic" }];
+    const [failed] = claude(["documentation"], { policy, mode, results });
+    assert.deepEqual([failed.model, failed.effort], [opus, "high"]);
+    for (const effort of ["high", "xhigh", "max"]) {
+      const rule = { pin: { effort } };
+      assert.equal(model(["documentation"], { policy, mode, rule }), opus);
+      assert.equal(model(["documentation"], { policy, mode, rule, models: claudeRows(["claude-opus-5", sonnet]) }), sonnet);
+      assert.equal(model(["documentation"], { policy, mode, rule: { pin: { effort, model: sonnet } } }), sonnet);
+    }
+    assert.equal(claude(["code"], { policy })[0].effort, "medium");
+  }
+});
+
+test("comparable evidence outranks Claude fit, and unmatched evidence never does", () => {
+  const coding = (capability, basis = "aa-coding-v1") => ({ basis, capability, work: 1, elapsed: 1 });
+  const by = rows => q => rows[q.model];
+  for (const policy of everyPolicy) {
+    const run = (mode, rows, settings) => model(["code"], { policy, mode, lookup: by(rows), ...settings });
+    assert.equal(run("unknown", { [opus]: coding(.9), [sonnet]: coding(.1) }), opus);
+    assert.equal(run("balanced", { [opus]: coding(.1), [sonnet]: coding(.9) }), sonnet);
+    assert.equal(run("unknown", { [opus]: { basis: "aa-coding-v1", capability: .9 }, [sonnet]: { basis: "aa-coding-v1", capability: .1 } }), opus);
+    for (const rows of [{ [sonnet]: { basis: "aa-coding-v1", capability: .9 } },
+      { [opus]: { basis: "aa-coding-v1", capability: .1 }, [sonnet]: { basis: "aa-coding-v2", capability: .9 } }]) {
+      assert.equal(run("balanced", rows), opus);
+      assert.equal(run("unknown", rows), sonnet);
+    }
+    // Separated acceptance on the same check excludes the weaker sibling first.
+    assert.equal(run("balanced", { [opus]: metric(1, 1, 3), [sonnet]: metric(1, 1) }), sonnet);
+    assert.equal(run("reserve", { [opus]: metric(1, 1), [sonnet]: metric(1, 1, 3) }), opus);
+  }
+  // Work without an independent check keeps a proven older model over unsampled ones.
+  for (const policy of ["B", "C"]) {
+    assert.equal(model(["code"], { policy, evidence: { independent: false }, models: claudeRows(["claude-opus-4-8", sonnet, opus]),
+      lookup: by({ "claude-opus-4-8": metric(1, 1) }) }), "claude-opus-4-8");
+  }
+});
+
+test("specialized and older Claude models never take open work, cold or after sampling", () => {
+  const catalogs = [claudeRows([...older, sonnet, opus]), claudeRows(["haiku", "fable", "sonnet", "opus"])];
+  const started = [opus, "opus"].flatMap(name => [1, 2].flatMap(i => attempt(name + i, name, {}, i)));
+  for (const policy of everyPolicy) for (const models of catalogs) for (const jobs of [jobHistory([]), jobHistory(started)]) {
+    for (let i = 0; i < 20; i++) for (const [mode, family] of [["balanced", "opus"], ["unknown", "sonnet"]]) {
+      const picked = model(["code"], { policy, models, jobs, mode, batch: "cold" + i });
+      assert.ok([family, "claude-" + family + "-5-6"].includes(picked), [policy, mode, picked].join());
+    }
+  }
+  // An alias of another provider is not a Claude model.
+  assert.ok(new Set(Array.from({ length: 30 }, (_, i) =>
+    model(["code"], { models: claudeRows(["opus", "haiku"], "example"), quota: undefined, batch: "alias" + i }))).size > 1);
+});
+
+test("Claude siblings leave every provider's share unchanged", () => {
+  const peers = [{ model: astra, provider: "openai", levels: ["medium"] }, { model: "gemini-4-neon", provider: "google", levels: ["medium"] }];
+  const pools = { openai: open, google: { provider: "google", ocxPool: "three", allowance: "three" }, anthropic: other };
+  const history = [...attempt("claude1", opus, {}), ...attempt("astra1", astra, {}),
+    ...attempt("neon1", "gemini-4-neon", {}).map(e => e.kind === "start" ? { ...e,
+      requested: { ...e.requested, provider: "google" }, observed: { ...e.observed, provider: "google" } } : e)];
+  for (const policy of everyPolicy) for (const bound of [true, false]) for (const jobs of [[], history]) {
+    const run = (names, i) => {
+      const models = [...peers, ...names.map(model => ({ model, provider: "anthropic", levels: ["medium"] }))];
+      const quota = bound ? { associations: models.map(({ model, provider }) => ({ ...pools[provider], model })) } : undefined;
+      const picked = model(["code"], { policy, models, quota, jobs: jobHistory(jobs), batch: "n" + i });
+      return picked.startsWith("claude") ? (assert.equal(picked, names.includes(sonnet) && !bound ? sonnet : opus), "claude") : picked;
+    };
+    const sequence = names => Array.from({ length: 90 }, (_, i) => run(names, i));
+    const alone = sequence([opus]);
+    assert.equal(new Set(alone).size, 3);
+    // Without a pool Sonnet is preferred, so its own sampling is the comparable case.
+    if (bound || !jobs.length) assert.deepEqual(sequence([...older, ...(jobs.length ? [] : [sonnet]), opus]), alone, [policy, bound].join());
+  }
+  // An unbound sibling moves the whole comparison from pools to providers. The draw
+  // changes, and Claude fit and every provider's chance to win remain.
+  const mixed = Array.from({ length: 90 }, (_, i) => {
+    const models = [...peers, ...claudeRows([opus, "claude-haiku-4-5"])];
+    return model(["code"], { models, batch: "m" + i, quota: { associations: models.slice(0, 3)
+      .map(({ model, provider }) => ({ ...pools[provider], model })) } });
+  });
+  assert.deepEqual([...new Set(mixed)].sort(), [astra, "gemini-4-neon", opus].sort());
+});
+
+test("sibling order is transitive and leaves every other model in its place", () => {
+  const future = "claude-opus-9-1", haiku = "claude-haiku-4-5", neon = "gemini-4-neon";
+  const pool = provider => ({ ...other, provider });
+  for (const policy of everyPolicy) {
+    for (const [names, provider, batches] of [[[opus, neon, sonnet], "antigravity-acp", 20], [[opus, haiku, future], "anthropic", 20]]) {
+      for (let i = 0; i < batches; i++) {
+        const picks = orders(names).map(order => model(["code"], { policy, models: claudeRows(order, provider), batch: "b" + i,
+          quota: { associations: order.map(model => ({ ...pool(provider), model })) } }));
+        assert.equal(new Set(picks).size, 1, picks.join());
+        assert.ok(![sonnet, haiku].includes(picks[0]));
+      }
+    }
+  }
+  // Haiku leads on load. Only the two recognized rows trade places.
+  const records = [];
+  const group = [{ task: task("work"), constraint: {}, evidence: {} }];
+  const admitted = new Set([opus, haiku, future, neon]);
+  const trace = { has: c => admitted.has(c.model) };
+  const choice = (model, modelLoad, extra) => ({ model, provider: "anthropic", poolKey: "pool:one", route: "native", effort: "medium",
+    pressure: 0, verified: true, group, trace, modelLoad, ...extra });
+  const rules = [["pressure", c => c.pressure], ["model-load", c => c.modelLoad]];
+  const rows = [choice(haiku, 0), choice(future, 1), choice(neon, 2), choice(opus, 3)];
+  for (const order of orders(rows)) {
+    const ranked = rankBy(order, rules, true);
+    records.push(ranked.map(c => c.model).join());
+    assert.equal(ranked[0].adaptiveReason, undefined);
+    assert.equal(trace.decide(), "claude-fit");
+  }
+  assert.deepEqual([...new Set(records)], [[opus, future, neon, haiku].join()]);
+  // After Opus is excluded the unfamiliar row and Haiku decide on their own terms.
+  admitted.delete(opus);
+  assert.equal(trace.decide(), "model-load");
+  admitted.add(opus);
+  // Incomplete measurements stay acyclic. A measured loser never precedes its winner.
+  const partial = [choice(opus, 0, { standard: "s", capability: .2 }), choice(sonnet, 0),
+    choice(haiku, 0, { standard: "s", capability: .5 }), choice("claude-fable-5", 0, { standard: "t", capability: 1 })];
+  const results = new Set(orders(partial).map(order => rankBy(order, rules, true).map(c => c.model).join()));
+  assert.deepEqual([...results], [[sonnet, "claude-fable-5", haiku, opus].join()]);
+  // A different effort, pool or route is a different choice. Neither is reordered.
+  for (const change of [{ effort: "high" }, { poolKey: "pool:two" }, { route: "gateway" }, { pressure: 1 }]) {
+    const pair = [choice(haiku, 0), choice(opus, 1, change)];
+    assert.deepEqual(rankBy(pair, rules, true).map(c => c.model), [haiku, opus], JSON.stringify(change));
+  }
+});
+
+test("traces and reasons name Claude fit when it decides", () => {
+  for (const policy of everyPolicy) {
+    const traces = [];
+    const [choice] = claude(["code"], { policy, trace: row => traces.push(row) });
+    assert.deepEqual([traces[0].factor, choice.reason], ["claude-fit", "implementation"], policy);
+  }
+  // Two unknown siblings still report a lack of evidence.
+  const [tied] = claude(["code"], { policy: "B", models: claudeRows(["claude-haiku-4-5", "claude-fable-5"]) });
+  assert.equal(tied.reason, "insufficient-evidence");
 });

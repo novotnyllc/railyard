@@ -9,6 +9,7 @@ import test from "node:test";
 import { route as hostRoute, selectBatch } from "./route.mjs";
 import { jobHistory } from "./selection-data.mjs";
 import { guardDecision } from "./adaptive-guards.mjs";
+import { retired } from "./adaptive-comparison.mjs";
 
 const helper = join(import.meta.dirname, "route.mjs");
 const now = 1800000000;
@@ -653,13 +654,17 @@ test("OCX filters the live listing before display and binds each routed slug to 
     { provider: "openai", native: true, id: "member/model", namespaced: "member/model", disabled: false },
     { provider: "openai", native: true, id: "hidden", namespaced: "hidden", disabled: true },
     { provider: "openai", native: false, id: "alias", namespaced: "alias", disabled: false },
-    { provider: "openai", native: true, id: "model", namespaced: "model", disabled: false, reasoningEfforts: levels },
-    { provider: "future", id: "raw/name", namespaced: "future/raw-name", disabled: false, reasoningEfforts: levels },
+    { provider: "openai", native: true, id: "model", namespaced: "model", disabled: false, reasoningEfforts: levels,
+      available_access_programs: { cyber: ["daybreak_blue", "other"], daybreak_availability: "available" } },
+    { provider: "openai", native: true, id: "plain", namespaced: "plain", disabled: false, reasoningEfforts: levels },
+    { provider: "future", id: "raw/name", namespaced: "future/raw-name", disabled: false, reasoningEfforts: levels,
+      available_access_programs: { cyber: ["daybreak_blue"] } },
     { provider: "future", id: "wrong", namespaced: "member/wrong", disabled: false },
     { provider: "future", id: "off", namespaced: "future/off", disabled: true },
     { provider: "future", id: "nested", namespaced: "future/member/nested", disabled: false },
   ], "ocx", { file, args: [provider] }).models;
-  assert.deepEqual(live("openai"), [{ provider: "openai", slug: "model", enabled: true, levels }]);
+  assert.deepEqual(live("openai"), [{ provider: "openai", slug: "model", enabled: true, levels, programs: ["daybreak_blue"] },
+    { provider: "openai", slug: "plain", enabled: true, levels }]);
   assert.deepEqual(live("future"), [{ provider: "future", slug: "future/raw-name", enabled: true, levels }]);
   for (const [provider, model] of [["openai", "member/model"], ["openai", "openai/model"],
     ["future", "raw"], ["future", "member/raw"], ["future", "future/member/raw"]]) {
@@ -1112,7 +1117,7 @@ test("named reviews preserve authorization, independence, effort and program che
   const { host } = input;
   const [route] = host.routes, { pin } = input.constraints[0], [grant] = host.grants;
   assert.equal(one(input).action, "assign");
-  for (const changes of [{ originalUser: undefined }, { originalUser: "true" }, { model: undefined },
+  for (const changes of [{ originalUser: undefined }, { originalUser: "true" }, { model: undefined, program: undefined },
     { provider: undefined }, { provider: "anthropic" }, { model: "other" }, { effort: "medium" }, { program: "daybreak_red" }]) {
     input.constraints[0].pin = { ...pin, ...changes };
     assert.equal(one(input).action, "blocked");
@@ -1142,8 +1147,146 @@ test("named reviews preserve authorization, independence, effort and program che
   source.runtime.programs = [];
   source.models[0].available_access_programs = { daybreak_availability: "unavailableForModel", cyber: [] };
   assert.equal(one(input).args.program, "daybreak_blue");
+  // Without an exact model the advertised program is the only evidence of access.
+  input.constraints[0].pin = { ...pin, model: undefined };
+  assert.equal(one(input).reason, "catalog-unconfirmed");
   const unpinned = pooled(investigation());
   assert.equal(one(unpinned).reason, "catalog-unconfirmed");
+});
+
+test("an open Blue review takes the strongest live model that advertises the program", t => {
+  const pin = { originalUser: true, provider: "openai", program: "daybreak_blue" };
+  function blue(rows, change = {}) {
+    const input = namedReview();
+    const { host, tasks: [task] } = input;
+    const [route] = host.routes, [source] = host.sources;
+    input.client = "codex";
+    delete source.runtime;
+    task.tools = [];
+    host.grants[0].tools = [];
+    input.constraints[0].pin = { ...pin, ...change };
+    source.models = rows.map(([slug, cyber, key = "available_access_programs"]) =>
+      ({ slug, enabled: true, levels, ...(cyber && { [key]: { cyber } }) }));
+    host.routes = rows.map(([model]) => ({ ...route, model, transport: "responses", tool: "ocx", tools: [] }));
+    return input;
+  }
+  const open = ["daybreak_blue"];
+  const pick = (...slugs) => one(blue(slugs.map(slug => [slug, open]))).model;
+  for (const [slugs, expected] of [
+    [["gpt-6-sol", "gpt-6.1-sol", "gpt-6-astra"], "gpt-6-astra"], [["gpt-6-sol", "gpt-6.1-sol"], "gpt-6.1-sol"],
+    [["gpt-6.3-astra", "gpt-6.2-astra", "gpt-6.1-sol"], "gpt-6.3-astra"], [["gpt-6.9-sol", "gpt-6.10-sol", "gpt-7-luna"], "gpt-6.10-sol"],
+    [["gpt-9-codex", "gpt-6-luna", "gpt-6-terra"], "gpt-6-terra"],
+    // Versions compare as numbers at any size. An unfamiliar family ranks last, then by version.
+    [["gpt-6.1001-sol", "gpt-7-sol", "gpt-6.9999999-sol"], "gpt-7-sol"], [["gpt-5000-sol", "gpt-6-astra", "gpt-5001.2-sol"], "gpt-6-astra"],
+    [["gpt-99-nova", "gpt-6-luna", "gpt-100.1-nova"], "gpt-6-luna"], [["gpt-9.2-nova", "gpt-9.10-codex", "o9-pro"], "gpt-9.10-codex"],
+  ]) for (const order of [slugs, slugs.toReversed()]) assert.equal(pick(...order), expected);
+  const decision = one(blue([["gpt-6-sol", open], ["gpt-6-astra", ["daybreakBlue"], "availableAccessPrograms"]]));
+  assert.deepEqual([decision.args, decision.program, decision.namedReview],
+    [{ model: "gpt-6-astra", effort: "high", program: "daybreak_blue" }, "daybreak_blue", true]);
+  // A stronger model that does not advertise the program is never a fallback.
+  const standard = ["standard"], both = ["standard", "daybreak_blue"];
+  const mixed = [["gpt-6.3-astra", standard], ["gpt-6.2-sol", standard], ["gpt-6.1-sol", both], ["gpt-6-astra", both], ["gpt-6-sol", both]];
+  assert.equal(one(blue(mixed)).model, "gpt-6-astra");
+  assert.equal(one(blue(mixed.filter(([slug]) => slug !== "gpt-6-astra"))).model, "gpt-6.1-sol");
+  assert.equal(one(blue([["gpt-6.3-astra"], ["gpt-6.2-astra", ["daybreak_red"]], ["gpt-6-sol", open]])).model, "gpt-6-sol");
+  assert.equal(one(blue([["gpt-6.3-astra"], ["gpt-6-sol", []]])).reason, "catalog-unconfirmed");
+  assert.equal(one(blue([["gpt-6.3-astra"], ["gpt-6-sol", open]], { model: "gpt-6.3-astra" })).model, "gpt-6.3-astra");
+  // The OCX projection carries only the normalized names, and the trace names the rule.
+  const projected = blue([["gpt-6.1-sol"], ["gpt-6-astra"]]);
+  for (const row of projected.host.sources[0].models) row.programs = open;
+  const traces = [];
+  const { decisions } = selectBatch(projected, { now, trace: row => traces.push(row) });
+  assert.deepEqual([decisions[0].model, traces[0].factor], ["gpt-6-astra", "daybreak-fit"]);
+  // Contradictory advice on one listing cannot disqualify an exact model.
+  assert.equal(one(blue([["gpt-6-sol", open], ["gpt-6-sol", []]], { model: "gpt-6-sol" })).model, "gpt-6-sol");
+  for (const change of [{ program: "daybreak_red" }, { program: undefined }, { provider: undefined }, { provider: "anthropic" }]) {
+    assert.equal(invoke(blue([["gpt-6-sol", open]], change)).reason, "invalid-constraint");
+  }
+  assert.equal(invoke({ ...native(fact("one", "finding")), constraints: [{ id: "one", pin: { originalUser: true, provider: "openai" } }] }).reason,
+    "invalid-constraint");
+  const cached = blue([["gpt-6-sol", open]]);
+  const dir = home(t);
+  mkdirSync(join(dir, ".codex"));
+  writeFileSync(join(dir, ".codex", "opencodex-catalog.json"), JSON.stringify({ models: [{ slug: "gpt-6-sol", visibility: "list",
+    supported_reasoning_levels: [{ effort: "high" }], available_access_programs: { cyber: open } }] }));
+  Object.assign(cached.host.sources[0], { cache: "ocx", ocxPool: gateway.ocxPool });
+  assert.equal(one(cached, { dir }).reason, "catalog-unconfirmed");
+});
+
+test("bound Claude launches follow verified direct headroom and job fit", () => {
+  const opus = "claude-opus-5-6", sonnet = "claude-sonnet-5-6";
+  for (const names of [[sonnet, opus], ["sonnet", "opus", "haiku"]]) {
+    const input = request([unit("one")], names);
+    input.client = "claude";
+    for (const r of input.host.routes) Object.assign(r, { tool: "Agent", provider: "anthropic", account: "a0" });
+    const run = (output, readings) => one({ ...input, tasks: [unit("one", output)], quota: { ...input.quota, readings } }).model;
+    const [light, strong] = names;
+    const fresh = [reading({ weekly: window(90, 100) })];
+    assert.deepEqual([run("code", fresh), run("code", []), run("code", [reading({ weekly: window(40) })])], [strong, light, light]);
+    assert.equal(run("code", [reading({ weekly: window(90, 100) }, "a0", now - 300)]), light);
+    assert.deepEqual([run("repair", []), run("repair", [reading({ weekly: window(40) })])], [strong, light]);
+    assert.equal(run("documentation", fresh), light);
+    for (const r of input.host.routes) Object.assign(r, { billing: "metered", budget: "cap", maximum: 1 });
+    input.budgets = [{ id: "cap", limit: 9, reserved: 0, committed: 0, exclusive: true }];
+    assert.equal(run("code", fresh), light);
+  }
+});
+
+test("retired Claude models take no new assignment on any route and report one reason", () => {
+  const old = ["claude-opus-5-5", "anthropic/claude-sonnet-5-5", "cursor/claude-opus-5.5", "antigravity-acp/claude-sonnet-5-5-20260928"];
+  assert.ok(retired("claude-opus-5-5@20260928"));
+  const current = { model: "claude-opus-5-6", provider: "anthropic", levels: [...levels, "max", "ultra"] };
+  const row = model => ({ model, provider: model.includes("/") ? model.split("/")[0] : "anthropic", levels });
+  const run = (models, rule, policy = {}) => hostSelect({ ...native(fact("one", "code")), models,
+    ...(rule && { constraints: [{ id: "one", ...rule }] }) }, { ...policy, jobs: jobHistory([]) }).decisions[0];
+  for (const model of old) {
+    const stale = row(model);
+    for (const policy of policies) {
+      for (const models of [[stale, current], [current, stale]]) {
+        assert.deepEqual([run(models, undefined, policy).model, run(models, undefined, policy).effort], [current.model, "medium"]);
+        // A pin to another model reports only its own exclusions.
+        assert.equal(run(models, { pin: { model: "absent" } }, policy).reason, "pin");
+      }
+      assert.equal(run([stale], undefined, policy).reason, "retired-model");
+      for (const models of [[], [stale], [stale, current], [current, stale]]) {
+        assert.equal(run(models, { pin: { model } }, policy).reason, "retired-model");
+        assert.equal(run(models, { pin: { model, provider: stale.provider, originalUser: true } }, policy).reason, "retired-model");
+        assert.equal(run(models, { history: { model, provider: stale.provider, effort: "medium" } }, policy).reason, "retired-model");
+      }
+    }
+    const bound = request([unit("one")], [model, "claude-opus-5-6"]);
+    for (const r of bound.host.routes) Object.assign(r, { tool: "claude", transport: "cli" });
+    for (const routes of [bound.host.routes, bound.host.routes.toReversed()]) {
+      assert.equal(one({ ...bound, host: { ...bound.host, routes } }).model, "claude-opus-5-6");
+    }
+    assert.equal(one({ ...bound, constraints: [{ id: "one", pin: { model } }] }).reason, "retired-model");
+    const only = request([unit("one")], [model]);
+    assert.equal(one(only).reason, "retired-model");
+    // The current owner continues on its own route. A missing route needs reconciliation.
+    const [route] = only.host.routes;
+    only.constraints = [{ id: "one", owner: { worker: "current", route: routeHash(route), effort: "medium", verified: true } }];
+    assert.deepEqual([one(only).action, one(only).step], ["retain", "continue"]);
+    const gone = { ...bound, constraints: only.constraints };
+    gone.host = { ...bound.host, routes: bound.host.routes.slice(1), checked: true };
+    assert.equal(one(gone).reason, "release-owner");
+    // Separately offered tools follow the same rule.
+    const attest = { authorized: true, verified: true, unattended: true, included: true, publicBrief: true, independent: true, toolsRestricted: true };
+    const open = native({ ...fact("one", "comparison"), data: "public", tools: [] });
+    open.access[0].data.push("public");
+    const offer = routes => hostSelect(open, { routes: [{ id: "one", native: [], ...routes }], jobs: jobHistory([]) }).decisions[0].reason;
+    assert.match(offer({ cli: { model, provider: "anthropic", effort: "medium", tool: "claude", ...attest } }), /retired-model/);
+    const usage = { observedAt: now, pools: { "third-party": { weekly: window(90, 100), "5h": window(90) } }, models: { [model]: "third-party" } };
+    if (/^claude-/.test(model)) assert.match(offer({ gateway: { tool: "antigravity", offers: [{ model, effort: "medium" }], usage, ...attest } }), /retired-model/);
+  }
+  for (const model of ["claude-haiku-5-5", "claude-fable-5-2", "claude-opus-5-50", "claude-sonnet-5-6", "claude-opus-5", "example/other-5-5"]) {
+    assert.equal(run([row(model)]).model, model);
+  }
+  // A runtime that still serves the retired model cannot pass as its replacement.
+  const input = request([unit("one")], ["claude-opus-5-6"]);
+  const decision = one(input);
+  const receipt = { origin: "runtime", worker: "w", id: "one", model: decision.model, effort: decision.effort, route: decision.route };
+  const check = model => invoke({ decision, revision: "r1", worker: "w", receipt: { ...receipt, model } }, "verify").action;
+  assert.deepEqual([check("claude-opus-5-6"), check("claude-opus-5-5")], ["verified", "hold"]);
 });
 
 test("OCX Responses only accepts an explicit, tool-free, authorized Blue review", () => {
@@ -1421,6 +1564,8 @@ require("node:readline").createInterface({input:process.stdin}).on("line", line 
   assert.equal(one(poolInput).reason, "catalog-unconfirmed");
   const { source } = probe("ok", { client: "antigravity" });
   assert.equal(source.models.length, 1);
+  assert.deepEqual(source.models[0].programs, ["daybreak_blue", "daybreak_red"]);
+  assert.equal(source.models[0].availableAccessPrograms, undefined);
   const input = investigation("daybreak_red");
   input.host.sources = [source];
   Object.assign(input.host.routes[0], { account: source.runtime.account, source: source.name });
@@ -2241,9 +2386,9 @@ test("direct Antigravity gateway offers follow each model's own pool without a n
   const fresh = { weekly: window(80, 100), "5h": window(90, 4) };
   const pressed = { ...fresh, weekly: window(30, 100) };
   const empty = { ...fresh, "5h": { remaining: 0, reset: null } };
-  const neon = { model: "gemini-4-neon", effort: "medium" }, opus = { model: "claude-opus-5-5", effort: "medium" };
+  const neon = { model: "gemini-4-neon", effort: "medium" }, opus = { model: "claude-opus-5-6", effort: "medium" };
   const catalog = ["gemini-4-neon", "gemini-4-carbon", "gemini-4-hydrogen", "gemini-pro-orchestrator-neon",
-    "gemini-pro-orchestrator-carbon", "gemini-pro-orchestrator-argon", "claude-opus-5-5", "claude-sonnet-5-5"]
+    "gemini-pro-orchestrator-carbon", "gemini-pro-orchestrator-argon", "claude-opus-5-6", "claude-sonnet-5-6"]
     .flatMap(model => ["low", "medium", "high"].map(effort => ({ model, effort })));
   const gateway = { tool: "antigravity", offers: [neon, opus], authorized: true,
     verified: true, unattended: true, included: true, publicBrief: true, independent: true, toolsRestricted: true };
@@ -2381,7 +2526,27 @@ test("bound media processing outputs require Astra at the routine effort without
     input.constraints = [{ id: "one", pin: { model: "opus" } }];
     assert.deepEqual([one(input).action, one(input).reason], ["blocked", "role-conflict"]);
     input.constraints = [{ id: "one", pin: { model: "opus", provider: "opus", originalUser: true } }];
-    assert.equal(one(input).action, "blocked");
+    assert.equal(one(input).reason, "catalog-unconfirmed");
+    // The original user can name any live confirmed model. The role floor still applies.
+    const named = structuredClone(input);
+    named.host.sources[0].models[1].provider = "opus";
+    const chosen = one(named);
+    assert.deepEqual([chosen.action, chosen.model, chosen.effort, chosen.namedWorker], ["assign", "opus", "medium", true]);
+    const receipt = { origin: "runtime", worker: "w", id: "one", model: "opus", effort: "medium", route: chosen.route, provider: "opus" };
+    const check = changes => invoke({ decision: chosen, revision: "r1", worker: "w", receipt: { ...receipt, ...changes } }, "verify").action;
+    assert.deepEqual([check({}), check({ provider: undefined })], ["verified", "hold"]);
+    named.host.routes[1].proof = "delegated";
+    assert.match(one(named).reason, /unsupported-launch/);
+    named.host.routes[1].proof = "guarantee";
+    named.constraints[0].pin.effort = "low";
+    assert.equal(one(named).action, "blocked");
+    delete named.constraints[0].pin.effort;
+    named.quota.readings = [reading({ weekly: window(26, 96) }, "a1")];
+    assert.equal(one(named).action, "assign");
+    named.quota.readings = [reading({ weekly: window(0) }, "a1")];
+    assert.equal(one(named).action, "blocked");
+    delete named.constraints[0].pin.provider;
+    assert.equal(invoke(named).reason, "invalid-constraint");
     delete input.constraints;
     input.quota.readings = [reading({ weekly: window(0) })];
     const held = one(input);
@@ -2425,7 +2590,9 @@ test("native media outputs lock Astra independently of the role floor", async ()
     pinned.constraints = [{ id: "one", pin: { model: "new/model" } }];
     assert.deepEqual(selected(pinned).map(d => [d.action, d.reason]), [["blocked", "role-conflict"]]);
     pinned.constraints = [{ id: "one", pin: { model: "new/model", provider: "new", originalUser: true } }];
-    assert.deepEqual(selected(pinned).map(d => [d.action, d.reason]), [["blocked", "role-conflict"]]);
+    assert.deepEqual(pick(pinned), ["assign", "implementation", "new/model", "medium"]);
+    pinned.constraints = [{ id: "one", pin: { model: "new/model", originalUser: true } }];
+    assert.equal(invoke(pinned).reason, "invalid-constraint");
     const missing = native(fact("one", output));
     missing.models.pop();
     const unauthorized = native(fact("one", output));

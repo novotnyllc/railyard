@@ -110,7 +110,9 @@ judgment, candidates, model or effort.
 A mockup implementing an existing design is `code` at Medium. Separate
 new design decisions. See [mixed edits](quota-aware-execution.md#separate-design).
 Media outputs cover work or code processing geometry, video or audio,
-never incidental copies, text or docs.
+never incidental copies, text or docs. An original user's choice
+(`originalUser:true` with resolved `model` and `provider`) overrides Astra
+defaults, including media.
 
 Apply the [Fable 5.2 review defaults](whole-candidate-review.md#review-level)
 only for an original-user choice of provider `anthropic` and model

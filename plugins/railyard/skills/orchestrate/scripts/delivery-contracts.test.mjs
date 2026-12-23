@@ -763,8 +763,13 @@ test("named review pins come from the original user and require live independent
   assert.match(inputs, /review.*adversarial.*explicitly named by the original user.*originalUser:true.*model.*provider.*proof:"guarantee".*required effort.*fresh independent reviewer/);
   assert.match(inputs, /effective `provider` for `namedReview:true`.*matching `ocxPool`.*omit account and tenant/);
   const lanes = flat(read("skills/orchestrate/references/cli-workers-and-lanes.md"));
-  assert.match(inputs, /transport:"responses".*tool:"ocx".*mode:"explicit".*tools:\[\].*independent:true` on the route.*blue-review\.mjs http:\/\/127\.0\.0\.1:PORT\/v1 gpt-6-sol high.*receipt may omit `program`/);
+  assert.match(inputs, /transport:"responses".*tool:"ocx".*mode:"explicit".*tools:\[\].*independent:true` on the route.*blue-review\.mjs http:\/\/127\.0\.0\.1:PORT\/v1 <MODEL> high.*receipt may omit `program`/);
   assert.match(lanes, /Defense Access automatically.*without a CVP flag.*Mythos is unavailable.*original user authorized Fable.*after a refusal/);
+  // No reference may name a fixed Blue winner. The live catalog decides.
+  assert.match(inputs, /Omit `model` to take the strongest live model advertising Blue/);
+  for (const file of ["worker-inputs", "frontier-model-roles", "whole-candidate-review"]) {
+    assert.doesNotMatch(flat(read(`references/${file}.md`)), /gpt-6(?:\.\d+)?-sol|Sol 6|Astra such as/, file);
+  }
   assert.match(inputs, /Never inspect, select, compare or report subscriptions.*Anthropic, Cursor and Antigravity distinct.*direct Claude sign-in has no bearing/);
   assert.doesNotMatch(lanes + inputs, /ocx account list|display-only|check the serving account separately/i);
 });
@@ -1792,13 +1797,13 @@ test("Antigravity usage yields both direct pools by bucket ID with model lookup"
     { id: "3p-5h", window: "5h", remaining_fraction: 1 }] };
   const snapshot = { status: "SUCCESS", command: { name: "usage", data: { groups: [gemini, third] } } };
   // Helium shares the Gemini allowance with Neon. It is never a separate pool.
-  const ids = ["gemini-4-neon", "gemini-helium", "gemini-pro-orchestrator-argon", "claude-opus-5-5", "claude-sonnet-5-5", "gpt-6", "neon"];
+  const ids = ["gemini-4-neon", "gemini-helium", "gemini-pro-orchestrator-argon", "claude-opus-5-6", "claude-sonnet-5-6", "gpt-6", "neon"];
   const read = (...models) => quota(["antigravity", ...models], snapshot, now);
   const depleted = { weekly: { remaining: 50, reset: at }, "5h": { remaining: 0, reset: null } };
   const fresh = { weekly: { remaining: 75, reset: at }, "5h": { remaining: 100, reset: null, unstarted: true } };
   assert.deepEqual(read(...ids), { pools: { gemini: depleted, "third-party": fresh }, models: {
     "gemini-4-neon": "gemini", "gemini-helium": "gemini", "gemini-pro-orchestrator-argon": "gemini",
-    "claude-opus-5-5": "third-party", "claude-sonnet-5-5": "third-party", "gpt-6": null, neon: null } });
+    "claude-opus-5-6": "third-party", "claude-sonnet-5-6": "third-party", "gpt-6": null, neon: null } });
   assert.deepEqual(quota(["reading", "gemini"], snapshot, now), { provider: "gemini", ...depleted });
 
   // The opposite mix, with display names swapped. Only bucket IDs associate a pool.
@@ -1821,14 +1826,14 @@ test("Antigravity usage yields both direct pools by bucket ID with model lookup"
   assert.equal(read().pools["third-party"].unavailable, true);
   assert.equal(read().pools.gemini.unavailable, undefined);
   third.buckets[1] = { id: "gemini-5h", window: "5h", remaining_fraction: 1 };
-  assert.deepEqual(read("claude-opus-5-5").pools, { gemini: null, "third-party": { ...fresh, unavailable: true } });
+  assert.deepEqual(read("claude-opus-5-6").pools, { gemini: null, "third-party": { ...fresh, unavailable: true } });
 
   for (const value of [null, {}, [], { ...snapshot, status: "ERROR" }, { status: "SUCCESS", command: { name: "usage", data: { groups: [null, {}] } } }]) {
     assert.deepEqual(quota(["antigravity", "gemini-4-neon"], value, now),
       { pools: { gemini: null, "third-party": null }, models: { "gemini-4-neon": "gemini" } });
   }
   const script = path.join(pluginRoot, "skills/orchestrate/scripts/quota.mjs");
-  const run = input => spawnSync(process.execPath, [script, "antigravity", "claude-opus-5-5"], { input, encoding: "utf8" });
+  const run = input => spawnSync(process.execPath, [script, "antigravity", "claude-opus-5-6"], { input, encoding: "utf8" });
   assert.equal(JSON.parse(run("not json").stdout).pools.gemini, null);
   assert.equal(spawnSync(process.execPath, [script, "antigravity", "__proto__"], { input: "{}", encoding: "utf8" }).status, 2);
 

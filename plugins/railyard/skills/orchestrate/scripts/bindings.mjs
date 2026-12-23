@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
-import { pooledSlug } from "./catalog.mjs";
+import { accessPrograms, pooledSlug } from "./catalog.mjs";
 import { canonical, opaque, bound } from "./recovery.mjs";
 
 const daybreak = ["daybreak_blue", "daybreak_red"];
@@ -53,11 +53,13 @@ export function discover(host) {
         levels: raw?.levels ?? raw?.supported_reasoning_levels?.map?.(level => level?.effort),
         enabled: raw?.enabled === true && !raw.disabled && !raw.hidden && !raw.alias && !raw.nativeAlias && (raw.visibility ?? "list") === "list",
         cached: !!s.cache, cachePool: s.cache === "ocx" ? s.ocxPool : undefined, runtime: s.runtime,
+        programs: raw?.programs ?? accessPrograms(raw).programs,
       };
       if (!canonical(m.slug) || (!m.provider && qualified.has(m.slug))) { gaps++; continue; }
       if (s.runtime && (s.cache || s.provider !== "openai" || raw?.visibility !== "list" || !opaque(m.slug))) m.enabled = false;
       const key = modelKey(m.provider, m.slug);
-      const conflict = models.has(key) && !isDeepStrictEqual(models.get(key), m);
+      // Contradictory advice about programs must not disqualify the model itself.
+      const conflict = models.has(key) && !isDeepStrictEqual({ ...models.get(key), programs: m.programs }, m);
       if (conflict) gaps++;
       models.set(key, conflict ? null : m);
     }
@@ -101,7 +103,7 @@ export function discover(host) {
     }
     const identity = [r.provider, r.account, r.host, r.ocxPool ?? r.tenant, r.audience, r.transport, r.model, r.tool, r.mode, [...r.tools].sort()];
     const physical = hash(...identity);
-    const route = { ...r, physical, cached: model.cached, runtime: model.runtime,
+    const route = { ...r, physical, cached: model.cached, runtime: model.runtime, programs: model.programs,
       levels: r.levels.filter(l => model.levels.includes(l) && levels.includes(l)) };
     delete route.label;
     delete route.source;
@@ -110,7 +112,7 @@ export function discover(host) {
       continue;
     }
     unbound.delete(model);
-    const { permission, engine, cached, runtime, ...capability } = route;
+    const { permission, engine, cached, runtime, programs, ...capability } = route;
     // Separate authorization records may share a serving capability. They
     // cannot disagree about the actual service, billing or transport proof.
     if ((capabilities.has(physical) && !isDeepStrictEqual(capabilities.get(physical), capability)) ||
@@ -247,7 +249,8 @@ export function bindingFailure({ task, constraint, target, review }, r, host) {
       (pin.tenant !== undefined && pin.tenant !== r.tenant))) return "role-or-pin";
   if ((program || r.runtime) && !responses && (r.provider !== "openai" || r.transport !== "cli" ||
       r.tool !== "codex" || r.mode !== "explicit" || r.proof !== "guarantee")) return "unsupported-launch";
-  if (program && r.ocxPool && (program !== "daybreak_blue" || !pin.model)) return "catalog-unconfirmed";
+  if (program && r.ocxPool && (program !== "daybreak_blue" || !(pin.model || named))) return "catalog-unconfirmed";
+  if (program === "daybreak_blue" && !pin.model && !(list(r.programs) && r.programs.includes(program))) return "catalog-unconfirmed";
   if ((pin.model || program) && r.cached) return "catalog-unconfirmed";
   if (r.runtime) {
     const { session, account, observedAt } = r.runtime;

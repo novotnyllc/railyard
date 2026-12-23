@@ -11,7 +11,7 @@ import { canonical, opaque, pool, bound, snapshot as aggregateSnapshot, recover 
 import { jobHistory, selectionData } from "./selection-data.mjs";
 import { hostEvidence, guardDecision, nativeRestriction, researchOffer, gatewayOffers } from "./adaptive-guards.mjs";
 import { handoffFor, validAttempt, unresolved, attempted } from "./adaptive-handoff.mjs";
-import { comparisonFacts, groupLoad, heldPath, meetsDeadline, pathEstimate, rankBy, rankChoices, planBatch, pressureShare, spread } from "./adaptive-comparison.mjs";
+import { comparisonFacts, groupLoad, heldPath, meetsDeadline, pathEstimate, rankBy, rankChoices, planBatch, pressureShare, retired, spread } from "./adaptive-comparison.mjs";
 import { forecastQuota } from "./quota-forecast.mjs";
 import { agyPool, agyProvider, agyReport, applies } from "./quota.mjs";
 
@@ -22,7 +22,8 @@ const fields = (row, names) => row && typeof row === "object" && !Array.isArray(
 const unique = (values, valid = opaque) => Array.isArray(values) && values.every(valid) && new Set(values).size === values.length;
 const blocked = reason => ({ action: "blocked", reason });
 
-// Typed media processing requires Astra without raising the effort floor.
+// Typed media processing defaults to Astra without raising the effort floor.
+// Only a model named by the original user replaces that default.
 const media = ["3d-modeling", "video-processing", "audio-processing"];
 // Strongest required role wins. A recommendation cannot be hidden by a lookup.
 const roles = [
@@ -66,7 +67,8 @@ function validConstraint(c, boundLaunch) {
       ...(boundLaunch ? ["program", "account", "tenant", "route"] : [])]) &&
       (pin.model === undefined || canonical(pin.model)) && (pin.provider === undefined || opaque(pin.provider)) &&
       (pin.effort === undefined || efforts.includes(pin.effort) || (boundLaunch && pin.effort === "persistent")) &&
-      (pin.originalUser === undefined || (pin.originalUser === true && pin.model && pin.provider)))) return false;
+      (pin.originalUser === undefined || (pin.originalUser === true && pin.provider && (pin.model ||
+        (boundLaunch && pin.provider === "openai" && pin.program === "daybreak_blue")))))) return false;
   if (boundLaunch) {
     return fields(c, ["id", "pin", "owner", "review", "engine", "attempts"]) &&
       (owner === undefined || (fields(owner, ["worker", "route", "effort", "verified", "switchable"]) &&
@@ -161,8 +163,7 @@ function qualify(unit, rows, grant, { aliases, adaptiveMode, now, launcher, snap
     if (engine && engine !== "codex") return blocked("engine-lock");
     if (!grant?.data.includes(task.data) || !task.tools.every(t => grant.tools.includes(t))) return blocked("permission");
   }
-  if ((pin.originalUser && task.outputs.some(name => media.includes(name))) ||
-      (target === "persistent" && (review || pin.originalUser))) return blocked("role-conflict");
+  if (target === "persistent" && (review || pin.originalUser)) return blocked("role-conflict");
   const astra = locked && !pin.originalUser;
   if (astra && ((pin.model && pin.model !== "gpt-6.3-astra") || (pin.provider && pin.provider !== "openai"))) {
     return blocked("role-conflict");
@@ -173,6 +174,8 @@ function qualify(unit, rows, grant, { aliases, adaptiveMode, now, launcher, snap
   if (specialized && (task.effects.length || task.outputs.length !== 1 || unit.operation !== "acceptance")) {
     return blocked("checkpoint-owner");
   }
+  // Decide an exact setting here so the reason never depends on the catalog.
+  if (!owner && [pin.model, history?.model].some(model => model && retired(model))) return blocked("retired-model");
   const candidates = [];
   const exclusions = new Set();
   if (unit.tracing) unit.rejected = [];
@@ -208,6 +211,7 @@ function qualify(unit, rows, grant, { aliases, adaptiveMode, now, launcher, snap
         (binding && binding.provider !== "openai"))) return "role";
     if ((pin.model && pin.model !== model) || (pin.provider && pin.provider !== provider)) return "pin";
     if (history && (history.model !== model || (history.provider && history.provider !== provider))) return "history";
+    if (!owner && retired(model)) return "retired-model";
     if ((grant?.providers && !grant.providers.includes(provider)) ||
         (model.startsWith("google-ai-plan/") && task.data !== "public")) return "data";
     if (!owner && !row.levels.length) return "no-adjustable-effort";
@@ -500,8 +504,7 @@ function choicesFor(group, balance, context, integration, mandatory = false, cla
       trace?.exclude(candidate, "budget");
       continue;
     }
-    let forecast;
-    if (useLedger) {
+    const project = (estimate, admissionOnly) => {
       const { evidence } = group[0];
       const commitment = group.length === 1 && !integration ? evidence.commitment : undefined;
       // An active owner can pay for a dependent check before the checker
@@ -521,10 +524,11 @@ function choicesFor(group, balance, context, integration, mandatory = false, cla
         const inputs = prerequisites(task, context.tasksById);
         return group.some(u => inputs.has(u.task.id));
       };
-      forecast = forecastQuota({ snapshot, binding, demand, balance, forecast: adaptive.forecast, now, aliases, pendingCheck,
-        deposits: adaptiveMode ? estimate?.deposits : undefined, commitment, admissionOnly: !adaptiveMode });
-      items.push(...forecast.charges);
-    }
+      return forecastQuota({ snapshot, binding, demand: estimate?.demand, balance, forecast: adaptive.forecast, now, aliases, pendingCheck,
+        deposits: admissionOnly ? undefined : estimate?.deposits, commitment, admissionOnly });
+    };
+    const forecast = useLedger ? project(estimate, !adaptiveMode) : undefined;
+    if (forecast) items.push(...forecast.charges);
     const modelKey = route + ":" + model;
     items.push([modelKey, 1, Infinity]);
     if (poolKey) items.push([poolKey, 1, Infinity]);
@@ -545,8 +549,17 @@ function choicesFor(group, balance, context, integration, mandatory = false, cla
       continue;
     }
     const { basis, elapsed, work, capability, count } = estimate ?? {};
+    // Confirmed headroom needs complete fresh included readings. A supplied
+    // forecast must also resolve without a shortfall, for A as for its shadow.
+    let verified = mode === "balanced" && !reported && !!view && !view.incomplete && view.mode === mode &&
+      (actual || binding.ocxPool === undefined) && (candidate.launcher ?? grant).billing !== "metered";
+    if (verified && adaptive.forecast !== undefined) {
+      const { unknown, blocked, shortfall, pressure } = adaptiveMode ? forecast
+        : project(integration ? step : pathEstimate(group, context, candidate, binding, step), false);
+      verified = !unknown && !blocked && !shortfall && !pressure;
+    }
     choices.push({ model, provider, effort, expected, preferred, pressure, reported, headroom, actual,
-      stronger: candidate.stronger === true,
+      verified, stronger: candidate.stronger === true,
       charges: items, group, trace,
       assignment: candidate.assignment, costMicros: candidate.launcher?.costMicros,
       binding, route, mandatory, integration: !!integration, demand, recent: estimate?.recent, forecast,

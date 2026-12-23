@@ -52,14 +52,15 @@ pressure, less total work, less elapsed time and higher capability, in that
 order. Honor a requested `priority` of `time`, `work` or `capability` or
 a real `deadlineSeconds`. Never substitute zero for missing observations.
 
-On ties, prefer the lowest sufficient supported effort. With equivalent
-choices, distribute work away from committed allowances when their
-identities are known and from committed models, including those reserved
+On ties, prefer the lowest sufficient effort. Then distribute
+work away from committed allowances and models, including those reserved
 for checking. Count and draw by verified pool, or by listed provider when
-a peer lacks a pool, then by model. The draw hashes batch and task IDs, so
+a peer lacks a pool, then by model. Every policy orders tied Claude
+siblings by comparable capability, then
+[job fit](provider-task-routing.md#claude-job-fit), in their existing
+places, sharing one start count. The draw hashes batch and task IDs, so
 aliases, reordering and reconnects change nothing. Providers imply no
-quota. Without providers use the native default effort, then listing order.
-These counts describe commitments. They estimate no subscription balance.
+quota. Without providers use native default effort, then listing order.
 
 ### Adaptive comparison B and C
 

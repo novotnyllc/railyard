@@ -145,6 +145,9 @@ class DeltaTests(unittest.TestCase):
     def test_reject_tampering_and_aliases(self):
         for digest, model in (("0" * 64, "anthropic/claude-opus-99-1"),
                               (self.sha, "anthropic/claude-opus-latest"),
+                              (self.sha, "anthropic/claude-opus-5.5"),
+                              (self.sha, "anthropic/claude-opus-5-5"),
+                              (self.sha, "anthropic/claude-opus-5-5-20260928"),
                               (self.sha, "gpt-99.1-astra")):
             with self.assertRaises(ValueError):
                 delta.Delta(self.path, digest, "C", model)
@@ -152,6 +155,57 @@ class DeltaTests(unittest.TestCase):
         self.seal()
         with self.assertRaises(ValueError):
             delta.Delta(self.path, self.sha, "C", "anthropic/claude-opus-99-1")
+
+    def retire_parent(self):
+        """Record the parent as the predecessor harness did, with Opus 5.5 in arm C."""
+        old = "anthropic/claude-opus-5-5"
+        self.data["settings"]["models"]["C"] = old
+        for call in self.data["requests"].values():
+            if call["account"] == "C":
+                call.update(model=old, observed=old)
+        migration = json.loads(Path(__file__).with_name("compatibility.json").read_text())
+        self.data["settings"]["harnessSHA256"] = dict(migration["opusFrom"])
+        self.seal()
+        return migration
+
+    def test_current_manifest_and_fresh_model_are_pinned(self):
+        migration = json.loads(Path(__file__).with_name("compatibility.json").read_text())
+        self.assertEqual(self.data["settings"]["harnessSHA256"], migration["to"])
+        self.assertEqual([len(migration[key]) for key in ("from", "transportFrom", "opusFrom", "to")], [4, 6, 6, 6])
+        self.assertEqual(self.data["settings"]["models"]["C"], "anthropic/claude-opus-5-6")
+
+    def test_opus_parent_migrates_and_rejects_tampering(self):
+        self.retire_parent()
+        self.assertEqual(set(report.replay(self.data)), set("ACDEGIK"))
+        update = delta.Delta(self.path, self.sha, "C", "anthropic/claude-opus-5-6")
+        child = self.run_delta(update)
+        self.assertEqual(set(report.replay(child)), set("ACDEGIK"))
+        fresh = [c for c in child["requests"].values() if not c.get("historical")]
+        self.assertTrue(fresh)
+        self.assertFalse(any(delta.RETIRED.match(c["model"]) for c in fresh))
+        for name in ("pilot.py", "delta.py", "report.py"):
+            with self.subTest(name=name):
+                self.retire_parent()
+                self.data["settings"]["harnessSHA256"][name] = "0" * 64
+                self.seal()
+                with self.assertRaisesRegex(ValueError, "harness source changed"):
+                    self.run_delta(delta.Delta(self.path, self.sha, "C", "anthropic/claude-opus-5-6"))
+
+    def test_other_deltas_never_send_requests_to_a_retired_parent_model(self):
+        self.retire_parent()
+        for account, model, limit in (("A", "gpt-99.1-astra", None),
+                                      ("F", "Abliterator/deepseek-v99.1-flash-abliterated", None)):
+            with self.subTest(account=account), self.assertRaisesRegex(ValueError, "retired model"):
+                delta.Delta(self.path, self.sha, account, model, flash_limit=limit)
+        self.assertEqual(set(report.replay(self.data)), set("ACDEGIK"))
+        # Declined branches leave only Astra work, which stays available.
+        self.data = pilot.execute(pilot.clock(), pre=self.controls, read=True)
+        for call in self.data["requests"].values():
+            call["observed"] = call["model"]
+        self.retire_parent()
+        update = delta.Delta(self.path, self.sha, "A", "gpt-99.1-astra")
+        self.assertEqual(update.caps, {"A": 2})
+        self.run_delta(update)
 
 
 if __name__ == "__main__":
