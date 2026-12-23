@@ -454,17 +454,23 @@ const local = new WeakSet();
 function completeReading({ input, snapshot, now }, binding, view) {
   const { readings } = input.quota ?? {};
   const rows = Array.isArray(readings) ? readings.filter(r => bound(r) && pool(r) === pool(binding)) : [];
-  // Without a reading in this request an earlier dropped window is invisible.
+  // Without a reading in this request an earlier dropped window is invisible. A
+  // surviving balance cannot replace a newer observation that was incomplete.
   if (!rows.length) return !local.has(snapshot);
-  const names = new Set(rows.flatMap(r => Object.keys(r.windows ?? {})).filter(name =>
-    (["weekly", "5h", "short"].includes(name) || (extraWindow(name) && !availability(name))) && applies(name, binding.model)));
+  const names = [...new Set(rows.flatMap(r => Object.keys(r.windows ?? {})))].filter(name =>
+    (["weekly", "5h", "short"].includes(name) || (extraWindow(name) && !availability(name))) && applies(name, binding.model));
+  const meter = name => name.startsWith("meter:");
+  const at = (row, name) => row.windows[name]?.observedAt ?? row.observedAt;
   const usable = (row, name) => {
-    const { remaining, reset, observedAt = row.observedAt } = row.windows?.[name] ?? {};
-    return number(remaining) && now - observedAt < 300 && (reset > now || (reset == null &&
+    const { remaining, reset } = row.windows[name] ?? {}, age = now - at(row, name);
+    return number(remaining) && age >= 0 && age < 300 && (reset > now || (reset == null &&
       (extraWindow(name) || (remaining === 100 && row.source === agySource))));
   };
-  return [...names].every(name => Object.hasOwn(view.balances ?? {}, name) ||
-    ((binding.ocxPool === undefined || name.startsWith("meter:")) && rows.some(row => usable(row, name)))) &&
+  return names.some(name => !meter(name)) && names.every(name => {
+    const seen = rows.filter(r => Object.hasOwn(r.windows ?? {}, name)), latest = Math.max(...seen.map(r => at(r, name)));
+    return seen.every(r => at(r, name) < latest || usable(r, name)) &&
+      (binding.ocxPool === undefined || meter(name) || Object.hasOwn(view.balances, name));
+  }) &&
     // The OCX projection names its provider and confirms availability only when every window was readable.
     rows.every(({ ocxPool, windows }) => !ocxPool || windows?.provider === undefined ||
       Object.entries(windows).some(([name, value]) => availability(name) && value?.remaining === 1));

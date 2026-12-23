@@ -50,19 +50,20 @@ export function pressureShare(peers, batch, pressure) {
     !fixed(c) && c.group.every(u => !u.constraint.pin) && ["low", "medium"].includes(c.expected ?? c.effort) &&
     !c.forecast?.shortfall && pressure(c) >= 0 && pressure(c) <= 2 &&
     (c.actual === true || (pressure(c) === 0 && c.reported === 0)) && usage(c);
-  const fit = c => [c.expected ?? c.effort, c.basis, c.work, c.elapsed, c.capability, c.count,
-    c.demand, usage(c), rotation(c), !!c.forecast?.expiring];
-  if (new Set(peers.map(pressure)).size < 2) return;
-  // One matching Claude model represents its allowance. A sibling with other
-  // or no measurements ranks behind or beside it without ending the share.
+  const cost = c => [c.expected ?? c.effort, c.demand, usage(c), rotation(c), !!c.forecast?.expiring];
+  if (!peers.every(c => routine(c) && isDeepStrictEqual(cost(c), cost(peers[0]))) ||
+      new Set(peers.map(pressure)).size < 2) return;
+  // Every row must cost the same. A Claude sibling with a different or missing
+  // quality record leaves the share to the one that matches and ranks last.
+  const record = c => [c.basis, c.work, c.elapsed, c.capability, c.count];
   const other = peers.find(c => !claudeModel(c));
-  const alike = first => {
-    const same = new Set(peers.filter(c => routine(c) && isDeepStrictEqual(fit(c), fit(first))));
-    return peers.every(c => same.has(c) || (claudeModel(c) &&
-      [...same].some(s => claudeModel(s) && s.poolKey === c.poolKey && s.model !== c.model && level(s) === level(c))));
-  };
-  if (!(other ? [other] : peers).some(alike)) return;
-  return c => (c.poolLoad + draw([batch, groupId(c.group), c.poolKey]) / 2 ** 48) * (1 + pressure(c));
+  const matched = (other ? [other] : peers.toSorted((a, b) => lexical(identity(a), identity(b))))
+    .map(first => peers.filter(c => isDeepStrictEqual(record(c), record(first))))
+    .find(same => peers.every(c => same.includes(c) ||
+      (claudeModel(c) && same.some(s => claudeModel(s) && s.poolKey === c.poolKey && s.model !== c.model))));
+  if (!matched) return;
+  const behind = new Set(peers.filter(c => !matched.includes(c)));
+  return c => behind.has(c) ? Infinity : (c.poolLoad + draw([batch, groupId(c.group), c.poolKey]) / 2 ** 48) * (1 + pressure(c));
 }
 
 // Count batch assignments per verified pool, or per provider if any peer lacks one, before per model.
@@ -359,18 +360,21 @@ export function rankBy(peers, criteria, adaptive = false) {
       ranked[i] = fit.has(row) ? siblings.rows[next++] : row;
     });
   }
-  const rulesFor = (a, b) => tied.get(a) === tied.get(b) ? order : across;
-  function sibling(first, second, prior) {
-    const { rows, decides } = tied.get(first);
-    return rows.includes(first) && (first !== prior || (rows.includes(second) && decides(first, second))) && fit.name;
+  // Name what actually put the first row ahead. Equal siblings are drawn without
+  // their own starts, and one that takes a place won it on the holder's terms.
+  function verdict(first, second, prior, explain) {
+    const { rows, decides } = tied.get(first), kin = c => rows.includes(c);
+    const moved = kin(first) && kin(prior) && first !== prior, pair = kin(first) && kin(second);
+    if ((moved && decides(first, prior)) || (pair && decides(first, second))) return explain ? fit.name : 1;
+    const rules = pair ? unsampled : tied.get(first) === tied.get(second) ? order : across;
+    return compare(moved && !pair ? prior : first, second, explain, explain ? rules : decisive(rules));
   }
   const { trace } = ranked[0];
   if (trace) trace.decide = () => {
     const [first, second] = ranked.filter(c => trace.has(c));
-    return second && (sibling(first, second, before.find(c => trace.has(c))) || compare(first, second, true, rulesFor(first, second)));
+    return second && verdict(first, second, before.find(c => trace.has(c)), true);
   };
-  if (adaptive && !sibling(ranked[0], ranked[1], before[0]) &&
-      !compare(ranked[0], ranked[1], false, decisive(rulesFor(ranked[0], ranked[1])))) {
+  if (adaptive && !verdict(ranked[0], ranked[1], before[0], false)) {
     return ranked.with(0, { ...ranked[0], adaptiveReason: "insufficient-evidence" });
   }
   return ranked;

@@ -1289,6 +1289,22 @@ test("a supplied window the snapshot could not keep never confirms spare headroo
   choose([{ observedAt: at, windows: { ...plain, "5h": null } }], {});
   count--;
   assert.equal(choose([], {}), sonnet);
+  // A balance that survives from a fuller reading cannot stand in for a newer incomplete one.
+  const family = (usedPercent, age) => ({ id: "custom:opus", kind: "custom", scopeModel: "family:opus", usedPercent, exhausted: false,
+    windowSeconds: 604800, observedAt: iso(at - age), resetsAt: iso(at + 6 * 86400) });
+  const full = project({ ...weekly, observedAt: iso(at - 9) }, family(5, 9)), partial = project(weekly, family(100, 5));
+  assert.deepEqual([partial.windows["family:opus"], partial.windows.availability.remaining], [null, 1]);
+  const bare = (windows, age = 1) => ({ observedAt: at - age, windows });
+  for (const policy of policies) {
+    for (const [later, expected] of [[[full], opus], [[partial], sonnet], [[], sonnet], [[full, partial], sonnet], [[partial, full], sonnet],
+      [[bare({ "family:fable": five })], sonnet], [[bare({ ["meter:" + "b".repeat(64)]: { remaining: 98, reset: null } })], sonnet],
+      [[bare({ ...plain, "5h": five })], opus], [[bare({ "5h": null }, 2), bare({ ...plain, "5h": five })], opus],
+      [[bare({ ...plain, "5h": five }, 2), bare({ "5h": null })], sonnet], [[bare(plain, -5)], sonnet]]) {
+      assert.equal(choose([full], policy), opus);
+      count--;
+      assert.equal(choose(later, policy), expected, JSON.stringify([policy, later]));
+    }
+  }
 });
 
 test("bound Claude launches follow verified direct headroom and job fit", () => {

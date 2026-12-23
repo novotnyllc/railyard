@@ -1288,3 +1288,55 @@ test("final deadline and batch exclusions are settled before siblings are ordere
   assert.equal(planned.get(second).model, opus);
   assert.ok(seen.length > 1 && seen.every(models => !models.includes(haiku)));
 });
+
+test("a matching sibling never earns a pressure share for a different one", () => {
+  const by = { anthropic: "prefer-alternates", openai: "balanced" };
+  const snapshot = { mode: b => by[b.provider], windows: () => metered("balanced").windows(),
+    inspect: b => metered(by[b.provider]).inspect() };
+  const wins = (names, rows, policy) => {
+    const counts = {};
+    for (let i = 0; i < 90; i++) {
+      const models = names.map(rowFor);
+      const quota = { associations: models.map(({ model, provider }) => ({ ...allowanceOf[provider], model })) };
+      const picked = model(["code"], { policy, snapshot, models, quota, batch: "a" + i, lookup: q => rows[q.model] });
+      counts[picked] = (counts[picked] ?? 0) + 1;
+    }
+    return counts;
+  };
+  const cost = weekly => ({ ...metric(1, 1), demand: { weekly } });
+  for (const policy of everyPolicy) {
+    // Sonnet costs twenty times as much. Strict pressure keeps every start on Astra.
+    const rows = { [astra]: cost(1), [opus]: cost(1), [sonnet]: cost(20) };
+    assert.deepEqual(wins([astra, sonnet], rows, policy), { [astra]: 90 });
+    const pair = wins([astra, opus], rows, policy);
+    assert.ok(pair[opus] > 0 && pair[astra] > pair[opus], JSON.stringify(pair));
+    for (const names of orders([astra, sonnet, opus])) assert.deepEqual(wins(names, rows, policy), { [astra]: 90 }, policy);
+    // Equal cost with no quality record leaves the share to the model that earned it.
+    const equal = { basis: "attempt-v1", count: 10, capability: 1 };
+    const proven = { [astra]: equal, [opus]: equal };
+    const alone = wins([astra, opus], proven, policy);
+    assert.ok(alone[opus] > 0);
+    assert.deepEqual(wins([sonnet, astra, opus], proven, policy), alone, policy);
+  }
+});
+
+test("equal Claude models report the draw that chose them, whatever their recent starts", () => {
+  const haiku = "claude-haiku-4-5", fable = "claude-fable-5", neon = "gemini-4-neon";
+  for (const policy of ["B", "C"]) {
+    const sequence = (names, events) => Array.from({ length: 12 }, (_, i) => {
+      const traces = [];
+      const [choice] = claude(["code"], { policy, mode: "unknown", batch: "a" + i, jobs: jobHistory(events), trace: row => traces.push(row),
+        models: names.map(rowFor), quota: { associations: names.map(name => ({ ...allowanceOf[rowFor(name).provider], model: name })) } });
+      return [choice.model, choice.reason, traces[0].factor];
+    });
+    const both = sequence([haiku, fable], startsOf(haiku, fable));
+    assert.equal(new Set(both.map(([model]) => model)).size, 2);
+    assert.ok(both.every(([, reason, factor]) => reason === "insufficient-evidence" && factor === "tie"));
+    for (const [old, recent] of [[haiku, fable], [fable, haiku]]) {
+      assert.deepEqual(sequence([haiku, fable], startsOf(old, ...Array(31).fill(neon), recent)), both, policy);
+    }
+    // Fit still names itself, and rotation between providers still reports the starts.
+    assert.ok(sequence([haiku, opus], startsOf(haiku, opus)).every(row => row.join() === [opus, "implementation", "claude-fit"].join()));
+    assert.ok(sequence([haiku, neon], startsOf(haiku, haiku, neon)).every(row => row.join() === [neon, "implementation", "recent"].join()));
+  }
+});
