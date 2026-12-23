@@ -5,7 +5,7 @@ import { json as readJson } from "node:stream/consumers";
 import { setTimeout as sleep } from "node:timers/promises";
 import { repoConfig } from "../../../hooks/repo-config.js";
 import { preflight } from "./persistent.mjs";
-import { bindingFailure, boundAssignment, clientCli, forProgram, discover, verify } from "./bindings.mjs";
+import { bindingFailure, boundAssignment, clientCli, forUnit, discover, verify } from "./bindings.mjs";
 import { isDeepStrictEqual } from "node:util";
 import { agySource, canonical, opaque, pool, bound, snapshot as aggregateSnapshot, recover } from "./recovery.mjs";
 import { jobHistory, selectionData } from "./selection-data.mjs";
@@ -20,6 +20,8 @@ const dataClasses = ["public", "private", "regulated"];
 const fields = (row, names) => row && typeof row === "object" && !Array.isArray(row) &&
   Object.keys(row).every(name => names.includes(name));
 const unique = (values, valid = opaque) => Array.isArray(values) && values.every(valid) && new Set(values).size === values.length;
+// Catalog rows with a fixed purpose. Only an exact pin can choose one.
+const reserved = ["codex-auto-review", "gpt-reserve"];
 const blocked = reason => ({ action: "blocked", reason });
 
 // Typed media processing defaults to Astra without raising the effort floor.
@@ -64,9 +66,10 @@ function validConstraint(c, boundLaunch) {
   if (![undefined, "independent", "adversarial"].includes(c.review) ||
       (engine !== undefined && !opaque(engine)) || !Array.isArray(attempts)) return false;
   if (pin !== undefined && !(fields(pin, ["model", "provider", "effort", "originalUser",
-      ...(boundLaunch ? ["program", "account", "tenant", "route"] : [])]) &&
+      ...(boundLaunch ? ["program", "transport", "account", "tenant", "route"] : [])]) &&
       (pin.model === undefined || canonical(pin.model)) && (pin.provider === undefined || opaque(pin.provider)) &&
       (pin.effort === undefined || efforts.includes(pin.effort) || (boundLaunch && pin.effort === "persistent")) &&
+      [undefined, "responses"].includes(pin.transport) &&
       (pin.originalUser === undefined || (pin.originalUser === true && pin.provider && (pin.model ||
         (boundLaunch && pin.provider === "openai" && pin.program === "daybreak_blue")))))) return false;
   if (boundLaunch) {
@@ -96,7 +99,8 @@ function catalog(models) {
   const rows = new Map();
   for (const row of models) {
     if (!canonical(row?.model)) continue;
-    const valid = fields(row, ["model", "provider", "levels", "default"]) &&
+    const valid = fields(row, ["model", "provider", "levels", "default", "hidden"]) &&
+      [undefined, false, true].includes(row.hidden) &&
       (row.provider === undefined || opaque(row.provider)) &&
       unique(row.levels, level => [...efforts, "persistent", "ultra"].includes(level)) &&
       (row.default === undefined || row.levels.includes(row.default));
@@ -164,7 +168,8 @@ function qualify(unit, rows, grant, { aliases, adaptiveMode, now, launcher, snap
     if (!grant?.data.includes(task.data) || !task.tools.every(t => grant.tools.includes(t))) return blocked("permission");
   }
   if (target === "persistent" && (review || pin.originalUser)) return blocked("role-conflict");
-  const astra = locked && !pin.originalUser;
+  // An open Blue request names no model, so it replaces Astra only for its review.
+  const astra = locked && !(pin.originalUser && (pin.model || review));
   if (astra && ((pin.model && pin.model !== "gpt-6.3-astra") || (pin.provider && pin.provider !== "openai"))) {
     return blocked("role-conflict");
   }
@@ -193,6 +198,9 @@ function qualify(unit, rows, grant, { aliases, adaptiveMode, now, launcher, snap
     const { model, provider } = row;
     const route = launcher ? row.transport : row.route ?? "native";
     if (row.unusable) return row.unusable;
+    // Automatic choice skips hidden rows unless an open request advertises Blue.
+    if (!owner && !history && pin.model !== model &&
+        (reserved.includes(model) || (row.hidden && pin.program !== "daybreak_blue"))) return "needs-exact-pin";
     // An absent listing does not invalidate an owner. Contradictory
     // provider identity on a listed deployment requires reconciliation.
     if (launcher) {
@@ -252,13 +260,17 @@ function qualify(unit, rows, grant, { aliases, adaptiveMode, now, launcher, snap
     }
     if (!seen.size) return failure;
   }
-  for (const row of owner && !launcher ? [owner] : rows.values()) consider(launcher ? forProgram(row, pin) : row);
+  for (const row of owner && !launcher ? [owner] : rows.values()) consider(launcher ? forUnit(row, unit) : row);
   if (!launcher) {
     const offer = researchOffer(unit, grant);
     if (offer) consider(offer);
     for (const row of gatewayOffers(unit, grant, now)) consider(row);
   }
-  if (!candidates.length) return blocked(launcher ? [...exclusions].sort().join(",") || "missing-capability"
+  const launchable = candidates.filter(c => !c.assignment?.handoff).filter((c, i, all) => !c.assignment ||
+    i === all.findIndex(o => o.assignment.route === c.assignment.route && o.effort === c.effort));
+  if (launchable.length) return { candidates: launchable };
+  // A handoff cannot supply access that the session's own launcher lacks.
+  if (!candidates.length || exclusions.has("sandbox")) return blocked(launcher ? [...exclusions].sort().join(",") || "missing-capability"
     : owner ? "checkpoint-owner" : [...exclusions].join(",") || "missing-listing");
   return { candidates };
 }
@@ -286,7 +298,34 @@ function bound95({ capability: p, count: n }, sign) {
   return (p + 2 * offset + sign * z * Math.sqrt((p * (1 - p) + offset) / n)) / (1 + 4 * offset);
 }
 
+// The strongest advertised family comes first, then its highest version.
+function strongestBlue(a, b) {
+  const [first, second] = [a, b].map(c => {
+    const [, major = 0, minor = 0, family] = /^gpt-(\d+)(?:\.(\d+))?(?:-(.+?)(?:-\d+)*)?$/.exec(c.model) ?? [];
+    return [["luna", "terra", "sol", "astra"].indexOf(family), Number(major), Number(minor)];
+  });
+  return second[0] - first[0] || second[1] - first[1] || second[2] - first[2];
+}
+
+// Among admitted Blue choices the model order and then the native launch are
+// fixed. Price, load and pressure only separate what remains.
+function blueFirst(choices, context) {
+  const { pin } = choices[0].group[0].constraint;
+  if (pin?.program !== "daybreak_blue") return choices;
+  const timely = choices.filter(c => meetsDeadline(c, context));
+  const admitted = timely.length ? timely : choices;
+  const [best] = admitted.toSorted(strongestBlue);
+  const models = pin.model ? admitted : admitted.filter(c => strongestBlue(c, best) === 0);
+  const native = models.filter(c => c.assignment.binding.transport === "native");
+  const kept = native.length ? native : models;
+  if (best.trace && kept.length < admitted.length) {
+    best.trace.decide = () => models.length < admitted.length ? "daybreak-fit" : "transport";
+  }
+  return kept;
+}
+
 function frontier(choices, context) {
+  choices = blueFirst(choices, context);
   const { priority, deadlineSeconds, batch } = context.input;
   // A fixed launcher can require a higher level. Prefer exact fit and compare only known prices.
   if (choices[0].assignment) {
@@ -701,8 +740,10 @@ function decision(choice) {
 }
 
 function ownerDebit(group, balance, context) {
-  const { owner, pin } = group[0].constraint;
-  const launcher = context.bindings?.find(r => forProgram(r, pin).key === owner.route);
+  const { constraint } = group[0], { owner } = constraint;
+  // Changed effects end the continuation, but the running owner still holds its launch.
+  const launcher = context.bindings?.find(r => [[], ["write"]].some(effects =>
+    forUnit(r, { constraint, task: { effects } }).key === owner.route));
   if (context.launcher && !launcher) {
     // A missing binding cannot prove which budget is free.
     for (const budget of context.input.budgets ?? []) balance.set("budget:" + budget.id, Infinity);
@@ -830,7 +871,7 @@ function compare(units, context, writers) {
   }
   const planned = adaptiveMode && planBatch(optional.values(), balance, { ...context, checks },
     (group, ledger, admit) => choicesFor(group, ledger, { ...context, checks, admit }));
-  return units.flatMap(unit => {
+  const decisions = units.flatMap(unit => {
     if (unit.result) return { ids: [unit.task.id], operation: unit.operation, target: unit.target, ...unit.result };
     const group = membership.get(unit);
     if (unit !== group[0]) return [];
@@ -855,6 +896,25 @@ function compare(units, context, writers) {
     for (const part of selected) commit(part, balance);
     return selected.map(decision);
   });
+  // The user starts these outside the batch, so they claim nothing from it and
+  // are offered last, within whatever the real work left.
+  for (const unit of units) {
+    if (!unit.userOnly) continue;
+    const { task } = unit, key = groupKey(unit);
+    const [choice] = choicesFor([unit], balance, { ...context, checks }, undefined, checker(unit));
+    let offer;
+    if (unavailable.has(task.id)) offer = blocked("required-check-unavailable");
+    else if (task.effects.length && conflicts(writers, unit, key)) offer = { action: "defer", reason: "writer-in-scope" };
+    else if (!choice) offer = blocked("capacity");
+    else {
+      commit(choice, balance);
+      if (task.effects.length) writers.push({ key, task });
+      const { model, effort, assignment: { program }, binding: { hidden } } = choice;
+      offer = { handoff: { model, effort, program, ...(hidden && { hidden }) } };
+    }
+    Object.assign(decisions.find(d => d.ids[0] === task.id), offer);
+  }
+  return decisions;
 }
 
 function conflicts(writers, { task }, key) {
@@ -1023,6 +1083,11 @@ function evaluate(input, { lookup, snapshot, now = Math.floor(Date.now() / 1000)
       continue;
     }
     unit.candidates = result.candidates;
+    if (unit.candidates[0].assignment?.handoff) {
+      unit.result = blocked("unsupported-native-program");
+      unit.userOnly = !waiting;
+      continue;
+    }
     // A held owner still consumes capacity until the host confirms release.
     if (guard) unit.defer = guard.reason;
     else if (waiting) unit.defer = unit.integrator && owner && !owner.reserved ? "active-integration-owner" : "dependency";

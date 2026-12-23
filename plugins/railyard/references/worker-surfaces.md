@@ -11,6 +11,8 @@ delegation. Never shell out to yourself, including via scripts, wrappers, ACP,
 SSH or another account. A different model or provider changes nothing.
 Check every nested launch separately. Block unknown launchers and report
 missing native settings or permissions. Never fall back to self-launch.
+The only exception is Daybreak Blue work that the original user requested,
+through the exact command in [Blue launch](#blue-launch).
 
 | Current harness | Native delegation | Forbidden self-launch |
 | --- | --- | --- |
@@ -46,15 +48,32 @@ provider pool only. Never consult individual logins or organizations.
   or cannot be verified, report the blocker. Never silently substitute a model,
   effort, program or role.
 
+### Full Codex catalog
+
+`list_agent_models` is a shortlist of picker-visible models, not an allowlist.
+`spawn_agent` accepts any exact ID in the active catalog unless its
+`multi_agent_version` is `disabled`. When a wanted ID is missing or a Blue
+request leaves the model open, read the full catalog once. Use the active
+host's own executable and Codex home. This administrative read starts no
+turn. From Orchestrate's scripts directory run it for each needed provider.
+
+```sh
+codex debug models 2>/dev/null | node catalog.mjs codex <provider>
+```
+
+Bare IDs belong to `openai`. Other providers keep their prefix. Use the rows
+as one complete source in place of the shorter listing. For native `models`
+project `slug` to `model`, keep `hidden` and drop any `spawn:false` row. Never merge
+listings or read another installation's catalog. A `hidden` row needs an exact
+model pin or an open Blue request. Reserved rows always need the pin.
+
 ## Launch
 
 Apply the [harness boundary](#harness-boundary) to every row, including
 reviewers. For a read-only Codex agent reviewer use an independent native
 agent inside Codex. From another harness only, use the authorized
 [read-only CLI invocation](../skills/orchestrate/references/cli-workers-and-lanes.md#invocation-hygiene).
-For an explicitly named Blue review inside Codex, use the authorized
-[tool-free OCX Responses API](worker-inputs.md#blue-review). This direct
-model request launches no harness and cannot replace a required agent.
+For requested Daybreak Blue work inside Codex follow [Blue launch](#blue-launch).
 Block a required pass if independence, access or settings cannot be enforced.
 
 | Client | Metadata request | Assignment |
@@ -76,6 +95,38 @@ For authorized [CLI workers](../skills/orchestrate/references/cli-workers-and-la
 or [CE](../skills/deliver/references/ce-call-adapter.md#machine-local-stage-routing)
 map settings to verified launch parameters. Stop on unsupported fields.
 Keep wrappers and engines separate.
+
+### Blue launch
+
+For [requested Blue work](worker-inputs.md#blue-review) inside Codex, give the
+router a route for each launcher the host has verified. It chooses the model
+first, then the earliest launcher below that can run it.
+
+1. **Subagent.** Add `program:"daybreak_blue"` to a `spawn_agent` route only when
+   the active turn runs Blue and the host confirms that a child on that model
+   inherits it. The tool has no program argument. A model name, catalog entry
+   or `daybreakEnabled` setting is not proof. For a review also set
+   `sandbox:"read-only"` in a read-only session or `isolated:true` for a separate
+   copy without publishing credentials. Otherwise the router uses the CLI.
+2. **Codex CLI.** Confirm that `codex exec --help` on the active host's executable
+   lists `--cyber-access-program`. Supply an explicit `cli` route with
+   `tool:"codex"`, `program:"daybreak_blue"`, `proof:"guarantee"` and `sandbox` set
+   to the session's approved `read-only` or `workspace-write` mode. Pass the
+   returned `args` to the [documented command](../skills/orchestrate/references/cli-workers-and-lanes.md#access-programs).
+   Reviews and other tasks without write effects always return `read-only`. The
+   command uses the configured provider, including a gateway. Add no provider
+   override, bypass flag or wider access. Request any required approval.
+3. **User handoff.** Include the ordinary `spawn_agent` routes. If nothing can
+   enforce Blue, selection blocks with `unsupported-native-program`. Once
+   inputs and writers are clear it adds a `handoff`. It grants no access beyond the task. Give the user its exact model
+   and effort with a self-contained prompt. Ask them to open a fresh Codex chat, turn Daybreak on in the model
+   menu below the composer, select the model and check both before sending. If
+   `hidden` is set, say that the menu may omit the model. An authorized thread
+   tool can do this only if its live schema sets Blue on the first turn.
+
+After a confirmed non-start, record the attempt and select again. Stop on a
+refusal, denied approval or unknown outcome. Never report a Standard run as
+Blue or fall back to OCX.
 
 ## Tool behavior
 

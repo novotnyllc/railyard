@@ -87,7 +87,8 @@ test("the first prompt and a resumed session get Persistent intake before dispat
     assert.match(out, /Ponytail Ultra for planning\/design\/scope review \(references\/smallest-system\.md\), Full otherwise\. Honor overrides\/off\./);
     assert.match(out, /first prompt.*follow-up.*resume.*human-selected Persistent.*repair.*references\/persistent\.md.*cumulative limits/i);
     assert.match(out, /Reassess model\/effort.*dispatch.*resume/);
-    assert.match(out, /delegate natively in-harness.*Never self-launch.*Explicit Blue reviews use OCX API\./);
+    assert.match(out, /delegate natively in-harness.*Never self-launch outside references\/worker-surfaces\.md#harness-boundary\./);
+    assert.doesNotMatch(out, /OCX|OpenCodex|Daybreak|\bBlue\b/i);
     assert.match(out, /Reassess model\/effort at dispatch\/resume \(references\/worker-surfaces\.md#model-discovery\)/);
     assert.doesNotMatch(out, /private fixture/);
   }

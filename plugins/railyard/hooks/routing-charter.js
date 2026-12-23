@@ -34,7 +34,7 @@ const lines = [
   "Handle questions/short tasks directly. railyard:recommend advises. railyard:orchestrate handles explicit Railyard requests, coordination, long/complex work and authorized delivery.",
   "Ponytail Ultra for planning/design/scope review (references/smallest-system.md), Full otherwise. Honor overrides/off.",
   "First prompt/follow-up/resume: human-selected Persistent, repair briefs (references/persistent.md, cumulative limits).",
-  "Coordinators delegate natively in-harness, resume eligible owners, verify without duplication. Never self-launch. Explicit Blue reviews use OCX API. Ask only about user-dependent blockers.",
+  "Coordinators delegate natively in-harness, resume eligible owners, verify without duplication. Never self-launch outside references/worker-surfaces.md#harness-boundary. Ask only about user-dependent blockers.",
   "One owner implements, checks, repairs through feedback/CI. Batch reads. Report decisions/failures/completion/evidence once. Workers never re-enter. Preserve scope, approvals, data boundaries.",
   "Planning/review never authorize execution/publication. Offer client Orchestrate command/plan path, await execution intent.",
   "railyard:deliver ships through consumer verification. Honor holds/stops.",

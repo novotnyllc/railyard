@@ -231,15 +231,6 @@ function claudeFit(peers) {
   } };
 }
 
-// An open Blue pin takes the strongest advertised family, then its highest version.
-const daybreakFit = { name: "daybreak-fit", has: c => c.provider === "openai", order: () => (a, b) => {
-  const [first, second] = [a, b].map(c => {
-    const [, major = 0, minor = 0, family] = /^gpt-(\d+)(?:\.(\d+))?(?:-(.+?)(?:-\d+)*)?$/.exec(c.model) ?? [];
-    return [["luna", "terra", "sol", "astra"].indexOf(family), Number(major), Number(minor)];
-  });
-  return second[0] - first[0] || second[1] - first[1] || second[2] - first[2];
-} };
-
 // Order recognized siblings that tie on every shared criterion, best sibling first.
 // Removing the best undominated row each time keeps partial evidence free of cycles.
 function orderSiblings(rows, fit) {
@@ -337,8 +328,7 @@ export function rankBy(peers, criteria, adaptive = false) {
   }
   const sort = rules => peers.toSorted((a, b) => compare(a, b, false, rules) || (adaptive ? lexical(identity(a), identity(b)) : 0));
   if (peers.length < 2) return sort(order);
-  const pin = peers[0].group[0].constraint.pin;
-  const fit = pin?.program === "daybreak_blue" && !pin.model ? daybreakFit : claudeFit(peers);
+  const fit = claudeFit(peers);
   // Allowances rotate on shared counts. Inside one allowance each row keeps
   // the place its own count earns, and siblings trade only their own places.
   const across = order.map(([name, value]) => [name, name === "recent" ? rotation : value]);

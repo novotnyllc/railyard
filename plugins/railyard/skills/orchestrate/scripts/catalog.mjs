@@ -3,8 +3,10 @@ import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { createInterface } from "node:readline";
+import { isDeepStrictEqual } from "node:util";
 import { canonical, opaque } from "./recovery.mjs";
 
+const efforts = ["low", "medium", "high", "xhigh", "max", "persistent"];
 const unconfirmed = { action: "blocked", reason: "catalog-unconfirmed" };
 
 // A slash on native OpenAI rows can select a subscription. Routed models
@@ -31,10 +33,28 @@ function project(rows, provider) {
     if (row?.provider !== provider || row.disabled !== false || row.enabled === false || row.hidden || row.initialSelectionPending ||
         row.quotaInactiveReason || row.nativeAlias || row.alias || !pooledSlug(provider, row.namespaced)) continue;
     if (provider === "openai" ? row.native !== true || row.id !== row.namespaced : row.native) continue;
-    const levels = row.reasoningEfforts?.filter(level => ["low", "medium", "high", "xhigh", "max", "persistent"].includes(level));
+    const levels = row.reasoningEfforts?.filter(level => efforts.includes(level));
     models.push({ provider, slug: row.namespaced, enabled: true, levels, ...(provider === "openai" && accessPrograms(row)) });
   }
   return { models };
+}
+
+// Project the JSON of a full Codex catalog that the host already read. A mixed
+// catalog is split by provider, and a hidden row stays marked as hidden.
+function projectCodex(catalog, provider) {
+  if (!opaque(provider) || !Array.isArray(catalog?.models)) return unconfirmed;
+  const rows = catalog.models.filter(m => pooledSlug(provider, m?.slug) &&
+    [m.owned_by, m.provider].every(name => !name || name === provider)).map(m => ({
+    provider, slug: m.slug,
+    enabled: ["list", "hide"].includes(m.visibility) && !m.disabled && m.enabled !== false && !m.alias && !m.nativeAlias,
+    ...((m.hidden || m.visibility === "hide") && { hidden: true }),
+    ...(m.multi_agent_version === "disabled" && { spawn: false }),
+    levels: m.supported_reasoning_levels?.map(l => l.effort).filter(level => efforts.includes(level)),
+    ...(provider === "openai" && accessPrograms(m)),
+  }));
+  // Duplicates may disagree about advertised programs only. The selector settles that.
+  const same = (a, b) => isDeepStrictEqual({ ...a, programs: undefined }, { ...b, programs: undefined });
+  return { models: rows.filter(a => a.enabled && rows.every(b => b.slug !== a.slug || same(a, b))) };
 }
 
 async function catalog({ client, revision, session, ocxPool, ocxBaseUrl, ocxModels, ocxDaybreak }) {
@@ -93,9 +113,9 @@ async function catalog({ client, revision, session, ocxPool, ocxBaseUrl, ocxMode
     const cursors = new Set();
     let cursor = null;
     do {
-      const page = await read("model/list", { modelProvider: "openai", includeHidden: false, cursor });
+      const page = await read("model/list", { modelProvider: "openai", includeHidden: !loopback, cursor });
       for (const m of page.data) {
-        if (m.hidden !== false || m.disabled || m.enabled === false) continue;
+        if (typeof m.hidden !== "boolean" || (loopback && m.hidden) || m.disabled || m.enabled === false) continue;
         if (!canonical(m.model) || m.alias || m.nativeAlias || m.model !== (m.id ?? m.model)) continue;
         if (loopback && (!pooledSlug("openai", m.model) || m.native === false ||
             (m.provider !== undefined && m.provider !== "openai"))) continue;
@@ -103,7 +123,7 @@ async function catalog({ client, revision, session, ocxPool, ocxBaseUrl, ocxMode
         // Mixed gateway listings need an independent provider mapping from the host.
         if (pooled && !ocxModels.includes(m.model)) continue;
         models.push({
-          slug: m.model, visibility: "list", enabled: true,
+          slug: m.model, visibility: m.hidden ? "hide" : "list", enabled: true,
           levels: m.supportedReasoningEfforts.map(l => l.reasoningEffort),
           ...accessPrograms(m),
         });
@@ -129,7 +149,9 @@ async function catalog({ client, revision, session, ocxPool, ocxBaseUrl, ocxMode
 if (import.meta.main) {
   try {
     const input = JSON.parse(readFileSync(0, "utf8"));
-    console.log(JSON.stringify(process.argv[2] === "ocx" ? project(input, process.argv[3]) : await catalog(input)));
+    const [, , source, provider] = process.argv;
+    console.log(JSON.stringify(source === "ocx" ? project(input, provider)
+      : source === "codex" ? projectCodex(input, provider) : await catalog(input)));
   } catch {
     console.log(JSON.stringify(unconfirmed));
   }

@@ -113,10 +113,11 @@ retries and show a useful CLI error when they run out.” Orchestrate assigns
 a worker who uses Deliver for the requested shipping endpoint. The worker
 uses native tools by default. Compound Engineering (CE) applies only when you ask for it or the repository requires it. CE Work defaults to the current harness.
 
-Within the current harness, delegate through native tools only. An authorized
-worker can use another harness’s CLI. This applies at every depth, including
-reviews and remote work. Report any missing native capability before launch.
-See the [harness rules](plugins/railyard/references/worker-surfaces.md#harness-boundary).
+Use native workers within the current harness. An authorized worker can use
+another harness’s CLI. This applies at every depth, including reviews and
+remote work. Report any missing native capability before launch. See the
+[harness rules](plugins/railyard/references/worker-surfaces.md#harness-boundary)
+for the one exception, Daybreak Blue work you explicitly request.
 
 CE Work uses one external engine per run. The coordinator can give separate
 assignments to different engines and isolate concurrent writers. For Groq-hosted

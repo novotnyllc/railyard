@@ -49,8 +49,9 @@ and a verified binding. Never infer or transfer that setting.
 ## Host inputs
 
 For native Codex call `list_agent_models` once in the active session when a new worker is
-needed. Project the exact model ID to `model`, supported effort names to
-`levels` and any listed default to `default`. Reuse the listing until a
+needed. It is a shortlist, so use the
+[full catalog](worker-surfaces.md#full-codex-catalog) for any other exact ID. Project the exact model ID to `model`, supported effort names to
+`levels`, any listed default to `default` and a hidden row to `hidden:true`. Reuse the listing until a
 session, workspace, access, schema or listing change. Refresh on an actual
 unsupported-model error as described under [recovery](#recovery).
 Do not merge caches or launch a probe. When the registered `antigravity`
