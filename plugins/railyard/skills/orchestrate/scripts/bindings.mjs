@@ -11,6 +11,8 @@ const daybreak = ["daybreak_blue", "daybreak_red"];
 const defense = "cvp_defense"; // Railyard constraint, never a launch argument.
 export const clientCli = { codex: "codex", claude: "claude", antigravity: "agy" };
 const levels = ["low", "medium", "high", "xhigh", "max", "persistent"];
+// A picker hides some usable models. Any other visibility is unconfirmed.
+const listed = ["list", "hide"];
 const list = a => Array.isArray(a) && a.every(opaque);
 const hash = (...parts) => createHash("sha256").update(JSON.stringify(parts)).digest("hex");
 const current = (at, start = Math.floor(Date.now() / 1000)) => Number.isSafeInteger(at) && at > 0 &&
@@ -51,12 +53,13 @@ export function discover(host) {
       const m = {
         slug: raw?.slug ?? raw?.model, provider: raw?.provider ?? s.provider,
         levels: raw?.levels ?? raw?.supported_reasoning_levels?.map?.(level => level?.effort),
-        enabled: raw?.enabled === true && !raw.disabled && !raw.hidden && !raw.alias && !raw.nativeAlias && (raw.visibility ?? "list") === "list",
+        enabled: raw?.enabled === true && !raw.disabled && !raw.alias && !raw.nativeAlias && listed.includes(raw.visibility ?? "list"),
+        hidden: !!raw?.hidden || raw?.visibility === "hide", spawn: raw?.spawn !== false && raw?.multi_agent_version !== "disabled",
         cached: !!s.cache, cachePool: s.cache === "ocx" ? s.ocxPool : undefined, runtime: s.runtime,
         programs: list(raw?.programs) ? raw.programs : accessPrograms(raw).programs,
       };
       if (!canonical(m.slug) || (!m.provider && qualified.has(m.slug))) { gaps++; continue; }
-      if (s.runtime && (s.cache || s.provider !== "openai" || raw?.visibility !== "list" || !opaque(m.slug))) m.enabled = false;
+      if (s.runtime && (s.cache || s.provider !== "openai" || !listed.includes(raw?.visibility) || !opaque(m.slug))) m.enabled = false;
       const key = modelKey(m.provider, m.slug);
       // Contradictory advice about programs must not disqualify the model itself,
       // and only a program every duplicate advertises counts.
@@ -70,7 +73,7 @@ export function discover(host) {
   }
   const unbound = new Set();
   for (const models of sources.values()) {
-    if (models) for (const m of models.values()) if (m?.enabled) unbound.add(m);
+    if (models) for (const m of models.values()) if (m?.enabled && !m.hidden && m.spawn) unbound.add(m);
   }
   const routes = new Map();
   const conflicts = new Set();
@@ -90,14 +93,14 @@ export function discover(host) {
         continue;
       }
       for (const row of catalog.values()) {
-        if (row?.enabled && row.provider === binding.provider) yield { ...binding, model: row.slug };
+        if (row?.enabled && row.provider === binding.provider && (row.spawn || binding.tool !== "spawn_agent")) yield { ...binding, model: row.slug };
       }
     }
   }
   for (const r of expand()) {
     const rows = sources.get(r.source);
     const model = rows?.get(modelKey(r.provider, r.model)) ?? rows?.get(modelKey(undefined, r.model));
-    if (model?.enabled !== true || (model.provider && model.provider !== r.provider) || !list(model.levels) || !list(r.levels) ||
+    if (model?.enabled !== true || (model.provider && model.provider !== r.provider) || (!model.spawn && r.tool === "spawn_agent") || !list(model.levels) || !list(r.levels) ||
         !list(r.tools) || ![r.host, r.provider, r.audience, r.permission].every(opaque) || !bound(r) ||
         (model.cachePool !== undefined && model.cachePool !== r.ocxPool) ||
         (r.ocxPool === undefined ? !opaque(r.tenant) : model.provider !== r.provider || !pooledSlug(r.provider, r.model)) ||
@@ -106,8 +109,10 @@ export function discover(host) {
       continue;
     }
     const identity = [r.provider, r.account, r.host, r.ocxPool ?? r.tenant, r.audience, r.transport, r.model, r.tool, r.mode, [...r.tools].sort()];
-    const physical = hash(...identity);
-    const route = { ...r, physical, cached: model.cached, runtime: model.runtime, programs: model.programs,
+    // Host proof of a program is a separate capability of the same launcher.
+    const proven = r.program === undefined ? [] : [r.program, null];
+    const physical = hash(...identity, ...proven);
+    const route = { ...r, physical, hidden: model.hidden, cached: model.cached, runtime: model.runtime, programs: model.programs,
       levels: r.levels.filter(l => model.levels.includes(l) && levels.includes(l)) };
     delete route.label;
     delete route.source;
@@ -130,7 +135,7 @@ export function discover(host) {
     const rank = runtime ? 2 : cached ? 0 : 1, known = advice.get(physical);
     if (!known || rank > known.rank) advice.set(physical, { rank, programs });
     else if (rank === known.rank) known.programs = agreed(known.programs, programs);
-    route.key = hash(...identity, permission, engine ?? null);
+    route.key = hash(...identity, ...proven, permission, engine ?? null);
     // Prefer the same binding's caller-specific evidence, regardless of source order.
     const prior = routes.get(route.key);
     if (!runtime && prior && (prior.runtime || cached)) continue;
@@ -247,19 +252,27 @@ export function bindingFailure({ task, constraint, target, review }, r, host) {
   const program = cvp ? undefined : pin.program;
   if (program !== undefined && !daybreak.includes(program)) return "invalid-pin";
   if (!cvp && (pin.account !== undefined || pin.tenant !== undefined)) return "invalid-pin";
-  if (named && pin.program && !review) return "invalid-pin";
+  // Only Blue covers named work beyond reviews.
+  if (named && pin.program && pin.program !== "daybreak_blue" && !review) return "invalid-pin";
   if (r.transport === "ce") return "unverified-ce-launcher";
-  if (r.transport === "cli" && r.tool === clientCli[host.client]) return "same-client-cli";
-  if (r.transport === "native" && program) return "unsupported-native-program";
+  // A route proven for a program never serves other work.
+  if (r.program !== undefined && r.program !== program) return "program-bound";
+  const blue = named && program === "daybreak_blue" && host.client === "codex";
+  // An original-user Blue request is the only work a client may send to its own CLI.
+  if (r.transport === "cli" && r.tool === clientCli[host.client] && !(blue && r.program)) return "same-client-cli";
+  if (r.transport === "native" && program && !(blue && r.tool === "spawn_agent")) return "unsupported-native-program";
+  if (r.sandbox === undefined ? r.transport === "cli" && host.client === "codex" && program
+    : !["read-only", "workspace-write"].includes(r.sandbox) || (task.effects.length && r.sandbox === "read-only")) return "sandbox";
   if (named && r.proof !== "guarantee") return "unsupported-launch";
   if ((named || pin.program) && r.catalogProvider !== r.provider) return "catalog-unconfirmed";
   const responses = r.transport === "responses";
   if (responses && (!named || !review || program !== "daybreak_blue")) return "unsupported-launch";
+  if (responses !== (pin.transport === "responses")) return responses ? "ocx-not-requested" : "role-or-pin";
   if (cvp && (r.provider !== "anthropic" || r.proof !== "guarantee" || r.cached ||
       (pin.account !== undefined && pin.account !== r.account) ||
       (pin.tenant !== undefined && pin.tenant !== r.tenant))) return "role-or-pin";
-  if ((program || r.runtime) && !responses && (r.provider !== "openai" || r.transport !== "cli" ||
-      r.tool !== "codex" || r.mode !== "explicit" || r.proof !== "guarantee")) return "unsupported-launch";
+  if ((program || r.runtime) && !responses && (r.provider !== "openai" ||
+      (r.transport === "native" ? r.runtime : r.transport !== "cli" || r.tool !== "codex") || r.mode !== "explicit" || r.proof !== "guarantee")) return "unsupported-launch";
   if (program && r.ocxPool && (program !== "daybreak_blue" || !(pin.model || named))) return "catalog-unconfirmed";
   if (program === "daybreak_blue" && !pin.model && !(list(r.programs) && r.programs.includes(program))) return "catalog-unconfirmed";
   if ((pin.model || program) && r.cached) return "catalog-unconfirmed";
@@ -284,7 +297,9 @@ export function boundAssignment(unit, r, effort, effective, mode, host, direct) 
   const program = daybreak.includes(pin.program) ? pin.program : undefined;
   const args = direct ? {} : launch(r, effort, host);
   if (!args) return;
-  if (program) args.program = program;
+  const native = r.transport === "native";
+  if (program && !native) args.program = program;
+  if (r.sandbox && !native && !direct) args.sandbox = unit.task.effects.length ? r.sandbox : "read-only";
   const { host: destination, provider, account, tenant, audience, transport, mode: launchMode, tools, permission, engine } = r;
   const binding = { host: destination, provider, account, tenant, ocxPool: r.ocxPool, audience, transport,
     mode: launchMode, tools, permission, engine };
@@ -292,6 +307,8 @@ export function boundAssignment(unit, r, effort, effective, mode, host, direct) 
     mode, provider, route: r.key, revision: host.revision, binding,
     ...(pin.originalUser && (unit.review ? { namedReview: true } : { namedWorker: true })),
     ...(program && { program }),
+    // Without host proof a native launch would run this request as Standard.
+    ...(program && native && !r.program && { handoff: true }),
     ...(r.runtime && { session: r.runtime.session, observedAt: r.runtime.observedAt }),
     fallback: !!unit.constraint.attempts?.length,
     fixed: r.mode === "fixed", prepareOnly: r.proof !== "guarantee",
@@ -305,7 +322,7 @@ function matchesProgram(d, r) {
   if (d.program === undefined) return true;
   if (d.binding?.provider !== d.provider || (!d.binding.ocxPool && !opaque(d.binding.tenant))) return false;
   return daybreak.includes(d.program) && d.provider === "openai" &&
-    (d.action === "retain" || d.args?.program === d.program) &&
+    (d.action === "retain" || d.binding.transport === "native" || d.args?.program === d.program) &&
     (r.provider === undefined || r.provider === d.provider) &&
     (r.account === undefined || r.account === d.binding.account) &&
     (r.tenant === undefined || r.tenant === d.binding.tenant);

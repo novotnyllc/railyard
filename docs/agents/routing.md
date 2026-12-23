@@ -35,8 +35,10 @@ Report a missing authorized delegation route as a blocker.
 - Apply the [model and effort policy](../../plugins/railyard/references/agent-coordination.md#model-and-effort)
   to every assignment and any CE handoff. When CE Work is explicitly requested, use distinct invocations for
   distinct scopes and engines.
-- Require native delegation within the current harness. Only use agent CLIs
-  for another harness, including in CE and remote work. A coordinator may create
+- Require native delegation within the current harness, and use agent CLIs
+  for another harness, including in CE and remote work. See the
+  [harness rules](../../plugins/railyard/references/worker-surfaces.md#harness-boundary)
+  for the explicit Blue exception. A coordinator may create
   a user-visible task when it serves the work and an owner-controlled policy
   permits the destination; see
   [user-visible tasks](../../plugins/railyard/references/agent-coordination.md#user-visible-tasks).

@@ -11,7 +11,7 @@ import { agySource, canonical, opaque, pool, bound, snapshot as aggregateSnapsho
 import { jobHistory, selectionData } from "./selection-data.mjs";
 import { hostEvidence, guardDecision, nativeRestriction, researchOffer, gatewayOffers } from "./adaptive-guards.mjs";
 import { handoffFor, validAttempt, unresolved, attempted } from "./adaptive-handoff.mjs";
-import { comparisonFacts, groupLoad, heldPath, meetsDeadline, pathEstimate, rankBy, rankChoices, planBatch, pressureShare, retired, siblingStarts, spread } from "./adaptive-comparison.mjs";
+import { comparisonFacts, groupLoad, heldPath, meetsDeadline, pathEstimate, rankBy, rankChoices, planBatch, pressureShare, retired, siblingStarts, spread, blueRank, openBlue, strongestBlue } from "./adaptive-comparison.mjs";
 import { forecastQuota } from "./quota-forecast.mjs";
 import { agyPool, agyProvider, agyReport, applies, availability, extraWindow } from "./quota.mjs";
 
@@ -64,9 +64,10 @@ function validConstraint(c, boundLaunch) {
   if (![undefined, "independent", "adversarial"].includes(c.review) ||
       (engine !== undefined && !opaque(engine)) || !Array.isArray(attempts)) return false;
   if (pin !== undefined && !(fields(pin, ["model", "provider", "effort", "originalUser",
-      ...(boundLaunch ? ["program", "account", "tenant", "route"] : [])]) &&
+      ...(boundLaunch ? ["program", "transport", "account", "tenant", "route"] : [])]) &&
       (pin.model === undefined || canonical(pin.model)) && (pin.provider === undefined || opaque(pin.provider)) &&
       (pin.effort === undefined || efforts.includes(pin.effort) || (boundLaunch && pin.effort === "persistent")) &&
+      [undefined, "responses"].includes(pin.transport) &&
       (pin.originalUser === undefined || (pin.originalUser === true && pin.provider && (pin.model ||
         (boundLaunch && pin.provider === "openai" && pin.program === "daybreak_blue")))))) return false;
   if (boundLaunch) {
@@ -96,7 +97,8 @@ function catalog(models) {
   const rows = new Map();
   for (const row of models) {
     if (!canonical(row?.model)) continue;
-    const valid = fields(row, ["model", "provider", "levels", "default"]) &&
+    const valid = fields(row, ["model", "provider", "levels", "default", "hidden"]) &&
+      [undefined, false, true].includes(row.hidden) &&
       (row.provider === undefined || opaque(row.provider)) &&
       unique(row.levels, level => [...efforts, "persistent", "ultra"].includes(level)) &&
       (row.default === undefined || row.levels.includes(row.default));
@@ -164,7 +166,8 @@ function qualify(unit, rows, grant, { aliases, adaptiveMode, now, launcher, snap
     if (!grant?.data.includes(task.data) || !task.tools.every(t => grant.tools.includes(t))) return blocked("permission");
   }
   if (target === "persistent" && (review || pin.originalUser)) return blocked("role-conflict");
-  const astra = locked && !pin.originalUser;
+  // An open Blue request names no model, so it replaces Astra only for its review.
+  const astra = locked && !(pin.originalUser && (pin.model || review));
   if (astra && ((pin.model && pin.model !== "gpt-6.3-astra") || (pin.provider && pin.provider !== "openai"))) {
     return blocked("role-conflict");
   }
@@ -193,6 +196,9 @@ function qualify(unit, rows, grant, { aliases, adaptiveMode, now, launcher, snap
     const { model, provider } = row;
     const route = launcher ? row.transport : row.route ?? "native";
     if (row.unusable) return row.unusable;
+    // Hidden rows include reserved models. Without an exact pin, only an open
+    // Blue request can use one, and only from a family it recognizes.
+    if (row.hidden && !owner && !history && pin.model !== model && !(openBlue(pin) && blueRank(model)[0] >= 0)) return "hidden-model";
     // An absent listing does not invalidate an owner. Contradictory
     // provider identity on a listed deployment requires reconciliation.
     if (launcher) {
@@ -258,9 +264,13 @@ function qualify(unit, rows, grant, { aliases, adaptiveMode, now, launcher, snap
     if (offer) consider(offer);
     for (const row of gatewayOffers(unit, grant, now)) consider(row);
   }
-  if (!candidates.length) return blocked(launcher ? [...exclusions].sort().join(",") || "missing-capability"
+  const launchable = candidates.filter(c => !c.assignment?.handoff);
+  if (launchable.length) return { candidates: launchable };
+  // A handoff cannot supply access that the session's own launcher lacks.
+  if (!candidates.length || exclusions.has("sandbox")) return blocked(launcher ? [...exclusions].sort().join(",") || "missing-capability"
     : owner ? "checkpoint-owner" : [...exclusions].join(",") || "missing-listing");
-  return { candidates };
+  const [{ model, effort, launcher: { hidden } }] = candidates.toSorted(strongestBlue);
+  return { ...blocked("unsupported-native-program"), handoff: { model, effort, program: pin.program, ...(hidden && { hidden }) } };
 }
 
 const number = value => Number.isFinite(value) && value >= 0;
@@ -329,14 +339,18 @@ function frontier(choices, context) {
     }
   }
   const draws = spread(peers, batch, measured);
+  // An open Blue request ranks the model first, then prefers its native launch.
+  const blue = openBlue(choices[0].group[0].constraint.pin);
+  const transport = choices[0].assignment && (c => Number(c.assignment.binding.transport !== "native"));
   return rankBy(peers, [
     ["deadline", deadlineSeconds !== undefined && metrics.includes("elapsed") && (c => Number(!meetsDeadline(c, context)))],
     ...metrics.map(key => [key, c => key === "capability" ? -c[key] : value(c, key)]),
     ["effort", c => efforts.indexOf(c.expected ?? c.effort)],
     ["pool-load", groupLoad(peers)],
     draws[0],
-    ["transport", choices[0].assignment && (c => Number(c.assignment.binding.transport !== "native"))],
+    ["transport", !blue && transport],
     ["model-load", c => c.modelLoad],
+    ["transport", blue && transport],
     draws[1],
     ["preferred", c => -Number(c.preferred)],
   ])[0];

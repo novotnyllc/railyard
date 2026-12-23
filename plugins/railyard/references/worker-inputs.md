@@ -56,7 +56,7 @@ owners and attempts. Set `pin.effort:"persistent"` only with
 [execution evidence](persistent.md#long-execution) and an authorized grant;
 never infer it from the lead.
 
-To avoid bespoke JS REPL routing macros, expand compact live specs with the
+Expand compact live specs with the
 stateless `select-packet.mjs` helper (`--run` invokes `route.mjs select` or
 `verify` directly, keeping all authorization, receipts and execution limits on
 one gate with no durable host state file). Bound continuations already return
@@ -100,7 +100,8 @@ one gate with no durable host state file). Bound continuations already return
   authorized Antigravity `swarm` for fixed modes verified on the board,
   or `cli` with another harness (`codex`, `claude`, `agy` or `opencode`).
   For CE, project the actual native or CLI launcher with its `engine` lock.
-  Opaque `ce` routes and same-harness CLI launches are blocked.
+  Opaque `ce` routes and same-harness CLI launches are blocked, except a
+  [Blue launch](worker-surfaces.md#blue-launch).
   Check the live schema before declaring `explicit` settings. For Codex
   `inherit`, supply only the live parent model and `inherited` effort. A
   Claude `preserved` mode requires a separate verified host mechanism
@@ -156,8 +157,9 @@ on login, workspace, token, hardware key or entitlement changes. Never use
 credential material as an identifier.
 
 For OpenAI pin `program` to `daybreak_blue` or `daybreak_red` only on
-explicit request. Inside Codex use `list_agent_models` for native agents.
-The native launcher cannot set Daybreak. Use [Blue review](#blue-review).
+explicit request. Inside Codex use `list_agent_models` or the
+[full catalog](worker-surfaces.md#full-codex-catalog). `spawn_agent` arguments
+cannot set Daybreak. Use [Blue review](#blue-review).
 Only from Claude Code or Antigravity run the
 CLI catalog helper with the actual `client` and no static `model_catalog_json` override.
 For direct OpenAI use the current ChatGPT account and workspace.
@@ -180,34 +182,35 @@ access or `runtime.ocxPool` for OCX to an explicit `codex` CLI route with
 Require `runtime.observedAt` in epoch seconds under 60 seconds old
 at selection. A timestamp alone cannot confirm freshness.
 
-Check CLI flag support for explicit requests. The server decides access.
+The server decides access.
 Never require an echoed program.
 
 ### Blue review
 
-For an independent review explicitly named by the original user inside Codex,
-use a live OpenAI OCX pool listing and a matching grant. Set
-`transport:"responses"`, `tool:"ocx"`, `mode:"explicit"`, `tools:[]` and
-`proof:"guarantee"`. Require `independent:true` on the route. Keep task and grant tool-free. Pin `originalUser:true`, `provider:"openai"`,
-`program:"daybreak_blue"` and any named `model`. An exact model must be live and
-enabled but needs no program metadata. Without `model`, only live rows
+For any task or review where the original user explicitly requests Blue, pin
+`originalUser:true`, `provider:"openai"`, `program:"daybreak_blue"` and any
+named `model`. An exact model must be live and enabled but needs no program metadata. Without `model`, only live rows
 advertising Blue qualify, ordered by family (Astra, Sol, Terra, Luna, other),
-then highest numeric version. If none qualify, selection blocks. Use
-the returned `args` only for that authorized pass.
+then highest numeric version. If none qualify, selection blocks. An open
+request keeps Astra for decisions other than review. Inside Codex
+follow [Blue launch](worker-surfaces.md#blue-launch).
 
-From Orchestrate’s scripts directory substitute the returned model and
-verified pool port, with only authorized material on stdin:
+Use OCX only for a tool-free review when the original user asks for OCX. Pin
+`transport:"responses"`. Use a live OpenAI pool listing and matching grant. Set
+`transport:"responses"`, `tool:"ocx"`, `mode:"explicit"`, `tools:[]` and
+`proof:"guarantee"`. Require `independent:true` on the route. Keep task and grant
+tool-free. From Orchestrate’s scripts directory pass the returned model,
+verified port and authorized material.
 
 ```sh
 node blue-review.mjs http://127.0.0.1:PORT/v1 <MODEL> high < review.txt
 ```
 
-The helper sends a fresh Responses request with `access_programs.cyber`
-set to `daybreak_blue`. Verify the destination, retention and data scope
-before sending. Never include secrets. Honor developer restrictions and
-policy denials. Stop on refusal or failure. Accept successful terminal text directly
-within the approved scope. This API needs no native worker ID, receipt or
-further verification.
+The helper sends one fresh Blue request. Verify the destination, retention and
+data scope before sending. Never include secrets. Honor developer restrictions
+and policy denials. Stop on refusal or failure and report the printed stage.
+Accept successful terminal text directly within the approved scope. This API
+needs no worker ID or receipt.
 
 ## Verification
 
