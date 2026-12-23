@@ -64,7 +64,7 @@ and confirm the head still matches the reviewed commit. Follow the configured
 queue where present. For a direct GitHub merge, use the repository's merge
 strategy and pin the reviewed SHA with the GitHub CLI's
 `--match-head-commit` option. Verify that the PR merged. New PRs open ready for review and never as drafts.
-Preserve existing drafts and external holds. For PR-only or push-only work, apply the [merge authorization at publication](https://github.com/novotnyllc/railyard/blob/main/plugins/railyard/references/publication-authority.md#merge-authorization-at-publication) rules and verify
+Preserve existing drafts and external holds. For PR-only or push-only work, apply the [merge authorization at publication](https://github.com/novotnyllc/railyard/blob/main/plugins/railyard/references/merge-queues.md#holds) rules and verify
 protection against automatic merge before publication or stop. When
 landing is authorized, let the queue enforce its required checks without
 adding a routine hold.

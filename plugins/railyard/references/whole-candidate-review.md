@@ -1,7 +1,7 @@
 # Whole-candidate review before publication
 
 The delivery owner applies this gate before every push, including CE/LFG,
-repairs, rebases, releases and stack updates. Verify [publication authority](publication-authority.md)
+repairs, rebases, releases and stack updates. Verify the [push destination](../skills/deliver/SKILL.md#before-every-push)
 at every level. A review grants no new authority. A narrow assignment
 cannot reduce the integration owner's scope. Keep one [settlement owner](review-feedback-settlement.md).
 

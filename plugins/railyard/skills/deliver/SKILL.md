@@ -17,18 +17,20 @@ normal process. Proceed without a separate merge or shipping request.
 Complete required release or deployment and verify the actual consumer.
 Installing or updating Railyard grants no privileges or approval.
 
-Honor explicit plan-only, diagnosis-only, review-only, local-only, push-only,
-PR-only, and no-merge requests. For a push-only or PR-only endpoint, apply the
-[publication hold rules](../../references/publication-authority.md#merge-authorization-at-publication)
+Honor explicit stops. A plan-only, diagnosis-only, review-only or local-only
+request excludes publication. Push-only excludes PR creation. Push-only,
+PR-only and no-merge exclude landing. Apply the
+[publication hold rules](../../references/merge-queues.md#holds)
 before a new head can trigger automatic landing. Advice and investigation
 requests carry no publication authority. A child inherits the caller's
 endpoint and cannot expand it.
 Open new PRs ready for review. Never create a draft PR or convert a PR
-to draft. Preserve existing drafts, holds, branch rules and required human approvals.
+to draft. Pass this restriction to every publishing stage, including LFG and
+stack updates. Preserve existing drafts, holds, branch rules and required human approvals.
 
 ## Assigned lane
 
-Keep scope and [checkpoints](../../references/quota-aware-execution.md) through release. Reuse the current owner, grants and [readiness](../orchestrate/references/readiness.md). Verify [publication authority](../../references/publication-authority.md) before each external write, including merge, release and deployment. Never invoke Orchestrate from the assigned lane or redispatch the same work.
+Keep scope and [checkpoints](../../references/quota-aware-execution.md) through release. Reuse the current owner, grants and [readiness](../orchestrate/references/readiness.md). Verify scope, permissions and destination before each external write, including merge, release and deployment. Never invoke Orchestrate from the assigned lane or redispatch the same work.
 
 Reassess [model and effort](../../references/agent-coordination.md#model-and-effort) at dispatch and resume. Apply `route.mjs` via the [host protocol](../../references/provider-task-routing.md#host-protocol) separately to wrappers and nested workers. Require [lane isolation](../../references/agent-coordination.md#worktree-ownership). Preserve engine, publisher and watcher locks. Report new dependencies or useful fleet placement to the coordinator.
 For delegates check [available models](../../references/worker-surfaces.md#model-discovery), [visible task permissions](../../references/agent-coordination.md#user-visible-tasks) and [briefs](../../references/agent-coordination.md#worker-briefs-and-evidence).
@@ -40,6 +42,12 @@ Skip completed stages. Locate the entry point and relevant tests first. Read tar
 Use Compound Engineering (CE) only for explicitly requested or repository-required stages. Follow the [CE adapter](references/ce-call-adapter.md) for those stages alone. Preserve active CE workflows. Report a missing required stage without substituting another engine.
 
 ## Before every push
+
+Verify the account, repository, audience, visibility, reviewed history,
+payload, target ref and base. Stop on uncertainty or extra destinations.
+For private origins run [the origin check](scripts/check-push-origin.mjs)
+from the checkout with Node and one independently verified, credential-free URL.
+Stop on a mismatch or failure. Keep both streams private and report only the match.
 
 Pass the [local review policy](../../references/whole-candidate-review.md)
 to every publisher, including feedback and CI repairs. Honor the selected
@@ -88,4 +96,4 @@ test job. Within scope parallelize, shard or trim fixtures to meet the limit wit
 
 Before handoff, check each requested behavior including later corrections through the actual entry point. For fixes first reproduce the failure. Trace inputs to the visible result. When sources can disagree, test conflicting values and missing data against an independently calculated expectation. Verify the intended path ran without silent fallback. Prefer durable integration checks of results, state and recovery. Add focused unit cases for otherwise hard-to-reach invariants. Keep required suites. Verify the observable outcome again after installation. Report changes, evidence, unverified behavior and blockers. Reconcile uncertain writes before retrying. Stop on approval denial.
 
-Verification and delivery workers may bundle compatible checks within a single approval boundary into one reviewable script per phase (for example, one read-only verification script for one target environment), with explicit script review before execution, scoped credentials and targets, redacted logs, strict error propagation and immediate stop on denial. Never bundle unrelated privileged operations or cross-boundary mutations to evade review ([publication authority](../../references/publication-authority.md#check-each-external-write)).
+Verification and delivery workers may bundle compatible checks within a single approval boundary into one reviewable script per phase (for example, one read-only verification script for one target environment), with explicit script review before execution, scoped credentials and targets, redacted logs, strict error propagation and immediate stop on denial. Never bundle unrelated privileged operations or cross-boundary mutations to evade review.

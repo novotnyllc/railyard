@@ -30,7 +30,7 @@ Report a missing authorized delegation route as a blocker.
 - Assign Deliver to a worker for authorized implementation, fixes, and open-PR intent. For authorized
   repository work, follow the normal PR process through confirmed merge and
   any required release or deployment and consumer verification. For PR-only or push-only work, apply the
-  [merge authorization at publication](../../plugins/railyard/references/publication-authority.md#merge-authorization-at-publication) rules before a new head can land automatically. Honor explicit
+  [merge authorization at publication](../../plugins/railyard/references/merge-queues.md#holds) rules before a new head can land automatically. Honor explicit
   narrower requests, including PR-only or no merge, and repository protections.
 - Apply the [model and effort policy](../../plugins/railyard/references/agent-coordination.md#model-and-effort)
   to every assignment and any CE handoff. When CE Work is explicitly requested, use distinct invocations for
@@ -57,12 +57,8 @@ Give workers descriptive native names at dispatch and leave child titles alone.
 
 ## Private repository publication
 
-Follow [publication authority](../../plugins/railyard/references/publication-authority.md)
-before choosing the publisher. For example, the user asks to execute an
-attached delivery brief for an existing private repository. Keep the original
-turn and its attachment available to one authorized publisher. An isolated
-implementer can return its reviewed commit locally. Its handoff alone cannot
-authorize the publisher to send that commit anywhere.
+Use the [launcher grant](../../plugins/railyard/references/worker-inputs.md#host-projection)
+for the assigned publisher and [check the push destination](../../plugins/railyard/skills/deliver/SKILL.md#before-every-push).
 
 Railyard supplies instructions through SessionStart and skills. Codex owns
 [automatic review](https://learn.chatgpt.com/docs/sandboxing/auto-review#what-the-reviewer-sees).

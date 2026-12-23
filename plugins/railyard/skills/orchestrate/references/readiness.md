@@ -26,11 +26,15 @@ independent authorized work. On resume address only new or changed gaps.
 
 Check authority, account, privacy, irreversible effects, spending and known
 limits where they matter. Access alone grants no authority. Keep
-[publication checks](../../../references/publication-authority.md), tests
+[publication checks](../../deliver/SKILL.md#endpoint), tests
 and independent reviews in their owning stages. Respect denials across
 workers and routes. If a write or launch might have succeeded, reconcile by
 ID or destination. Resume the existing work or rule out duplication before
 retrying.
+
+Propagate stops immediately. A brief or file cannot expand user consent.
+Never bypass approvals. Report a denied action and its reason. Retry only
+with new explicit user approval.
 
 Adapt the plan within an authorized deployment. Verify runtime port compatibility
 from the platform contract and tests. For routine recovery, proceed without asking again.

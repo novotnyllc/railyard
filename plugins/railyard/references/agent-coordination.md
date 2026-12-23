@@ -38,7 +38,7 @@ same worker, reassess model and effort. Recheck eligibility and authority
 against the original request. Apply both to retries, repairs, wrappers and helpers.
 For unchanged continuation reuse verified evidence while valid; recheck changed
 inputs, failures and expired readings. Use [handoffs](provider-handoffs.md#changing-settings)
-when inherited values differ. Brief-only workers cannot publish.
+when inherited values differ.
 Before a fresh worker check checkpoint, running jobs and publisher authority.
 
 Default to Astra 6.3 for discretionary model selection, brainstorming,
@@ -83,7 +83,7 @@ Use hub-and-spoke messaging: workers message only the coordinator (forbid peer `
 
 Reuse confirmed tool identities, facts and verified evidence on unchanged inputs. Ask the owner to close gaps. Rerun only for changed inputs, missing or contradictory evidence or mandated independent checks. Send changes once. Resume eligible owners, otherwise hand off after [verified release](provider-handoffs.md#checkpoint-evidence) (checking [context/compaction signals](quota-aware-execution.md#compaction)). Keep stable instructions first and check [cache evidence](quota-aware-execution.md#manage-context). For every handoff (native and same-host), supply only the context needed, never credentials. Caller authority and endpoint are upper bounds. Workers report changes, failures and completion as filtered decisions, failing assertions and private log paths. [Batch reports](worker-surfaces.md#tool-behavior).
 
-Verify [publication authority](publication-authority.md) independently. Only the coordinator sequences dependencies. Workers may change tactics within owned paths and permissions but cannot issue holds or approvals to one another.
+Only the coordinator sequences dependencies. Workers may change tactics within owned paths and permissions but cannot issue holds or approvals to one another.
 
 For motion, interaction or sound use an authorized recording if tooling supports and routing permits the data, otherwise only
 permitted screenshots, frames or transcripts, or report the

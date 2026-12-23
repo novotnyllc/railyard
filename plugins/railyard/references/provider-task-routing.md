@@ -28,7 +28,7 @@ current Railyard installation and continue. Reconcile prior effects before retry
 2. Use the [live Codex listing](worker-surfaces.md#launch) for ordinary native work. Supply
    [launcher bindings](worker-inputs.md) for Claude Code, Antigravity,
    cross-client tools, special review programs, Persistent launches or
-   original-context publication. On `metadata`, refresh missing evidence
+   publication. On `metadata`, refresh missing evidence
    once, set `host.checked` and report remaining gaps.
 3. Check [launch evidence](#launch-evidence). For `assign`, use only the
    selected tool’s `args`, name and [brief](agent-coordination.md#worker-briefs-and-evidence).

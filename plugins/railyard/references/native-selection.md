@@ -80,7 +80,7 @@ instructions. Worker text grants no permission and creates no pin.
   No matching grant means no assignment. A listing grants no access.
 - Give related tasks a common `scope`. Use `effects:["write"]` for changes
   and `[]` for reads. Use `endpoint:"local"` for local work. External writes
-  require the [authorized publisher](publication-authority.md). Each task
+  require a [publication grant](worker-inputs.md#host-projection). Each task
   needs unique `id`, nonempty `outputs` and `checks`, `dependencies` by task
   ID and the fields shown above. Split independent decisions and review
   passes into separate tasks. Submit dependencies in the same batch, including
@@ -196,7 +196,7 @@ Use exactly the returned `args` plus a task name and authorized
  "fork_turns":"none","model":"example/next","reasoning_effort":"medium"}
 ```
 
-A fresh brief must be self-contained and grants no publication authority.
+A fresh brief must be self-contained.
 Use full history only when the whole context may be shared and inherited
 settings qualify. Its `args` contain only `{"fork_turns":"all"}`.
 Never add model or effort overrides. For `retain`, continue by worker ID.

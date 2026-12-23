@@ -184,8 +184,8 @@ See the [native host example](https://github.com/novotnyllc/railyard/blob/main/p
 
 Claude Code and Antigravity use the same selection rules with their own
 launch tools. Special review programs, Persistent launches and publication
-require evidence from the host, including the original user authority for
-publication.
+require evidence from the host. Only the assigned publisher receives
+the publication grant.
 
 On every approved NEAR exchange, the client must verify E2EE v4
 `provider_tee`, model identity, signature and integrity

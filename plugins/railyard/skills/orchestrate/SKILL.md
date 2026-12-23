@@ -47,7 +47,6 @@ Batch reads and commands. Request change-only summaries, failures, completion an
 Reuse unchanged sections.
 
 - [Model discovery](../../references/worker-surfaces.md#model-discovery), [client mapping](../../references/worker-surfaces.md#launch) and [frontier model roles](../../references/frontier-model-roles.md#model-roles). Replacements → [handoff checks](../../references/provider-handoffs.md#changing-settings).
-- Before choosing a publisher check [publication authority](../../references/publication-authority.md). Require the original request.
 - Verify [visible task permissions](../../references/agent-coordination.md#user-visible-tasks). Isolate each writing lane in [worktrees](../../references/agent-coordination.md#worktree-ownership) with owned and forbidden paths.
 - Only for explicitly requested or repository-required Compound Engineering (CE) stages including standalone planning and review, apply [local stages](../deliver/references/ce-call-adapter.md#machine-local-stage-routing). A CE plan does not select CE implementation, review or shipping. Complexity alone never selects CE. Pass model and effort explicitly and prohibit automatic cross-model peers.
 - [Swarm](references/antigravity-swarm.md), [CLI workers](references/cli-workers-and-lanes.md) or [remote work](references/remote-execution.md). Keep work local when required.

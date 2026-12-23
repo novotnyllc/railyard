@@ -110,8 +110,8 @@ one gate with no durable host state file). Bound continuations already return
   Use separate grants for distinct scopes or CE locks on the same service.
   Keep the underlying serving evidence identical. Original context requires
   a shared trust domain, including on local tasks.
-  Mark `original:true` only with verified original context and grant
-  `publication:true` only to the [authorized publisher](publication-authority.md).
+  Verify original context before marking `original:true`.
+  Grant `publication:true` only to the assigned publisher within shared trust.
   Set `independent:true` only for a fresh reviewer and grant
   `persistentPreflight:true` only for a valid supervised assignment.
 - Use `trust:"shared"` only within the verified trust domain. For

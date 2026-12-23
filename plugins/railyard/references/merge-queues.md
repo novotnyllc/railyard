@@ -1,6 +1,7 @@
 # Merge queues
 
-Load this reference only when the target repository configures Mergify
+Apply [holds](#holds) wherever publication could trigger automatic landing.
+Load the remaining sections only when the target repository configures Mergify
 (`.mergify.yml`) or a GitHub merge queue, and then before the first
 publication, not only at landing. Repositories that merge directly
 follow the [Deliver](../skills/deliver/SKILL.md) delivery tail alone. The
@@ -21,11 +22,15 @@ and repository checks. When landing is authorized and the queue enforces
 the required checks and approvals, use no routine hold on creation or repairs.
 Keep the existing [settlement owner](review-feedback-settlement.md).
 
-For narrower endpoints or when protection is needed, apply the
-[publication hold rules](publication-authority.md#merge-authorization-at-publication).
-Verify an effective non-draft safeguard before the PR or a new head can
-auto-land. A label added after creation can lose that race. If the
-safeguard cannot be guaranteed, block the affected publication.
+Push-only does not create a PR. Apply the PR-only rules for an explicit
+no-merge request. For these endpoints or any required hold, verify
+effective non-draft protection before a push or PR creation can trigger
+automatic landing. For new PRs verify a pre-existing rule or a guaranteed
+atomic safeguard at creation. Never create first and label later. For
+existing PRs verify any required hold is effective before pushing. If
+protection is unavailable or uncertain, block the affected publication.
+Keep the hold until landing is authorized and the
+[release checks](#releasing-an-existing-hold) pass.
 
 ### Releasing an existing hold
 

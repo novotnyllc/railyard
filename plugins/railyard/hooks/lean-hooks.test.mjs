@@ -108,7 +108,7 @@ test("review level changes the publishing requirement", (t) => {
   const full = charter(main, home);
   assert.match(full, /whole-candidate-review\.md gate/);
   for (const guide of [light, checks, full]) {
-    assert.match(guide, /verify original user authority under references\/publication-authority\.md/);
+    assert.match(guide, /Open new PRs ready for review, never as drafts/);
   }
   assert.match(configure(main, home, "review", "light").stdout, /review: light/);
   assert.equal(charter(main, home), light);

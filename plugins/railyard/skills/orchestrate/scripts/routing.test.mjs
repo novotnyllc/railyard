@@ -270,10 +270,10 @@ function publication() {
   return input;
 }
 
-test("publication cannot inherit higher effort or lose its source", () => {
+test("publication cannot inherit higher effort", () => {
   const input = publication();
   const r = input.host.routes[0];
-  assert.equal(one(input).action, "blocked");
+  assert.equal(one(input).args.fork_turns, "none");
   Object.assign(r, { mode: "inherit", original: true, inherited: "high" });
   assert.equal(one(input).action, "blocked");
   r.inherited = "low";
@@ -394,10 +394,15 @@ test("rank exact fit before pressure, then compare known costs without penalizin
   assert.equal(one(input).model, astra);
 });
 
-test("requires original context, verifies fixed modes and never treats explicit brief as publication", () => {
+test("publication requires shared trust, an explicit grant and a valid receipt", () => {
   const input = publication();
-  input.host.routes[0].original = true;
-  assert.equal(one(input).action, "blocked");
+  const [r] = input.host.routes;
+  Object.assign(r, { trust: "plaintext", transportVerified: true });
+  input.host.grants[0].crossProvider = true;
+  assert.equal(one(input).reason, "publication-authority");
+  Object.assign(r, { trust: "shared", original: true });
+  delete input.host.grants[0].publication;
+  assert.equal(one(input).reason, "publication-authority");
   const invalid = { decision: { action: "assign" }, worker: "w", receipt: { origin: "runtime", worker: "w" } };
   assert.equal(invoke(invalid, "verify").action, "hold");
 });

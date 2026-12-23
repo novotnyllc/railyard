@@ -21,7 +21,7 @@ Report the engine that ran and any unavailable requested route.
 
 Native tools are the default. Use CE planning, debugging, code review, or LFG only when explicitly requested or required by the repository. The default light review covers the complete cumulative change independently before the first push. Focus later reviews on repairs and affected behavior. Repeat broad review when design or risk changes materially or prior coverage is uncertain. Choose Thermos and full review for higher-risk changes.
 
-Create PRs and push user-requested commits with native Git and the forge CLI. PRs open ready for review and never as drafts. One delivery owner handles feedback and CI. Railyard preserves an active CE watcher and does not start a second one. For PR-only or push-only work, apply the [merge authorization at publication](https://github.com/novotnyllc/railyard/blob/main/plugins/railyard/references/publication-authority.md#merge-authorization-at-publication) rules before publishing.
+Create PRs and push user-requested commits with native Git and the forge CLI. PRs open ready for review and never as drafts. One delivery owner handles feedback and CI. Railyard preserves an active CE watcher and does not start a second one. For PR-only or push-only work, apply the [merge authorization at publication](https://github.com/novotnyllc/railyard/blob/main/plugins/railyard/references/merge-queues.md#holds) rules before publishing.
 
 ## Verify the requested result
 

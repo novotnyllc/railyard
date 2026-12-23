@@ -27,7 +27,7 @@ work, ordinary requests run through confirmed merge and any required release
 or deployment and consumer verification. Plan-only, diagnosis-only,
 review-only, local-only, PR-only, and no-merge requests stop at their stated
 endpoint. Required approvals and repository holds take precedence.
-For PR-only or push-only work, apply the [merge authorization at publication](../plugins/railyard/references/publication-authority.md#merge-authorization-at-publication) rules before publishing. Follow the repository's merge queue
+For PR-only or push-only work, apply the [merge authorization at publication](../plugins/railyard/references/merge-queues.md#holds) rules before publishing. Follow the repository's merge queue
 where configured. For a direct merge, verify the reviewed head, required
 checks and approvals, and review-thread resolution before merging. Confirm
 that the PR landed.
