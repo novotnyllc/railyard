@@ -22,7 +22,13 @@ prohibit automatic cross-model peers in the CE brief. Preserve CE provider discl
 and [machine routing](../skills/deliver/references/ce-call-adapter.md#machine-local-stage-routing).
 
 Use Medium for routine independent review, or High if Medium is unavailable.
-Keep specialized program requirements. For an explicitly named Anthropic Fable 5.2 review, default to Medium
+Keep specialized program requirements. For requested Daybreak Blue reviews,
+select the strongest live `daybreak_blue`-eligible OpenAI model (highest
+live Astra such as `gpt-6.3-astra`, then Sol) via Railyard's OCX review path
+without access preflights. For requested Mythos reviews, use `anthropic/claude-mythos-5-2` (with automatic
+Defense Access and no CVP preflight) and fall back to
+`anthropic/claude-fable-5-2` only when Mythos is unavailable and the original
+user or user-owned standing instruction authorized Fable for that pass. For an explicitly named Anthropic Fable 5.2 review, default to Medium
 for a bounded pass or High for an adversarial pass. Honor explicit Medium
 on either pass and preserve stronger requests. Keep escalation for unresolved
 conflicts and justified substantial or exceptional judgments. Report any

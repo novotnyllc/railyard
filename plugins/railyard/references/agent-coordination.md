@@ -54,7 +54,7 @@ architecture, substantial plans and complex or adversarial reviews,
 **xhigh** only on explicit request or a documented gap High cannot resolve,
 **max** for exceptional difficulty.
 Named Fable 5.2 reviews use Medium/High defaults.
-Apply [review policy](whole-candidate-review.md) and verify nested CE workers. Never substitute a model or lower effort under quota pressure.
+Apply [review policy](whole-candidate-review.md) and verify nested CE workers. Never substitute a model or lower effort under quota pressure. Use [frontier roles](frontier-model-roles.md#model-roles) when open.
 
 When the model is open, honor explicit choices, native inheritance and
 any explicitly selected CE engine via [worker router](provider-task-routing.md#bounded-workers); integration and mechanical

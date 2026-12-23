@@ -22,6 +22,7 @@ function environment(home, overrides = {}) {
     CODEX_HOME: path.join(home, ".codex"),
     CLAUDE_CONFIG_DIR: path.join(home, ".claude"),
     CLAUDE_PLUGIN_ROOT: "",
+    RAILYARD_ROUTING_OVERRIDE: "",
     ...overrides,
   };
 }
@@ -204,4 +205,32 @@ test("only authorized setup installs Ponytail and Doctor checks activation separ
   }
   assert.match(checks, /agy plugin install https:\/\/github\.com\/DietrichGebert\/ponytail/);
   assert.match(checks, /SessionStart.*SubagentStart.*UserPromptSubmit.*fresh.*worker.*unknown/i);
+});
+
+test("startup surfaces a user-owned routing override only when present as a valid file", (t) => {
+  const home = fixture(t);
+  const withoutOverride = run(home).out;
+  assert.doesNotMatch(withoutOverride, /User override:/);
+
+  const defaultDir = path.join(home, ".config", "railyard");
+  mkdirSync(defaultDir, { recursive: true });
+  writeFileSync(path.join(defaultDir, "routing-override.md"), "SECRET_OVERRIDE_BODY_NEVER_EMITTED\n");
+  const withDefault = run(home).out;
+  assert.match(withDefault, /User override: ~\/\.config\/railyard\/routing-override\.md\./);
+  assert.doesNotMatch(withDefault, /SECRET_OVERRIDE_BODY_NEVER_EMITTED/);
+  assert.ok(words(withDefault) <= 175, `Active-override SessionStart guide is ${words(withDefault)} words`);
+
+  // Relative paths, control characters, directories and missing files must be ignored.
+  assert.doesNotMatch(run(home, { RAILYARD_ROUTING_OVERRIDE: "README.md" }).out, /User override:/);
+  assert.doesNotMatch(run(home, { RAILYARD_ROUTING_OVERRIDE: defaultDir }).out, /User override:/);
+  assert.doesNotMatch(run(home, { RAILYARD_ROUTING_OVERRIDE: `${path.join(home, "ok.md")}\ninjected` }).out, /User override:/);
+
+  const customPath = path.join(home, "My Routing Override File.md");
+  assert.doesNotMatch(run(home, { RAILYARD_ROUTING_OVERRIDE: customPath }).out, /User override:/);
+  writeFileSync(customPath, "CUSTOM_OVERRIDE_BODY_NEVER_EMITTED\n");
+  assert.doesNotMatch(run(home, { RAILYARD_ROUTING_OVERRIDE: `${customPath}\n` }).out, /User override:/);
+  const withCustom = run(home, { RAILYARD_ROUTING_OVERRIDE: customPath }).out;
+  assert.match(withCustom, /User override: \$RAILYARD_ROUTING_OVERRIDE\./);
+  assert.doesNotMatch(withCustom, /CUSTOM_OVERRIDE_BODY_NEVER_EMITTED/);
+  assert.ok(words(withCustom) <= 175, `Custom-override SessionStart guide is ${words(withCustom)} words`);
 });
