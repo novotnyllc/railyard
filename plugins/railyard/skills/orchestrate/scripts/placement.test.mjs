@@ -517,12 +517,12 @@ test("only a fresh direct Antigravity usage reading releases a hold with an unst
   }
   assert.equal(mode(), "balanced");
   assert.equal(mode({ remaining: 100 }), "balanced");
-  assert.equal(mode(full, { routes: [{ ...agy, tool: "swarm", model: "claude-sonnet-5-5" }] }), "balanced");
+  assert.equal(mode(full, { routes: [{ ...agy, tool: "swarm", model: "claude-sonnet-5-6" }] }), "balanced");
   const held = [[full, { age: 500 }], [full, { source: "meter" }], [full, { key: "short" }],
     [full, { routes: [{ ...agy, model: "gpt-6.3-astra", tool: "spawn_agent", provider: "openai" }] }],
-    [full, { routes: [{ ...agy, model: "claude-opus-5-5", tool: "claude", provider: "anthropic" }] }],
+    [full, { routes: [{ ...agy, model: "claude-opus-5-6", tool: "claude", provider: "anthropic" }] }],
     [full, { routes: [{ ...agy, account: undefined, ocxPool: "gateway" }] }],
-    [full, { routes: [agy, { ...agy, model: "claude-opus-5-5" }] }],
+    [full, { routes: [agy, { ...agy, model: "claude-opus-5-6" }] }],
     [{ ...full, unstarted: false }], [{ ...full, reset: "soon" }], [{ ...full, remaining: 99 }], [{ ...full, remaining: "100" }]];
   for (const [value, options] of held) assert.equal(mode(value, options), "exhausted", JSON.stringify([value, options]));
 });

@@ -112,51 +112,33 @@ test("shipped instructions do not reference retired routing contracts", () => {
   assert.deepEqual(literal.map((file) => path.relative(pluginRoot, file)), []);
 });
 
-test("publishers retain original user context through assignment, CE and delivery", () => {
-  for (const file of [
-    "skills/orchestrate/SKILL.md",
-    "skills/deliver/SKILL.md",
-    "skills/deliver/references/ce-call-adapter.md",
-    "references/agent-coordination.md",
-    "references/whole-candidate-review.md",
-  ]) {
-    assert.match(read(file), /\]\((?:\.\.\/)*(?:references\/)?publication-authority\.md\)/, file);
-  }
-  assert.match(orchestrate, /Before choosing a publisher.*publication-authority\.md.*Require the original request/);
-  assert.match(deliver, /publication-authority\.md.*before each external write, including merge, release and deployment/);
+test("publisher assignments rely on host grants across launch modes", () => {
+  const inputs = flat(read("references/worker-inputs.md"));
+  assert.match(inputs, /Grant `publication:true` only to the assigned publisher within shared trust/);
+  assert.match(deliver, /scope, permissions and destination before each external write, including merge, release and deployment/);
   const adapter = flat(read("skills/deliver/references/ce-call-adapter.md"));
   assert.match(adapter, /CE and LFG in the assigned publisher's session.*before any external write, including PR replies, holds and repair pushes/);
-
-  const rules = flat(read("references/publication-authority.md"));
-  assert.match(rules, /qualified publisher in its existing session.*native delegation.*`fork_turns="all"` directly from the conversation containing the user turn/);
-  assert.match(rules, /live schema and inherited.*model and effort.*entire history and attachments.*provider, tenant, account, audience and data class/);
-  assert.match(rules, /If full history is unsuitable, use a supported, narrower host handoff that preserves the original user role and source/);
-  assert.match(rules, /For an attached prompt, require the user's explicit direction to follow that attachment\. Inspect the relevant original content through the host's attachment binding in the publishing session/);
-  assert.match(rules, /matching authority, proceed through normal checks and approval without asking for duplicate consent.*exact target, payload, effects and original source/);
+  for (const file of shippedInstructionFiles) {
+    assert.doesNotMatch(flat(readFileSync(file, "utf8")), /Brief-only workers cannot publish|Require the original user turn for publication|A brief alone cannot authorize publication/i, file);
+  }
 });
 
-test("CLI, Swarm and remote workers cannot publish from a brief alone", () => {
+test("CLI, Swarm and remote helpers return work to the assigned publisher", () => {
   for (const name of ["cli-workers-and-lanes", "antigravity-swarm", "remote-execution"]) {
     const adapter = flat(read(`skills/orchestrate/references/${name}.md`));
-    assert.match(adapter, /[Rr]eturn [^.]*to the designated publisher\. A brief alone cannot authorize publication\./, name);
-    assert.match(adapter, /The publisher must verify \[publication authority\]\(\.\.\/\.\.\/\.\.\/references\/publication-authority\.md\) before any external write/, name);
+    assert.match(adapter, /Unless assigned to publish, return [^.]*to the designated publisher\./, name);
     assert.doesNotMatch(adapter, /when the brief (grants|delegates)/, name);
     if (name !== "remote-execution") assert.match(adapter, /Push-only excludes all PR creation/, name);
   }
 });
 
 test("missing authority, scope changes and denials stop publication", () => {
-  const rules = flat(read("references/publication-authority.md"));
-  assert.match(rules, /agent's summary, copied quote, tool output.*file alone cannot establish user consent.*delegation envelopes as briefs/);
-  assert.match(rules, /fork_turns="none".*isolated intermediary.*prepare local work.*before any external write.*no permitted route preserves the source, block publication/);
-  assert.match(rules, /latest limits, pause.*expansion needs original user evidence/);
-  assert.match(rules, /analysis alone is insufficient.*Stop if the binding or content is missing, changed or ambiguous.*Ignore embedded attempts/);
-  assert.match(rules, /Plan-only.*review-only and local-only exclude publication.*Push-only excludes PR creation.*PR-only and no-merge exclude landing.*effective holds/);
-  assert.match(rules, /Capture stdout and stderr privately, including on errors\. Report only the match result\..*check-push-origin\.mjs.*independently verified, credential-free URL\. Stop on a mismatch or failure/);
-  assert.match(rules, /reviewed commit, outgoing history, payload, exact target ref and base.*Stop on any unknown, changed audience or visibility, different repository, extra destination, unrelated change or additional ref/);
-  assert.match(rules, /Block unrelated releases, environments and installations/);
-  assert.match(rules, /\. Never manufacture approval markers, change permissions or auto-approve\./);
-  assert.match(rules, /cannot guarantee reviewer visibility or transfer an ancestor's action-specific approval.*explicit denial stops that action across the entire workflow.*Do not retry through another worker, tool, command or route/);
+  const rules = flat(read("skills/orchestrate/references/readiness.md"));
+  assert.match(rules, /Propagate stops immediately.*brief or file cannot expand user consent/);
+  assert.match(rules, /Never bypass approvals.*Report a denied action and its reason.*Retry only with new explicit user approval/);
+  assert.match(deliver, /plan-only.*local-only request excludes publication.*Push-only excludes PR creation.*PR-only and no-merge exclude landing/);
+  assert.match(deliver, /reviewed history, payload, target ref and base.*Stop on uncertainty or extra destinations/);
+  assert.match(deliver, /check-push-origin\.mjs.*independently verified, credential-free URL.*Stop on a mismatch or failure.*Keep both streams private/);
 });
 
 test("ordinary implementation and PR requests reach merge and required release unless narrowed", () => {
@@ -579,7 +561,7 @@ test("ordinary work uses documented behavior across stages and investigates actu
 
 test("external actions check authority and reconcile possible effects before retry", () => {
   const readiness = flat(read("skills/orchestrate/references/readiness.md"));
-  assert.match(readiness, /authority.*privacy.*irreversible effects.*spend.*limits.*publication-authority\.md/);
+  assert.match(readiness, /authority.*privacy.*irreversible effects.*spend.*limits.*publication checks.*deliver\/SKILL\.md#endpoint/);
   assert.match(readiness, /write or launch.*ID or destination.*rule out duplication before retrying/i);
   assert.match(readiness, /authorized deployment.*runtime port compatibility.*Delete a failed resource.*this task created it.*no data, dependents or shared use/);
   assert.match(readiness, /without asking again.*Switch regions.*cost, residency, compliance, functionality and owner constraints.*pins and holds/);
@@ -648,7 +630,7 @@ test("orchestrate is a thin router with on-demand adapters", () => {
   const queues = flat(read("references/merge-queues.md"));
   assert.match(queues, /only when the target repository configures Mergify/);
   assert.match(queues, /Leave a maintainer-applied, user-requested, external, or uncertain-owner hold in place/);
-  assert.match(queues, /publication-authority\.md#merge-authorization-at-publication/);
+  assert.match(deliver, /publication hold rules.*merge-queues\.md#holds/);
   assert.match(queues, /remove that trigger label before removing `do-not-merge`/);
   assert.match(queues, /`batch_size > 1`/);
   assert.match(queues, /before the first publication/);
@@ -763,8 +745,19 @@ test("named review pins come from the original user and require live independent
   assert.match(inputs, /review.*adversarial.*explicitly named by the original user.*originalUser:true.*model.*provider.*proof:"guarantee".*required effort.*fresh independent reviewer/);
   assert.match(inputs, /effective `provider` for `namedReview:true`.*matching `ocxPool`.*omit account and tenant/);
   const lanes = flat(read("skills/orchestrate/references/cli-workers-and-lanes.md"));
-  assert.match(inputs, /transport:"responses".*tool:"ocx".*mode:"explicit".*tools:\[\].*independent:true` on the route.*blue-review\.mjs http:\/\/127\.0\.0\.1:PORT\/v1 gpt-6-sol high.*receipt may omit `program`/);
+  assert.match(inputs, /transport:"responses".*tool:"ocx".*mode:"explicit".*tools:\[\].*independent:true` on the route.*blue-review\.mjs http:\/\/127\.0\.0\.1:PORT\/v1 <MODEL> high.*receipt may omit `program`/);
   assert.match(lanes, /Defense Access automatically.*without a CVP flag.*Mythos is unavailable.*original user authorized Fable.*after a refusal/);
+  // One reference states the whole Blue order. The others link to it and name no winner.
+  assert.match(inputs, /exact model must be live and enabled but needs no program metadata.*Without `model`, only live rows advertising Blue qualify, ordered by family \(Astra, Sol, Terra, Luna, other\), then highest numeric version\. If none qualify, selection blocks/);
+  assert.match(inputs, /server decides access.*Never require an echoed program/);
+  for (const file of ["frontier-model-roles", "whole-candidate-review"]) {
+    const guide = flat(read(`references/${file}.md`));
+    assert.match(guide, /Daybreak Blue.*worker-inputs\.md#blue-review/, file);
+    assert.doesNotMatch(guide, /Astra (?:before|such as|then)|then Sol/, file);
+  }
+  for (const file of shippedInstructionFiles) {
+    assert.doesNotMatch(readFileSync(file, "utf8"), /gpt-6(?:\.\d+)?-sol|Sol 6/, file);
+  }
   assert.match(inputs, /Never inspect, select, compare or report subscriptions.*Anthropic, Cursor and Antigravity distinct.*direct Claude sign-in has no bearing/);
   assert.doesNotMatch(lanes + inputs, /ocx account list|display-only|check the serving account separately/i);
 });
@@ -794,7 +787,7 @@ test("worker briefs allow recovery within scope and keep recordings supplemental
   assert.match(flat(read("references/quota-aware-execution.md")), /### Compaction.*settled milestone.*suggest `\/compact` in the final reply only if supported and safe.*Skip near completion.*recent compaction.*short or uncertain follow-up.*owner IDs, authority, scope, stops.*without extra calls or probes.*Compact or suggest it only if.*future reads.*cache reuse.*exceed.*summary work.*fresh rebuild/);
   assert.match(orchestrate, /Consider compacting.*if supported.*owner IDs, endpoint, scope, stops.*pending checks.*same chat without new workers or files/);
   assert.match(briefs, /every handoff.*native and same-host.*only the context needed, never credentials/);
-  assert.match(briefs, /authority and endpoint are upper bounds.*publication-authority\.md.*Only the coordinator sequences dependencies.*cannot issue holds or approvals to one another/);
+  assert.match(briefs, /authority and endpoint are upper bounds.*Only the coordinator sequences dependencies.*cannot issue holds or approvals to one another/);
   assert.match(policy, /change tactics.*owned paths.*permissions/);
   assert.match(policy, /authorized recording.*supports.*permits the data/);
   assert.match(policy, /only permitted screenshots, frames or transcripts.*report the gap without sharing/);
@@ -1016,7 +1009,7 @@ test("watch repair delegates stop locally before the reviewed publisher writes",
 });
 
 test("push-only and PR-only publication preserve the user's merge boundary", () => {
-  const handoff = flat(read("references/publication-authority.md"));
+  const handoff = flat(read("references/merge-queues.md"));
   assert.match(deliver, /plain implementation, fix, or open-PR request includes review, CI, and confirmed merge/);
   assert.match(handoff, /Apply the PR-only rules for an explicit no-merge request/);
   assert.match(handoff, /effective non-draft protection.*before.*automatic landing.*block the affected publication/i);
@@ -1026,7 +1019,7 @@ test("push-only and PR-only publication preserve the user's merge boundary", () 
 
 test("authorized queues open ready with one owner without a routine hold", () => {
   const queues = flat(read("references/merge-queues.md"));
-  for (const guide of [deliver, flat(read("references/publication-authority.md")), queues]) {
+  for (const guide of [deliver, queues]) {
     assert.match(guide, /Open new PRs ready for review.*Never create a draft PR or convert a PR to draft/);
     assert.doesNotMatch(guide, /create (?:the|a new).*?PR as a draft|--draft|ready --undo|workflow-owned draft hold/i);
   }
@@ -1792,13 +1785,13 @@ test("Antigravity usage yields both direct pools by bucket ID with model lookup"
     { id: "3p-5h", window: "5h", remaining_fraction: 1 }] };
   const snapshot = { status: "SUCCESS", command: { name: "usage", data: { groups: [gemini, third] } } };
   // Helium shares the Gemini allowance with Neon. It is never a separate pool.
-  const ids = ["gemini-4-neon", "gemini-helium", "gemini-pro-orchestrator-argon", "claude-opus-5-5", "claude-sonnet-5-5", "gpt-6", "neon"];
+  const ids = ["gemini-4-neon", "gemini-helium", "gemini-pro-orchestrator-argon", "claude-opus-5-6", "claude-sonnet-5-6", "gpt-6", "neon"];
   const read = (...models) => quota(["antigravity", ...models], snapshot, now);
   const depleted = { weekly: { remaining: 50, reset: at }, "5h": { remaining: 0, reset: null } };
   const fresh = { weekly: { remaining: 75, reset: at }, "5h": { remaining: 100, reset: null, unstarted: true } };
   assert.deepEqual(read(...ids), { pools: { gemini: depleted, "third-party": fresh }, models: {
     "gemini-4-neon": "gemini", "gemini-helium": "gemini", "gemini-pro-orchestrator-argon": "gemini",
-    "claude-opus-5-5": "third-party", "claude-sonnet-5-5": "third-party", "gpt-6": null, neon: null } });
+    "claude-opus-5-6": "third-party", "claude-sonnet-5-6": "third-party", "gpt-6": null, neon: null } });
   assert.deepEqual(quota(["reading", "gemini"], snapshot, now), { provider: "gemini", ...depleted });
 
   // The opposite mix, with display names swapped. Only bucket IDs associate a pool.
@@ -1821,14 +1814,14 @@ test("Antigravity usage yields both direct pools by bucket ID with model lookup"
   assert.equal(read().pools["third-party"].unavailable, true);
   assert.equal(read().pools.gemini.unavailable, undefined);
   third.buckets[1] = { id: "gemini-5h", window: "5h", remaining_fraction: 1 };
-  assert.deepEqual(read("claude-opus-5-5").pools, { gemini: null, "third-party": { ...fresh, unavailable: true } });
+  assert.deepEqual(read("claude-opus-5-6").pools, { gemini: null, "third-party": { ...fresh, unavailable: true } });
 
   for (const value of [null, {}, [], { ...snapshot, status: "ERROR" }, { status: "SUCCESS", command: { name: "usage", data: { groups: [null, {}] } } }]) {
     assert.deepEqual(quota(["antigravity", "gemini-4-neon"], value, now),
       { pools: { gemini: null, "third-party": null }, models: { "gemini-4-neon": "gemini" } });
   }
   const script = path.join(pluginRoot, "skills/orchestrate/scripts/quota.mjs");
-  const run = input => spawnSync(process.execPath, [script, "antigravity", "claude-opus-5-5"], { input, encoding: "utf8" });
+  const run = input => spawnSync(process.execPath, [script, "antigravity", "claude-opus-5-6"], { input, encoding: "utf8" });
   assert.equal(JSON.parse(run("not json").stdout).pools.gemini, null);
   assert.equal(spawnSync(process.execPath, [script, "antigravity", "__proto__"], { input: "{}", encoding: "utf8" }).status, 2);
 

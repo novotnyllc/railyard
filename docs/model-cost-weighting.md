@@ -87,3 +87,18 @@ Sources: [OpenAI API pricing](https://developers.openai.com/api/docs/pricing)
 and [Introducing GPT-6.1 Sol](https://openai.com/index/introducing-gpt-6-1-sol/).
 
 For Daybreak requests, verify pricing for the concrete model and route.
+
+## December 2026 Claude additions (reference: Fable 5.1 = 100)
+
+These rows use the same method and normal API list prices. The September
+table above stays as recorded.
+
+| Model | Input $/MTok | Cache read $/MTok | Output $/MTok | Work unit | Index |
+| --- | --- | --- | --- | --- | --- |
+| Opus 5.6 | 4.00 | 0.20 | 20.00 | 25.80 | **41** |
+| Sonnet 5.6 | 2.00 | 0.10 | 10.00 | 12.90 | **21** |
+
+Both models read cache at 0.05 × input. The work units are
+`10 × (0.9 × 0.20 + 0.1 × 4) + 20` and `10 × (0.9 × 0.10 + 0.1 × 2) + 10`.
+
+Source for the rates is [Anthropic pricing](https://platform.claude.com/docs/en/about-claude/pricing).

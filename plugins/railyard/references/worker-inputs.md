@@ -110,8 +110,8 @@ one gate with no durable host state file). Bound continuations already return
   Use separate grants for distinct scopes or CE locks on the same service.
   Keep the underlying serving evidence identical. Original context requires
   a shared trust domain, including on local tasks.
-  Mark `original:true` only with verified original context and grant
-  `publication:true` only to the [authorized publisher](publication-authority.md).
+  Verify original context before marking `original:true`.
+  Grant `publication:true` only to the assigned publisher within shared trust.
   Set `independent:true` only for a fresh reviewer and grant
   `persistentPreflight:true` only for a valid supervised assignment.
 - Use `trust:"shared"` only within the verified trust domain. For
@@ -137,9 +137,8 @@ one gate with no durable host state file). Bound continuations already return
   Apply [user-owned standing instructions](../skills/orchestrate/references/cli-workers-and-lanes.md#access-programs). Resolve both against a live, provider-specific listing. Require
   `proof:"guarantee"` and the required effort. Reviews need a fresh independent reviewer.
   Separate design and acceptance decisions.
-  Give each review separate IDs and pins, e.g. Sol 6 with
-  `provider:"openai"` and `program:"daybreak_blue"`, and Mythos with
-  `provider:"anthropic"` and no program. Anthropic applies Defense Access automatically when available.
+  Give each review separate IDs and pins.
+  Mythos uses `provider:"anthropic"` and no program. Anthropic applies Defense Access automatically when available.
   In the task’s `owner` supply native `worker`, verified `route` hash, applied
   `effort`, `verified:true` and `switchable:true` only if supported.
   Keep an owner until proven release. Group coupled publication writes
@@ -158,8 +157,8 @@ credential material as an identifier.
 
 For OpenAI pin `program` to `daybreak_blue` or `daybreak_red` only on
 explicit request. Inside Codex use `list_agent_models` for native agents.
-The native launcher cannot set Daybreak. For an explicitly named Blue pass
-use [Blue review](#blue-review). Only from Claude Code or Antigravity run the
+The native launcher cannot set Daybreak. Use [Blue review](#blue-review).
+Only from Claude Code or Antigravity run the
 CLI catalog helper with the actual `client` and no static `model_catalog_json` override.
 For direct OpenAI use the current ChatGPT account and workspace.
 For OCX supply the authorized `ocxPool`, exact trusted numeric loopback
@@ -182,7 +181,7 @@ Require `runtime.observedAt` in epoch seconds under 60 seconds old
 at selection. A timestamp alone cannot confirm freshness.
 
 Check CLI flag support for explicit requests. The server decides access.
-Never require program eligibility metadata or an echoed program.
+Never require an echoed program.
 
 ### Blue review
 
@@ -190,22 +189,25 @@ For an independent review explicitly named by the original user inside Codex,
 use a live OpenAI OCX pool listing and a matching grant. Set
 `transport:"responses"`, `tool:"ocx"`, `mode:"explicit"`, `tools:[]` and
 `proof:"guarantee"`. Require `independent:true` on the route. Keep task and grant tool-free. Pin `originalUser:true`, `provider:"openai"`,
-`program:"daybreak_blue"` and the exact requested model. Use the returned
-`args` (model, effort, program) only for that authorized pass.
+`program:"daybreak_blue"` and any named `model`. An exact model must be live and
+enabled but needs no program metadata. Without `model`, only live rows
+advertising Blue qualify, ordered by family (Astra, Sol, Terra, Luna, other),
+then highest numeric version. If none qualify, selection blocks. Use
+the returned `args` only for that authorized pass.
 
-For Sol 6 at high effort, substitute the verified pool port. From Orchestrate’s
-scripts directory supply only authorized material on stdin:
+From Orchestrate’s scripts directory substitute the returned model and
+verified pool port, with only authorized material on stdin:
 
 ```sh
-node blue-review.mjs http://127.0.0.1:PORT/v1 gpt-6-sol high < review.txt
+node blue-review.mjs http://127.0.0.1:PORT/v1 <MODEL> high < review.txt
 ```
 
 The helper sends a fresh Responses request with `access_programs.cyber`
 set to `daybreak_blue`. Verify the destination, retention and data scope
 before sending. Never include secrets. Honor developer restrictions and
 policy denials. Stop on refusal or failure. Accept successful terminal text directly
-within the approved scope. This API launches no agent and requires no
-native worker ID, receipt or further verification.
+within the approved scope. This API needs no native worker ID, receipt or
+further verification.
 
 ## Verification
 

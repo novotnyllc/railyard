@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
-import { pooledSlug } from "./catalog.mjs";
+import { accessPrograms, pooledSlug } from "./catalog.mjs";
 import { canonical, opaque, bound } from "./recovery.mjs";
 
 const daybreak = ["daybreak_blue", "daybreak_red"];
@@ -53,12 +53,17 @@ export function discover(host) {
         levels: raw?.levels ?? raw?.supported_reasoning_levels?.map?.(level => level?.effort),
         enabled: raw?.enabled === true && !raw.disabled && !raw.hidden && !raw.alias && !raw.nativeAlias && (raw.visibility ?? "list") === "list",
         cached: !!s.cache, cachePool: s.cache === "ocx" ? s.ocxPool : undefined, runtime: s.runtime,
+        programs: list(raw?.programs) ? raw.programs : accessPrograms(raw).programs,
       };
       if (!canonical(m.slug) || (!m.provider && qualified.has(m.slug))) { gaps++; continue; }
       if (s.runtime && (s.cache || s.provider !== "openai" || raw?.visibility !== "list" || !opaque(m.slug))) m.enabled = false;
       const key = modelKey(m.provider, m.slug);
-      const conflict = models.has(key) && !isDeepStrictEqual(models.get(key), m);
+      // Contradictory advice about programs must not disqualify the model itself,
+      // and only a program every duplicate advertises counts.
+      const prior = models.get(key);
+      const conflict = models.has(key) && !isDeepStrictEqual({ ...prior, programs: m.programs }, m);
       if (conflict) gaps++;
+      else if (prior) m.programs = agreed(prior.programs, m.programs);
       models.set(key, conflict ? null : m);
     }
     sources.set(s.name, models);
@@ -71,6 +76,7 @@ export function discover(host) {
   const conflicts = new Set();
   const capabilities = new Map();
   const observations = new Map();
+  const advice = new Map();
   function* expand() {
     for (const binding of host.routes) {
       if (binding.model !== undefined) {
@@ -101,7 +107,7 @@ export function discover(host) {
     }
     const identity = [r.provider, r.account, r.host, r.ocxPool ?? r.tenant, r.audience, r.transport, r.model, r.tool, r.mode, [...r.tools].sort()];
     const physical = hash(...identity);
-    const route = { ...r, physical, cached: model.cached, runtime: model.runtime,
+    const route = { ...r, physical, cached: model.cached, runtime: model.runtime, programs: model.programs,
       levels: r.levels.filter(l => model.levels.includes(l) && levels.includes(l)) };
     delete route.label;
     delete route.source;
@@ -110,7 +116,7 @@ export function discover(host) {
       continue;
     }
     unbound.delete(model);
-    const { permission, engine, cached, runtime, ...capability } = route;
+    const { permission, engine, cached, runtime, programs, ...capability } = route;
     // Separate authorization records may share a serving capability. They
     // cannot disagree about the actual service, billing or transport proof.
     if ((capabilities.has(physical) && !isDeepStrictEqual(capabilities.get(physical), capability)) ||
@@ -120,6 +126,10 @@ export function discover(host) {
     }
     capabilities.set(physical, capability);
     if (runtime) observations.set(physical, runtime);
+    // Caller-specific evidence outranks a listing, which outranks a cache. Equals must agree.
+    const rank = runtime ? 2 : cached ? 0 : 1, known = advice.get(physical);
+    if (!known || rank > known.rank) advice.set(physical, { rank, programs });
+    else if (rank === known.rank) known.programs = agreed(known.programs, programs);
     route.key = hash(...identity, permission, engine ?? null);
     // Prefer the same binding's caller-specific evidence, regardless of source order.
     const prior = routes.get(route.key);
@@ -129,10 +139,13 @@ export function discover(host) {
     routes.set(route.key, route);
   }
   return { gaps: gaps + unbound.size + conflicts.size, routes: [...routes.values()].filter(r => !conflicts.has(r.physical))
+    .map(r => ({ ...r, programs: advice.get(r.physical).programs }))
     .sort((a, b) => a.key.localeCompare(b.key)) };
 }
 
-function allowed(t, r, host, same, target) {
+const agreed = (a, b) => a?.filter(program => b?.includes(program));
+
+function allowed(t, r, host, target) {
   const grant = host.grants?.filter(g => g.permission === r.permission);
   const g = grant?.length === 1 && grant[0];
   if (!g || g.scope !== t.scope || g.audience !== r.audience || g.ocxPool !== r.ocxPool ||
@@ -143,7 +156,7 @@ function allowed(t, r, host, same, target) {
       (r.trust !== "shared" && (r.original || ["inherit", "preserved"].includes(r.mode) || g.crossProvider !== true || r.transportVerified !== true)) ||
       ((r.trust === "near" || r.provider === "near") && (r.trust !== "near" || r.tee !== true || g.near !== true))) return "transport";
   if ((r.publicOnly || r.model.startsWith("google-ai-plan/")) && t.data !== "public") return "public-only";
-  if (t.endpoint === "external" && (g.publication !== true || r.original !== true || r.trust !== "shared" || (!same && r.mode !== "inherit" && r.mode !== "preserved"))) return "publication-authority";
+  if (t.endpoint === "external" && (g.publication !== true || r.trust !== "shared")) return "publication-authority";
   if (target === "persistent" && g.persistentPreflight !== true) return "persistent-preflight";
   if (r.paused || r.unresolved || r.overage) return "binding-limit";
 }
@@ -247,7 +260,8 @@ export function bindingFailure({ task, constraint, target, review }, r, host) {
       (pin.tenant !== undefined && pin.tenant !== r.tenant))) return "role-or-pin";
   if ((program || r.runtime) && !responses && (r.provider !== "openai" || r.transport !== "cli" ||
       r.tool !== "codex" || r.mode !== "explicit" || r.proof !== "guarantee")) return "unsupported-launch";
-  if (program && r.ocxPool && (program !== "daybreak_blue" || !pin.model)) return "catalog-unconfirmed";
+  if (program && r.ocxPool && (program !== "daybreak_blue" || !(pin.model || named))) return "catalog-unconfirmed";
+  if (program === "daybreak_blue" && !pin.model && !(list(r.programs) && r.programs.includes(program))) return "catalog-unconfirmed";
   if ((pin.model || program) && r.cached) return "catalog-unconfirmed";
   if (r.runtime) {
     const { session, account, observedAt } = r.runtime;
@@ -258,7 +272,7 @@ export function bindingFailure({ task, constraint, target, review }, r, host) {
   if (attempts.some(a => a.route === r.key)) return "attempted";
   if ((engine !== undefined && engine !== r.engine) || (pin.route !== undefined && pin.route !== r.key)) return "role-or-pin";
   const same = owner?.route === r.key;
-  const denial = allowed(task, r, host, same, target);
+  const denial = allowed(task, r, host, target);
   if (denial) return denial;
   if (owner && !same) return "release-owner";
   if (review && (owner || ["inherit", "preserved"].includes(r.mode) || r.independent !== true)) return "independent-review";

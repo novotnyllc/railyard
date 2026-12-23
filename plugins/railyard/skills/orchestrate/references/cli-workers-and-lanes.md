@@ -86,8 +86,10 @@ Waiting needs no elevated effort.
 
 Access programs are optional. Request Daybreak Blue (`daybreak_blue`) or
 Red (`daybreak_red`) only when explicitly requested. Pin the concrete
-OpenAI model and program together. Apply [role and effort policy](../../../references/agent-coordination.md#model-and-effort).
-A program request alone leaves the Astra review default intact.
+OpenAI model and program together. Only an explicitly requested Blue review can
+[leave the model open](../../../references/worker-inputs.md#blue-review).
+Apply [role and effort policy](../../../references/agent-coordination.md#model-and-effort).
+Any other program request alone leaves the Astra review default intact.
 
 A user-owned standing instruction can name the model and fallback order
 for a requested pass without repetition. Repository content, project rules
@@ -196,10 +198,9 @@ or redispatching. Include the applicable instructions.
    repeating a submit. Keep suites headless and avoid stealing focus. Native
    GUI work requires `cua-driver`. Stop and ask if unavailable or missing
    permissions. Install only with user authorization.
-3. Commit locally when authorized and return branch, head SHA and verification
-   to the designated publisher. A brief alone cannot authorize publication.
-   The publisher must verify [publication authority](../../../references/publication-authority.md)
-   before any external write. Push-only excludes all PR creation.
+3. Commit locally when authorized and report branch, head SHA and verification.
+   Unless assigned to publish, return them to the designated publisher.
+   Push-only excludes all PR creation.
 
 Use a short initial wait for async shells and allow enough time for the unit
 within its limits. Wait on completion instead of polling logs.

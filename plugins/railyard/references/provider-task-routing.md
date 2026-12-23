@@ -14,6 +14,16 @@ After one focused correction, return unresolved work to the coordinator.
 Preserve the independent review gate. Compare observed
 cost, elapsed time and accepted units per hour including retries and integration time.
 
+### Claude job fit
+
+Among equal Claude peers at the selected effort the router prefers Opus 5.6
+for diagnosis, risky work and High or above, for `repair` without known
+pressure, and for `code` and `tests` when this request's readings verify
+balanced headroom. Other work prefers Sonnet 5.6. After Sonnet fails a check prefer Opus over more Sonnet effort.
+Opus 5.5 and Sonnet 5.5 take no new assignments. Current owners finish.
+A safeguard refusal stops that task. Receipts cannot show an undisclosed
+provider fallback.
+
 ## Host protocol
 
 Enforce the [harness boundary](worker-surfaces.md#harness-boundary).
@@ -28,7 +38,7 @@ current Railyard installation and continue. Reconcile prior effects before retry
 2. Use the [live Codex listing](worker-surfaces.md#launch) for ordinary native work. Supply
    [launcher bindings](worker-inputs.md) for Claude Code, Antigravity,
    cross-client tools, special review programs, Persistent launches or
-   original-context publication. On `metadata`, refresh missing evidence
+   publication. On `metadata`, refresh missing evidence
    once, set `host.checked` and report remaining gaps.
 3. Check [launch evidence](#launch-evidence). For `assign`, use only the
    selected tool’s `args`, name and [brief](agent-coordination.md#worker-briefs-and-evidence).

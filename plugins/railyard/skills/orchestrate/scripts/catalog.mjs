@@ -16,6 +16,14 @@ export function pooledSlug(provider, slug) {
   return prefix === provider && canonical(model) && extra === undefined;
 }
 
+// Advisory only. The server decides access, so an exact model pin never needs this.
+export function accessPrograms(row) {
+  const cyber = (row?.available_access_programs ?? row?.availableAccessPrograms)?.cyber;
+  const programs = Array.isArray(cyber) ? [["daybreak_blue", "daybreakBlue"], ["daybreak_red", "daybreakRed"]]
+    .filter(names => names.some(name => cyber.includes(name))).map(([name]) => name) : [];
+  return programs.length ? { programs } : {};
+}
+
 function project(rows, provider) {
   if (!opaque(provider) || !Array.isArray(rows)) return unconfirmed;
   const models = [];
@@ -24,7 +32,7 @@ function project(rows, provider) {
         row.quotaInactiveReason || row.nativeAlias || row.alias || !pooledSlug(provider, row.namespaced)) continue;
     if (provider === "openai" ? row.native !== true || row.id !== row.namespaced : row.native) continue;
     const levels = row.reasoningEfforts?.filter(level => ["low", "medium", "high", "xhigh", "max", "persistent"].includes(level));
-    models.push({ provider, slug: row.namespaced, enabled: true, levels });
+    models.push({ provider, slug: row.namespaced, enabled: true, levels, ...(provider === "openai" && accessPrograms(row)) });
   }
   return { models };
 }
@@ -97,6 +105,7 @@ async function catalog({ client, revision, session, ocxPool, ocxBaseUrl, ocxMode
         models.push({
           slug: m.model, visibility: "list", enabled: true,
           levels: m.supportedReasoningEfforts.map(l => l.reasoningEffort),
+          ...accessPrograms(m),
         });
       }
       cursor = page.nextCursor;

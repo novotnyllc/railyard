@@ -21,10 +21,9 @@ Never launch `agy` workers from Antigravity. Report missing routes before work.
 - Implement directly by default. Only a worker assigned an explicit or required CE implementation stage invokes
   `compound-engineering:ce-work mode:return-to-caller <unit statement with
   owned paths and acceptance checks>` in its worktree, never the whole plan
-  path. Commit locally only when authorized and return the result to the
-  designated publisher. A brief alone cannot authorize publication. The
-  publisher must verify [publication authority](../../../references/publication-authority.md)
-  before any external write. Push-only excludes all PR creation.
+  path. Commit locally only when authorized.
+  Unless assigned to publish, return the result to the designated publisher.
+  Push-only excludes all PR creation.
 - A thin wrapper worker that only launches a CLI follows
   [CLI workers and lanes](cli-workers-and-lanes.md) and spends two or three
   turns per unit. Choose [model and effort](../../../references/agent-coordination.md#model-and-effort)

@@ -204,3 +204,84 @@ test("a confirmed successor precedes new starts and voluntary previews but still
     assert.equal(run().find(d => d.ids.includes("edit")).reason, "required-check-unavailable");
   }
 });
+
+test("an active or finished owner on a retired model completes without becoming a successor", () => {
+  for (const policy of ["B", "C"]) {
+    // A replacement that misses the deadline cannot reorder the ones that remain.
+    const fixture = checkpoint(policy);
+    const { input, adaptive } = fixture;
+    const [opus, haiku, sonnet] = ["claude-opus-5-6", "claude-haiku-4-5", "claude-sonnet-5-6"];
+    input.models = [...[opus, haiku, sonnet].map(model => ({ model, provider: "anthropic", levels: ["medium"] })),
+      { model: astra, provider: "openai", levels: ["medium", "high"] }];
+    input.quota.associations = input.models.map(({ model, provider }) => ({ model, provider, ocxPool: "shared", allowance: provider }));
+    input.constraints[0].owner = { worker: "current", model: "claude-opus-5-5", provider: "anthropic", effort: "high" };
+    confirmRelease(fixture);
+    input.constraints[0].attempts[0].model = adaptive.handoffs[0].proof.model = "claude-opus-5-5";
+    input.access[0].providers = ["anthropic"];
+    const row = (accepted, elapsed, basis = "local-v1") => ({ basis, count: 10, accepted, capability: accepted / 10, work: 1, elapsed });
+    const rows = { [opus]: row(8, 2), [haiku]: row(9, 8), [sonnet]: row(8, 2, "attempt-v1") };
+    input.access[0].providers.push("openai");
+    input.constraints[0].pin = { provider: "anthropic" };
+    const view = { mode: "balanced", incomplete: false, balances: { weekly: { remaining: 90 } } };
+    const [choice] = selectBatch({ ...input, deadlineSeconds: 10 }, { adaptive, now: 100,
+      lookup: ({ workload, model }) => workload === "review" ? { elapsed: 5 } : rows[model],
+      snapshot: { mode: () => "balanced", inspect: () => view, windows: () => view.balances } }).decisions;
+    assert.deepEqual([choice.action, choice.model], ["assign", opus]);
+  }
+  const stale = "claude-opus-5-5", current = "claude-opus-5-6";
+  const held = { worker: "current", model: stale, provider: "anthropic", effort: "medium" };
+  function setup(...tasks) {
+    const input = batch(...tasks);
+    input.models = [stale, current].map(model => ({ model, provider: "anthropic", levels: ["medium", "high"] }));
+    input.models.push({ model: astra, provider: "openai", levels: ["high"] });
+    input.constraints = [{ id: "edit", owner: { ...held } }];
+    input.quota.associations = input.models.map(({ model, provider }) => ({ model, provider, ocxPool: "shared", allowance: "weekly" }));
+    return input;
+  }
+  const passed = id => ({ id, check: "suite-v1", status: "passed" });
+  for (const control of policies) {
+    // Retained work keeps its claim whether or not the listing still shows it.
+    const input = setup(task("edit"), task("extra", "tests"));
+    for (const models of [input.models, input.models.slice(1)]) {
+      const run = remaining => select({ ...input, models }, control, remaining, { implementation: 5 });
+      assert.deepEqual([run(5)[0].action, run(5)[0].worker, run(5)[1].action], ["retain", "current", "blocked"]);
+      assert.deepEqual([run(6)[1].action, run(6)[1].model], ["assign", current]);
+    }
+    // Without its association the owner is still retained. Its route is never rebuilt from discovery.
+    const unbound = { ...input, quota: { associations: input.quota.associations.slice(1) } };
+    assert.equal(select(unbound, control)[0].action, "retain");
+    const done = setup(task("edit"), task("next", "tests", ["edit"]));
+    done.results = [passed("edit")];
+    assert.deepEqual(select(done, control).map(d => [d.action, d.model]), [["reuse", undefined], ["assign", current]]);
+    delete done.constraints;
+    assert.deepEqual(select(done, control).map(d => [d.action, d.model]), [["reuse", undefined], ["assign", current]]);
+    // An active reviewer on the old model still protects its prerequisite.
+    const review = setup(task("edit"), task("review", "finding", ["edit"]));
+    review.constraints = [{ id: "review", pin: { model: stale, provider: "anthropic", originalUser: true },
+      owner: { ...held, worker: "reviewer", independent: true } }];
+    const [edit, waiting] = select(review, control);
+    assert.deepEqual([edit.action, edit.model, waiting.reason], ["assign", current, "dependency"]);
+    // Related retained work keeps one grouped reservation.
+    const grouped = setup(task("edit"), task("more"), task("other", "tests"));
+    grouped.constraints.push({ id: "more", owner: { ...held } });
+    meter(grouped, 10, 5, [{ ...held, amount: 5, ids: ["edit", "more"] }]);
+    const [retained, other] = select(grouped, control);
+    assert.deepEqual([retained.ids, retained.action, other.action], [["edit", "more"], "retain", "assign"]);
+  }
+  for (const policy of ["B", "C"]) {
+    const fixture = checkpoint(policy);
+    const { input, adaptive } = fixture;
+    Object.assign(input, { models: setup().models });
+    input.quota.associations = setup().quota.associations;
+    input.constraints[0].owner = { ...held, effort: "high" };
+    const { next } = adaptive.handoffs[0].comparison;
+    next.model = stale;
+    assert.equal(select(input, adaptive)[0].action, "retain");
+    next.model = current;
+    assert.equal(select(input, adaptive)[0].reason, "checkpoint-release");
+    confirmRelease(fixture);
+    input.constraints[0].attempts[0].model = adaptive.handoffs[0].proof.model = stale;
+    const [successor] = select(input, adaptive);
+    assert.deepEqual([successor.action, successor.model], ["assign", current]);
+  }
+});

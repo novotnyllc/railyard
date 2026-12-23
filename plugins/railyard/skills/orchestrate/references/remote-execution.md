@@ -61,10 +61,9 @@ redispatching the assignment.
   route and its encoding/quoting path for complex briefs.
 
 Record harness, identity, allocation, scope and result. Use authorized
-routes and minimal briefs without credentials or unrelated history. Return
-local checkpoints to the designated publisher. A brief alone cannot authorize
-publication. The publisher must verify [publication authority](../../../references/publication-authority.md)
-before any external write. For visible work apply
+routes and minimal briefs without credentials or unrelated history. Unless
+assigned to publish, return local checkpoints to the designated publisher.
+For visible work apply
 [user-visible task rules](../../../references/agent-coordination.md#user-visible-tasks).
 
 ## Reconnectable jobs

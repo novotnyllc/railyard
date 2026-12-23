@@ -122,9 +122,9 @@ capacity and total cost including retries and review. Count shared allowances
 once. Use Low for mechanical work and Medium for routine implementation.
 Justify higher effort against the next lower setting.
 
-Discretionary model selection, brainstorming, planning and design decisions
-require Astra 6.3. Reviews default to Astra 6.3. If you explicitly name a
-model for a review, that choice applies only to that pass. Independent
+Discretionary model selection, brainstorming, planning, design decisions and
+reviews default to Astra 6.3. If you explicitly name another model, that
+choice applies only to that work or review pass. Independent
 review, access and verification requirements still apply. Use Medium for
 routine independent reviews and High for decisions, architecture, substantial
 plans and complex or adversarial reviews. Reserve XHigh for an explicit request
@@ -184,8 +184,8 @@ See the [native host example](https://github.com/novotnyllc/railyard/blob/main/p
 
 Claude Code and Antigravity use the same selection rules with their own
 launch tools. Special review programs, Persistent launches and publication
-require evidence from the host, including the original user authority for
-publication.
+require evidence from the host. Only the assigned publisher receives
+the publication grant.
 
 On every approved NEAR exchange, the client must verify E2EE v4
 `provider_tee`, model identity, signature and integrity

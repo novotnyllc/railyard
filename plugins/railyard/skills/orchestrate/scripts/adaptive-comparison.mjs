@@ -1,6 +1,7 @@
 // Private host evidence only. This layer cannot add a route or issue a launch.
 import { createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
+import { pool } from "./recovery.mjs";
 
 const number = n => Number.isFinite(n) && n >= 0;
 const quality = n => number(n) && n <= 1;
@@ -27,6 +28,10 @@ export function spread(peers, batch, measured = peers.some(c => c.reported !== u
     ["spread", c => draw([batch, groupId(c.group), owner(c), c.route, c.model])]];
 }
 
+// Compare providers on every recent Claude start they served, listed today or not.
+// One model's own count would change whenever a sibling joins or takes its place.
+const rotation = c => c.starts ?? c.recent ?? 0;
+
 // Otherwise equal routine peers on verified pools share work by real pressure,
 // so a reserve band alone leaves the pressed pool a minority instead of none.
 // The key orders this comparison only. Holds, ledgers, splits and fan-out keep
@@ -45,11 +50,20 @@ export function pressureShare(peers, batch, pressure) {
     !fixed(c) && c.group.every(u => !u.constraint.pin) && ["low", "medium"].includes(c.expected ?? c.effort) &&
     !c.forecast?.shortfall && pressure(c) >= 0 && pressure(c) <= 2 &&
     (c.actual === true || (pressure(c) === 0 && c.reported === 0)) && usage(c);
-  const fit = c => [c.expected ?? c.effort, c.basis, c.work, c.elapsed, c.capability, c.count,
-    c.demand, usage(c), c.recent ?? 0, !!c.forecast?.expiring];
-  if (!peers.every(c => routine(c) && isDeepStrictEqual(fit(c), fit(peers[0]))) ||
-      new Set(peers.map(pressure)).size < 2) return;
-  return c => (c.poolLoad + draw([batch, groupId(c.group), c.poolKey]) / 2 ** 48) * (1 + pressure(c));
+  const cost = c => [c.expected ?? c.effort, c.demand, usage(c), rotation(c), !!c.forecast?.expiring];
+  const record = c => [c.basis, c.work, c.elapsed, c.capability];
+  const measured = c => record(c).some(value => value !== undefined);
+  // Claude models on one allowance under the same pressure can stand in for each other.
+  const stands = (c, test) => !!claudeModel(c) && peers.some(s => s !== c && claudeModel(s) &&
+    s.poolKey === c.poolKey && pressure(s) === pressure(c) && test(s));
+  // One without any record leaves the share to a measured sibling. Any other
+  // difference in results or cost keeps the real pressure for every row.
+  const behind = new Set(peers.filter(c => !measured(c) && stands(c, measured)));
+  const rest = peers.filter(c => !behind.has(c));
+  if (!peers.every(c => routine(c) && isDeepStrictEqual(cost(c), cost(peers[0]))) ||
+      new Set(rest.map(pressure)).size < 2 || !rest.some(first => rest.every(c =>
+        isDeepStrictEqual(record(c), record(first)) && (c.count === first.count || stands(c, s => s.count === first.count))))) return;
+  return c => behind.has(c) ? Infinity : (c.poolLoad + draw([batch, groupId(c.group), c.poolKey]) / 2 ** 48) * (1 + pressure(c));
 }
 
 // Count batch assignments per verified pool, or per provider if any peer lacks one, before per model.
@@ -68,11 +82,16 @@ function oncePerSetting(read) {
   };
 }
 
-export function comparisonFacts({ jobs, evidence }, lookup, expectedEffort) {
+export function comparisonFacts({ jobs, evidence }, lookup, expectedEffort, aliases) {
   const original = new Map(evidence?.map(row => [row.id, row.consequence ?? "unknown"]));
   return { original, expectedEffort, lookup: oncePerSetting(lookup),
     history: jobs && { unavailable: jobs.unavailable, held: oncePerSetting(key => jobs.held(key)),
-      estimate: oncePerSetting(key => jobs.estimate(key)) } };
+      estimate: oncePerSetting(key => jobs.estimate(key)),
+      // A model known to use another allowance spent nothing on this one.
+      starts: oncePerSetting(({ poolKey, ...key }) => jobs.starts?.(key, model => {
+        const known = aliases?.get(model);
+        return !!claudeModel({ model, provider: key.provider }) && (!poolKey || !known || pool(known) === poolKey);
+      })) } };
 }
 
 function stratum(group, context, candidate, binding, memberCheck) {
@@ -156,6 +175,13 @@ export function pathEstimate(group, context, candidate, binding, fallback) {
   return { ...history, deposits: history.charges, demand: reserved ? fallback?.demand : undefined };
 }
 
+export function siblingStarts(group, context, candidate, binding) {
+  const key = context.history && claudeModel({ ...candidate, binding }) && stratum(group, context, candidate, binding);
+  if (key?.provider && ["visible", "silent"].includes(key.consequence)) {
+    return context.history.starts({ ...key, poolKey: binding && pool(binding) });
+  }
+}
+
 // Wilson 95% bounds, on the same quality standard only.
 function bound({ count: n, capability: p }, sign) {
   const z = 1.96;
@@ -170,6 +196,62 @@ const canLearn = c => c.group.every(({ evidence: e }) => e?.reversible === true 
   e.independent === true && e.check === "detecting" && e.consequence === "visible");
 
 const level = c => levels.indexOf(c.expected ?? c.effort);
+
+// Existing owners may finish on these models. New assignments never start on them.
+export const retired = model => /(?:^|\/)claude-(?:opus|sonnet)-5[-.]5(?:$|[-@])/.test(model);
+
+// Newest recognized version per family. A later or unfamiliar slug keeps its own place.
+const claudeVersions = { opus: 506, sonnet: 506, haiku: 505, fable: 502, mythos: 502 };
+function claudeModel({ model, provider, binding }) {
+  if ((provider ?? binding?.provider) === "anthropic" && ["opus", "sonnet", "haiku", "fable"].includes(model)) {
+    return { family: model, version: claudeVersions[model] };
+  }
+  const [, family, major, minor = 0] =
+    /(?:^|\/)claude-(opus|sonnet|haiku|fable|mythos)-(\d+)(?:[-.](\d{1,2}))?(?:[-@]\d{8})?$/.exec(model) ?? [];
+  const version = major * 100 + Number(minor);
+  if (version <= claudeVersions[family]) return { family, version };
+}
+
+// Read every output and member. A group shares one derived operation, which can hide a stronger signal.
+function prefersOpus(c) {
+  const outputs = new Set(c.group.flatMap(u => u.task.outputs));
+  if (level(c) >= levels.indexOf("high") || outputs.has("diagnosis") || c.group.some(({ evidence: e }) =>
+    e?.change === "harder" || e?.consequence === "silent" || e?.reversible === false)) return true;
+  if (outputs.has("repair")) return Math.max(c.pressure, c.reported ?? 0) === 0;
+  return c.verified && (outputs.has("code") || outputs.has("tests"));
+}
+
+function claudeFit(peers) {
+  const models = new Map(peers.map(c => [c, claudeModel(c)]).filter(([, m]) => m));
+  const current = (c, family) => models.get(c)?.version === 506 && models.get(c).family === family;
+  return { name: "claude-fit", has: c => models.has(c), order(rows) {
+    const opus = rows.filter(c => current(c, "opus")).every(prefersOpus);
+    const tier = c => current(c, opus ? "opus" : "sonnet") ? 0 : current(c, opus ? "sonnet" : "opus") ? 1 : 2;
+    return (a, b) => tier(a) - tier(b);
+  } };
+}
+
+// An open Blue pin takes the strongest advertised family, then its highest version.
+const daybreakFit = { name: "daybreak-fit", has: c => c.provider === "openai", order: () => (a, b) => {
+  const [first, second] = [a, b].map(c => {
+    const [, major = 0, minor = 0, family] = /^gpt-(\d+)(?:\.(\d+))?(?:-(.+?)(?:-\d+)*)?$/.exec(c.model) ?? [];
+    return [["luna", "terra", "sol", "astra"].indexOf(family), Number(major), Number(minor)];
+  });
+  return second[0] - first[0] || second[1] - first[1] || second[2] - first[2];
+} };
+
+// Order recognized siblings that tie on every shared criterion, best sibling first.
+// Removing the best undominated row each time keeps partial evidence free of cycles.
+function orderSiblings(rows, fit) {
+  const better = (a, b) => a.standard && a.standard === b.standard && quality(a.capability) &&
+    quality(b.capability) && a.capability > b.capability;
+  const prefer = fit.order(rows);
+  const left = rows.toSorted(prefer);
+  const order = [];
+  while (left.length) order.push(...left.splice(left.findIndex(b => !left.some(a => better(a, b))), 1));
+  return { rows: order, decides: (a, b) => better(a, b) || prefer(a, b) !== 0 };
+}
+
 // A role floor, an exact setting and the next step for harder work are not
 // optional. A media model lock or a model-only pin implies no effort.
 const optional = c => c.stronger === true && !c.integration && !c.mandatory &&
@@ -245,7 +327,7 @@ function sharedDemand(peers, balance) {
 export function rankBy(peers, criteria, adaptive = false) {
   const order = criteria.filter(([, value]) => value);
   // A draw breaks a tie without becoming a reason for it.
-  const decisive = order.filter(([name]) => name !== "spread");
+  const decisive = rules => rules.filter(([name]) => name !== "spread");
   function compare(a, b, explain = false, rules = order) {
     for (const [name, value] of rules) {
       const diff = value(a) - value(b);
@@ -253,13 +335,46 @@ export function rankBy(peers, criteria, adaptive = false) {
     }
     return explain ? "tie" : 0;
   }
-  const ranked = peers.toSorted((a, b) => compare(a, b) || (adaptive ? lexical(identity(a), identity(b)) : 0));
-  const trace = ranked[0]?.trace;
-  if (trace && ranked.length > 1) trace.decide = () => {
+  const sort = rules => peers.toSorted((a, b) => compare(a, b, false, rules) || (adaptive ? lexical(identity(a), identity(b)) : 0));
+  if (peers.length < 2) return sort(order);
+  const pin = peers[0].group[0].constraint.pin;
+  const fit = pin?.program === "daybreak_blue" && !pin.model ? daybreakFit : claudeFit(peers);
+  // Allowances rotate on shared counts. Inside one allowance each row keeps
+  // the place its own count earns, and siblings trade only their own places.
+  const across = order.map(([name, value]) => [name, name === "recent" ? rotation : value]);
+  const unsampled = order.filter(([name]) => name !== "recent");
+  const shared = unsampled.slice(0, unsampled.findIndex(([name]) => name === "model-load"));
+  const calm = sort(unsampled), places = sort(across), before = [...places], ranked = [...places], tied = new Map();
+  for (const rows of Map.groupBy(sort(order), c => {
+    const owner = c.poolKey ?? c.provider;
+    return owner ? JSON.stringify([owner, c.route, level(c), ...shared.map(([, value]) => String(value(c)))]) : c;
+  }).values()) {
+    const members = new Set(rows);
+    const siblings = orderSiblings(calm.filter(c => members.has(c) && fit.has(c)), fit);
+    for (const c of rows) tied.set(c, siblings);
+    let place = 0, next = 0;
+    places.forEach((c, i) => {
+      if (!members.has(c)) return;
+      const row = rows[place++];
+      before[i] = row;
+      ranked[i] = fit.has(row) ? siblings.rows[next++] : row;
+    });
+  }
+  // Name what actually put the first row ahead. Equal siblings are drawn without
+  // their own starts, and one that takes a place won it on the holder's terms.
+  function verdict(first, second, prior, explain) {
+    const { rows, decides } = tied.get(first), kin = c => rows.includes(c);
+    const moved = kin(first) && kin(prior) && first !== prior, pair = kin(first) && kin(second);
+    if ((moved && decides(first, prior)) || (pair && decides(first, second))) return explain ? fit.name : 1;
+    const rules = pair ? unsampled : tied.get(first) === tied.get(second) ? order : across;
+    return compare(moved && !pair ? prior : first, second, explain, explain ? rules : decisive(rules));
+  }
+  const { trace } = ranked[0];
+  if (trace) trace.decide = () => {
     const [first, second] = ranked.filter(c => trace.has(c));
-    return second && compare(first, second, true);
+    return second && verdict(first, second, before.find(c => trace.has(c)), true);
   };
-  if (adaptive && ranked.length > 1 && !compare(ranked[0], ranked[1], false, decisive)) {
+  if (adaptive && !verdict(ranked[0], ranked[1], before[0], false)) {
     return ranked.with(0, { ...ranked[0], adaptiveReason: "insufficient-evidence" });
   }
   return ranked;
@@ -271,6 +386,8 @@ export function rankChoices(choices, context) {
   const [candidates, lowest] = eligible(choices, context);
   // A tiny coding-index gain can survive Pareto pruning despite much higher cost and latency.
   const premium = (a, b) => a > 0 && b / a >= 1.5 - Number.EPSILON;
+  // Quality is judged against every candidate, including one that is too slow.
+  // The order then comes only from candidates the caller can still place.
   const peers = candidates.filter(b => {
     if (!/^(?:parts:)?aa-coding-/.test(b.basis) || b.group[0].operation !== "implementation") return true;
     const marginal = candidates.some(a => a.model === b.model && a.provider === b.provider &&
@@ -280,7 +397,7 @@ export function rankChoices(choices, context) {
       premium(a.work, b.work) && premium(a.elapsed, b.elapsed));
     if (marginal) b.trace?.exclude(b, "diminishing-returns");
     return !marginal;
-  });
+  }).filter(context.admit ?? (() => true));
   if (peers.length < 2) return peers;
   // A surviving optional effort counts on a dimension only with a matching
   // reading on its base effort, including a base that lacks other evidence.
@@ -402,13 +519,12 @@ export function planBatch(groups, balance, context, choicesFor) {
   const planned = new Map();
   let spent = new Map(balance);
   const initial = new Map(), tails = new Map();
-  function options(group, ledger) {
-    const choices = choicesFor(group, ledger);
-    return choices.filter(choice => {
+  function options(group, ledger, wanted = () => true) {
+    return choicesFor(group, ledger, choice => {
       const late = !meetsDeadline(choice, context, tails.get(group));
       const excluded = initial.has(group) && !initial.get(group).has(identity(choice));
       if (late || excluded) choice.trace?.exclude(choice, late ? "deadline" : "batch");
-      return !late && !excluded;
+      return !late && !excluded && wanted(choice);
     });
   }
   const order = Array.from(groups, group => {
@@ -429,7 +545,7 @@ export function planBatch(groups, balance, context, choicesFor) {
       for (const fit of options(group, free)) {
         const next = new Map(free);
         reserve(next, fit);
-        const alternate = options(donor, next).find(c => identity(c) !== identity(current) &&
+        const [alternate] = options(donor, next, c => identity(c) !== identity(current) &&
           (!number(context.input.deadlineSeconds) || !number(current.elapsed) || number(c.elapsed)) &&
           (!sample(current) || (sample(c) && c.standard === current.standard && c.capability >= current.capability)));
         if (!alternate) continue;

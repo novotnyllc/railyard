@@ -43,7 +43,7 @@ from runner import digest, enc, js, kd, sha
 clock = time.monotonic
 models = {
     "A": "gpt-6.3-astra",
-    "C": "anthropic/claude-opus-5-5",
+    "C": "anthropic/claude-opus-5-6",
     "F": "Abliterator/deepseek-v4.1-flash-abliterated",
 }
 slots = [

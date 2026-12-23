@@ -168,15 +168,20 @@ test("select-packet expands compact specs cleanly and matches route.mjs select a
 test("select-packet preserves all route.mjs authorization, separation, review, and #148 execution blocks", async () => {
   const opts = isolatedOptions();
 
-  // 1. publication-authority block
+  // 1. External writes need a matching publication grant, even on a fresh fork.
   const pubSpec = compactBoundSpec({
-    tasks: [{ id: "ship", outputs: ["publish"], endpoint: "external" }],
+    tasks: [{ id: "ship", outputs: ["publish"], endpoint: "external", effects: ["write"] }],
   });
-  for (const grant of pubSpec.host.grants) {
-    grant.endpoints.push("external");
-    grant.publication = true;
-  }
-  assert.equal((await runPacket(pubSpec, "select", opts)).decisions[0].reason, "publication-authority");
+  for (const grant of pubSpec.host.grants) grant.endpoints.push("external");
+  assert.equal(invoke(pubSpec).decisions[0].reason, "publication-authority");
+  pubSpec.host.grants[0].publication = true;
+  const publisher = invoke(pubSpec).decisions[0];
+  assert.equal(publisher.action, "assign");
+  assert.equal(publisher.args.fork_turns, "none");
+  assert.equal(publisher.prepareOnly, false);
+  assert.equal(publisher.binding.permission, "p-openai");
+  pubSpec.host.grants[0].audience = "other";
+  assert.equal(invoke(pubSpec).decisions[0].action, "blocked");
 
   // 2. separate-design block
   const designSpec = compactBoundSpec({
