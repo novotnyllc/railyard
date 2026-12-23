@@ -231,18 +231,6 @@ function claudeFit(peers) {
   } };
 }
 
-// An open Blue pin takes the strongest advertised family, then its highest version.
-export function blueRank(model) {
-  const [, major = 0, minor = 0, family] = /^gpt-(\d+)(?:\.(\d+))?(?:-(.+?)(?:-\d+)*)?$/.exec(model) ?? [];
-  return [["luna", "terra", "sol", "astra"].indexOf(family), Number(major), Number(minor)];
-}
-export function strongestBlue(a, b) {
-  const [first, second] = [blueRank(a.model), blueRank(b.model)];
-  return second[0] - first[0] || second[1] - first[1] || second[2] - first[2];
-}
-export const openBlue = pin => pin?.program === "daybreak_blue" && !pin.model;
-const daybreakFit = { name: "daybreak-fit", has: c => c.provider === "openai", order: () => strongestBlue };
-
 // Order recognized siblings that tie on every shared criterion, best sibling first.
 // Removing the best undominated row each time keeps partial evidence free of cycles.
 function orderSiblings(rows, fit) {
@@ -340,8 +328,7 @@ export function rankBy(peers, criteria, adaptive = false) {
   }
   const sort = rules => peers.toSorted((a, b) => compare(a, b, false, rules) || (adaptive ? lexical(identity(a), identity(b)) : 0));
   if (peers.length < 2) return sort(order);
-  const pin = peers[0].group[0].constraint.pin;
-  const fit = openBlue(pin) ? daybreakFit : claudeFit(peers);
+  const fit = claudeFit(peers);
   // Allowances rotate on shared counts. Inside one allowance each row keeps
   // the place its own count earns, and siblings trade only their own places.
   const across = order.map(([name, value]) => [name, name === "recent" ? rotation : value]);
@@ -350,7 +337,7 @@ export function rankBy(peers, criteria, adaptive = false) {
   const calm = sort(unsampled), places = sort(across), before = [...places], ranked = [...places], tied = new Map();
   for (const rows of Map.groupBy(sort(order), c => {
     const owner = c.poolKey ?? c.provider;
-    return owner ? JSON.stringify([owner, fit === daybreakFit ? null : c.route, level(c), ...shared.map(([, value]) => String(value(c)))]) : c;
+    return owner ? JSON.stringify([owner, c.route, level(c), ...shared.map(([, value]) => String(value(c)))]) : c;
   }).values()) {
     const members = new Set(rows);
     const siblings = orderSiblings(calm.filter(c => members.has(c) && fit.has(c)), fit);

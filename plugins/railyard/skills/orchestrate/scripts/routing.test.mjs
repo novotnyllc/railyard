@@ -10,6 +10,8 @@ import { route as hostRoute, selectBatch } from "./route.mjs";
 import { jobHistory } from "./selection-data.mjs";
 import { guardDecision } from "./adaptive-guards.mjs";
 import { retired } from "./adaptive-comparison.mjs";
+import { routeKey } from "./bindings.mjs";
+import { expandVerify } from "./select-packet.mjs";
 import { pooledReading } from "./quota.mjs";
 
 const helper = join(import.meta.dirname, "route.mjs");
@@ -1455,7 +1457,7 @@ test("OCX Responses only accepts an explicit, tool-free, authorized Blue review"
 
 const blueRoutes = {
   native: { transport: "native", tool: "spawn_agent" },
-  proven: { transport: "native", tool: "spawn_agent", program: "daybreak_blue" },
+  proven: { transport: "native", tool: "spawn_agent", program: "daybreak_blue", sandbox: "read-only" },
   exec: { transport: "cli", tool: "codex", program: "daybreak_blue", sandbox: "workspace-write" },
   ocx: { transport: "responses", tool: "ocx", tools: [], ocxPool: "gateway", account: undefined, tenant: undefined },
 };
@@ -1484,6 +1486,20 @@ test("Codex runs Blue on a proven subagent, then its own CLI, and never on OCX b
     assert.deepEqual([tool, args], ["codex", { model, effort: "high", program, sandbox: "read-only" }]);
   }
   assert.equal(launch("ocx").reason, "ocx-not-requested");
+  // Price and earlier starts in the batch never reorder the model or the launcher.
+  const busy = blueRequest([["gpt-6-sol", ["proven", "exec"]], ["gpt-6-astra", ["proven", "exec"]]]);
+  for (const r of busy.host.routes) r.costMicros = (r.model === "gpt-6-astra" ? 10 : 0) + (r.tool === "codex" ? 0 : 5);
+  busy.tasks.push(unit("two", "finding"), unit("three", "finding"));
+  for (const id of ["two", "three"]) busy.constraints.push({ ...busy.constraints[0], id });
+  for (const pinned of [undefined, "gpt-6-sol"]) {
+    for (const c of busy.constraints) c.pin = { ...c.pin, model: pinned };
+    assert.deepEqual(invoke(busy).decisions.map(d => [d.model, d.tool]), Array(3).fill([pinned ?? "gpt-6-astra", "spawn_agent"]));
+  }
+  // An unaffordable stronger model still leaves the weaker one.
+  for (const c of busy.constraints) delete c.pin.model;
+  for (const r of busy.host.routes) if (r.model === "gpt-6-astra") Object.assign(r, { billing: "metered", budget: "x", maximum: 2 });
+  busy.budgets = [{ id: "x", limit: 1, reserved: 0, committed: 0, exclusive: true }];
+  assert.ok(invoke(busy).decisions.every(d => d.model === "gpt-6-sol" && d.tool === "spawn_agent"));
   // The strongest model wins before the launcher does.
   const open = blueRequest([["gpt-6-sol", ["proven", "exec"]], ["gpt-6-astra", ["exec"]]]);
   assert.deepEqual([one(open).model, one(open).tool], ["gpt-6-astra", "codex"]);
@@ -1497,9 +1513,63 @@ test("Codex runs Blue on a proven subagent, then its own CLI, and never on OCX b
   assert.equal(second.tool, "codex");
   input.constraints[0].attempts.push({ route: second.route, outcome: "not-started" });
   assert.equal(one(input).reason, "attempted");
+  // Confirmed non-starts keep the handoff. They never prove the unproven launch.
+  input.host.routes.push({ ...input.host.routes[0], ...blueRoutes.native, program: undefined, sandbox: undefined });
+  assert.deepEqual(one(input).handoff, { model, effort: "high", program });
   for (const outcome of ["refusal", "unknown"]) {
     input.constraints[0].attempts = [{ route: first.route, outcome }];
     assert.equal(one(input).reason, "reconcile-attempt");
+  }
+});
+
+test("a native Blue reviewer needs a read-only session or its own copy", () => {
+  const model = "gpt-6-sol";
+  const review = (names, facts) => {
+    const input = blueRequest([[model, names]]);
+    Object.assign(input.host.routes[0], facts);
+    return one(input);
+  };
+  for (const sandbox of [undefined, "workspace-write"]) {
+    assert.equal(review(["proven"], { sandbox }).reason, "review-isolation");
+    assert.deepEqual([review(["proven", "exec"], { sandbox }).tool, review(["proven", "exec"], { sandbox }).args.sandbox], ["codex", "read-only"]);
+    assert.equal(review(["proven", "exec"], { sandbox, isolated: true }).tool, "spawn_agent");
+  }
+  const write = blueRequest([[model, ["proven"]]], "code");
+  write.tasks[0].effects = ["write"];
+  assert.equal(one(write).reason, "sandbox");
+  write.host.routes[0].sandbox = "workspace-write";
+  assert.deepEqual([one(write).tool, one(write).sandbox], ["spawn_agent", "workspace-write"]);
+});
+
+test("records of one launcher share its limits, and grants cannot contradict a route", () => {
+  const model = "gpt-6-sol";
+  for (const [client, name] of [["claude", "exec"], ["codex", "proven"], ["codex", "exec"]]) {
+    for (const facts of [{ billing: "metered", budget: "none", maximum: 5 }, { paused: true }, { overage: true }]) {
+      const input = blueRequest([[model, [name]]], "code");
+      input.client = client;
+      const [route] = input.host.routes;
+      assert.equal(one(input).action, "assign");
+      input.host.routes.push({ ...route, program: undefined });
+      input.host.checked = true;
+      assert.equal(one(input).action, "assign");
+      assert.equal(one(input).qualified, 1);
+      Object.assign(input.host.routes[1], facts);
+      for (const routes of [input.host.routes, input.host.routes.toReversed()]) {
+        assert.equal(one({ ...input, host: { ...input.host, routes } }).action, "blocked");
+      }
+    }
+  }
+  const sandboxes = blueRequest([[model, ["exec", "exec"]]], "code");
+  sandboxes.host.routes[1].sandbox = "read-only";
+  sandboxes.host.checked = true;
+  assert.equal(one(sandboxes).action, "blocked");
+  const input = blueRequest([[model, ["exec"]]], "code");
+  const [route] = input.host.routes, [grant] = input.host.grants;
+  Object.assign(grant, { provider: "openai", account: route.account, host: route.host });
+  assert.equal(one(input).action, "assign");
+  for (const change of [{ provider: "anthropic" }, { account: "other" }, { host: "other" }, { model: "gpt-6-astra" }, { tool: "claude" }]) {
+    input.host.grants = [{ ...grant, ...change }];
+    assert.equal(one(input).reason, "permission");
   }
 });
 
@@ -1510,6 +1580,19 @@ test("a Blue request without a proven launcher returns a handoff and never a Sta
   assert.deepEqual([decision.action, decision.reason, decision.args], ["blocked", "unsupported-native-program", undefined]);
   assert.deepEqual(decision.handoff, { model: "gpt-6.1-sol", effort: "high", program, hidden: true });
   assert.deepEqual(one(blueRequest(rows, "code", { model: "gpt-6-sol" })).handoff, { model: "gpt-6-sol", effort: "medium", program });
+  // The same limits apply as for a launch, and a handoff reserves nothing.
+  const metered = blueRequest([["gpt-6-sol", ["native"]]]);
+  Object.assign(metered.host.routes[0], { billing: "metered", budget: "x", maximum: 2 });
+  metered.budgets = [{ id: "x", limit: 1, reserved: 0, committed: 0, exclusive: true }];
+  assert.deepEqual([one(metered).reason, one(metered).handoff], ["capacity", undefined]);
+  metered.budgets[0].limit = 2;
+  metered.tasks.push(unit("two", "finding"));
+  metered.constraints.push({ ...metered.constraints[0], id: "two" });
+  assert.deepEqual(invoke(metered).decisions.map(d => d.handoff?.model), ["gpt-6-sol", "gpt-6-sol"]);
+  // A review waiting on the user holds the work that needs it.
+  metered.tasks = [unit("code"), { ...unit("one", "finding"), dependencies: ["code"] }];
+  metered.constraints.pop();
+  assert.deepEqual(invoke(metered).decisions.map(d => d.reason), ["required-check-unavailable", "unsupported-native-program"]);
   // A handoff still needs permission for the data.
   const denied = blueRequest(rows);
   denied.host.grants[0].data = ["public"];
@@ -1589,21 +1672,69 @@ test("Blue receipts bind the launcher and hold on an observed Standard run", () 
   for (const name of ["proven", "exec"]) {
     const input = blueRequest([[model, [name]]]);
     const decision = one(input), [route] = input.host.routes;
-    assert.equal(decision.route, routeHash(route, program, null));
-    const receipt = { origin: "runtime", worker: "w", id: "one", model, effort: "high", provider: "openai", route: decision.route };
+    const observed = { ...route, program, sandbox: "read-only", tools: ["repo"] };
+    assert.equal(decision.route, routeKey(observed));
+    const receipt = { origin: "runtime", worker: "w", id: "one", model, effort: "high", provider: "openai", sandbox: "read-only", route: decision.route };
     const check = change => invoke({ decision, revision: "r1", worker: "w", receipt: { ...receipt, ...change } }, "verify").action;
     assert.equal(check({ program }), "verified");
     assert.equal(check({}), "verified");
     for (const change of [{ program: "standard" }, { program: "daybreak_red" }, { model: "gpt-6-astra" }, { effort: "medium" },
-      { route: routeHash(route) }]) assert.equal(check(change), "hold");
+      { route: routeHash(route) }, { sandbox: "workspace-write" }, { sandbox: undefined },
+      { sandbox: "workspace-write", route: routeKey({ ...observed, sandbox: "workspace-write" }) }]) assert.equal(check(change), "hold");
   }
 });
 
-test("hidden catalog rows need an exact pin or an open Blue request from a known family", () => {
+test("the packet helper stays closed for sandboxed launches that route.mjs verifies", () => {
+  const input = blueRequest([["gpt-6-sol", ["exec"]]]);
+  const decision = one(input), [route] = input.host.routes;
+  const { provider, account, host, tenant, audience, transport, tool, mode, tools, permission } = route;
+  const observed = { origin: "runtime", id: "one", worker: "w", model: "gpt-6-sol", effort: "high", program: "daybreak_blue",
+    provider, account, host, tenant, audience, transport, tool, mode, tools, permission };
+  const packet = change => expandVerify({ decision, revision: "r1", worker: "w", observed: { ...observed, ...change } });
+  assert.equal(packet({ sandbox: "read-only" }).reason, "invalid-receipt");
+  const receipt = { ...packet({}).receipt };
+  assert.equal(invoke({ decision, revision: "r1", worker: "w", receipt }, "verify").action, "hold");
+  Object.assign(receipt, { sandbox: "read-only", route: routeKey({ ...observed, sandbox: "read-only" }) });
+  assert.equal(invoke({ decision, revision: "r1", worker: "w", receipt }, "verify").action, "verified");
+});
+
+test("a Blue owner is kept only while its task needs the same sandbox", () => {
+  const model = "gpt-6-sol";
+  for (const [before, after] of [[["write"], []], [[], ["write"]]]) {
+    const input = blueRequest([[model, ["exec"]]], "code");
+    input.tasks[0].effects = before;
+    const { route, effort } = one(input);
+    input.constraints[0].owner = { worker: "w", route, effort, verified: true };
+    assert.deepEqual([one(input).action, one(input).sandbox], ["retain", before.length ? "workspace-write" : "read-only"]);
+    input.tasks[0].effects = after;
+    assert.equal(one(input).reason, "release-owner");
+    // The running owner keeps its own reservation and releases nothing else.
+    Object.assign(input.host.routes[0], { billing: "metered", budget: "x", maximum: 5 });
+    const ledger = { id: "x", limit: 10, reserved: 5, committed: 0, exclusive: true,
+      reservations: [{ ids: ["one"], amount: 5, worker: "w", model, effort, provider: "openai" }] };
+    input.tasks.push({ ...unit("two"), scope: "project", effects: [] });
+    input.constraints.push({ id: "two", pin: input.constraints[0].pin });
+    for (const [limit, action] of [[10, "assign"], [9, "blocked"]]) {
+      input.budgets = [{ ...ledger, limit }];
+      assert.deepEqual(invoke(input).decisions.map(d => d.action), ["blocked", action]);
+    }
+  }
+  // Launchers without sandbox evidence keep their existing keys and receipts.
+  const plain = request([unit("one")], [model]);
+  const decision = one(plain);
+  assert.equal(decision.sandbox, undefined);
+  assert.equal(decision.route, routeHash(plain.host.routes[0]));
+});
+
+test("hidden catalog rows need an exact pin or an open Blue request, and reserved rows always need a pin", () => {
   const hidden = { hidden: true };
   const reserved = [["codex-auto-review", ["exec"], hidden], ["gpt-reserve", ["exec"], hidden]];
   assert.equal(one(blueRequest([...reserved, ["gpt-6.1-sol", ["exec"], hidden], ["gpt-6-sol", ["exec"]]])).model, "gpt-6.1-sol");
-  assert.equal(one(blueRequest(reserved)).reason, "hidden-model");
+  assert.equal(one(blueRequest(reserved)).reason, "needs-exact-pin");
+  assert.equal(one(blueRequest(reserved, "code", { model: "gpt-reserve" })).model, "gpt-reserve");
+  const future = ["gpt-6-orion", ["exec"], hidden];
+  assert.equal(one(blueRequest([...reserved, future])).model, "gpt-6-orion");
+  assert.equal(one(blueRequest([future, ["gpt-5.6-luna", ["exec"], hidden]])).model, "gpt-5.6-luna");
   const bound = blueRequest([["gpt-6.1-sol", ["native"], hidden], ["gpt-6-sol", ["native"]]], "code");
   delete bound.constraints;
   assert.deepEqual([one(bound).model, one(bound).qualified], ["gpt-6-sol", 1]);
@@ -1641,6 +1772,14 @@ test("the full Codex catalog projects hidden rows, splits providers and starts n
     { provider: "openai", slug: "solo", ...enabled, spawn: false }]);
   assert.deepEqual(project("near"), [{ provider: "near", slug: "near/model", ...enabled, hidden: true }]);
   assert.equal(invoke({}, "codex", { file, args: ["openai"] }).reason, "catalog-unconfirmed");
+  // A contradictory duplicate removes the model. Advice about programs does not.
+  const [first] = catalog.models;
+  for (const [change, count] of [[{ disabled: true }, 0], [{ enabled: false }, 0], [{ visibility: "none" }, 0], [{ visibility: "hide" }, 0],
+    [{ supported_reasoning_levels: [] }, 0], [{ available_access_programs: undefined }, 2], [{ provider: "other", disabled: true }, 1]]) {
+    for (const models of [[first, { ...first, ...change }], [{ ...first, ...change }, first]]) {
+      assert.equal(invoke({ models }, "codex", { file, args: ["openai"] }).models.length, count);
+    }
+  }
   const input = blueRequest([["gpt-6.1-sol", ["exec"]]]);
   input.host.sources[0].models = project("openai");
   input.host.checked = true;

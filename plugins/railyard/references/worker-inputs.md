@@ -22,7 +22,7 @@ Block if policy requires a guarantee the pool cannot provide.
 
 [Separate design](quota-aware-execution.md#separate-design) before routing edits.
 
-This example shows one eligible route. Relay every actual row,
+This example shows one route. Relay every actual row,
 including unfamiliar models, through the same projection. Opaque identifiers
 use 1–128 letters, digits, dots, underscores or hyphens. Exclude
 credentials, personal identifiers, prompts, account lists or raw diagnostics.
@@ -120,7 +120,7 @@ one gate with no durable host state file). Bound continuations already return
   `crossProvider:true` only after [transport checks](provider-handoffs.md#classify-before-dispatch).
   NEAR also requires grant `near:true` and route `tee:true` for mandatory
   verification on every exchange. Mark restricted CLI routes `publicOnly:true`.
-  Exclude unknown transports. Keep all bindings opaque.
+  Exclude unknown transports.
 - Set route `paused`, `overage` or `unresolved` for binding exclusions.
   Use `billing:"included"` only for confirmed included usage without overage.
   For `metered` supply `budget` and `maximum` including retries in integer
@@ -232,12 +232,13 @@ capability: SHA-256 lowercase hex over compact UTF-8 JSON array of provider,
 account, host, tenant, audience, transport, model, tool, mode, sorted tools,
 permission and engine (`null` when absent). For OCX encode account as `null`
 and put `ocxPool` in the tenant slot. For `runtime` routes and Daybreak
-decisions insert program and session (`null` when absent) before permission.
+decisions insert program and session (`null` when absent) before permission. Append any `sandbox` last and
+[verify it directly](../skills/orchestrate/references/cli-workers-and-lanes.md#access-programs).
 Require effective `provider` for `namedReview:true`, `namedWorker:true` and all OCX receipts.
 For OCX require matching `ocxPool` and omit account and tenant.
 For session-bound decisions supply current top-level `session` and verify
 `session`, direct `account` where applicable and model settings independently.
-The receipt may omit `program`. Stop on mismatch.
+The receipt may omit `program`.
 Verify within 60 seconds or supply independently attested `receipt.startedAt`
 in epoch seconds within that window. Hold on stale evidence or missing receipt.
 Use the same effective identity for pins, prior attempts, retained owners and

@@ -3,6 +3,7 @@ import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { createInterface } from "node:readline";
+import { isDeepStrictEqual } from "node:util";
 import { canonical, opaque } from "./recovery.mjs";
 
 const efforts = ["low", "medium", "high", "xhigh", "max", "persistent"];
@@ -42,14 +43,18 @@ function project(rows, provider) {
 // catalog is split by provider, and a hidden row stays marked as hidden.
 function projectCodex(catalog, provider) {
   if (!opaque(provider) || !Array.isArray(catalog?.models)) return unconfirmed;
-  const models = catalog.models.filter(m => pooledSlug(provider, m?.slug) && ["list", "hide"].includes(m.visibility) &&
-    !m.disabled && m.enabled !== false && !m.alias && !m.nativeAlias && [m.owned_by, m.provider].every(name => !name || name === provider)).map(m => ({
-    provider, slug: m.slug, enabled: true, ...((m.hidden || m.visibility === "hide") && { hidden: true }),
+  const rows = catalog.models.filter(m => pooledSlug(provider, m?.slug) &&
+    [m.owned_by, m.provider].every(name => !name || name === provider)).map(m => ({
+    provider, slug: m.slug,
+    enabled: ["list", "hide"].includes(m.visibility) && !m.disabled && m.enabled !== false && !m.alias && !m.nativeAlias,
+    ...((m.hidden || m.visibility === "hide") && { hidden: true }),
     ...(m.multi_agent_version === "disabled" && { spawn: false }),
     levels: m.supported_reasoning_levels?.map(l => l.effort).filter(level => efforts.includes(level)),
     ...(provider === "openai" && accessPrograms(m)),
   }));
-  return { models };
+  // Duplicates may disagree about advertised programs only. The selector settles that.
+  const same = (a, b) => isDeepStrictEqual({ ...a, programs: undefined }, { ...b, programs: undefined });
+  return { models: rows.filter(a => a.enabled && rows.every(b => b.slug !== a.slug || same(a, b))) };
 }
 
 async function catalog({ client, revision, session, ocxPool, ocxBaseUrl, ocxModels, ocxDaybreak }) {

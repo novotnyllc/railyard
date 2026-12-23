@@ -840,6 +840,8 @@ test("Blue launches natively, then through one exact CLI exception, with OCX onl
   assert.match(boundary, /Never fall back to self-launch\. The only exception is Daybreak Blue work that the original user requested.*#blue-launch/);
   assert.match(blue, /Subagent.*active turn runs Blue.*child on that model inherits it.*no program argument.*Codex CLI.*--cyber-access-program.*User handoff/);
   assert.match(blue, /`daybreakEnabled` setting is not proof/);
+  assert.match(blue, /For a review also set `sandbox:"read-only"`.*`isolated:true`.*Otherwise the router uses the CLI/);
+  assert.match(lanes, /`sandbox` is part of its route.*`route\.mjs verify` directly.*repeat the program and sandbox flags before `resume`/);
   assert.match(blue, /Reviews and other tasks without write effects always return `read-only`.*configured provider.*no provider override, bypass flag or wider access/);
   assert.match(blue, /exact model and effort.*fresh Codex chat, turn Daybreak on.*live schema sets Blue on the first turn/);
   assert.match(blue, /Stop on a refusal, denied approval or unknown outcome\. Never report a Standard run as Blue or fall back to OCX/);

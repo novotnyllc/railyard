@@ -65,7 +65,7 @@ Bare IDs belong to `openai`. Other providers keep their prefix. Use the rows
 as one complete source in place of the shorter listing. For native `models`
 project `slug` to `model`, keep `hidden` and drop any `spawn:false` row. Never merge
 listings or read another installation's catalog. A `hidden` row needs an exact
-model pin or an open Blue request.
+model pin or an open Blue request. Reserved rows always need the pin.
 
 ## Launch
 
@@ -105,7 +105,9 @@ first, then the earliest launcher below that can run it.
 1. **Subagent.** Add `program:"daybreak_blue"` to a `spawn_agent` route only when
    the active turn runs Blue and the host confirms that a child on that model
    inherits it. The tool has no program argument. A model name, catalog entry
-   or `daybreakEnabled` setting is not proof.
+   or `daybreakEnabled` setting is not proof. For a review also set
+   `sandbox:"read-only"` in a read-only session or `isolated:true` for a separate
+   copy without publishing credentials. Otherwise the router uses the CLI.
 2. **Codex CLI.** Confirm that `codex exec --help` on the active host's executable
    lists `--cyber-access-program`. Supply an explicit `cli` route with
    `tool:"codex"`, `program:"daybreak_blue"`, `proof:"guarantee"` and `sandbox` set
@@ -113,8 +115,7 @@ first, then the earliest launcher below that can run it.
    returned `args` to the [documented command](../skills/orchestrate/references/cli-workers-and-lanes.md#access-programs).
    Reviews and other tasks without write effects always return `read-only`. The
    command uses the configured provider, including a gateway. Add no provider
-   override, bypass flag or wider access. Request any approval the host requires. Build the receipt from the session
-   ID, model and effort that the command prints.
+   override, bypass flag or wider access. Request any approval the host requires.
 3. **User handoff.** Include the ordinary `spawn_agent` routes. If nothing can
    enforce Blue, selection blocks with `unsupported-native-program` and a
    `handoff`. It grants no access beyond the task. Give the user its exact model

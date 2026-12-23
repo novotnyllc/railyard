@@ -5,13 +5,13 @@ import { json as readJson } from "node:stream/consumers";
 import { setTimeout as sleep } from "node:timers/promises";
 import { repoConfig } from "../../../hooks/repo-config.js";
 import { preflight } from "./persistent.mjs";
-import { bindingFailure, boundAssignment, clientCli, forProgram, discover, verify } from "./bindings.mjs";
+import { bindingFailure, boundAssignment, clientCli, forUnit, discover, verify } from "./bindings.mjs";
 import { isDeepStrictEqual } from "node:util";
 import { agySource, canonical, opaque, pool, bound, snapshot as aggregateSnapshot, recover } from "./recovery.mjs";
 import { jobHistory, selectionData } from "./selection-data.mjs";
 import { hostEvidence, guardDecision, nativeRestriction, researchOffer, gatewayOffers } from "./adaptive-guards.mjs";
 import { handoffFor, validAttempt, unresolved, attempted } from "./adaptive-handoff.mjs";
-import { comparisonFacts, groupLoad, heldPath, meetsDeadline, pathEstimate, rankBy, rankChoices, planBatch, pressureShare, retired, siblingStarts, spread, blueRank, openBlue, strongestBlue } from "./adaptive-comparison.mjs";
+import { comparisonFacts, groupLoad, heldPath, meetsDeadline, pathEstimate, rankBy, rankChoices, planBatch, pressureShare, retired, siblingStarts, spread } from "./adaptive-comparison.mjs";
 import { forecastQuota } from "./quota-forecast.mjs";
 import { agyPool, agyProvider, agyReport, applies, availability, extraWindow } from "./quota.mjs";
 
@@ -20,6 +20,8 @@ const dataClasses = ["public", "private", "regulated"];
 const fields = (row, names) => row && typeof row === "object" && !Array.isArray(row) &&
   Object.keys(row).every(name => names.includes(name));
 const unique = (values, valid = opaque) => Array.isArray(values) && values.every(valid) && new Set(values).size === values.length;
+// Catalog rows with a fixed purpose. Only an exact pin can choose one.
+const reserved = ["codex-auto-review", "gpt-reserve"];
 const blocked = reason => ({ action: "blocked", reason });
 
 // Typed media processing defaults to Astra without raising the effort floor.
@@ -196,9 +198,9 @@ function qualify(unit, rows, grant, { aliases, adaptiveMode, now, launcher, snap
     const { model, provider } = row;
     const route = launcher ? row.transport : row.route ?? "native";
     if (row.unusable) return row.unusable;
-    // Hidden rows include reserved models. Without an exact pin, only an open
-    // Blue request can use one, and only from a family it recognizes.
-    if (row.hidden && !owner && !history && pin.model !== model && !(openBlue(pin) && blueRank(model)[0] >= 0)) return "hidden-model";
+    // Automatic choice skips hidden rows unless an open request advertises Blue.
+    if (!owner && !history && pin.model !== model &&
+        (reserved.includes(model) || (row.hidden && pin.program !== "daybreak_blue"))) return "needs-exact-pin";
     // An absent listing does not invalidate an owner. Contradictory
     // provider identity on a listed deployment requires reconciliation.
     if (launcher) {
@@ -258,19 +260,19 @@ function qualify(unit, rows, grant, { aliases, adaptiveMode, now, launcher, snap
     }
     if (!seen.size) return failure;
   }
-  for (const row of owner && !launcher ? [owner] : rows.values()) consider(launcher ? forProgram(row, pin) : row);
+  for (const row of owner && !launcher ? [owner] : rows.values()) consider(launcher ? forUnit(row, unit) : row);
   if (!launcher) {
     const offer = researchOffer(unit, grant);
     if (offer) consider(offer);
     for (const row of gatewayOffers(unit, grant, now)) consider(row);
   }
-  const launchable = candidates.filter(c => !c.assignment?.handoff);
+  const launchable = candidates.filter(c => !c.assignment?.handoff).filter((c, i, all) => !c.assignment ||
+    i === all.findIndex(o => o.assignment.route === c.assignment.route && o.effort === c.effort));
   if (launchable.length) return { candidates: launchable };
   // A handoff cannot supply access that the session's own launcher lacks.
   if (!candidates.length || exclusions.has("sandbox")) return blocked(launcher ? [...exclusions].sort().join(",") || "missing-capability"
     : owner ? "checkpoint-owner" : [...exclusions].join(",") || "missing-listing");
-  const [{ model, effort, launcher: { hidden } }] = candidates.toSorted(strongestBlue);
-  return { ...blocked("unsupported-native-program"), handoff: { model, effort, program: pin.program, ...(hidden && { hidden }) } };
+  return { candidates };
 }
 
 const number = value => Number.isFinite(value) && value >= 0;
@@ -296,7 +298,34 @@ function bound95({ capability: p, count: n }, sign) {
   return (p + 2 * offset + sign * z * Math.sqrt((p * (1 - p) + offset) / n)) / (1 + 4 * offset);
 }
 
+// The strongest advertised family comes first, then its highest version.
+function strongestBlue(a, b) {
+  const [first, second] = [a, b].map(c => {
+    const [, major = 0, minor = 0, family] = /^gpt-(\d+)(?:\.(\d+))?(?:-(.+?)(?:-\d+)*)?$/.exec(c.model) ?? [];
+    return [["luna", "terra", "sol", "astra"].indexOf(family), Number(major), Number(minor)];
+  });
+  return second[0] - first[0] || second[1] - first[1] || second[2] - first[2];
+}
+
+// Among admitted Blue choices the model order and then the native launch are
+// fixed. Price, load and pressure only separate what remains.
+function blueFirst(choices, context) {
+  const { pin } = choices[0].group[0].constraint;
+  if (pin?.program !== "daybreak_blue") return choices;
+  const timely = choices.filter(c => meetsDeadline(c, context));
+  const admitted = timely.length ? timely : choices;
+  const [best] = admitted.toSorted(strongestBlue);
+  const models = pin.model ? admitted : admitted.filter(c => strongestBlue(c, best) === 0);
+  const native = models.filter(c => c.assignment.binding.transport === "native");
+  const kept = native.length ? native : models;
+  if (best.trace && kept.length < admitted.length) {
+    best.trace.decide = () => models.length < admitted.length ? "daybreak-fit" : "transport";
+  }
+  return kept;
+}
+
 function frontier(choices, context) {
+  choices = blueFirst(choices, context);
   const { priority, deadlineSeconds, batch } = context.input;
   // A fixed launcher can require a higher level. Prefer exact fit and compare only known prices.
   if (choices[0].assignment) {
@@ -339,18 +368,14 @@ function frontier(choices, context) {
     }
   }
   const draws = spread(peers, batch, measured);
-  // An open Blue request ranks the model first, then prefers its native launch.
-  const blue = openBlue(choices[0].group[0].constraint.pin);
-  const transport = choices[0].assignment && (c => Number(c.assignment.binding.transport !== "native"));
   return rankBy(peers, [
     ["deadline", deadlineSeconds !== undefined && metrics.includes("elapsed") && (c => Number(!meetsDeadline(c, context)))],
     ...metrics.map(key => [key, c => key === "capability" ? -c[key] : value(c, key)]),
     ["effort", c => efforts.indexOf(c.expected ?? c.effort)],
     ["pool-load", groupLoad(peers)],
     draws[0],
-    ["transport", !blue && transport],
+    ["transport", choices[0].assignment && (c => Number(c.assignment.binding.transport !== "native"))],
     ["model-load", c => c.modelLoad],
-    ["transport", blue && transport],
     draws[1],
     ["preferred", c => -Number(c.preferred)],
   ])[0];
@@ -619,8 +644,12 @@ function choicesFor(group, balance, context, integration, mandatory = false, cla
   return [];
 }
 
-function selectGroup(...args) {
-  return choicesFor(...args)[0];
+function selectGroup(group, ...args) {
+  const [choice] = choicesFor(group, ...args);
+  if (!choice?.assignment?.handoff) return choice;
+  // The setting fits the limits, but no launcher can enforce Blue. Nothing is reserved or started.
+  const { model, effort, assignment: { program }, binding: { hidden } } = choice;
+  group[0].result = { ...blocked("unsupported-native-program"), handoff: { model, effort, program, ...(hidden && { hidden }) } };
 }
 
 // Ready pieces have no unresolved dependencies. Checks can depend on one another.
@@ -715,8 +744,10 @@ function decision(choice) {
 }
 
 function ownerDebit(group, balance, context) {
-  const { owner, pin } = group[0].constraint;
-  const launcher = context.bindings?.find(r => forProgram(r, pin).key === owner.route);
+  const { constraint } = group[0], { owner } = constraint;
+  // Changed effects end the continuation, but the running owner still holds its launch.
+  const launcher = context.bindings?.find(r => [[], ["write"]].some(effects =>
+    forUnit(r, { constraint, task: { effects } }).key === owner.route));
   if (context.launcher && !launcher) {
     // A missing binding cannot prove which budget is free.
     for (const budget of context.input.budgets ?? []) balance.set("budget:" + budget.id, Infinity);
@@ -851,6 +882,7 @@ function compare(units, context, writers) {
     const held = mandatory.has(group);
     const choice = held ? mandatory.get(group) : planned ? planned.get(group) : selectGroup(group, balance, { ...context, checks });
     if (!choice) {
+      if (unit.result) return { ids: [unit.task.id], operation: unit.operation, target: unit.target, ...unit.result };
       const reason = group.length > 1 && !intersect(group).length ? "no-common-setting" : "capacity";
       return { ids: idsOf(group), operation: group[0].operation, target: group[0].target, ...blocked(reason) };
     }
