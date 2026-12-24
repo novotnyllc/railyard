@@ -2679,9 +2679,33 @@ test("Claude documentation uses the same tasks, dependencies and review gates as
   assert.deepEqual(selected(input).map(d => d.action), ["reuse", "blocked"]);
 });
 
-test("native documentation example reserves checker and review before applying the actual call", () => {
+function nativeExamples() {
   const guide = readFileSync(join(import.meta.dirname, "../../../references/native-selection.md"), "utf8");
-  const [input, call] = [...guide.matchAll(/```json\n([\s\S]*?)\n```/g)].map(m => JSON.parse(m[1]));
+  return [...guide.matchAll(/```json\n([\s\S]*?)\n *```/g)].map(m => JSON.parse(m[1]));
+}
+
+test("the documented delegated Blue review constraint selects a fresh reviewer and rejects an object", () => {
+  const [, constraint] = nativeExamples();
+  const input = blueRequest([["gpt-6-astra", ["proven"]]]);
+  input.tasks[0].id = "review";
+  input.constraints = [constraint];
+  const [decision] = invoke(input).decisions;
+  assert.deepEqual([decision.action, decision.tool, decision.args, decision.program], ["assign", "spawn_agent",
+    { model: "gpt-6-astra", fork_turns: "none", reasoning_effort: "high" }, "daybreak_blue"]);
+  assert.equal(constraint.review, "independent");
+  constraint.review = { independent: true };
+  assert.deepEqual(invoke(input), { action: "blocked", reason: "invalid-constraint" });
+});
+
+test("routine Blue review defaults agree with direct intake even when Medium is available", () => {
+  const input = blueRequest([["gpt-6-astra", ["proven"]]], "finding", { model: "gpt-6-astra" });
+  assert.equal(one(input).args.reasoning_effort, "high");
+  input.host.sources[0].models[0].levels = ["medium"];
+  assert.equal(one(input).action, "blocked");
+});
+
+test("native documentation example reserves checker and review before applying the actual call", () => {
+  const [input, , call] = nativeExamples();
   const [selected, ...checks] = invoke(input).decisions;
   const { task_name, message, ...args } = call;
   assert.equal(task_name, selected.ids[0]);

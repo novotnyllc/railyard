@@ -1,5 +1,44 @@
 # Lead selection and relaunch
 
+## Direct review
+
+At intake and resume, check standalone reviews before relaunch, delegation,
+catalog lookup, `route.mjs` or CLI use. Keep the current lead.
+
+- Preserve separate or fresh reviewer requirements, non-author checks,
+  paired passes and [pre-push gates](whole-candidate-review.md). Route required
+  separate passes normally. Independence from other opinions alone means
+  consult no other reviewers or prior reports, including security reports.
+  If already exposed, disclose the conflict.
+- Compare the exact model and provider, required reasoning effort and any
+  requested access program against authoritative current thread or turn
+  metadata. Apply [role defaults](agent-coordination.md#model-and-effort)
+  for unspecified settings. [Program defaults](frontier-model-roles.md#model-roles)
+  take precedence. Without an explicit effort a Blue review matches High,
+  while Medium is a mismatch even for routine work.
+  Use [live lead settings](persistent.md#human-selected-effort).
+  In Codex Desktop use `read_thread` on this thread with `includeTurns: false`
+  for `thread.model` and `thread.reasoningEffort`. It may omit the program.
+  Check explicit active-turn program evidence separately. Availability,
+  a catalog, the spawn schema, child inheritance and the user's request
+  cannot prove what is active.
+  Never launch a CLI or reviewer to discover settings.
+- **Matching settings** allow direct review if scope, read-only access and
+  independence are satisfied. Review the authorized material directly in
+  this thread, even a whole repository.
+  Return findings only and stop. No child or second reviewer.
+- **Unknown settings** require reporting missing, stale or conflicting evidence.
+  If the host omits the program, ask which program the host shows as active
+  for this turn. Accept explicit user confirmation of that selection only
+  absent contrary host evidence. A request to use Blue alone cannot confirm it.
+  Recheck on resume. While unknown, stop without assuming a mismatch or
+  launching a replacement.
+- **Mismatch or excluded context** requires explaining the conflict. Only if delegation
+  is authorized, route a separate reviewer with all pins intact. Otherwise
+  stop. Never silently substitute settings.
+
+## Lead fit
+
 For Recommend and direct Orchestrate, check the [live lead settings](persistent.md#human-selected-effort),
 user restrictions and [role requirements](agent-coordination.md#model-and-effort).
 Assess what the lead must decide. Repository count and ordered steps alone

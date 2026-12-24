@@ -18,13 +18,15 @@ Already assigned? Return evidence. Never re-enter Orchestrate or redispatch the 
 
 ## Direct invocation
 
+For standalone reviews apply [direct review](../../references/lead-relaunch.md#direct-review) first. Skip the remaining steps for a direct review.
+
 Before dispatch or execution check current lead model and effort from live host metadata. [Assess fit](../../references/agent-coordination.md#recommend-a-relaunch) at any level. Respect pins. Only for verified better quality or lower cost at equal quality, recommend the exact model and effort with one copyable prompt and stop. Never switch the lead automatically.
 
 On intake, follow-up and resume [repair](../../references/persistent.md#human-selected-effort) human-selected Persistent or plausible long work. Freeze required checks and exclusions. For sustained roles run [persistent.mjs select](../../references/persistent.md#select-the-execution-owner). Keep the earliest team deadline and cumulative limits. Check [readiness](references/readiness.md) before unattended work.
 
 ## Delegate
 
-Delegate every substantive task within the assignment [natively](../../references/worker-surfaces.md#harness-boundary). Report blockers if no authorized route qualifies.
+Delegate remaining substantive tasks [natively](../../references/worker-surfaces.md#harness-boundary). Report blockers if no authorized route qualifies.
 
 | Intent | Worker |
 | --- | --- |
