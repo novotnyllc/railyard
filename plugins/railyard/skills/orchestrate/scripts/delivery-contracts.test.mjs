@@ -1722,8 +1722,12 @@ test("standalone reviews follow one short decision sequence in one place", () =>
   assert.match(orchestrate.split("## Delegate")[0], /lead-relaunch\.md#direct-review.*Assess fit/);
   const section = read("references/lead-relaunch.md").split("## Direct review")[1].split("## Lead fit")[0];
   assert.ok(words(section) <= 330, `direct review is ${words(section)} words`);
-  assert.deepEqual([...section.matchAll(/^(\d)\. \*\*(\w+)/gm)].map(m => m[1] + m[2]),
-    ["1Separate", "2Read", "3Conflicting", "4Settings", "5Settings", "6Mismatch"]);
+  const steps = flat(section).split(/ (?=\d\. \*\*)/).slice(1);
+  // One deciding phrase per step keeps each safeguard without fixing its wording.
+  for (const [i, phrase] of [/already saw one, go to step 6/, /Only if required evidence.*still missing/, /exit 2.*stop/,
+    /no confirmation.*open effort needs High/, /missing and stop/, /Only if delegation is authorized/].entries()) {
+    assert.match(steps[i], phrase);
+  }
   // Run the documented command from the plugin root. Its cases live in active-turn.test.mjs.
   const [, script] = /`node (\S+active-turn\.mjs)`/.exec(section);
   const run = spawnSync(process.execPath, [script], { cwd: pluginRoot, encoding: "utf8", env: { CODEX_HOME: pluginRoot } });

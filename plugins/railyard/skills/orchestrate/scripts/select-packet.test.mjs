@@ -633,7 +633,7 @@ test("select-packet CLI stays stateless and supports expand-only and --run for s
   }
 });
 
-test("open work sees the whole catalog and a copied lead pin is flagged before launch", () => {
+test("open work sees the whole catalog and a copied lead pin is flagged before launch", t => {
   const row = (slug, extra) => ({ slug, visibility: "list", supported_reasoning_levels: levels.map(effort => ({ effort })), ...extra });
   const catalog = JSON.stringify({ models: [row(astra), row("gpt-6.1-sol"), row("anthropic/claude-opus-5-6"), row("future/model"),
     row("member/" + astra), row("openai/other")] });
@@ -644,6 +644,24 @@ test("open work sees the whole catalog and a copied lead pin is flagged before l
   assert.deepEqual(models.map(m => [m.provider, m.slug]), [["openai", astra], ["openai", "gpt-6.1-sol"],
     ["anthropic", "anthropic/claude-opus-5-6"], ["future", "future/model"]]);
   assert.deepEqual(project("openai"), models.slice(0, 2));
+  // A stated provider settles identity, and rows that disagree about it leave none.
+  const slugs = (...rows) => JSON.parse(spawnSync(process.execPath, [join(import.meta.dirname, "catalog.mjs"), "codex"],
+    { input: JSON.stringify({ models: rows }), encoding: "utf8" }).stdout).models.map(m => m.slug);
+  assert.deepEqual(slugs(row(astra), row("future/" + astra, { provider: "future" })), [astra, "future/" + astra]);
+  assert.deepEqual(slugs(row("member/" + astra, { provider: "openai" }), null, row(undefined), row("a/b/c")), []);
+  assert.deepEqual(slugs(row("future/model"), row("future/model", { provider: "other", disabled: true })), []);
+
+  // The documented native projection keeps model, provider, levels and hidden only.
+  const native = JSON.parse(spawnSync(process.execPath, [join(import.meta.dirname, "route.mjs"), "select"], {
+    encoding: "utf8", env: { PATH: "", HOME: home(t), RAILYARD_ROUTING_HOME: home(t) }, input: JSON.stringify({ client: "codex", batch: "b1",
+      tasks: [{ id: "fix", scope: "project", data: "public", outputs: ["code"], effects: ["write"], tools: ["repo"], checks: ["suite"],
+        dependencies: [], endpoint: "local" }],
+      constraints: [{ id: "fix", pin: { model: astra, provider: "openai", effort: "high" } }],
+      models: models.map(({ slug, provider, levels, hidden }) => ({ model: slug, provider, levels, ...(hidden && { hidden }) })),
+      access: [{ scope: "project", data: ["public"], tools: ["repo"] }] }),
+  }).stdout).decisions[0];
+  assert.deepEqual([native.action, native.args.model], ["assign", astra]);
+  assert.match(native.advice, /originalUser/);
 
   const spec = ({ outputs = ["code", "tests", "publish"], served = ["openai", "anthropic", "future"], ...rule } = {}) => ({
     client: "codex", batch: "b1",

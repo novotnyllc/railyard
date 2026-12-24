@@ -44,14 +44,18 @@ function project(rows, provider) {
 function projectCodex(catalog, only) {
   if ((only !== undefined && !opaque(only)) || !Array.isArray(catalog?.models)) return unconfirmed;
   const native = new Set(catalog.models.map(m => m?.slug).filter(opaque));
-  function providerOf({ slug }) {
-    if (only || opaque(slug)) return only ?? "openai";
-    const [prefix, model] = String(slug).split("/");
-    // A prefix on a listed native ID can select an account. It names no provider.
-    return native.has(model) ? undefined : prefix;
+  const stated = m => [m?.owned_by, m?.provider].filter(Boolean);
+  function providerOf(m) {
+    if (only || opaque(m?.slug)) return only ?? "openai";
+    const [prefix, model] = String(m?.slug).split("/");
+    // A prefix on a listed native ID can select an account unless the row states that provider.
+    return native.has(model) && !stated(m).includes(prefix) ? undefined : prefix;
   }
-  const rows = catalog.models.map(m => [m, m && providerOf(m)]).filter(([m, provider]) => pooledSlug(provider, m?.slug) &&
-    [m.owned_by, m.provider].every(name => !name || name === provider)).map(([m, provider]) => ({
+  const all = catalog.models.map(m => [m, providerOf(m)]);
+  const agrees = ([m, provider]) => stated(m).every(name => name === provider);
+  // Without a requested provider, rows that disagree about one leave the model unidentified.
+  const disputed = new Set(only ? [] : all.filter(pair => !agrees(pair)).map(([m]) => m.slug));
+  const rows = all.filter(pair => pooledSlug(pair[1], pair[0]?.slug) && agrees(pair) && !disputed.has(pair[0].slug)).map(([m, provider]) => ({
     provider, slug: m.slug,
     enabled: ["list", "hide"].includes(m.visibility) && !m.disabled && m.enabled !== false && !m.alias && !m.nativeAlias,
     ...((m.hidden || m.visibility === "hide") && { hidden: true }),
