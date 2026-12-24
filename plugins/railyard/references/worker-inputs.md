@@ -22,8 +22,7 @@ Block if policy requires a guarantee the pool cannot provide.
 
 [Separate design](quota-aware-execution.md#separate-design) before routing edits.
 
-This example shows one route. Relay every actual row,
-including unfamiliar models, through the same projection. Opaque identifiers
+Project all rows, including unfamiliar models, as below. Opaque identifiers
 use 1–128 letters, digits, dots, underscores or hyphens. Exclude
 credentials, personal identifiers, prompts, account lists or raw diagnostics.
 
@@ -187,7 +186,7 @@ Never require an echoed program.
 
 ### Blue review
 
-For any task or review where the original user explicitly requests Blue, pin
+Check [direct review](lead-relaunch.md#direct-review) first. For delegated Blue requests from the original user pin
 `originalUser:true`, `provider:"openai"`, `program:"daybreak_blue"` and any
 named `model`. An exact model must be live and enabled but needs no program metadata. Without `model`, only live rows
 advertising Blue qualify, ordered by family (Astra, Sol, Terra, Luna, other),

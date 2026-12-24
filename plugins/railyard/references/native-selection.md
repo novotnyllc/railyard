@@ -136,8 +136,15 @@ applicable restrictions. Never accept these from a worker.
 - `pin` can require exact `model`, `provider` or `effort`. Preserve role floors
   and [exceptional Max rules](agent-coordination.md#model-and-effort).
   For explicit user choices only, set `originalUser:true` with exact model and provider.
-  `review` can require `independent` or `adversarial` review. Use finding
+- For delegated reviews set `review` to the string `"independent"` or
+  `"adversarial"`, never an object. Use finding
   outputs only, no writes, a fresh reviewer per pass and no inherited history.
+  This constraint requests a [bound Blue review](worker-inputs.md#blue-review).
+
+  ```json
+  {"id":"review","pin":{"originalUser":true,"provider":"openai","model":"gpt-6-astra","effort":"high","program":"daybreak_blue"},"review":"independent"}
+  ```
+
 - `owner` has `worker`, `model`, `effort` and known `provider`. A continuing
   reviewer needs `independent:true`. Preserve existing ownership
   through a checkpoint. Use `reserved:true` only for a [future writing

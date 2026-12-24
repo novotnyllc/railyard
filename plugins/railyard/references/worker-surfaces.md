@@ -73,7 +73,7 @@ Apply the [harness boundary](#harness-boundary) to every row, including
 reviewers. For a read-only Codex agent reviewer use an independent native
 agent inside Codex. From another harness only, use the authorized
 [read-only CLI invocation](../skills/orchestrate/references/cli-workers-and-lanes.md#invocation-hygiene).
-For requested Daybreak Blue work inside Codex follow [Blue launch](#blue-launch).
+For delegated Blue work inside Codex follow [Blue launch](#blue-launch).
 Block a required pass if independence, access or settings cannot be enforced.
 
 | Client | Metadata request | Assignment |
@@ -98,9 +98,9 @@ Keep wrappers and engines separate.
 
 ### Blue launch
 
-For [requested Blue work](worker-inputs.md#blue-review) inside Codex, give the
-router a route for each launcher the host has verified. It chooses the model
-first, then the earliest launcher below that can run it.
+Check [direct review](lead-relaunch.md#direct-review) first. For delegated
+[Blue work](worker-inputs.md#blue-review) inside Codex supply verified routes.
+The router chooses the model first, then the first eligible launcher below.
 
 1. **Subagent.** Add `program:"daybreak_blue"` to a `spawn_agent` route only when
    the active turn runs Blue and the host confirms that a child on that model

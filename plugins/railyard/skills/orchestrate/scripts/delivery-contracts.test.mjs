@@ -944,7 +944,7 @@ test("Orchestrate scopes delegation across clients and guards worker handoffs ag
   assert.match(description, /explicit Railyard requests.*long or complex tasks.*multi-agent work.*authorized repository delivery/);
   assert.match(orchestrate, /handle routine questions, short tasks and simple follow-ups without Orchestrate/i);
   assert.match(orchestrate, /simple follow-ups.*without Orchestrate, Deliver or mandatory delegation.*Reassess when scope changes/);
-  assert.match(orchestrate, /Delegate every substantive task within the assignment/);
+  assert.match(orchestrate, /Delegate remaining substantive tasks/);
   assert.doesNotMatch(orchestrate, /every request|In Codex, handle routine/i);
   for (const client of ["codex", "claude"]) {
     assert.doesNotMatch(read(`.${client}-plugin/plugin.json`), /all work|all Railyard work|every request/i);
@@ -1716,6 +1716,24 @@ test("a suitable Neon High lead can route a rebase through delivery without taki
   assert.match(policy, /Astra 6\.3 for discretionary model selection.*planning, design, acceptance and review.*explicit model named by the original user/);
   assert.match(policy, /route\.mjs.*decision are routine coordination.*blocker for that unit.*continue independent work/);
   assert.doesNotMatch(policy + read("references/lead-relaunch.md"), /non-Astra lead|fixed Astra 6\.3 High handoff|Drop High to Medium/i);
+});
+
+test("standalone reviews check the current thread before relaunch or worker selection", () => {
+  assert.match(orchestrate, /lead-relaunch\.md#direct-review.*Assess fit.*## Delegate.*route\.mjs/);
+  const review = flat(read("references/lead-relaunch.md").split("## Direct review")[1].split("## Lead fit")[0]);
+  assert.match(review, /before relaunch, delegation, catalog lookup, `route\.mjs` or CLI use.*Keep the current lead/);
+  assert.match(review, /separate or fresh.*non-author.*paired passes.*pre-push gates.*consult no other reviewers or prior reports/);
+  assert.match(review, /exact model.*reasoning effort.*access program.*role defaults.*unspecified settings.*read_thread.*includeTurns: false.*thread\.model.*thread\.reasoningEffort.*may omit the program/);
+  assert.match(review, /Program defaults.*take precedence.*Without an explicit effort a Blue review matches High.*Medium is a mismatch/);
+  assert.match(review, /active-turn program evidence.*catalog.*spawn schema.*cannot prove.*Never launch a CLI or reviewer to discover/);
+  assert.match(review, /Match.*scope, read-only access and independence.*directly in this thread.*whole repository.*No child or second reviewer/);
+  assert.match(review, /Unknown.*missing, stale or conflicting.*host omits the program.*explicit user confirmation.*absent contrary host evidence.*request to use Blue alone cannot confirm it/);
+  assert.match(review, /Recheck on resume.*without assuming a mismatch or launching a replacement/);
+  assert.match(review, /Mismatch.*Only if delegation is authorized.*all pins intact.*Never silently substitute/);
+  for (const file of ["references/agent-coordination.md", "references/worker-inputs.md", "references/worker-surfaces.md",
+    "references/frontier-model-roles.md", "skills/orchestrate/references/cli-workers-and-lanes.md"]) {
+    assert.match(read(file), /lead-relaunch\.md#direct-review/, file);
+  }
 });
 
 test("direct launch compares live lead settings before delegating and stops for a better choice", () => {
