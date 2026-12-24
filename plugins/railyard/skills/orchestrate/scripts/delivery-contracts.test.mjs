@@ -20,6 +20,7 @@ import "./forecast-regressions.test.mjs";
 import "./history-regressions.test.mjs";
 import "./owner-reservations.test.mjs";
 import "./review-independence.test.mjs";
+import "./active-turn.test.mjs";
 import "./provider-report.test.mjs";
 import "./select-packet.test.mjs";
 
@@ -1719,15 +1720,17 @@ test("a suitable Neon High lead can route a rebase through delivery without taki
 });
 
 test("standalone reviews check the current thread before relaunch or worker selection", () => {
-  assert.match(orchestrate, /lead-relaunch\.md#direct-review.*Assess fit.*## Delegate.*route\.mjs/);
+  assert.match(orchestrate, /lead-relaunch\.md#direct-review.*scripts\/active-turn\.mjs.*before asking.*Assess fit.*## Delegate.*route\.mjs/);
   const review = flat(read("references/lead-relaunch.md").split("## Direct review")[1].split("## Lead fit")[0]);
   assert.match(review, /before relaunch, delegation, catalog lookup, `route\.mjs` or CLI use.*Keep the current lead/);
   assert.match(review, /separate or fresh.*non-author.*paired passes.*pre-push gates.*consult no other reviewers or prior reports/);
   assert.match(review, /exact model.*reasoning effort.*access program.*role defaults.*unspecified settings.*read_thread.*includeTurns: false.*thread\.model.*thread\.reasoningEffort.*may omit the program/);
   assert.match(review, /Program defaults.*take precedence.*Without an explicit effort a Blue review matches High.*Medium is a mismatch/);
+  assert.match(review, /Honor explicit settings.*Without a model pin.*active OpenAI Blue.*gpt-6-astra.*Astra 6\.3 default do not displace/);
+  assert.match(review, /Before asking.*node skills\/orchestrate\/scripts\/active-turn\.mjs.*CODEX_THREAD_ID.*daybreak_blue.*standard.*exit 2 or conflicting sources.*stop without asking for confirmation.*exit 0 retry `\{\}` once.*grant no access/);
   assert.match(review, /active-turn program evidence.*catalog.*spawn schema.*cannot prove.*Never launch a CLI or reviewer to discover/);
-  assert.match(review, /Match.*scope, read-only access and independence.*directly in this thread.*whole repository.*No child or second reviewer/);
-  assert.match(review, /Unknown.*missing, stale or conflicting.*host omits the program.*explicit user confirmation.*absent contrary host evidence.*request to use Blue alone cannot confirm it/);
+  assert.match(review, /Match.*scope, read-only access and independence.*directly in this thread.*whole repository.*No confirmation, child or second reviewer/);
+  assert.match(review, /Unknown.*missing, stale or conflicting.*Only if the program is still missing.*explicit user confirmation.*absent contrary host evidence.*request to use Blue alone cannot confirm it/);
   assert.match(review, /Recheck on resume.*without assuming a mismatch or launching a replacement/);
   assert.match(review, /Mismatch.*Only if delegation is authorized.*all pins intact.*Never silently substitute/);
   for (const file of ["references/agent-coordination.md", "references/worker-inputs.md", "references/worker-surfaces.md",

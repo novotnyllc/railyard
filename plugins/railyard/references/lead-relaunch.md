@@ -12,23 +12,35 @@ catalog lookup, `route.mjs` or CLI use. Keep the current lead.
   If already exposed, disclose the conflict.
 - Compare the exact model and provider, required reasoning effort and any
   requested access program against authoritative current thread or turn
-  metadata. Apply [role defaults](agent-coordination.md#model-and-effort)
-  for unspecified settings. [Program defaults](frontier-model-roles.md#model-roles)
-  take precedence. Without an explicit effort a Blue review matches High,
+  metadata. Honor explicit settings. Apply [role defaults](agent-coordination.md#model-and-effort)
+  only for unspecified settings. [Program defaults](frontier-model-roles.md#model-roles)
+  take precedence. Without a model pin, keep a qualifying active OpenAI Blue
+  model, including `gpt-6-astra`. Worker rankings and the Astra 6.3 default
+  do not displace it. Without an explicit effort a Blue review matches High,
   while Medium is a mismatch even for routine work.
   Use [live lead settings](persistent.md#human-selected-effort).
   In Codex Desktop use `read_thread` on this thread with `includeTurns: false`
   for `thread.model` and `thread.reasoningEffort`. It may omit the program.
-  Check explicit active-turn program evidence separately. Availability,
+  Before asking or routing when program metadata is missing, run
+  [active-turn.mjs](../skills/orchestrate/scripts/active-turn.mjs) from the
+  trusted installation with Node 24 (`node skills/orchestrate/scripts/active-turn.mjs`
+  from the plugin root). Use only the host's current `CODEX_THREAD_ID` and
+  Codex home. Never substitute another thread or inspect transcripts manually.
+  Compare the returned `provider`, `model`, `effort` and `program` with live
+  host evidence. `daybreak_blue` confirms Blue for this turn. `standard`
+  contradicts Blue. On exit 2 or conflicting sources, report the conflict and
+  stop without asking for confirmation. On exit 0 retry `{}` once for an
+  in-progress write. Settings grant no access or permissions.
+  Only explicit active-turn program evidence qualifies. Availability,
   a catalog, the spawn schema, child inheritance and the user's request
   cannot prove what is active.
   Never launch a CLI or reviewer to discover settings.
 - **Matching settings** allow direct review if scope, read-only access and
   independence are satisfied. Review the authorized material directly in
   this thread, even a whole repository.
-  Return findings only and stop. No child or second reviewer.
+  Return findings only and stop. No confirmation, child or second reviewer.
 - **Unknown settings** require reporting missing, stale or conflicting evidence.
-  If the host omits the program, ask which program the host shows as active
+  Only if the program is still missing, ask which program the host shows as active
   for this turn. Accept explicit user confirmation of that selection only
   absent contrary host evidence. A request to use Blue alone cannot confirm it.
   Recheck on resume. While unknown, stop without assuming a mismatch or
