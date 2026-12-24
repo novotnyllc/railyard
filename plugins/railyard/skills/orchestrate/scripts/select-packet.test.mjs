@@ -632,3 +632,75 @@ test("select-packet CLI stays stateless and supports expand-only and --run for s
     assert.equal(invoke(spec, args, { dir }).reason, "invalid-request", JSON.stringify(args));
   }
 });
+
+test("open work sees the whole catalog and a copied lead pin is flagged before launch", t => {
+  const row = (slug, extra) => ({ slug, visibility: "list", supported_reasoning_levels: levels.map(effort => ({ effort })), ...extra });
+  const catalog = JSON.stringify({ models: [row(astra), row("gpt-6.1-sol"), row("anthropic/claude-opus-5-6"), row("future/model"),
+    row("member/" + astra), row("openai/other")] });
+  const project = (...args) => JSON.parse(spawnSync(process.execPath, [join(import.meta.dirname, "catalog.mjs"), "codex", ...args],
+    { input: catalog, encoding: "utf8" }).stdout).models;
+  const models = project();
+  // A prefixed native ID can select an account, so it never becomes another provider.
+  assert.deepEqual(models.map(m => [m.provider, m.slug]), [["openai", astra], ["openai", "gpt-6.1-sol"],
+    ["anthropic", "anthropic/claude-opus-5-6"], ["future", "future/model"]]);
+  assert.deepEqual(project("openai"), models.slice(0, 2));
+  // A stated provider settles identity, and rows that disagree about it leave none.
+  const slugs = (...rows) => JSON.parse(spawnSync(process.execPath, [join(import.meta.dirname, "catalog.mjs"), "codex"],
+    { input: JSON.stringify({ models: rows }), encoding: "utf8" }).stdout).models.map(m => m.slug);
+  assert.deepEqual(slugs(row(astra), row("future/" + astra, { provider: "future" })), [astra, "future/" + astra]);
+  assert.deepEqual(slugs(row("member/" + astra, { provider: "openai" }), null, row(undefined), row("a/b/c")), []);
+  assert.deepEqual(slugs(row("future/model"), row("future/model", { provider: "other", disabled: true })), []);
+  assert.deepEqual(slugs(row(astra), row("future/" + astra, { provider: "future" }), row("future/" + astra, { disabled: true })), [astra]);
+
+  // The documented native projection keeps model, provider, levels and hidden only.
+  const native = JSON.parse(spawnSync(process.execPath, [join(import.meta.dirname, "route.mjs"), "select"], {
+    encoding: "utf8", env: { PATH: "", HOME: home(t), RAILYARD_ROUTING_HOME: home(t) }, input: JSON.stringify({ client: "codex", batch: "b1",
+      tasks: [{ id: "fix", scope: "project", data: "public", outputs: ["code"], effects: ["write"], tools: ["repo"], checks: ["suite"],
+        dependencies: [], endpoint: "local" }],
+      constraints: [{ id: "fix", pin: { model: astra, provider: "openai", effort: "high" } }],
+      models: models.map(({ slug, provider, levels, hidden }) => ({ model: slug, provider, levels, ...(hidden && { hidden }) })),
+      access: [{ scope: "project", data: ["public"], tools: ["repo"] }] }),
+  }).stdout).decisions[0];
+  assert.deepEqual([native.action, native.args.model], ["assign", astra]);
+  assert.match(native.advice, /originalUser/);
+
+  const spec = ({ outputs = ["code", "tests", "publish"], served = ["openai", "anthropic", "future"], ...rule } = {}) => ({
+    client: "codex", batch: "b1",
+    tasks: [{ id: "fix", scope: "project", data: "public", outputs, effects: ["write"], tools: ["repo"], checks: ["suite"],
+      endpoint: outputs.includes("publish") ? "external" : "local" }],
+    constraints: [{ id: "fix", ...rule }],
+    host: { revision: "r1", sources: [{ name: "live", complete: true, models }],
+      routes: served.map(provider => ({ source: "live", provider, ocxPool: "pool", allowance: provider, host: "local", audience: "team",
+        transport: "native", tool: "spawn_agent", mode: "explicit", tools: ["repo"], levels, proof: "guarantee", trust: "shared",
+        permission: provider, billing: "included" })),
+      grants: served.map(provider => ({ permission: provider, provider, ocxPool: "pool", audience: "team", data: ["public"],
+        endpoints: ["local", "external"], scope: "project", tools: ["repo"], publication: true })) },
+  });
+  const pick = options => invoke(spec(options)).decisions[0];
+
+  // The full listing exposes a provider the caller left out. A listing filtered beforehand cannot.
+  assert.equal(invoke(spec({ served: ["openai"] })).action, "metadata");
+  assert.equal(pick({ outputs: ["code", "tests", "publish", "design"] }).reason, "separate-design");
+  const open = pick();
+  assert.deepEqual([open.action, open.reason, open.effort, open.qualified, open.advice], ["assign", "implementation", "medium", 4, undefined]);
+
+  const lead = { model: astra, provider: "openai", effort: "high" };
+  const copied = pick({ pin: lead });
+  assert.deepEqual([copied.action, copied.model, copied.effort, copied.qualified], ["assign", astra, "high", 1]);
+  assert.match(copied.advice, /originalUser.*remove it and select again/);
+  // Advice never changes a real constraint.
+  const opus = { model: "anthropic/claude-opus-5-6", provider: "anthropic", effort: "medium", originalUser: true };
+  for (const [options, model] of [[{ pin: opus }, opus.model], [{ pin: { model: astra } }, astra],
+    [{ pin: { provider: "future" } }, "future/model"], [{ outputs: ["design"], pin: lead }, astra]]) {
+    const decision = pick(options);
+    assert.deepEqual([decision.action, decision.model, decision.advice], ["assign", model, undefined]);
+  }
+  const missing = spec({ pin: opus, served: ["openai"] });
+  missing.host.checked = true;
+  assert.equal(invoke(missing).decisions[0].action, "blocked");
+  const owner = { worker: "w1", route: open.route, effort: open.effort, verified: true };
+  assert.deepEqual([pick({ owner }).action, pick({ owner }).model], ["retain", open.model]);
+
+  const providers = new Set(Array.from({ length: 12 }, (_, i) => invoke({ ...spec({ outputs: ["code"] }), batch: "b" + i }).decisions[0].provider));
+  assert.ok(providers.size > 1, "open work spreads across eligible providers");
+});

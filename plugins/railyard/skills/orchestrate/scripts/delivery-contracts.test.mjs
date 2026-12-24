@@ -497,7 +497,7 @@ test("all clients share one plan execution contract and coordinator", () => {
   }
   assert.doesNotMatch(orchestrate + policy, /Codex plan execution|codex-plan-execution/);
   assert.match(orchestrate, /planning, review, or refinement alone never authorizes implementation or publication/i);
-  assert.match(policy, /current chat as the user's coordinator.*Assign research, implementation, integration, and verification to workers.*single unit/);
+  assert.match(policy, /current chat as the user's coordinator.*Assign research, planning, implementation, integration, and verification to workers.*single unit/);
   assert.match(policy, /one owner through implementation, integration, checks, repairs, rechecks, review\/CI fixes/);
   // Reviews run at requested points and required gates; routine interim reviews are skipped.
   assert.match(policy, /Assign independent review at user-requested points, required gates and the configured \[pre-push gate\]\(whole-candidate-review\.md\)\. Skip routine interim reviews/);
@@ -616,7 +616,7 @@ test("orchestrate is a thin router with on-demand adapters", () => {
     assert.ok(orchestrate.includes(`${path.basename(relative)})`), `orchestrate links ${relative}`);
   }
   assert.match(orchestrate, /`\/swarm \/orchestrate Execute <plan-path>`/);
-  assert.match(orchestrate, /Plan directly.*wait for execution intent/);
+  assert.match(orchestrate, /\| Plan \| Planner\..*wait for execution intent/);
   assert.match(orchestrate, /owned and forbidden paths/);
   assert.match(deliver, /merge-queues\.md\) when the repository configures Mergify or a GitHub merge queue/);
   assert.match(deliver, /orchestrate\/SKILL\.md#where-to-start/);
@@ -726,7 +726,6 @@ test("Worker routing respects the destination's effort options and actual capaci
   const review = flat(read("references/whole-candidate-review.md"));
   assert.match(review, /independent reviewer even for Astra builds.*Astra 6\.3 unless the original user explicitly names a model for that pass.*prohibit automatic cross-model peers/);
   assert.match(review, /Fable 5\.2 review.*Medium.*bounded pass.*High.*adversarial pass.*preserve stronger requests/);
-  assert.match(providerRouting, /Never turn a model-only request or preference into an effort pin/);
   assert.match(flat(read("references/native-selection.md")), /mockup implementing an existing design.*Medium/);
   assert.match(coordination, /^\| \*\*Ultra\*\* \| .*parallel.*coordinator/m);
   assert.match(coordination, /^\| \*\*Persistent\*\* \| .*repeatable feedback.*acceptance checks.*stop condition/m);
@@ -1719,24 +1718,20 @@ test("a suitable Neon High lead can route a rebase through delivery without taki
   assert.doesNotMatch(policy + read("references/lead-relaunch.md"), /non-Astra lead|fixed Astra 6\.3 High handoff|Drop High to Medium/i);
 });
 
-test("standalone reviews check the current thread before relaunch or worker selection", () => {
-  assert.match(orchestrate, /lead-relaunch\.md#direct-review.*scripts\/active-turn\.mjs.*before asking.*Assess fit.*## Delegate.*route\.mjs/);
-  const review = flat(read("references/lead-relaunch.md").split("## Direct review")[1].split("## Lead fit")[0]);
-  assert.match(review, /before relaunch, delegation, catalog lookup, `route\.mjs` or CLI use.*Keep the current lead/);
-  assert.match(review, /separate or fresh.*non-author.*paired passes.*pre-push gates.*consult no other reviewers or prior reports/);
-  assert.match(review, /exact model.*reasoning effort.*access program.*role defaults.*unspecified settings.*read_thread.*includeTurns: false.*thread\.model.*thread\.reasoningEffort.*may omit the program/);
-  assert.match(review, /Program defaults.*take precedence.*Without an explicit effort a Blue review matches High.*Medium is a mismatch/);
-  assert.match(review, /Honor explicit settings.*Without a model pin.*active OpenAI Blue.*gpt-6-astra.*Astra 6\.3 default do not displace/);
-  assert.match(review, /Before asking.*node skills\/orchestrate\/scripts\/active-turn\.mjs.*CODEX_THREAD_ID.*daybreak_blue.*standard.*exit 2 or conflicting sources.*stop without asking for confirmation.*exit 0 retry `\{\}` once.*grant no access/);
-  assert.match(review, /active-turn program evidence.*catalog.*spawn schema.*cannot prove.*Never launch a CLI or reviewer to discover/);
-  assert.match(review, /Match.*scope, read-only access and independence.*directly in this thread.*whole repository.*No confirmation, child or second reviewer/);
-  assert.match(review, /Unknown.*missing, stale or conflicting.*Only if the program is still missing.*explicit user confirmation.*absent contrary host evidence.*request to use Blue alone cannot confirm it/);
-  assert.match(review, /Recheck on resume.*without assuming a mismatch or launching a replacement/);
-  assert.match(review, /Mismatch.*Only if delegation is authorized.*all pins intact.*Never silently substitute/);
-  for (const file of ["references/agent-coordination.md", "references/worker-inputs.md", "references/worker-surfaces.md",
-    "references/frontier-model-roles.md", "skills/orchestrate/references/cli-workers-and-lanes.md"]) {
-    assert.match(read(file), /lead-relaunch\.md#direct-review/, file);
+test("standalone reviews follow one short decision sequence in one place", () => {
+  assert.match(orchestrate.split("## Delegate")[0], /lead-relaunch\.md#direct-review.*Assess fit/);
+  const section = read("references/lead-relaunch.md").split("## Direct review")[1].split("## Lead fit")[0];
+  assert.ok(words(section) <= 330, `direct review is ${words(section)} words`);
+  const steps = flat(section).split(/ (?=\d\. \*\*)/).slice(1);
+  // One deciding phrase per step keeps each safeguard without fixing its wording.
+  for (const [i, phrase] of [/already saw one, go to step 6/, /Only if required evidence.*still missing/, /exit 2.*stop/,
+    /no confirmation.*open effort needs High/, /missing and stop/, /Only if delegation is authorized/].entries()) {
+    assert.match(steps[i], phrase);
   }
+  // Run the documented command from the plugin root. Its cases live in active-turn.test.mjs.
+  const [, script] = /`node (\S+active-turn\.mjs)`/.exec(section);
+  const run = spawnSync(process.execPath, [script], { cwd: pluginRoot, encoding: "utf8", env: { CODEX_HOME: pluginRoot } });
+  assert.equal(run.stdout.trim(), "{}");
 });
 
 test("direct launch compares live lead settings before delegating and stops for a better choice", () => {

@@ -39,12 +39,24 @@ function project(rows, provider) {
   return { models };
 }
 
-// Project the JSON of a full Codex catalog that the host already read. A mixed
-// catalog is split by provider, and a hidden row stays marked as hidden.
-function projectCodex(catalog, provider) {
-  if (!opaque(provider) || !Array.isArray(catalog?.models)) return unconfirmed;
-  const rows = catalog.models.filter(m => pooledSlug(provider, m?.slug) &&
-    [m.owned_by, m.provider].every(name => !name || name === provider)).map(m => ({
+// Project the JSON of a full Codex catalog that the host already read. Keep every
+// provider unless the host names one. A hidden row stays marked as hidden.
+function projectCodex(catalog, only) {
+  if ((only !== undefined && !opaque(only)) || !Array.isArray(catalog?.models)) return unconfirmed;
+  const native = new Set(catalog.models.map(m => m?.slug).filter(opaque));
+  const stated = m => [m?.owned_by, m?.provider].filter(Boolean);
+  const confirmed = new Set(catalog.models.filter(m => stated(m).some(name => String(m.slug).startsWith(name + "/"))).map(m => m.slug));
+  function providerOf(m) {
+    if (only || opaque(m?.slug)) return only ?? "openai";
+    const [prefix, model] = String(m?.slug).split("/");
+    // A prefix on a listed native ID can select an account unless a row for that slug states the provider.
+    return native.has(model) && !confirmed.has(m.slug) ? undefined : prefix;
+  }
+  const all = catalog.models.map(m => [m, providerOf(m)]);
+  const agrees = ([m, provider]) => stated(m).every(name => name === provider);
+  // Without a requested provider, rows that disagree about one leave the model unidentified.
+  const disputed = new Set(only ? [] : all.filter(pair => !agrees(pair)).map(([m]) => m.slug));
+  const rows = all.filter(pair => pooledSlug(pair[1], pair[0]?.slug) && agrees(pair) && !disputed.has(pair[0].slug)).map(([m, provider]) => ({
     provider, slug: m.slug,
     enabled: ["list", "hide"].includes(m.visibility) && !m.disabled && m.enabled !== false && !m.alias && !m.nativeAlias,
     ...((m.hidden || m.visibility === "hide") && { hidden: true }),

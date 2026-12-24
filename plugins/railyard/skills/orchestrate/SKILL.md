@@ -18,7 +18,7 @@ Already assigned? Return evidence. Never re-enter Orchestrate or redispatch the 
 
 ## Direct invocation
 
-For standalone reviews apply [direct review](../../references/lead-relaunch.md#direct-review) first. Check [Codex turn metadata](scripts/active-turn.mjs) before asking about missing programs. Perform matching reviews here.
+For standalone reviews apply [direct review](../../references/lead-relaunch.md#direct-review) first.
 
 Before dispatch or execution check current lead model and effort from live host metadata. [Assess fit](../../references/agent-coordination.md#recommend-a-relaunch) at any level. Respect pins. Only for verified better quality or lower cost at equal quality, recommend the exact model and effort with one copyable prompt and stop. Never switch the lead automatically.
 
@@ -31,7 +31,7 @@ Delegate remaining substantive tasks [natively](../../references/worker-surfaces
 | Intent | Worker |
 | --- | --- |
 | Inquiry | Read-only investigator |
-| Plan | Plan directly and wait for execution intent |
+| Plan | Planner. Return the plan and wait for execution intent |
 | Review | Return findings without applying fixes or publishing. For branches use `thermo-nuclear-review` (security/correctness), `thermo-nuclear-code-quality-review` (maintainability) or `thermos` (both). |
 | Setup | Setup, Doctor or Config |
 

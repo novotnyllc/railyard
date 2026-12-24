@@ -7,7 +7,7 @@ After dispatch, continue independent coordination only. Answer decisions and blo
 All clients apply [smallest system](smallest-system.md).
 Honor intent, endpoint and limits.
 
-Handle [direct reviews](lead-relaunch.md#direct-review) first. Otherwise keep the current chat as the user's coordinator. Assign research,
+Keep the current chat as the user's coordinator. Assign research, planning,
 implementation, integration, and verification to workers even for a single unit.
 Delegate repo `rg`/`sed` source/log reads to workers.
 Keep one owner through implementation, integration, checks, repairs,
