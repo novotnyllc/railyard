@@ -99,12 +99,12 @@ ties by shared allowance. Never compare raw percentages across allowances.
 
 ## Separate design
 
-Route an unresolved decision separately when possible. Reuse a verified
-decision as a passed dependency. Route settled implementation as code
-and tests. Only when a decision is inseparable from the edit include a
-`design` output and a `designCheck` naming its open check in `checks`.
-On `separate-design` verify which decision is still open. Preserve user
-pins and genuine decision requirements.
+Give an open decision its own task and reuse a verified one as a passed
+dependency. Route settled implementation as code and tests at its own role
+and effort. Split the batch this way on `separate-design`. Never carry the
+decision's model or effort into the implementation. Only when a decision is
+inseparable from the edit include a `design` output and a `designCheck`
+naming its open check in `checks`.
 
 Bind owners to stable task IDs. A new independent task reuses prior proof
 and gets a fresh selection. Keep the same writer through fixes.

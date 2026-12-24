@@ -2,52 +2,37 @@
 
 ## Direct review
 
-At intake and resume, check standalone reviews before relaunch, delegation,
-catalog lookup, `route.mjs` or CLI use. Keep the current lead.
+Start every standalone review here, at intake and on resume, before any
+relaunch, delegation, catalog lookup, `route.mjs` or CLI. Take the first
+outcome that applies.
 
-- Preserve separate or fresh reviewer requirements, non-author checks,
-  paired passes and [pre-push gates](whole-candidate-review.md). Route required
-  separate passes normally. Independence from other opinions alone means
-  consult no other reviewers or prior reports, including security reports.
-  If already exposed, disclose the conflict.
-- Compare the exact model and provider, required reasoning effort and any
-  requested access program against authoritative current thread or turn
-  metadata. Honor explicit settings. Apply [role defaults](agent-coordination.md#model-and-effort)
-  only for unspecified settings. [Program defaults](frontier-model-roles.md#model-roles)
-  take precedence. Without a model pin, keep a qualifying active OpenAI Blue
-  model, including `gpt-6-astra`. Worker rankings and the Astra 6.3 default
-  do not displace it. Without an explicit effort a Blue review matches High,
-  while Medium is a mismatch even for routine work.
-  Use [live lead settings](persistent.md#human-selected-effort).
-  In Codex Desktop use `read_thread` on this thread with `includeTurns: false`
-  for `thread.model` and `thread.reasoningEffort`. It may omit the program.
-  Before asking or routing when program metadata is missing, run
-  [active-turn.mjs](../skills/orchestrate/scripts/active-turn.mjs) from the
-  trusted installation with Node 24 (`node skills/orchestrate/scripts/active-turn.mjs`
-  from the plugin root). Use only the host's current `CODEX_THREAD_ID` and
-  Codex home. Never substitute another thread or inspect transcripts manually.
-  Compare the returned `provider`, `model`, `effort` and `program` with live
-  host evidence. `daybreak_blue` confirms Blue for this turn. `standard`
-  contradicts Blue. On exit 2 or conflicting sources, report the conflict and
-  stop without asking for confirmation. On exit 0 retry `{}` once for an
-  in-progress write. Settings grant no access or permissions.
-  Only explicit active-turn program evidence qualifies. Availability,
-  a catalog, the spawn schema, child inheritance and the user's request
-  cannot prove what is active.
-  Never launch a CLI or reviewer to discover settings.
-- **Matching settings** allow direct review if scope, read-only access and
-  independence are satisfied. Review the authorized material directly in
-  this thread, even a whole repository.
-  Return findings only and stop. No confirmation, child or second reviewer.
-- **Unknown settings** require reporting missing, stale or conflicting evidence.
-  Only if the program is still missing, ask which program the host shows as active
-  for this turn. Accept explicit user confirmation of that selection only
-  absent contrary host evidence. A request to use Blue alone cannot confirm it.
-  Recheck on resume. While unknown, stop without assuming a mismatch or
-  launching a replacement.
-- **Mismatch or excluded context** requires explaining the conflict. Only if delegation
-  is authorized, route a separate reviewer with all pins intact. Otherwise
-  stop. Never silently substitute settings.
+1. **Separate reviewer required.** When the request, paired passes or a
+   [pre-push gate](whole-candidate-review.md) needs a fresh or non-author
+   reviewer, route that pass normally. Independence from other opinions alone
+   stays in this thread. Consult no other reviewer or prior report, including
+   security reports. If this thread already saw one, go to step 6.
+2. **Read the active settings.** In Codex Desktop use `read_thread` on this thread
+   with `includeTurns: false`. Other clients use [live lead settings](persistent.md#human-selected-effort).
+   Only if required evidence such as the program is still missing in Codex, run
+   [active-turn.mjs](../skills/orchestrate/scripts/active-turn.mjs) with Node 24
+   from the trusted installation (`node skills/orchestrate/scripts/active-turn.mjs`
+   from the plugin root). Requests, catalogs, spawn schemas and child inheritance
+   prove nothing about the active turn. Never search transcripts or launch a
+   CLI or reviewer to find out.
+3. **Conflicting evidence.** On exit 2 or sources that disagree, report it and
+   stop. Only on exit 0 with `{}` retry the helper once.
+4. **Settings match.** Review the authorized material here with read-only access,
+   even a whole repository. Return findings only. Ask for no confirmation and
+   add no child or second reviewer. Named model, provider, effort and program must
+   match exactly. [Role defaults](agent-coordination.md#model-and-effort) fill only
+   what the request left open. For Blue, `program` must be `daybreak_blue`. Any active
+   OpenAI Blue model matches an open model, and an open effort needs High. Never
+   rank a matching lead against other workers.
+5. **Settings unknown.** Report what is missing and stop. If only the program
+   is missing, ask which one the host shows for this turn and accept that answer.
+6. **Mismatch or excluded context.** Explain it. Only if delegation is authorized,
+   route a separate reviewer with the exact named model, provider, effort, program,
+   scope, read-only access and independence. Otherwise stop.
 
 ## Lead fit
 

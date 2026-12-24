@@ -55,14 +55,15 @@ provider pool only. Never consult individual logins or organizations.
 `multi_agent_version` is `disabled`. When a wanted ID is missing or a Blue
 request leaves the model open, read the full catalog once. Use the active
 host's own executable and Codex home. This administrative read starts no
-turn. From Orchestrate's scripts directory run it for each needed provider.
+turn. Run it from Orchestrate's scripts directory.
 
 ```sh
-codex debug models 2>/dev/null | node catalog.mjs codex <provider>
+codex debug models 2>/dev/null | node catalog.mjs codex
 ```
 
-Bare IDs belong to `openai`. Other providers keep their prefix. Use the rows
-as one complete source in place of the shorter listing. For native `models`
+Every row names its provider. Bare IDs belong to `openai`. Use all rows
+as one complete source in place of the shorter listing. Output narrowed by
+an optional provider argument is never a complete source. For native `models`
 project `slug` to `model`, keep `hidden` and drop any `spawn:false` row. Never merge
 listings or read another installation's catalog. A `hidden` row needs an exact
 model pin or an open Blue request. Reserved rows always need the pin.
@@ -98,8 +99,7 @@ Keep wrappers and engines separate.
 
 ### Blue launch
 
-Check [direct review](lead-relaunch.md#direct-review) first. For delegated
-[Blue work](worker-inputs.md#blue-review) inside Codex supply verified routes.
+For delegated [Blue work](worker-inputs.md#blue-review) inside Codex supply verified routes.
 The router chooses the model first, then the first eligible launcher below.
 
 1. **Subagent.** Add `program:"daybreak_blue"` to a `spawn_agent` route only when

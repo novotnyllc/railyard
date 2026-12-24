@@ -1194,7 +1194,14 @@ function dispatch(input, options) {
   if (!result.decisions) return result;
   const inherited = new Set(input.constraints?.filter(c => c.history).map(c => c.id));
   for (const decision of result.decisions) {
-    if (decision.action !== "assign" || decision.binding) continue;
+    if (decision.action !== "assign") continue;
+    // The selector cannot know why a pin exists. Flag one that looks like copied lead settings.
+    if (input.constraints?.some(rule => decision.ids.includes(rule.id) && rule.pin?.model && rule.pin.effort &&
+        !rule.pin.originalUser && !rule.pin.program && !rule.engine &&
+        !derive(input.tasks.find(t => t.id === rule.id), rule, []).locked)) {
+      decision.advice = "Exact pin on open work without originalUser. Unless the user or a policy requires it for this task, remove it and select again before launch.";
+    }
+    if (decision.binding) continue;
     decision.args = inherited.has(decision.ids[0]) ? { fork_turns: "all" } :
       { fork_turns: "none", model: decision.model, reasoning_effort: decision.effort };
   }

@@ -3,9 +3,7 @@
 Answer everyday questions and handle short standalone tasks
 directly. Use [Orchestrate](../../plugins/railyard/skills/orchestrate/SKILL.md#where-to-start)
 for explicit Railyard requests, work requiring coordination or sustained
-effort, complex tasks and authorized repository delivery. Check
-[direct review](../../plugins/railyard/references/lead-relaunch.md#direct-review)
-first for standalone reviews. Otherwise the coordinator assigns workers and synthesizes returned evidence.
+effort, complex tasks and authorized repository delivery. The coordinator assigns workers and synthesizes returned evidence.
 Brief the authorized endpoint alongside the current step. Keep one eligible
 owner through release, dependent catalog updates, upgrades and verification.
 Apply authority, checks and independent review separately in each repository.

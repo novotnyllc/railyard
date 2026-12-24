@@ -4,7 +4,7 @@
 
 Consider every compatible route, including unfamiliar models. Prefer native
 transport within an allowance after fit, pressure and cost. Use the lowest
-sufficient effort. Never turn a model-only request or preference into an effort pin.
+sufficient effort.
 Split deterministic integration from acceptance decisions.
 Apply [CLI limits](provider-handoffs.md#cli-limits).
 
@@ -33,14 +33,17 @@ If files are missing or stale, resolve the whole skill from the client's
 current Railyard installation and continue. Reconcile prior effects before retrying.
 
 1. Send one [batch](native-selection.md) to `node "$router" select` on stdin.
-   Describe outputs, checks and dependencies. Keep model choices, access
-   and evidence under host control. Never include prompts or account lists.
+   Describe outputs, checks and dependencies. Include every provider in the
+   live listing and let access rules exclude them. Pin only what the user, a
+   standing override or a policy requires for that task. Lead settings,
+   defaults, examples and preferences are never pins. A named model leaves
+   effort open. Exclude prompts and account lists.
 2. Use the [live Codex listing](worker-surfaces.md#launch) for ordinary native work. Supply
    [launcher bindings](worker-inputs.md) for Claude Code, Antigravity,
    cross-client tools, special review programs, Persistent launches or
    publication. On `metadata`, refresh missing evidence
    once, set `host.checked` and report remaining gaps.
-3. Check [launch evidence](#launch-evidence). For `assign`, use only the
+3. Check [launch evidence](#launch-evidence). Resolve any `advice` first. For `assign`, use only the
    selected tool’s `args`, name and [brief](agent-coordination.md#worker-briefs-and-evidence).
    For `retain`, reconnect by ID. [Reconcile](provider-handoffs.md#changing-settings)
    before changing settings. Never launch for another action.

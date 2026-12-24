@@ -15,8 +15,7 @@ source lives under `plugins/railyard/`; everything else is documentation.
 - Use native tools by default, including Git and the forge CLI for PR creation, feedback and CI, with one delivery owner. Use CE only when explicitly requested or the repository requires it, and preserve an active CE watcher. Open PRs ready for review and never as drafts.
 - Handle everyday questions and short standalone tasks directly.
   Use Orchestrate for explicit Railyard requests, coordinated, long or complex
-  work, and authorized repository delivery. Check [direct review](plugins/railyard/references/lead-relaunch.md#direct-review)
-  first for standalone reviews. Otherwise the coordinator assigns workers
+  work, and authorized repository delivery. The coordinator assigns workers
   and reports results. Workers execute their
   assigned stages without re-entering Orchestrate. Use Deliver for an assigned
   shipping lane. See [delivery routing](docs/agents/routing.md).

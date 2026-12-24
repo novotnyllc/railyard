@@ -131,7 +131,7 @@ one gate with no durable host state file). Bound continuations already return
   USD millionths. Omit unknown estimates. See [quota inputs](quota-inputs.md#placement).
 - In `constraints` give the task `id`, any CE `engine` and a `pin` with required
   `model`, `provider`, `effort`, `program` or `route` hash.
-  Match the route's `engine` to the CE lock. Never use preferences as pins.
+  Match the route's `engine` to the CE lock.
   For ordinary workers, reviewers or adversarial reviewers explicitly named by the original user,
   set `originalUser:true` with exact canonical `model` and `provider`.
   Apply [user-owned standing instructions](../skills/orchestrate/references/cli-workers-and-lanes.md#access-programs). Resolve both against a live, provider-specific listing. Require

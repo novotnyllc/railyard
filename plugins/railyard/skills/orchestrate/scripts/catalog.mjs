@@ -39,12 +39,19 @@ function project(rows, provider) {
   return { models };
 }
 
-// Project the JSON of a full Codex catalog that the host already read. A mixed
-// catalog is split by provider, and a hidden row stays marked as hidden.
-function projectCodex(catalog, provider) {
-  if (!opaque(provider) || !Array.isArray(catalog?.models)) return unconfirmed;
-  const rows = catalog.models.filter(m => pooledSlug(provider, m?.slug) &&
-    [m.owned_by, m.provider].every(name => !name || name === provider)).map(m => ({
+// Project the JSON of a full Codex catalog that the host already read. Keep every
+// provider unless the host names one. A hidden row stays marked as hidden.
+function projectCodex(catalog, only) {
+  if ((only !== undefined && !opaque(only)) || !Array.isArray(catalog?.models)) return unconfirmed;
+  const native = new Set(catalog.models.map(m => m?.slug).filter(opaque));
+  function providerOf({ slug }) {
+    if (only || opaque(slug)) return only ?? "openai";
+    const [prefix, model] = String(slug).split("/");
+    // A prefix on a listed native ID can select an account. It names no provider.
+    return native.has(model) ? undefined : prefix;
+  }
+  const rows = catalog.models.map(m => [m, m && providerOf(m)]).filter(([m, provider]) => pooledSlug(provider, m?.slug) &&
+    [m.owned_by, m.provider].every(name => !name || name === provider)).map(([m, provider]) => ({
     provider, slug: m.slug,
     enabled: ["list", "hide"].includes(m.visibility) && !m.disabled && m.enabled !== false && !m.alias && !m.nativeAlias,
     ...((m.hidden || m.visibility === "hide") && { hidden: true }),
