@@ -45,11 +45,12 @@ function projectCodex(catalog, only) {
   if ((only !== undefined && !opaque(only)) || !Array.isArray(catalog?.models)) return unconfirmed;
   const native = new Set(catalog.models.map(m => m?.slug).filter(opaque));
   const stated = m => [m?.owned_by, m?.provider].filter(Boolean);
+  const confirmed = new Set(catalog.models.filter(m => stated(m).some(name => String(m.slug).startsWith(name + "/"))).map(m => m.slug));
   function providerOf(m) {
     if (only || opaque(m?.slug)) return only ?? "openai";
     const [prefix, model] = String(m?.slug).split("/");
-    // A prefix on a listed native ID can select an account unless the row states that provider.
-    return native.has(model) && !stated(m).includes(prefix) ? undefined : prefix;
+    // A prefix on a listed native ID can select an account unless a row for that slug states the provider.
+    return native.has(model) && !confirmed.has(m.slug) ? undefined : prefix;
   }
   const all = catalog.models.map(m => [m, providerOf(m)]);
   const agrees = ([m, provider]) => stated(m).every(name => name === provider);

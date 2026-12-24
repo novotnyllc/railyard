@@ -650,6 +650,7 @@ test("open work sees the whole catalog and a copied lead pin is flagged before l
   assert.deepEqual(slugs(row(astra), row("future/" + astra, { provider: "future" })), [astra, "future/" + astra]);
   assert.deepEqual(slugs(row("member/" + astra, { provider: "openai" }), null, row(undefined), row("a/b/c")), []);
   assert.deepEqual(slugs(row("future/model"), row("future/model", { provider: "other", disabled: true })), []);
+  assert.deepEqual(slugs(row(astra), row("future/" + astra, { provider: "future" }), row("future/" + astra, { disabled: true })), [astra]);
 
   // The documented native projection keeps model, provider, levels and hidden only.
   const native = JSON.parse(spawnSync(process.execPath, [join(import.meta.dirname, "route.mjs"), "select"], {
