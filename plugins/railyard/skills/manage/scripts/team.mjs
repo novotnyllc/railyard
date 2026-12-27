@@ -33,7 +33,7 @@ function modes(layers, rule, execution) {
 
 // A backup narrows the first selection. Never retry a launch, change an owner,
 // replace a hard instruction or infer that a restriction is an outage.
-function preference(row, rule, grant, models) {
+function preference(row, rule, grant, rows) {
   if (row.modes.hold) return { hold: row.modes.hold };
   if (rule.owner) return;
   const required = row.selection !== "preference";
@@ -46,7 +46,7 @@ function preference(row, rule, grant, models) {
   if (row.status === "automatic" && !row.effective.provider && !row.effective.effort) return;
   if (fits(row.effective)) return { ...row.effective, required, backup };
   if (!required) return;
-  if (backup && row.status !== "ambiguous" && primaryAllowed(row.effective ?? row.requested, grant?.providers, models)) {
+  if (backup && primaryAllowed(row, grant?.providers, rows)) {
     return { ...backup, required: true, fallback: row.effective ? "constraint" : row.status };
   }
   return { hold: restrictions.length ? "conflicting-choice" : "required-" + row.status };
@@ -111,7 +111,7 @@ export async function runTeam(input, command = "preview", options = {}) {
     }
     const scopes = [...layers, once];
     const row = { id, ...describe(role, rows, scopes, rule.owner?.worker), modes: modes(scopes, rule, packet.execution) };
-    const setting = preference(row, rule, packet.access?.find(a => a.scope === task.scope), packet.models);
+    const setting = preference(row, rule, packet.access?.find(a => a.scope === task.scope), rows);
     const mandatory = row.selection !== "preference" && Object.keys(choice).length > 0;
     preferences.set(id, { setting, assignment: mandatory ? { source: assignment.source, choice } : undefined });
     resolved.push(row);

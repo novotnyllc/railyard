@@ -575,3 +575,82 @@ test("documented one-off and mixed constraints run through the same attributed C
     assert.equal((await team(unavailable, command)).decisions[0].action, "blocked");
   }
 });
+
+test("disputed primary identities hold an ordered pair before any grant or backup decision", async () => {
+  const input = spec();
+  const primary = { model: opus, provider: "anthropic", levels: ["medium"] };
+  input.assignments[0].source = instruction;
+  for (const [model, provider, providers] of [[opus, "anthropic"], ["opus", undefined], [opus, undefined],
+    ["opus", "anthropic", ["anthropic", "openai"]], [opus, "anthropic", ["openai"]]]) {
+    input.assignments[0].choice = { ...pair, model, ...(provider && { provider }) };
+    input.packet.access[0].providers = providers;
+    for (const bad of [{ ...primary, provider: "other" }, { ...primary, levels: ["high"] }, { model: opus }]) {
+      input.packet.models = [models[0], primary, bad];
+      for (const { decisions: [d], assignments: [a] } of await both(input)) {
+        assert.deepEqual([d.action, d.args, a.status, a.fallback], ["blocked", undefined, "disputed", undefined]);
+      }
+    }
+  }
+});
+
+test("known missing canonical IDs and aliases check the same grant without guessing foreign names", async () => {
+  const input = spec();
+  input.assignments[0].source = instruction;
+  for (const [family, provider, backup, row] of [
+    [["opus", opus, "claude-opus-5-6"], "anthropic", high, models[0]],
+    [["astra", astra], "openai", medium, models[1]],
+    [["neon", neon, "gemini-4-neon", "helium", helium, "gemini-helium"], "antigravity-acp", high, models[0]],
+  ]) {
+    input.packet.models = [row];
+    for (const model of family) {
+      input.assignments[0].choice = { model, backup };
+      input.packet.access[0].providers = [row.provider, provider];
+      for (const { decisions: [d] } of await both(input)) assert.equal(d.model, row.slug, model);
+      input.packet.access[0].providers = [row.provider];
+      assert.equal((await pick(input)).action, "blocked", model);
+    }
+  }
+  input.packet.access[0].providers = ["anthropic", "openai"];
+  input.assignments[0].choice = { model: "anthropic/unknown", backup: high };
+  assert.equal((await pick(input)).action, "blocked");
+});
+
+test("PM aliases leave template effort advisory while explicit effort still requires the picker", async () => {
+  const input = spec();
+  input.lead = { model: astra, provider: "openai", effort: "high" };
+  for (const pm of [{ model: "astra" }, { model: astra }, { model: "astra", only: true }]) {
+    input.initiative = { template: "small", roles: { pm } };
+    for (const result of await both(input)) {
+      assert.equal(result.reason, undefined);
+      assert.equal(role(result, "pm").effective.effort, "high");
+    }
+  }
+  input.initiative.roles.pm = { model: "astra", effort: "medium" };
+  for (const result of await both(input)) assert.equal(result.picker.effort, "medium");
+});
+
+test("partial or ambiguous live rows cannot borrow an absent primary's grant identity", async () => {
+  const input = spec();
+  input.assignments[0].source = instruction;
+  input.assignments[0].choice = pair;
+  input.packet.access[0].providers = ["anthropic", "openai"];
+  input.packet.models = [models[0], { model: opus, levels: ["high"] }];
+  assert.equal((await pick(input)).action, "blocked");
+  delete input.packet.access[0].providers;
+  input.packet.models.push({ model: "opus", provider: "another", levels: ["high"] });
+  for (const result of await both(input)) assert.equal(result.decisions[0].action, "blocked");
+  input.assignments[0].choice = { ...pair, model: opus, provider: "anthropic" };
+  input.packet.models = [models[0], { model: opus, provider: "another", levels: ["medium"] }];
+  assert.equal((await pick(input)).action, "blocked");
+});
+
+test("a task editing an inherited pair needs a source for that edit", async () => {
+  const input = spec();
+  input.initiative = { roles: { engineer: pair } };
+  assert.equal((await pick(input)).model, opus);
+  input.assignments[0].choice = { effort: "high" };
+  assert.equal((await pick(input)).reason, "missing-choice-source");
+  input.assignments[0].source = instruction;
+  const { model, effort, verification } = await pick(input);
+  assert.deepEqual([model, effort, verification], [opus, "high", "attributed"]);
+});

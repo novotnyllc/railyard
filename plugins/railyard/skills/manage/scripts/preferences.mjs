@@ -39,8 +39,9 @@ export function validateTeam(team) {
 }
 
 export function inventory(models) {
-  return [...catalog((models ?? []).map(nativeModel)).values()].filter(row =>
-    row && !row.hidden && !bundledNeon(row.model) && row.levels.length);
+  // An invalid identity must survive until the ordered pair is checked.
+  return Array.from(catalog((models ?? []).map(nativeModel)), ([model, row]) => row ?? { model, disputed: true })
+    .filter(row => !bundledNeon(row.model));
 }
 
 // A different provider or model starts with its own effort contract.
@@ -79,38 +80,47 @@ export function layered(role, ...layers) {
     }
   }
   // A model-only requirement leaves effort to the task and its own constraints.
-  if ((result.only || result.backup !== undefined) && sources.effort === "template") {
+  if ((result.only || result.backup !== undefined || (role === "pm" && sources.model !== "template")) &&
+      sources.effort === "template") {
     delete result.effort;
     delete sources.effort;
   }
   return { ...result, sources };
 }
 
-// An absent friendly name can identify a provider family for a grant check
-// only. Never infer a launch identity or ignore contradictory live rows.
-export function primaryAllowed({ model, provider }, providers, models = []) {
+const namesFor = model => Object.hasOwn(aliases, model) ? aliases[model] : [model];
+
+// Infer a grant family only for an absent, recognized name. A partial live
+// listing never inherits the identity of another deployment.
+export function primaryAllowed({ requested, effective, status }, providers, rows) {
+  if (status === "disputed" || status === "ambiguous") return false;
   if (!providers) return true;
+  const { model, provider } = effective ?? requested;
   if (provider) return providers.includes(provider);
-  if (!Object.hasOwn(aliases, model)) return false;
-  const names = aliases[model];
-  const listed = models.filter(row => names.includes(row?.slug ?? row?.model)).map(nativeModel);
-  if (listed.length) {
-    const candidates = catalog(listed);
-    return candidates.size === 1 && providers.includes(candidates.get(listed[0].model)?.provider);
-  }
-  const families = new Set(names.filter(name => name.includes("/")).map(name => name.split("/")[0]));
-  if (model === "astra") families.add("openai");
+  const names = namesFor(model);
+  const listed = rows.filter(row => names.includes(row.model));
+  if (listed.length) return listed.every(row => providers.includes(row.provider));
+  const alias = Object.keys(aliases).find(key => key === model || aliases[key].includes(model));
+  if (!alias) return false;
+  const families = new Set(aliases[alias].filter(name => name.includes("/")).map(name => name.split("/")[0]));
+  if (alias === "astra") families.add("openai");
   return families.size === 1 && providers.includes([...families][0]);
 }
 
 export function resolveChoice({ model, effort, provider }, rows) {
   const auto = model === "auto";
-  const names = Object.hasOwn(aliases, model) ? aliases[model] : [model];
-  const candidates = rows.filter(row => (auto || names.includes(row.model)) && (!provider || provider === row.provider));
-  const matches = candidates.filter(row => effort ? row.levels.includes(effort) : row.levels.some(level => efforts.includes(level)));
-  const unique = new Map(matches.map(row => [JSON.stringify([row.provider, row.model]), row]));
-  const status = !matches.length ? candidates.length ? "unsupported-effort" : "unavailable"
-    : auto ? "automatic" : unique.size > 1 ? "ambiguous" : "listed";
+  const names = namesFor(model);
+  const listed = auto ? rows : rows.filter(row => names.includes(row.model));
+  const candidates = listed.filter(row => !row.disputed && (!provider || provider === row.provider));
+  if (!auto && (listed.some(row => row.disputed) || (listed.length && !candidates.length))) {
+    return { requested: { model, provider, effort }, status: "disputed" };
+  }
+  const matches = candidates.filter(row => !row.hidden &&
+    (effort ? row.levels.includes(effort) : row.levels.some(level => efforts.includes(level))));
+  const identities = new Set((matches.length ? matches : candidates).map(row => JSON.stringify([row.provider, row.model])));
+  const status = !auto && identities.size > 1 ? "ambiguous" :
+    matches.length ? (auto ? "automatic" : "listed") :
+    candidates.some(row => !row.hidden) ? "unsupported-effort" : "unavailable";
   const [match] = matches;
   const effective = status === "listed" ? { model: match.model, provider: match.provider, effort } :
     status === "automatic" ? { provider, effort } : undefined;

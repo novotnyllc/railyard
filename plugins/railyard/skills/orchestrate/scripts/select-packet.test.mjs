@@ -948,4 +948,10 @@ test("the Codex projector distinguishes disputed identities from missing and fil
   for (const change of [{ disabled: true }, { multi_agent_version: "disabled" }, { provider: "other" }]) {
     assert.equal(await project([row, { ...row, ...change }]), "blocked");
   }
+  spec.constraints[0].owner.provider = "openai";
+  for (const change of [{ provider: "other" }, { owned_by: "other" }, { provider: "openai", owned_by: "other" }]) {
+    assert.equal(await project([{ ...row, ...change }]), "blocked");
+    assert.equal(await project([{ ...row, ...change }], "openai"), "retain");
+  }
+  assert.equal(await project([row]), "retain");
 });

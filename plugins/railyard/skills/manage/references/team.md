@@ -106,7 +106,9 @@ models or bound host under `packet` and one entry per task under
 include a task-scoped `source` alongside `choice`. It covers that exact
 instruction, including backup terms. Never borrow a source from another
 task or a coexisting packet pin. A preference or an unchanged saved
-restriction needs no new attribution. A model-only requirement leaves
+restriction needs no new attribution. Changing any part of an inherited
+ordered pair for one task, even just its effort or clearing its backup,
+requires an assignment source for that edit. A model-only requirement leaves
 effort open unless explicitly constrained. For one implementation,
 
 ```json
