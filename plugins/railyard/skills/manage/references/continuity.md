@@ -180,6 +180,9 @@ Check all holds, authorization and accounting before effects.
 3. **observe** takes the [observation](../../../references/t3.md#observe-and-verify).
    Persist a result once before acting. Missing terminal evidence holds
    only this attempt. Keep unverified results separate from acceptance.
+   If a host observer is supplied it must confirm the same closed attempt
+   and outcome, including cancellation. Conflicting or unavailable evidence
+   keeps the slot reserved. Recheck on new evidence without relaunching.
    Reconcile failures and late arrivals. Ignore duplicate events.
 4. **cancel** requires a current thread read as `read`. Call the returned
    tool once. Cancellation can affect later turns on the same thread.

@@ -3,9 +3,10 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import { opaque } from "../../orchestrate/scripts/recovery.mjs";
 import { t3Id } from "../../orchestrate/scripts/t3.mjs";
-import { inspectT3 } from "../../orchestrate/scripts/t3-observation.mjs";
+import { inspectHostT3, inspectT3 } from "../../orchestrate/scripts/t3-observation.mjs";
 import { verify } from "../../orchestrate/scripts/bindings.mjs";
 import { runTeam } from "./team.mjs";
 
@@ -119,7 +120,20 @@ function reconcile(command, input, state, options) {
   }
   requireState(command === "observe", "invalid-command");
   if (!pending(a)) return { action: "duplicate", unchanged: true };
-  const result = inspectT3(a, input.observation);
+  let result = inspectT3(a, input.observation);
+  // A supplied observer must independently confirm closure, including
+  // stopped attempts. Use one snapshot for reconciliation and verification.
+  let actual;
+  if (result.action !== "hold" && options.observeLaunch !== undefined) {
+    try {
+      actual = options.observeLaunch(a.worker);
+      const trusted = inspectHostT3(a, actual);
+      if (trusted.action === "hold") result = trusted;
+      else if (!isDeepStrictEqual(result, trusted) || actual.workspace !== input.observation.workspace) {
+        result = { action: "hold", reason: "observation-conflict" };
+      }
+    } catch { result = { action: "hold", reason: "reconnect-by-id" }; }
+  }
   if (result.action === "hold") {
     a.next = result.reason;
     return result;
@@ -128,8 +142,7 @@ function reconcile(command, input, state, options) {
     Object.assign(a, { phase: "stopped", next: "reconcile", outcome: result.reason });
     return result;
   }
-  const proof = verifyRun(a, options.observeLaunch);
-  const verified = matchesResult(proof, result.result);
+  const verified = !!actual && matchesResult(verifyRun(a, () => actual), result.result);
   Object.assign(a, { phase: "result", next: a.cancelled ? "reconcile" : "evaluate", verified,
     result: result.result, observed: result.observed, workspace: input.observation.workspace });
   return { ...result, verified, ...(a.cancelled && { action: "late" }) };

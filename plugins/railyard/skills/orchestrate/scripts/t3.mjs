@@ -8,7 +8,7 @@ import { canonical, opaque, bound } from "./recovery.mjs";
 export const t3Id = s => typeof s === "string" && s.length <= 1024 &&
   /^[A-Za-z0-9_.-](?:[A-Za-z0-9_.:-]|%(?:25|3A))*$/i.test(s);
 
-const effortKeys = { codex: "reasoningEffort", claudeAgent: "effort", antigravity: "thought_level" };
+export const effortKeys = { codex: "reasoningEffort", claudeAgent: "effort", antigravity: "thought_level" };
 const harness = { codex: "codex", claudeAgent: "claude", antigravity: "antigravity" };
 const levels = ["low", "medium", "high", "xhigh", "max"];
 const runtime = ["approval-required", "auto-accept-edits", "auto", "full-access"];
@@ -35,30 +35,42 @@ export function capabilityRows(c) {
   if (!Array.isArray(c?.providers)) return rows;
   for (const p of c.providers) {
     const { providerInstanceId, driverKind, models } = p ?? {};
-    if (!t3Id(providerInstanceId) || !unique(c.providers, providerInstanceId, "providerInstanceId") ||
-        !Object.hasOwn(effortKeys, driverKind) || !Array.isArray(models) || p.canRunChildTask !== true ||
-        !Array.isArray(p.constraints) || p.constraints.length ||
-        (p.runtimeModes != null && (!Array.isArray(p.runtimeModes) || !p.runtimeModes.includes(c.runtimeMode)))) continue;
+    if (!Array.isArray(models)) continue;
+    const ambiguous = !unique(c.providers, providerInstanceId, "providerInstanceId");
+    const option = effortKeys[driverKind];
+    // Keep disputes as non-routable evidence for ordered-pair resolution.
+    // A conflicted deployment cannot establish an outage.
+    const enabled = t3Id(providerInstanceId) && Object.hasOwn(effortKeys, driverKind) && p.canRunChildTask === true &&
+      Array.isArray(p.constraints) && !p.constraints.length &&
+      (p.runtimeModes == null || (Array.isArray(p.runtimeModes) && p.runtimeModes.includes(c.runtimeMode)));
     for (const m of models) {
       const model = m?.id;
-      if (!canonical(model) || model.includes("..") || model.includes("//") || model.endsWith("/") ||
-          !unique(models, model) || !Array.isArray(m.options) || m.alias || m.nativeAlias ||
+      if (!canonical(model) || model.includes("..") || model.includes("//") || model.endsWith("/")) continue;
+      const provider = providerFor(driverKind, model);
+      if (ambiguous || !unique(models, model) || (m.provider !== undefined && m.provider !== provider) ||
+          (provider && !opaque(provider))) {
+        rows.push({ model, disputed: true });
+        continue;
+      }
+      if (!enabled || !Array.isArray(m.options) || m.alias || m.nativeAlias ||
           m.hidden || (m.visibility && m.visibility !== "list") || m.disabled || m.enabled === false || m.spawn === false || m.multi_agent_version === "disabled" ||
           /^(?:opus|sonnet|haiku|astra|auto|ultracode|persistent)$|(?:^|[-/.])latest$/i.test(model) ||
           (/neon/i.test(model) && !regular.includes(model)) || /orchestrator.*neon/i.test(m.label) ||
           (driverKind === "antigravity" && model.includes("/")) ||
           (driverKind === "claudeAgent" && !/^claude-[a-z]+-\d/.test(model)) ||
           (driverKind === "codex" && model === "gemini-4-neon")) continue;
-      const provider = providerFor(driverKind, model);
-      if ((m.provider !== undefined && m.provider !== provider) || (provider && !opaque(provider))) continue;
-      const option = effortKeys[driverKind];
       const effort = m.options.find(o => o?.id === option);
-      if (!unique(m.options, option) || !list(effort.values) ||
-          (effort.default != null && !effort.values.includes(effort.default))) continue;
-      const supported = levels.filter(level => effort.values.includes(level));
       const toggle = m.options.find(o => o?.id === "ultracode");
-      if (!supported.length || (toggle && (driverKind !== "claudeAgent" || !unique(m.options, toggle.id) ||
-          !Array.isArray(toggle.values) || !toggle.values.includes(false)))) continue;
+      if (!effort) continue;
+      if (!unique(m.options, option) || !list(effort.values) ||
+          (effort.default != null && !effort.values.includes(effort.default)) ||
+          (toggle && (driverKind !== "claudeAgent" || !unique(m.options, toggle.id) ||
+            !Array.isArray(toggle.values) || !toggle.values.includes(false)))) {
+        rows.push({ model, disputed: true });
+        continue;
+      }
+      const supported = levels.filter(level => effort.values.includes(level));
+      if (!supported.length) continue;
       rows.push({ providerInstanceId, driverKind, provider, model, option, levels: supported, default: effort.default,
         toggle: !!toggle, cross: p.canRunCrossProviderChildTask === true });
     }
@@ -72,6 +84,8 @@ export function t3Request(host, id) {
   const matching = rows.filter(r => r?.id === id);
   if (matching.length) return matching.length === 1 ? matching[0] : {};
 }
+
+export const requiresT3 = (host, rule) => rule?.pin?.transport === "t3" || !!t3Request(host, rule?.id);
 
 export function t3Inventory(host) {
   const { t3, session, grants } = host;
@@ -87,7 +101,7 @@ export function t3Inventory(host) {
   const parent = c.providers.find(p => p?.providerInstanceId === c.inheritedProviderInstanceId);
   if (!parent || !unique(c.providers, c.inheritedProviderInstanceId, "providerInstanceId") ||
       harness[parent.driverKind] !== host.client || (/neon/i.test(c.inheritedModel) && !regular.includes(c.inheritedModel))) return gap;
-  const rows = capabilityRows(c);
+  const rows = capabilityRows(c).filter(r => !r.disputed);
   const routes = [];
   for (const g of grants) {
     if (g?.transport !== "t3" || !opaque(g.permission) || !unique(grants, g.permission, "permission") ||

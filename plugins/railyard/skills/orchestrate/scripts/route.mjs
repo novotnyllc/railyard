@@ -4,7 +4,7 @@ import { Socket } from "node:net";
 import { json as readJson } from "node:stream/consumers";
 import { setTimeout as sleep } from "node:timers/promises";
 import { repoConfig } from "../../../hooks/repo-config.js";
-import { t3Id, t3Request } from "./t3.mjs";
+import { t3Id, requiresT3 } from "./t3.mjs";
 import { preflight } from "./persistent.mjs";
 import { bindingFailure, boundAssignment, clientCli, forUnit, discover, verify } from "./bindings.mjs";
 import { isDeepStrictEqual } from "node:util";
@@ -1033,7 +1033,7 @@ function evaluate(input, { lookup, snapshot, now = Math.floor(Date.now() / 1000)
   }
   const rules = new Map();
   for (const c of constraints) {
-    if (!tasksById.has(c?.id) || rules.has(c.id) || !validConstraint(c, !!launcher, launcher && t3Request(launcher, c.id))) return blocked("invalid-constraint");
+    if (!tasksById.has(c?.id) || rules.has(c.id) || !validConstraint(c, !!launcher, launcher && requiresT3(launcher, c))) return blocked("invalid-constraint");
     rules.set(c.id, c);
   }
   const observations = new Map(tasks.map(t => [t.id, []]));
@@ -1267,7 +1267,11 @@ export async function route(input, command = "select", options = {}) {
   if (input.execution !== undefined) {
     const { execution, ...batch } = input;
     if (!execution?.brief) return blocked("invalid-execution");
-    const gate = preflight(execution);
+    const t3 = batch.host && (batch.host.t3?.requests?.length ||
+      (Array.isArray(batch.constraints) && batch.constraints.some(rule => requiresT3(batch.host, rule))));
+    // Include retired T3 children on the same cumulative roster. Never
+    // shorten or alias IDs before the exact owner comparison below.
+    const gate = preflight(execution, t3 ? id => id.startsWith("thread:delegated-task:") && t3Id(id) : undefined);
     const baseline = gate.decision === "measure-once" && gate.effort === "ordinary";
     if ((!baseline && gate.decision !== "persistent") || !gate.repaired?.deadline) {
       return blocked(gate.reason ?? "invalid-execution");

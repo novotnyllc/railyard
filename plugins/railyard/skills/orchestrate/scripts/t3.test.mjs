@@ -608,3 +608,133 @@ test("after a CLI-only capture a trusted prior-run lookup can qualify reuse with
   assert.equal((await action("observe", event, opts)).action, "duplicate");
   assert.equal(log()[1].phase, "reserved");
 });
+
+test("an independent live, conflicting or unavailable observation holds the slot until reconciled", async t => {
+  const { reserve, action, log } = checkpoint(t, { parallel: 1, starts: 2 });
+  const p = packet(), r = receipt(decide(p));
+  await reserve(p);
+  await action("start", startOf(r));
+  const done = observation(r);
+  const cancelled = observation(r);
+  cancelled.status.status = cancelled.status.latestTerminalStatus = cancelled.read.thread.status =
+    cancelled.read.recentRuns[0].status = "cancelled";
+  const live = observation(r);
+  live.read.thread.settled = false;
+  live.status.hasPendingChildRuns = true;
+  const other = observation(r);
+  other.status.summary = other.read.items[0].text = "contradiction";
+  const observe = (local, trusted) => action("observe", { clientRequestId: r.clientRequestId, observation: local },
+    { observeLaunch: () => trusted });
+  for (const [local, trusted] of [[done, live], [cancelled, live], [cancelled, done], [done, cancelled],
+    [other, done], [done, undefined], [done, { ...done, attempt: "other" }], [done, { ...done, base: "bad" }], [done, { ...done, effectiveEffort: "high" }]]) {
+    assert.equal((await observe(local, trusted)).action, "hold");
+    assert.equal(log()[0].phase, "started");
+    assert.equal(log()[0].result, undefined);
+    await assert.rejects(reserve(packet("direct", "another")), /capacity/);
+  }
+  const recovered = await observe(done, done);
+  assert.equal(recovered.verified, true);
+  assert.equal(recovered.result.digest, createHash("sha256").update("final").digest("hex"));
+  assert.equal((await reserve(packet("direct", "another"))).action, "reserved");
+});
+
+test("execution caps account for the exact encoded T3 thread ID without weakening ordinary usage", async () => {
+  const d = decide(packet());
+  const r = receipt(d);
+  const o = observation(r);
+  o.contextSuitable = true;
+  const p = packet("direct", "follow-up");
+  p.constraints = [{ id: "follow-up", owner: { worker: r.worker, verified: true, route: d.route, effort: d.effort } }];
+  const select = async () => first(await runPacket(p, "select", { ...options, observeLaunch: () => o }));
+  assert.equal((await select()).action, "retain");
+  const usage = [{ id: "lead", requests: 2 }, { id: r.worker, requests: 3 }];
+  p.execution = { brief: { longExecution: true, authorized: true, unblocked: true, objective: "Revise comparison",
+    scope: "module", done: "verified examples", quality: "cases", measure: "fixture", deadline: now + 3600,
+    checks: ["look"], maxAttempts: 4, maxStalled: 2, trials: [], next: "repair", limits: { requests: 6 }, usage },
+    evidence: { usage, reserved: { requests: 1 } } };
+  const result = await select();
+  assert.equal(result.action, "retain", JSON.stringify(result));
+  assert.equal(result.args.threadId, r.worker);
+  p.execution.evidence.reserved.requests++;
+  assert.equal((await select()).reason, "budget");
+  p.execution.evidence.reserved.requests--;
+  p.execution.evidence.usage = [usage[0], { id: r.worker, requests: 2 }];
+  assert.equal((await select()).reason, "invalid-usage");
+  delete p.execution.brief.usage;
+  p.execution.evidence.usage = [usage[0], { id: r.worker + "-other", requests: 3 }];
+  assert.equal((await select()).reason, "unknown-usage");
+  p.execution.evidence.usage = [...usage, usage[1]];
+  assert.equal((await select()).reason, "invalid-usage");
+  p.execution.evidence.usage = usage;
+  delete p.host.t3;
+  delete p.constraints;
+  assert.equal((await select()).reason, "invalid-usage");
+});
+
+test("conflicting, malformed or duplicate advertised controls cannot verify or continue a T3 worker", async () => {
+  for (const [instance, key] of [["direct", "thought_level"], ["vendor", "effort"]]) {
+    const p = packet(instance), d = decide(p), r = receipt(d);
+    const o = observation(r, instance === "direct" ? "neon" : "claude");
+    o.contextSuitable = true;
+    o.effectiveEffort = "medium";
+    const extra = { observeLaunch: () => o };
+    const verify = () => route({ decision: d, revision: "r1", worker: r.worker, receipt: r }, "verify", extra);
+    const b = packet(instance, "follow-up");
+    b.constraints = [{ id: "follow-up", owner: { worker: r.worker, verified: true, route: d.route, effort: d.effort } }];
+    const valid = { id: key, value: "medium" };
+    o.status.options = [valid, { id: "vendorHint", value: "x" }];
+    assert.equal((await verify()).action, "verified");
+    assert.equal(decide(b, extra).action, "retain");
+    for (const invalid of [[{ id: key, value: "high" }], [valid, valid], [valid, { id: key, value: "high" }],
+      [{ id: key }], [{ id: key, value: true }], [null], {}, [{ id: "ultracode", value: true }],
+      [{ id: "ultracode", value: "false" }], [{ id: "ultracode", value: false }, { id: "ultracode", value: true }]]) {
+      o.status.options = invalid;
+      assert.equal((await verify()).action, "hold", JSON.stringify(invalid));
+      assert.equal(decide(b, extra).action, "blocked", JSON.stringify(invalid));
+    }
+  }
+});
+
+test("an encoded continuing T3 owner losing its required launcher never blocks unrelated native work", async () => {
+  const d = decide(packet()), r = receipt(d), o = observation(r);
+  o.contextSuitable = true;
+  const p = choice(packet("direct", "follow-up"), { transport: "t3" });
+  p.constraints[0].owner = { worker: r.worker, verified: true, route: d.route, effort: d.effort };
+  p.tasks.push({ ...p.tasks[0], id: "native" });
+  const levels = ["medium", "high"];
+  p.host.sources.push({ name: "native", complete: true, revision: "r1", models: [{ slug: astra, enabled: true, levels }] });
+  p.host.routes.push({ model: astra, source: "native", provider: "openai", account: "a", allowance: "pool",
+    host: "local", tenant: "t", audience: "team", transport: "native", tool: "spawn_agent",
+    mode: "explicit", proof: "guarantee", trust: "shared", tools: [], permission: "native", billing: "included", levels });
+  p.host.grants.push({ permission: "native", tenant: "t", audience: "team", data: ["public"],
+    endpoints: ["local"], scope: "module", tools: [] });
+  const select = async () => (await runPacket(p, "select", { ...options, observeLaunch: () => o })).decisions;
+  assert.deepEqual((await select()).map(d => d.action), ["retain", "assign"]);
+  delete p.host.t3;
+  const result = await select();
+  assert.deepEqual(result?.map(d => d.action), ["blocked", "assign"]);
+  assert.match(result[0].reason, /t3-required/);
+});
+
+test("a disputed T3 primary is not an outage in preview or selection", async () => {
+  const p = packet();
+  delete p.host.t3.requests[0].providerInstanceId;
+  const providers = p.host.t3.capabilities.providers;
+  delete providers[0].omittedModels;
+  const team = { nonGit: true, packet: p, assignments: [{ id: "design-1", role: "engineer",
+    source: { id: "design-1", ref: "director" }, choice: { model: "opus", effort: "medium",
+      backup: { model: "neon", effort: "high" } } }] };
+  const vendor = providers[1], primary = vendor.models[0];
+  for (const command of ["preview", "select"]) {
+    for (const duplicate of [{ ...primary, options: [] }, { ...primary, provider: "other" }]) {
+      vendor.models = [primary, duplicate];
+      assert.equal(first(await runTeam(team, command, options)).action, "blocked");
+      vendor.models.reverse();
+      assert.equal(first(await runTeam(team, command, options)).action, "blocked");
+    }
+    vendor.models = [{ ...primary, options: [...primary.options, { id: "effort", values: ["high"] }] }];
+    assert.equal(first(await runTeam(team, command, options)).action, "blocked");
+    vendor.models = [];
+    assert.equal(first(await runTeam(team, command, options)).model, neon);
+  }
+});

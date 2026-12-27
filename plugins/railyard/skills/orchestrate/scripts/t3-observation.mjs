@@ -2,7 +2,7 @@
 // nor acceptance of the work. No message text enters a selection packet.
 import { createHash } from "node:crypto";
 import { canonical, opaque } from "./recovery.mjs";
-import { providerFor, t3Id, t3Key } from "./t3.mjs";
+import { effortKeys, providerFor, t3Id, t3Key } from "./t3.mjs";
 
 const hold = reason => ({ action: "hold", reason });
 const hash = s => createHash("sha256").update(s).digest("hex");
@@ -12,6 +12,23 @@ const ids = ["id", "attempt", "clientRequestId", "taskId", "worker", "runId"];
 // establish absence. Always require positive task and thread settlement.
 const clear = items => items == null || (Array.isArray(items) && items.length === 0);
 const closed = ["completed", "cancelled", "failed", "interrupted"];
+
+// Configured controls can contradict the binding. Even an exact match
+// supplies no evidence that the provider applied the requested setting.
+function consistentOptions(options, driver, effort) {
+  if (options == null) return true;
+  if (!Array.isArray(options)) return false;
+  const seen = new Set();
+  return options.every(option => {
+    const { id, value } = option ?? {};
+    if (typeof id !== "string" || !id || !["boolean", "string"].includes(typeof value)) return false;
+    if (id !== "ultracode" && !Object.values(effortKeys).includes(id)) return true;
+    if (seen.has(id)) return false;
+    seen.add(id);
+    return id === "ultracode" ? driver === "claudeAgent" && value === false :
+      id === effortKeys[driver] && value === effort;
+  });
+}
 
 export function inspectT3(a, observation) {
   const { status: s, read, environmentId, workspace, base } = observation ?? {};
@@ -24,6 +41,7 @@ export function inspectT3(a, observation) {
   if (s.remoteChild || t.movedTo || t.relationshipToParent !== "subagent" || environmentId !== b.environmentId ||
       !same(t, b, ["parentThreadId", "projectId", "providerInstanceId", "runtimeMode", "interactionMode"]) ||
       !same(s, b, ["providerInstanceId", "model"]) || !same(run, b, ["providerInstanceId", "model"])) return hold("t3-drift");
+  if (!consistentOptions(s.options, b.driverKind, a.effort)) return hold("t3-options");
   if (base !== b.base || !/^[a-f0-9]{64}$/.test(workspace) ||
       (b.isolation === "shared" ? workspace !== b.workspace || (t.worktreePath != null && hash(t.worktreePath) !== workspace)
         : !t.worktreePath || hash(t.worktreePath) !== workspace || workspace === b.workspace || observation.parentWorkspace !== b.workspace)) return hold("workspace");
@@ -75,20 +93,25 @@ export function verifyT3(d, revision, worker, receipt, observeLaunch) {
   if (typeof observeLaunch !== "function") return hold("runtime-unverified");
   try {
     const actual = observeLaunch(worker);
-    if (!same(actual, receipt, ids) || actual.revision !== revision || ![undefined, "runtime"].includes(actual.origin)) return hold("reconnect-by-id");
-    const evidence = attest({ ...receipt, binding: d.binding, effort: d.effort }, actual);
+    const evidence = attest({ ...receipt, revision, binding: d.binding, effort: d.effort }, actual);
     if (evidence.action !== "recovered") return evidence;
     return { action: "verified", id: receipt.id, route: d.route, worker, taskId: receipt.taskId,
       runId: receipt.runId, result: evidence.result };
   } catch { return hold("reconnect-by-id"); }
 }
 
-function attest(a, actual) {
+export function inspectHostT3(a, actual) {
   const b = a.binding;
-  if (!same(actual, b, ["driverKind", "environmentId", "permission", "isolation"]) ||
-      providerFor(actual.driverKind, actual.status.model) !== b.provider ||
+  if (!same(actual, a, ids) || actual.revision !== a.revision || ![undefined, "runtime"].includes(actual.origin) ||
+      !same(actual, b, ["driverKind", "environmentId", "permission", "isolation"]) ||
+      actual.status?.model !== b.model || providerFor(actual.driverKind, actual.status.model) !== b.provider ||
       (actual.provider !== undefined && actual.provider !== b.provider)) return hold("reconnect-by-id");
-  const evidence = inspectT3(a, actual);
+  if (actual.effectiveEffort != null && actual.effectiveEffort !== a.effort) return hold("t3-drift");
+  return inspectT3(a, actual);
+}
+
+function attest(a, actual) {
+  const evidence = inspectHostT3(a, actual);
   if (evidence.action !== "recovered" || evidence.reason || !evidence.observed.executedModel ||
       (actual.effectiveEffort ?? evidence.observed.effort) !== a.effort) return hold(evidence.reason ?? "runtime-unverified");
   return evidence;
