@@ -388,6 +388,7 @@ export function rankChoices(choices, context) {
     if (marginal) b.trace?.exclude(b, "diminishing-returns");
     return !marginal;
   }).filter(context.admit ?? (() => true));
+  for (const choice of peers) choice.qualified = peers.length;
   if (peers.length < 2) return peers;
   // A surviving optional effort counts on a dimension only with a matching
   // reading on its base effort, including a base that lacks other evidence.
@@ -438,6 +439,7 @@ export function rankChoices(choices, context) {
     ["demand", weighted && peers.some(c => weighted(c) > 0) && demand],
     ["work", metrics.work], ["elapsed", metrics.time],
     ["expiring", known && (c => -Number(c.forecast.expiring))],
+    ["preference", peers.some(c => c.suggested) && (c => -Number(c.suggested))],
     ["effort", c => levels.indexOf(c.expected ?? c.effort)],
     ["route", c => Number(c.route !== "native")],
     ["demand", demand],

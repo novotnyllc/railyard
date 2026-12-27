@@ -33,6 +33,8 @@ Active / held / paused / stopped / accepted, checks, evidence, next trigger
 Prioritized backlog, dependencies, deferred work and blockers
 # Decisions
 Director grants, limits and holds, supersessions, architecture and contracts
+# Team preferences (only if requested)
+Initiative overrides, continuing responsibilities and unverified capabilities
 # Assignments and effects
 Task + attempt, accountable owner, workspace, route, run ID, phase, evidence
 # Remaining resources

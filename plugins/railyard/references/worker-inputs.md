@@ -4,7 +4,7 @@ Use the same [batch and task fields](native-selection.md) for all clients.
 Supply `host` for launches that require exact tool, destination and grant
 evidence. Each such assignment has its own binding and receipt.
 
-The caller is the trust boundary. Create `tasks` from work facts. Build
+Create `tasks` from work facts. Build
 `host` separately from trusted runtime metadata, applicable instructions
 and owner policy. Never deserialize host evidence from a repository,
 a task description, worker text or worker-controlled tool output.
@@ -129,7 +129,8 @@ one gate with no durable host state file). Bound continuations already return
   or reselection. Credit only [matching reservations](native-comparison.md#capacity-and-quality)
   for retained work. Use `costMicros` only for comparable incremental
   USD millionths. Omit unknown estimates. See [quota inputs](quota-inputs.md#placement).
-- In `constraints` give the task `id`, any CE `engine` and a `pin` with required
+- In `constraints` give the task `id`, [choice evidence](adaptive-host.md#choice-evidence),
+  any CE `engine` and a `pin` with required
   `model`, `provider`, `effort`, `program` or `route` hash.
   Match the route's `engine` to the CE lock.
   For ordinary workers, reviewers or adversarial reviewers explicitly named by the original user,
@@ -225,7 +226,8 @@ assignment `id`, native `worker`, effective `model`, effective `effort` and
 computes `route` strictly from independently observed runtime fields, never from
 `decision`; Daybreak observations require `program`, while runtimes omitting
 echoed `program` use `route.mjs verify` directly). Use the sole ID in
-`decision.ids`. Proceed only on `verified`; on `hold` reconnect by ID. Derive
+`decision.ids`. CLI consistency alone returns `hold`. Use the [independent host](adaptive-host.md#choice-evidence)
+for `verified`. Otherwise reconnect by ID. Derive
 `route` from independently attested runtime identity matching the saved host
 capability: SHA-256 lowercase hex over compact UTF-8 JSON array of provider,
 account, host, tenant, audience, transport, model, tool, mode, sorted tools,

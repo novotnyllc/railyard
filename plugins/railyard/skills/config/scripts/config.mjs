@@ -5,7 +5,7 @@
 //   config.mjs review full|light|checks     pre-push review level
 // Run it from inside the repository, or pass --repo <dir>.
 import { execFileSync } from "node:child_process";
-import { rmSync } from "node:fs";
+import { readFileSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
@@ -24,6 +24,16 @@ const fail = (message) => { console.error(message); process.exit(2); };
 
 try { git("rev-parse", "--git-dir"); } catch { fail(`not a git repository: ${cwd}`); }
 
+if (action === "team") {
+  const { teamConfig } = await import("./team-config.mjs");
+  try {
+    if (args.length > 2) fail("usage: config.mjs team [show|update|reset]");
+    const state = teamConfig(cwd, value, !value || value === "show" ? undefined : JSON.parse(readFileSync(0, "utf8")));
+    console.log(JSON.stringify(state));
+    process.exit(state.action === "conflict" ? 1 : 0);
+  } catch (error) { fail(/^[a-z-]+$/.test(error.message) ? error.message : "invalid-team-config"); }
+}
+
 if (action === "off") git("config", "railyard.off", git("rev-parse", "--path-format=absolute", "--git-common-dir"));
 else if (action === "on") {
   unset("railyard.off");
@@ -33,7 +43,7 @@ else if (action === "on") {
 else if (action === "review") {
   if (!REVIEW_LEVELS.includes(value)) fail(`review must be one of: ${REVIEW_LEVELS.join(", ")}`);
   git("config", "railyard.review", value);
-} else if (action !== "show") fail("usage: config.mjs [show | off | on | review full|light|checks] [--repo <dir>]");
+} else if (action !== "show") fail("usage: config.mjs [show | off | on | review full|light|checks | team [show|update|reset]] [--repo <dir>]");
 
 const { off, review } = repoConfig(cwd);
 console.log(`railyard: ${off ? "off" : "on"}  review: ${review}`);

@@ -16,6 +16,24 @@ brief and backlog. Identify the next milestone, propose acceptance checks,
 and save a private handoff. Planning only.
 ```
 
+In T3, choose the lead in the model picker for a new effort. Resume the
+current PM for existing work. Try one of these [team requests](plugins/railyard/skills/manage/SKILL.md#teams)
+in the same composer. Preview and setup alone start no workers. For Neon
+choose regular Gemini Neon, never the bundled Orchestrator preset.
+
+```text
+$railyard:manage Show recommended teams for this project and what would run here.
+$railyard:manage Start a small team for this project. Use Neon High to coordinate, Opus Medium to implement, Astra High for independent review. Save these preferences for this project. First outcome is a reviewed design for resumable imports. Planning only.
+$railyard:manage Use the product team here. Add an archive engineer using Opus Medium with Astra High as backup. Save for this project.
+$railyard:manage Set the archive engineer backup to Neon High for this project.
+Clear that backup.
+Remove the archive engineer from this project.
+$railyard:manage Change only research workers to Neon High for this project.
+$railyard:manage Remove the research worker override and show the effective team.
+$railyard:manage Use Astra High for this implementation only.
+$railyard:manage Resume this initiative and show owners, work in flight and blockers.
+```
+
 Use the [six specialists](plugins/railyard/references/specialists.md)
 individually in Orchestrate as well. Claude Code bundles them with the
 plugin. For standalone Codex agents, use Python 3.11+ on POSIX and authorize

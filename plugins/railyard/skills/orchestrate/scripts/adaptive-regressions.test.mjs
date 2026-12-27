@@ -47,7 +47,7 @@ test("serious holds cover equivalent requested settings on the exact serving dep
   for (const [held, listed] of [["medium", "medium"], ["medium", "high"], ["xhigh", "medium"], ["high", "medium"]]) {
     const jobs = jobHistory(events({ ...deployment, effort: held, measured: false, defect: true }));
     const models = [{ ...deployment, levels: [listed] }];
-    const constraints = [{ id: "edit", pin: { model: deployment.model, ...(listed === "high" && { effort: listed }) } }];
+    const constraints = [{ id: "edit", source: { id: "edit", ref: "policy" }, pin: { model: deployment.model, ...(listed === "high" && { effort: listed }) } }];
     for (const policy of ["A", "B", "C"]) {
       assert.equal(select([task("edit")], { jobs, models, constraints, policy })[0].action, "blocked");
     }
@@ -87,7 +87,7 @@ test("deferred ordinary tasks preserve the path to a required check", () => {
 test("batch exchanges read each invariant history once per selection and recheck fresh capacity", () => {
   const models = [worker, { ...worker, model: "example/peer" }];
   const tasks = Array.from({ length: 40 }, (_, i) => task("unit" + i));
-  const constraints = tasks.map(({ id }) => ({ id, pin: { provider: "example" } }));
+  const constraints = tasks.map(({ id }) => ({ id, source: { id, ref: "policy" }, pin: { provider: "example" } }));
   const history = jobHistory(Array.from({ length: 2000 }, (_, i) =>
     events({ job: "history" + i, model: models[i % 2].model, charge: 1 })).flat());
   let estimates = 0, holds = 0, lookups = 0;

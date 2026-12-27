@@ -344,7 +344,7 @@ function matchesProgram(d, r) {
     (r.tenant === undefined || r.tenant === d.binding.tenant);
 }
 
-export function verify({ decision: d, revision, session, worker, receipt: r }) {
+export function verify({ decision: d, revision, session, worker, receipt: r }, observeLaunch) {
   if (!["assign", "retain"].includes(d?.action) || !opaque(worker) || !opaque(revision) || d.revision !== revision ||
       d.ids?.length !== 1 || !opaque(d.ids[0]) || !canonical(d.model) || !levels.includes(d.effort) || !/^[a-f0-9]{64}$/.test(d.route) ||
       (d.action === "retain" && d.worker !== worker) || r?.origin !== "runtime" || r.worker !== worker ||
@@ -360,5 +360,18 @@ export function verify({ decision: d, revision, session, worker, receipt: r }) {
       r.id !== d.ids[0] || r.model !== d.model || r.route !== d.route || r.effort !== (d.expectedEffort ?? d.effort)) {
     return { action: "hold", reason: "reconnect-by-id" };
   }
-  return { action: "verified", id: d.ids[0], route: d.route, worker };
+  // A matching caller receipt proves consistency only. Reconstruct the
+  // observed route from a separate host lookup, never the requested arguments.
+  if (typeof observeLaunch !== "function") return { action: "hold", reason: "runtime-unverified", consistent: true };
+  try {
+    const actual = observeLaunch(worker);
+    if (actual?.revision === revision && actual.worker === worker && actual.id === r.id &&
+        [undefined, "runtime"].includes(actual.origin) && actual.model === r.model && actual.effort === r.effort &&
+        actual.provider === d.provider && d.binding?.provider === d.provider &&
+        ["provider", "account", "tenant", "session", "program", "sandbox"].every(key => r[key] === undefined || r[key] === actual[key]) &&
+        routeKey(actual) === d.route && (!d.session || (actual.session === session && current(d.observedAt, actual.startedAt)))) {
+      return { action: "verified", id: d.ids[0], route: d.route, worker };
+    }
+  } catch { /* Unavailable observation. */ }
+  return { action: "hold", reason: "reconnect-by-id" };
 }

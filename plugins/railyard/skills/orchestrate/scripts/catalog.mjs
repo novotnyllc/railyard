@@ -52,21 +52,37 @@ function projectCodex(catalog, only) {
     // A prefix on a listed native ID can select an account unless a row for that slug states the provider.
     return native.has(model) && !confirmed.has(m.slug) ? undefined : prefix;
   }
-  const all = catalog.models.map(m => [m, providerOf(m)]);
+  // A disabled listing still identifies a deployment. Ignore aliases and
+  // malformed metadata unless they contradict a real row for the same ID.
+  const listed = m => ["list", "hide"].includes(m?.visibility) && !m.alias && !m.nativeAlias &&
+    [undefined, true, false].includes(m.enabled) && [undefined, true, false].includes(m.disabled) &&
+    (m.supported_reasoning_levels == null || Array.isArray(m.supported_reasoning_levels));
   const agrees = ([m, provider]) => stated(m).every(name => name === provider);
-  // Without a requested provider, rows that disagree about one leave the model unidentified.
-  const disputed = new Set(only ? [] : all.filter(pair => !agrees(pair)).map(([m]) => m.slug));
-  const rows = all.filter(pair => pooledSlug(pair[1], pair[0]?.slug) && agrees(pair) && !disputed.has(pair[0].slug)).map(([m, provider]) => ({
-    provider, slug: m.slug,
-    enabled: ["list", "hide"].includes(m.visibility) && !m.disabled && m.enabled !== false && !m.alias && !m.nativeAlias,
+  const all = catalog.models.map(m => [m, providerOf(m)]).filter(pair => !only || agrees(pair));
+  const projectRow = ([m, provider]) => ({
+    provider, slug: m.slug, enabled: !m.disabled && m.enabled !== false,
     ...((m.hidden || m.visibility === "hide") && { hidden: true }),
     ...(m.multi_agent_version === "disabled" && { spawn: false }),
-    levels: m.supported_reasoning_levels?.map(l => l.effort).filter(level => efforts.includes(level)),
+    ...(m.default_reasoning_level != null && { default: m.default_reasoning_level }),
+    levels: m.supported_reasoning_levels?.map(l => l?.effort).filter(level => efforts.includes(level)),
     ...(provider === "openai" && accessPrograms(m)),
-  }));
+  });
   // Duplicates may disagree about advertised programs only. The selector settles that.
   const same = (a, b) => isDeepStrictEqual({ ...a, programs: undefined }, { ...b, programs: undefined });
-  return { models: rows.filter(a => a.enabled && rows.every(b => b.slug !== a.slug || same(a, b))) };
+  const models = [];
+  for (const [slug, group] of Map.groupBy(all, ([m]) => m?.slug)) {
+    if (!canonical(slug) || !group.some(([m]) => listed(m))) continue;
+    // Retain disputes before suppressing potential account aliases. Omission
+    // would allow a conflicting owner or turn a dispute into an outage.
+    if (!group.every(pair => listed(pair[0]) && agrees(pair))) {
+      models.push({ slug, enabled: false });
+      continue;
+    }
+    const rows = group.filter(([, provider]) => pooledSlug(provider, slug)).map(projectRow);
+    if (!rows.every(row => same(rows[0], row))) models.push({ slug, enabled: false });
+    else models.push(...rows);
+  }
+  return { models };
 }
 
 async function catalog({ client, revision, session, ocxPool, ocxBaseUrl, ocxModels, ocxDaybreak }) {
