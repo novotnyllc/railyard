@@ -6,7 +6,7 @@ import { discover } from "../../orchestrate/scripts/bindings.mjs";
 import { opaque } from "../../orchestrate/scripts/recovery.mjs";
 import { bundledNeon, route } from "../../orchestrate/scripts/route.mjs";
 import { expandSelect } from "../../orchestrate/scripts/select-packet.mjs";
-import { fields, inventory, layered, primaryAllowed, resolveChoice, roles, validRole, validateTeam } from "./preferences.mjs";
+import { fields, inventory, layered, primaryAllowed, resolveChoice, roles, settingFor, validRole, validateTeam } from "./preferences.mjs";
 
 function describe(role, rows, layers, owner) {
   const choice = layered(role, ...layers);
@@ -33,22 +33,24 @@ function modes(layers, rule, execution) {
 
 // A backup narrows the first selection. Never retry a launch, change an owner,
 // replace a hard instruction or infer that a restriction is an outage.
-function preference(row, rule, grant, rows) {
+function preference(row, rule, grant, rows, mandatory) {
   if (row.modes.hold) return { hold: row.modes.hold };
-  if (rule.owner) return;
+  if (rule.owner && !mandatory) return;
   const required = row.selection !== "preference";
   const restrictions = [rule.pin, rule.history].filter(Boolean);
   if (!required && restrictions.length) return;
   const fits = setting => setting && restrictions.every(limit =>
     ["model", "provider", "effort"].every(key => !limit[key] || !setting[key] || limit[key] === setting[key]));
-  const backup = row.selection === "ordered-pair" && !rule.attempts?.length &&
-    fits(row.backup.effective) && row.backup.effective;
-  if (row.status === "automatic" && !row.effective.provider && !row.effective.effort) return;
-  if (fits(row.effective)) return { ...row.effective, required, backup };
+  const primary = settingFor(row, rule.owner);
+  const alternative = row.selection === "ordered-pair" && !rule.attempts?.length && settingFor(row.backup, rule.owner);
+  const backup = fits(alternative) && alternative;
+  if (row.status === "automatic" && !primary.provider && !primary.effort) return;
+  if (fits(primary)) return { ...primary, required, backup };
   if (!required) return;
   if (backup && primaryAllowed(row, grant?.providers, rows)) {
     return { ...backup, required: true, fallback: row.effective ? "constraint" : row.status };
   }
+  if (rule.owner) return { hold: "checkpoint-owner" };
   return { hold: restrictions.length ? "conflicting-choice" : "required-" + row.status };
 }
 
@@ -111,8 +113,8 @@ export async function runTeam(input, command = "preview", options = {}) {
     }
     const scopes = [...layers, once];
     const row = { id, ...describe(role, rows, scopes, rule.owner?.worker), modes: modes(scopes, rule, packet.execution) };
-    const setting = preference(row, rule, packet.access?.find(a => a.scope === task.scope), rows);
     const mandatory = row.selection !== "preference" && Object.keys(choice).length > 0;
+    const setting = preference(row, rule, packet.access?.find(a => a.scope === task.scope), rows, mandatory);
     preferences.set(id, { setting, assignment: mandatory ? { source: assignment.source, choice } : undefined });
     resolved.push(row);
   }

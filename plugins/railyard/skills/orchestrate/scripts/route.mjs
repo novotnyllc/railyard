@@ -145,7 +145,8 @@ export function catalog(models) {
   const rows = new Map();
   for (const row of models) {
     if (!canonical(row?.model)) continue;
-    const valid = fields(row, ["model", "provider", "levels", "default", "hidden"]) &&
+    const valid = fields(row, ["model", "provider", "levels", "default", "hidden", "spawn"]) &&
+      [undefined, false].includes(row.spawn) &&
       [undefined, false, true].includes(row.hidden) &&
       (row.provider === undefined || opaque(row.provider)) &&
       unique(row.levels, level => [...efforts, "persistent", "ultra"].includes(level)) &&
@@ -251,6 +252,7 @@ function qualify(unit, rows, grant, { aliases, adaptiveMode, now, launcher, snap
     const route = launcher ? row.transport : row.route ?? "native";
     if (bundledNeon(model)) return "bundled-neon";
     if (row.unusable) return row.unusable;
+    if (!owner && row.spawn === false) return "unavailable";
     // Automatic choice skips hidden rows unless an open request advertises Blue.
     if (!owner && !history && pin.model !== model &&
         (reserved.includes(model) || (row.hidden && pin.program !== "daybreak_blue"))) return "needs-exact-pin";
@@ -281,7 +283,10 @@ function qualify(unit, rows, grant, { aliases, adaptiveMode, now, launcher, snap
     if (launcher && (["exhausted", "unresolved-limit"].includes(mode) ||
         (!row.ocxPool && !owner && !locked && ["reserve", "finish"].includes(mode)))) return mode;
     const direct = launcher && owner && target === "low" && task.endpoint === "external" && !pin.effort && owner.switchable !== true;
-    const exact = (direct || !launcher ? owner?.effort : undefined) ?? history?.effort ?? pin.effort;
+    // Check an explicit one-off against the current owner before any switch.
+    if (unit.ownerChoice && (!matches(row, unit.ownerChoice) ||
+        (unit.ownerChoice.effort && unit.ownerChoice.effort !== owner.effort))) return "checkpoint-owner";
+    const exact = (direct || !launcher || unit.ownerChoice ? owner?.effort : undefined) ?? history?.effort ?? pin.effort;
     const supported = launcher && row.mode === "inherit" ? [row.inherited] : row.levels;
     const floor = owner && !launcher ? target : supportedTarget(target, review, supported);
     const wanted = matches(row, preference) ? preference : primaryFailures && matches(row, preference.backup) && preference.backup;
@@ -299,7 +304,7 @@ function qualify(unit, rows, grant, { aliases, adaptiveMode, now, launcher, snap
       const effective = expected ?? effort;
       const suggested = !!wanted && (!wanted.effort || (wanted.effort === effort && effort === effective));
       if ((preference?.required && !suggested) || (pin.effort && (pin.effort !== effort || pin.effort !== effective)) ||
-          (history && history.effort !== effective) ||
+          (unit.ownerChoice && owner.effort !== effective) || (history && history.effort !== effective) ||
           (!specialized && efforts.indexOf(effective) < efforts.indexOf(target)) ||
           ((launcher || !owner) && !row.levels.includes(effort)) || seen.has(effective)) continue;
       if (launcher && owner && owner.effort !== effective && owner.switchable !== true) return "switch-or-handoff";
@@ -1061,7 +1066,8 @@ function evaluate(input, { lookup, snapshot, now = Math.floor(Date.now() / 1000)
       const requested = request?.setting;
       if (requested?.hold && !choice.failure) choice.failure = blocked(requested.hold);
       const preference = rule.owner ? undefined : requested;
-      ordered.push({ ...derive(task, rules.get(id) ?? {}, observations.get(id)), choice, preference, ...host.forTask(id) });
+      const ownerChoice = rule.owner && request?.assignment && requested;
+      ordered.push({ ...derive(task, rules.get(id) ?? {}, observations.get(id)), choice, preference, ownerChoice, ...host.forTask(id) });
     }
   }
 
@@ -1088,7 +1094,7 @@ function evaluate(input, { lookup, snapshot, now = Math.floor(Date.now() / 1000)
   const grantFor = task => access.find(a => a.scope === task.scope);
   context.preview = (unit, next, balance, checks) => {
     const { owner } = unit.constraint;
-    if (!owner) return false;
+    if (!owner || unit.ownerChoice) return false;
     const current = expectedEffort(aliases.get(owner.model) ?? owner, owner.effort) ?? owner.effort;
     if (next.model === owner.model && next.effort === current) return false;
     const other = { ...unit, constraint: { ...unit.constraint, owner: undefined }, grant: grantFor(unit.task) };

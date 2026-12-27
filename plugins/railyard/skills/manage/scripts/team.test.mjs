@@ -480,7 +480,16 @@ test("a switchable Persistent owner cannot supply a current scoped request or pr
       scope: "app", tools: [], persistentPreflight: true }] };
   const { route } = await pick(input);
   assert.ok(route);
-  input.packet.constraints = [{ id: "edit", owner: { worker: "w", route, verified: true, effort: "persistent", switchable: true } }];
+  const owner = { worker: "w", route, verified: true, effort: "high", switchable: true };
+  input.packet.constraints = [{ id: "edit", owner }];
+  input.assignments[0].source = instruction;
+  input.assignments[0].choice = { model: "astra", only: true };
+  for (const { decisions: [d] } of await both(input)) assert.deepEqual([d.step, d.effort], ["continue", "high"]);
+  input.assignments[0].choice.effort = "medium";
+  for (const { decisions: [d] } of await both(input)) assert.deepEqual([d.action, d.step], ["blocked", undefined]);
+  delete input.assignments[0].choice;
+  delete input.assignments[0].source;
+  owner.effort = "persistent";
   for (const persistent of ["required", "allow", "exclude"]) {
     input.assignments[0].modes = { persistent };
     for (const result of await both(input)) {
@@ -556,7 +565,7 @@ test("only an attributable, compatible one-off can inherit a required model", as
   input.packet.constraints[0].history.model = neon;
   for (const { decisions: [d] } of await both(input)) assert.equal(d.reason, "conflicting-choice");
   input.packet.constraints = [{ id: "edit", owner: { worker: "current", model: neon, effort: "high" } }];
-  for (const { decisions: [d] } of await both(input)) assert.deepEqual([d.action, d.worker], ["retain", "current"]);
+  for (const { decisions: [d] } of await both(input)) assert.deepEqual([d.action, d.reason], ["blocked", "checkpoint-owner"]);
 });
 
 test("documented one-off and mixed constraints run through the same attributed CLI", async t => {
@@ -653,4 +662,84 @@ test("a task editing an inherited pair needs a source for that edit", async () =
   input.assignments[0].source = instruction;
   const { model, effort, verification } = await pick(input);
   assert.deepEqual([model, effort, verification], [opus, "high", "attributed"]);
+});
+
+test("verified one-off conflicts preserve the active writer and its reservation without authorizing continuation", async () => {
+  const input = spec();
+  input.packet.tasks[0].effects = ["write"];
+  input.packet.tasks.push({ id: "other", outputs: ["comparison"] }, { id: "writer", outputs: ["repair"], effects: ["write"] });
+  input.assignments.push({ id: "other", role: "research" }, { id: "writer", role: "engineer" });
+  const owner = { worker: "active", model: opus, provider: "anthropic", effort: "medium" };
+  input.packet.constraints = [{ id: "edit", owner }];
+  Object.assign(input.packet.access[0], { billing: "metered", budget: "one", maximum: 1 });
+  input.packet.budgets = [{ id: "one", limit: 1, committed: 0, reserved: 0, exclusive: true }];
+  const source = { id: "edit", ref: "owner-change" };
+  const options = { ...isolated(), now: 500 };
+  for (const choice of [{ model: "astra", only: true }, { ...high, backup: regular },
+    { model: "opus", effort: "high", only: true }, { ...high, backup: null }]) {
+    input.assignments[0] = { id: "edit", role: "engineer", choice, source };
+    options.resolveChoice = facts => facts.id === "edit" ? { ...facts, assignment: { source, choice },
+      origin: "user", revoked: false, expiresAt: 501 } : null;
+    for (const { decisions: [held, extra, writer] } of await both(input, options)) {
+      assert.deepEqual([held.reason, held.verification, held.args, extra.reason, writer.reason],
+        ["checkpoint-owner", "verified", undefined, "capacity", "writer-in-scope"]);
+    }
+  }
+  Object.assign(input.packet.constraints[0], { source: instruction, pin: { effort: "medium" } });
+  input.assignments[0].choice = { ...high, backup: medium };
+  for (const { decisions: [d] } of await both(input)) assert.equal(d.action, "retain");
+  input.packet.constraints = [{ id: "edit", owner }];
+  input.packet.models = [models[0]];
+  for (const choice of [regular, { ...medium, only: true }]) {
+    input.assignments[0] = { id: "edit", role: "engineer", choice, source };
+    assert.equal((await pick(input)).action, "retain");
+  }
+});
+
+const codexCatalog = (...rows) => JSON.parse(execFileSync(process.execPath,
+  [join(plugin, "skills/orchestrate/scripts/catalog.mjs"), "codex"], { input: JSON.stringify({ models: rows }) })).models;
+const listing = (slug, extra = {}) => ({ slug, visibility: "list",
+  supported_reasoning_levels: [{ effort: "medium" }, { effort: "high" }], ...extra });
+
+test("a contradictory qualified listing survives native alias suppression for owners and initial assignments", async () => {
+  const input = spec();
+  const bare = listing("claude-opus-5-6"), disputed = listing(opus, { provider: "another" });
+  for (const rows of [[bare, disputed], [disputed, bare]]) {
+    input.packet.models = codexCatalog(listing(astra), ...rows);
+    for (const providers of [undefined, ["openai", "anthropic"]]) {
+      input.packet.access[0].providers = providers;
+      input.packet.constraints = [{ id: "edit", owner: { worker: "active", model: opus, provider: "anthropic", effort: "medium" } }];
+      input.assignments[0] = { id: "edit", role: "engineer" };
+      assert.equal((await pick(input)).action, "blocked");
+      input.packet.constraints = [];
+      for (const model of [opus, "opus"]) {
+        input.assignments[0] = { id: "edit", role: "engineer", source: instruction, choice: { ...pair, model } };
+        for (const result of await both(input)) assert.equal(result.decisions[0].action, "blocked");
+      }
+    }
+  }
+});
+
+test("consistently disabled native deployments allow one eligible backup but cannot start, including duplicates", async t => {
+  const { team } = checkout(t);
+  const input = spec();
+  const disabled = listing(opus, { multi_agent_version: "disabled" });
+  const active = listing(opus);
+  input.packet.access[0].providers = ["openai", "anthropic"];
+  for (const rows of [[disabled], [disabled, disabled], [listing(opus, { disabled: true })],
+    [{ ...disabled, supported_reasoning_levels: undefined }]]) {
+    input.packet.models = codexCatalog(listing(astra), ...rows);
+    input.assignments[0] = { id: "edit", role: "engineer", source: instruction, choice: pair };
+    for (const command of ["preview", "select"]) {
+      const { decisions: [d], assignments: [a] } = await team(input, command);
+      assert.deepEqual([d.model, d.effort, a.fallback], [astra, "high", "unavailable"]);
+    }
+    input.assignments[0].choice = { ...medium, only: true };
+    assert.equal((await pick(input)).action, "blocked");
+  }
+  input.assignments[0].choice = pair;
+  for (const rows of [[active, disabled], [disabled, active], [disabled, { ...disabled, provider: "another" }]]) {
+    input.packet.models = codexCatalog(listing(astra), ...rows);
+    assert.equal((await pick(input)).action, "blocked");
+  }
 });

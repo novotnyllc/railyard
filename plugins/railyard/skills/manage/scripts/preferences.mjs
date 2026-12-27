@@ -90,6 +90,14 @@ export function layered(role, ...layers) {
 
 const namesFor = model => Object.hasOwn(aliases, model) ? aliases[model] : [model];
 
+// Only a running worker can supply a missing identity for continuation.
+export function settingFor({ requested, effective, status }, owner) {
+  if (status === "unavailable" && owner?.model && namesFor(requested.model).includes(owner.model)) {
+    return { ...requested, model: owner.model };
+  }
+  return effective;
+}
+
 // Infer a grant family only for an absent, recognized name. A partial live
 // listing never inherits the identity of another deployment.
 export function primaryAllowed({ requested, effective, status }, providers, rows) {
@@ -115,12 +123,13 @@ export function resolveChoice({ model, effort, provider }, rows) {
   if (!auto && (listed.some(row => row.disputed) || (listed.length && !candidates.length))) {
     return { requested: { model, provider, effort }, status: "disputed" };
   }
-  const matches = candidates.filter(row => !row.hidden &&
+  const available = candidates.filter(row => !row.hidden && row.spawn !== false);
+  const matches = available.filter(row =>
     (effort ? row.levels.includes(effort) : row.levels.some(level => efforts.includes(level))));
   const identities = new Set((matches.length ? matches : candidates).map(row => JSON.stringify([row.provider, row.model])));
   const status = !auto && identities.size > 1 ? "ambiguous" :
     matches.length ? (auto ? "automatic" : "listed") :
-    candidates.some(row => !row.hidden) ? "unsupported-effort" : "unavailable";
+    available.length ? "unsupported-effort" : "unavailable";
   const [match] = matches;
   const effective = status === "listed" ? { model: match.model, provider: match.provider, effort } :
     status === "automatic" ? { provider, effort } : undefined;

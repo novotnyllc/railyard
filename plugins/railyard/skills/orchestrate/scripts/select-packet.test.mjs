@@ -681,7 +681,8 @@ test("compact native and bound selection accept catalog rows and hold unsupporte
   const normalized = models.map(({ slug, levels, provider }) => ({ model: slug, levels, provider }));
   normalized[0].default = "medium";
   const excluded = [{ ...models[0], enabled: false }, { ...models[1], spawn: false }];
-  assert.deepEqual(expandSelect({ ...packet, models: excluded }).models, excluded.map(({ slug }) => ({ model: slug })));
+  assert.deepEqual(expandSelect({ ...packet, models: excluded }).models,
+    normalized.slice(0, 2).map(row => ({ ...row, spawn: false })));
   const raw = { ...expandSelect(packet), models: normalized };
   assert.deepEqual(expandSelect(packet).models, normalized);
   const opts = isolatedOptions();
@@ -890,6 +891,22 @@ test("independent references preserve one verified writer and its carried reserv
   options.resolveChoice = facts => facts.id === "extra" ? null : { ...resolve(facts), expiresAt: now + Number(facts.id === "a") };
   assert.deepEqual((await runPacket(spec, "select", options)).decisions.map(d => [d.action, d.reason]),
     [["retain", "existing-owner"], ["blocked", "choice-unverified"], ["assign", "implementation"]]);
+});
+
+test("disabled native settings cannot launch even with an exact pin, but identify compatible owners", async () => {
+  const spec = ordinary(["a"]);
+  const identity = { model: astra, provider: "openai", effort: "medium" };
+  const [listing] = spec.models;
+  for (const flag of [{ enabled: false }, { spawn: false }]) {
+    const disabled = { ...listing, ...flag };
+    spec.models = [disabled, { ...disabled }];
+    spec.constraints = [{ id: "a", source: source("a"), pin: identity }];
+    assert.equal((await runPacket(spec, "select", isolatedOptions())).decisions[0].action, "blocked");
+    spec.constraints = [{ id: "a", owner: { worker: "w", ...identity } }];
+    assert.equal((await runPacket(spec, "select", isolatedOptions())).decisions[0].action, "retain");
+    spec.models.push(listing);
+    assert.equal((await runPacket(spec, "select", isolatedOptions())).decisions[0].action, "blocked");
+  }
 });
 
 test("disabled duplicates cannot hide a conflicting provider from an owner", async () => {

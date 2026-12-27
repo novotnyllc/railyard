@@ -135,8 +135,9 @@ A bound host calls `runTeam(input, "select", options)` with the existing
 CLI attribution alone (`attributed`) cannot authenticate an instruction.
 Only matching independent evidence gives `verified`. Never manufacture
 proof. Check the assignment source separately from the packet pin.
-Inherited context must satisfy both requirements. Keep active owners until
-a safe handoff.
+Inherited context must satisfy both requirements. Preferences leave active
+owners in place. If a mandatory one-off conflicts with the current owner,
+hold new work and preserve the reservation until a safe handoff.
 
 ## Modes
 

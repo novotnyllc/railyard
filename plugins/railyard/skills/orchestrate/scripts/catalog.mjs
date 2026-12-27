@@ -54,9 +54,11 @@ function projectCodex(catalog, only) {
   }
   const all = catalog.models.map(m => [m, providerOf(m)]);
   const agrees = ([m, provider]) => stated(m).every(name => name === provider);
-  // Without a requested provider, rows that disagree about one leave the model unidentified.
-  const disputed = new Set(only ? [] : all.filter(pair => !agrees(pair)).map(([m]) => m.slug));
-  const rows = all.filter(pair => pooledSlug(pair[1], pair[0]?.slug) && (!only || agrees(pair))).map(([m, provider]) => ({
+  // Preserve exact provider disputes before suppressing potential account
+  // aliases. An explicit provider filter intentionally omits other providers.
+  const disputed = new Set(only ? [] : all.filter(pair => !agrees(pair)).map(([m]) => m.slug).filter(canonical));
+  const rows = all.filter(pair => !disputed.has(pair[0]?.slug) && pooledSlug(pair[1], pair[0]?.slug) &&
+    agrees(pair)).map(([m, provider]) => ({
     provider, slug: m.slug,
     enabled: ["list", "hide"].includes(m.visibility) && !m.disabled && m.enabled !== false && !m.alias && !m.nativeAlias,
     ...((m.hidden || m.visibility === "hide") && { hidden: true }),
@@ -69,10 +71,10 @@ function projectCodex(catalog, only) {
   const same = (a, b) => isDeepStrictEqual({ ...a, programs: undefined }, { ...b, programs: undefined });
   // An omitted row leaves a running owner eligible. Keep a non-launchable
   // marker for disputed identities so contradictory evidence survives.
-  const models = [];
+  const models = Array.from(disputed, slug => ({ slug, enabled: false }));
   for (const [slug, group] of Map.groupBy(rows, row => row.slug)) {
-    if (!disputed.has(slug) && !group.some(row => row.enabled)) continue;
-    if (disputed.has(slug) || !group.every(row => same(group[0], row))) models.push({ slug, enabled: false });
+    if (!group.some(row => row.enabled)) continue;
+    if (!group.every(row => same(group[0], row))) models.push({ slug, enabled: false });
     else models.push(...group);
   }
   return { models };
