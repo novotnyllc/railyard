@@ -26,7 +26,9 @@ plugin root. The following commands are for the agent.
    ```
 
    The input is JSON with `models` from the live catalog, or normalized
-   rows with exact `model`, known `provider` and `levels`. Include separate
+   rows with exact `model`, known `provider` and `levels`. In [T3](../../../references/t3.md)
+   use the live `orchestrator_capabilities` response object as `models`.
+   A short catalog can omit supported models. Include separate
    `leadModels` if the picker differs, and `lead` with the current exact
    model, effort and known provider. Do not infer an applied setting from
    a requested option. Supply the current initiative preferences under
@@ -100,6 +102,10 @@ migration before seeing engineering's preference. Record dissent, seek
 requested agreement on a named decision and escalate reserved or unresolved
 material choices to the Director.
 
+For host-directed T3 assignments, [bind the actual launcher](../../../references/t3.md).
+Keep provider instance, driver and model provider distinct. Never assume
+a T3 child can call tools from its parent's session.
+
 Pass a [compact packet](../../../references/native-selection.md) with live
 models or bound host under `packet` and one entry per task under
 `assignments`. For a mandatory one-off (only, ordered pair or no backup),
@@ -158,3 +164,8 @@ when unverified. Report the owner, deadline, limits and blockers.
   and enforceable descendant limits, costs, cancellation, permissions and
   isolated writes. One coordinator owns the split. Keep acceptance outside
   it. Offer ordinary assignments only where authorized.
+- T3 currently holds both required modes. If authorized to compare elsewhere,
+  match High and Persistent on the same iterative job, or ordinary Opus
+  and Ultracode on the same parallel job. Record accepted work, first useful
+  result, elapsed time, combined use including repairs and oversight,
+  interventions and interruptions. Report unsupported cases separately.

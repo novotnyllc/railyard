@@ -1,4 +1,5 @@
 // Role names and friendly choices stop here. The selector sees exact settings.
+import { capabilityRows } from "../../orchestrate/scripts/t3.mjs";
 import { canonical, opaque } from "../../orchestrate/scripts/recovery.mjs";
 import { nativeModel } from "../../orchestrate/scripts/select-packet.mjs";
 import { bundledNeon, catalog } from "../../orchestrate/scripts/route.mjs";
@@ -39,6 +40,7 @@ export function validateTeam(team) {
 }
 
 export function inventory(models) {
+  if (Array.isArray(models?.providers)) return capabilityRows(models);
   // An invalid identity must survive until the ordered pair is checked.
   return Array.from(catalog((models ?? []).map(nativeModel)), ([model, row]) => row ?? { model, disputed: true })
     .filter(row => !bundledNeon(row.model));

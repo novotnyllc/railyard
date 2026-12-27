@@ -33,6 +33,9 @@ $railyard:manage Resume this initiative and show owners, work in flight and bloc
 Preview is read-only. Save only on request. Setup alone starts no workers
 and makes no PM claim. One clear start request with an outcome is enough.
 Respect the requested scope, including planning-only. Do not ask again.
+For [T3 delegation](../../references/t3.md), bind the actual destination
+and [reserve each attempt](references/continuity.md#t3-attempts) before
+calling the host. Report held work, observed settings and verification separately.
 
 ## Model recommendations
 

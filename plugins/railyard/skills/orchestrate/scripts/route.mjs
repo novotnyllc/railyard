@@ -4,6 +4,7 @@ import { Socket } from "node:net";
 import { json as readJson } from "node:stream/consumers";
 import { setTimeout as sleep } from "node:timers/promises";
 import { repoConfig } from "../../../hooks/repo-config.js";
+import { t3Id, t3Request } from "./t3.mjs";
 import { preflight } from "./persistent.mjs";
 import { bindingFailure, boundAssignment, clientCli, forUnit, discover, verify } from "./bindings.mjs";
 import { isDeepStrictEqual } from "node:util";
@@ -59,24 +60,24 @@ function validTask(t) {
     (t.resources === undefined || unique(t.resources)) && dataClasses.includes(t.data) && unique(t.tools) && ["local", "external"].includes(t.endpoint);
 }
 
-function validConstraint(c, boundLaunch) {
+function validConstraint(c, boundLaunch, t3) {
   const { pin, owner, history, engine, attempts = [] } = c;
   const setting = s => canonical(s.model) && (s.provider === undefined || opaque(s.provider)) &&
     (efforts.includes(s.effort) || (s === owner && s.model === "gpt-6.3-astra" && s.effort === "persistent"));
   if (![undefined, "independent", "adversarial"].includes(c.review) ||
       (engine !== undefined && !opaque(engine)) || !Array.isArray(attempts)) return false;
-  if (pin !== undefined && !(fields(pin, ["model", "provider", "effort", "originalUser", "program",
-      ...(boundLaunch ? ["transport", "account", "tenant", "route"] : [])]) &&
+  if (pin !== undefined && !(fields(pin, ["model", "provider", "effort", "originalUser", "program", "transport",
+      ...(boundLaunch ? ["account", "tenant", "route"] : [])]) &&
       [null, Object.prototype].includes(Object.getPrototypeOf(pin)) &&
       Object.values(Object.getOwnPropertyDescriptors(pin)).every(d => d.enumerable && Object.hasOwn(d, "value")) &&
       (pin.model === undefined || canonical(pin.model)) && (pin.provider === undefined || opaque(pin.provider)) &&
       (pin.effort === undefined || efforts.includes(pin.effort) || pin.effort === "persistent") &&
-      [undefined, "responses"].includes(pin.transport) &&
+      (pin.transport === undefined || pin.transport === "t3" || (boundLaunch && pin.transport === "responses")) &&
       [undefined, true].includes(pin.originalUser))) return false;
   if (boundLaunch) {
     return fields(c, ["id", "source", "pin", "owner", "review", "engine", "attempts"]) &&
       (owner === undefined || (fields(owner, ["worker", "route", "effort", "verified", "switchable"]) &&
-        opaque(owner.worker) && opaque(owner.route) && owner.verified === true &&
+        (t3 ? t3Id : opaque)(owner.worker) && opaque(owner.route) && owner.verified === true &&
         [undefined, false, true].includes(owner.switchable) && [...efforts, "persistent"].includes(owner.effort))) &&
       attempts.every(a => fields(a, ["route", "outcome"]) && opaque(a.route) && opaque(a.outcome));
   }
@@ -104,10 +105,10 @@ function checkChoice(input, task, rule, resolveChoice, now, prepared, assignment
   }
   if ((pin?.effort === "persistent" && !prepared) ||
       (input.host && rule.owner?.effort === "persistent" && pin?.effort !== "persistent")) return hold("persistent-preflight");
-  if (!input.host && (pin?.program !== undefined || pin?.effort === "persistent")) return hold("missing-binding");
+  if (!input.host && (pin?.program !== undefined || pin?.effort === "persistent" || pin?.transport === "t3")) return hold("missing-binding");
   if (claimed || source !== undefined) {
     if (!fields(source, ["id", "ref"]) || source.id !== id || !ref || !claimed) return hold("missing-choice-source");
-    if (pin && !["provider", "model", "effort", "program", "route"].some(k => pin[k] !== undefined)) return hold("invalid-pin");
+    if (pin && pin.transport !== "t3" && !["provider", "model", "effort", "program", "route"].some(k => pin[k] !== undefined)) return hold("invalid-pin");
     if (pin?.originalUser && (!pin.provider || (!pin.model &&
         !(pin.provider === "openai" && pin.program === "daybreak_blue")))) return hold("invalid-pin");
   }
@@ -282,11 +283,11 @@ function qualify(unit, rows, grant, { aliases, adaptiveMode, now, launcher, snap
     const mode = launcher && snapshot.mode(row);
     if (launcher && (["exhausted", "unresolved-limit"].includes(mode) ||
         (!row.ocxPool && !owner && !locked && ["reserve", "finish"].includes(mode)))) return mode;
-    const direct = launcher && owner && target === "low" && task.endpoint === "external" && !pin.effort && owner.switchable !== true;
+    const direct = route !== "t3" && launcher && owner && target === "low" && task.endpoint === "external" && !pin.effort && owner.switchable !== true;
     // Check an explicit one-off against the current owner before any switch.
     if (unit.ownerChoice && (!matches(row, unit.ownerChoice) ||
         (unit.ownerChoice.effort && unit.ownerChoice.effort !== owner.effort))) return "checkpoint-owner";
-    const exact = (direct || !launcher || unit.ownerChoice ? owner?.effort : undefined) ?? history?.effort ?? pin.effort;
+    const exact = (direct || !launcher || route === "t3" || unit.ownerChoice ? owner?.effort : undefined) ?? history?.effort ?? pin.effort;
     const supported = launcher && row.mode === "inherit" ? [row.inherited] : row.levels;
     const floor = owner && !launcher ? target : supportedTarget(target, review, supported);
     const wanted = matches(row, preference) ? preference : primaryFailures && matches(row, preference.backup) && preference.backup;
@@ -315,7 +316,11 @@ function qualify(unit, rows, grant, { aliases, adaptiveMode, now, launcher, snap
         continue;
       }
       const assignment = launcher && boundAssignment(unit, row, effort, effective, mode, launcher, direct);
-      if (launcher && !assignment) return "launch-schema";
+      if (launcher && !assignment) {
+        if (route !== "t3") return "launch-schema";
+        failure = "t3-advance-proof";
+        continue;
+      }
       seen.add(effective);
       candidates.push({ model, provider, effort, expected, route, preferred: row.default === effort,
         suggested, stronger: !exact && effort !== floor && !(suggested && wanted.effort), quotaMode: row.quotaMode,
@@ -323,7 +328,7 @@ function qualify(unit, rows, grant, { aliases, adaptiveMode, now, launcher, snap
     }
     if (!seen.size) return failure;
   }
-  for (const row of owner && !launcher ? [owner] : rows.values()) consider(launcher ? forUnit(row, unit) : row);
+  for (const row of owner && !launcher ? [owner] : rows.values()) consider(launcher ? forUnit(row, unit, launcher) : row);
   if (!launcher) {
     const offer = researchOffer(unit, grant);
     if (offer) consider(offer);
@@ -595,7 +600,8 @@ function choicesFor(group, balance, context, integration, mandatory = false, cla
       continue;
     }
     const mode = route === "gateway" ? candidate.quotaMode : binding && snapshot?.mode(binding);
-    const poolKey = route === "gateway" ? "pool:gateway:" + agyPool(model) : binding && "pool:" + pool(binding);
+    const poolKey = route === "gateway" ? "pool:gateway:" + agyPool(model)
+      : bound(binding) ? "pool:" + pool(binding) : undefined;
     const optional = !mandatory && !integration && !group[0].locked && !group[0].constraint.owner;
     if (!claim && (["exhausted", "unresolved-limit"].includes(mode) || (optional && mode === "finish"))) {
       trace?.exclude(candidate, mode);
@@ -807,7 +813,7 @@ function ownerDebit(group, balance, context) {
   const { constraint } = group[0], { owner } = constraint;
   // Changed effects end the continuation, but the running owner still holds its launch.
   const launcher = context.bindings?.find(r => [[], ["write"]].some(effects =>
-    forUnit(r, { constraint, task: { effects } }).key === owner.route));
+    forUnit(r, { constraint, task: { id: group[0].task.id, effects } }, context.launcher).key === owner.route));
   if (context.launcher && !launcher) {
     // A missing binding cannot prove which budget is free.
     for (const budget of context.input.budgets ?? []) balance.set("budget:" + budget.id, Infinity);
@@ -992,12 +998,13 @@ export function selectBatch(input, options = {}) {
 }
 
 function evaluate(input, { lookup, snapshot, now = Math.floor(Date.now() / 1000), adaptive = {}, observe, trace,
-  providerQuota, resolveChoice, preferences, preview, advice }, shadow, prepared = false) {
+  providerQuota, resolveChoice, preferences, preview, advice, authorizeT3, observeLaunch }, shadow, prepared = false) {
   const { tasks, models = [], access = [], constraints = [], results = [] } = input;
-  const launcher = input.host && { ...input.host, client: input.client };
+  const launcher = input.host && { ...input.host, client: input.client, now, authorizeT3, observeLaunch };
   if (!opaque(input.client) || !Object.hasOwn(clientCli, input.client) || !opaque(input.batch) ||
-      (input.host !== undefined ? (!fields(input.host, ["revision", "session", "sources", "routes", "grants", "checked", "authorizedSwarm"]) ||
-        !opaque(launcher.revision) || !Array.isArray(launcher.routes) || input.models !== undefined || input.access !== undefined ||
+      (input.host !== undefined ? (!fields(input.host, ["revision", "session", "sources", "routes", "grants", "checked", "authorizedSwarm", "t3"]) ||
+        !opaque(launcher.revision) || !Array.isArray(launcher.routes) ||
+        (launcher.t3 !== undefined && !Array.isArray(launcher.t3?.requests)) || input.models !== undefined || input.access !== undefined ||
         input.quota?.associations !== undefined || adaptive.handoffs?.length || adaptive.forecast?.length || adaptive.routes?.length || (adaptive.mode && adaptive.mode !== "baseline")) : input.client !== "codex") ||
       !fields(input, ["host", "batch", "client", "tasks", "models", "access", "constraints", "results",
         "quota", "budgets", "standards", "versions", "slots", "priority", "deadlineSeconds"]) ||
@@ -1026,7 +1033,7 @@ function evaluate(input, { lookup, snapshot, now = Math.floor(Date.now() / 1000)
   }
   const rules = new Map();
   for (const c of constraints) {
-    if (!tasksById.has(c?.id) || rules.has(c.id) || !validConstraint(c, !!launcher)) return blocked("invalid-constraint");
+    if (!tasksById.has(c?.id) || rules.has(c.id) || !validConstraint(c, !!launcher, launcher && t3Request(launcher, c.id))) return blocked("invalid-constraint");
     rules.set(c.id, c);
   }
   const observations = new Map(tasks.map(t => [t.id, []]));
@@ -1065,12 +1072,13 @@ function evaluate(input, { lookup, snapshot, now = Math.floor(Date.now() / 1000)
 
   const tracing = typeof trace === "function";
   if (tracing) for (const unit of ordered) unit.tracing = true;
+  const inventory = launcher && discover(launcher);
   if (!snapshot && (launcher || aliases.size)) {
-    snapshot = aggregateSnapshot(launcher ? { ...input.quota, routes: launcher.routes } : input.quota, now, false, preview);
+    const routes = launcher?.t3 ? [...launcher.routes, ...inventory.routes.filter(r => r.transport === "t3")] : launcher?.routes;
+    snapshot = aggregateSnapshot(launcher ? { ...input.quota, routes } : input.quota, now, false, preview);
     local.add(snapshot);
   }
-  const inventory = launcher && discover(launcher);
-  if (inventory && (inventory.gaps || !inventory.routes.length) && !launcher.checked) {
+  if (inventory && (inventory.gaps || !inventory.routes.length) && !launcher.checked && !launcher.t3?.requests.length) {
     return { action: "metadata", source: ({ codex: "list_agent_models", claude: "Agent",
       antigravity: launcher.authorizedSwarm === true ? "swarm" : "catalog" })[input.client], projection: "sources-and-routes",
       ...(snapshot.info?.retryReadings && { retryReadings: true }) };

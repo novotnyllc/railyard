@@ -149,3 +149,46 @@ staged content privately and compare with the committed file and actual
 effects before moving an abandoned lock aside. If uncertain leave it and
 escalate. Never edit the checkpoint directly or recreate lost state from
 an old summary.
+
+## T3 attempts
+
+Use the same record and claim. For an existing conditional tracker apply
+these transitions there. For the local fallback, use Node 24 from the
+project. Pass JSON on stdin to
+`node "$plugin/skills/manage/scripts/t3-attempt.mjs" <action>`. Include
+`slug`, `revision`, `owner` (your PM claim), `parentThreadId` and any
+agreed `dir` every time. Preserve the final `## T3 assignments` block on
+every other checkpoint write. It contains compact records and limits.
+Check all holds, authorization and accounting before effects.
+
+1. **reserve** takes `team` (the [selection input](../../../references/t3.md)),
+   task `id`, checked `definition` such as
+   `{"name":"engineer","version":"1.0.0","evidence":"check-1"}`,
+   `limits` such as `{"parallel":2,"starts":6}` on first use and
+   `other` such as `{"active":0,"starts":0}` for other commitments on
+   every reservation. Count the whole team, descendants, acceptance and
+   retries. Charge one start per reservation including uncertain effects.
+   Use only the successful turn's returned tool and arguments, once.
+   After each transition take the returned revision. On conflict reload
+   and reconcile. Never retry dispatch on a lost response. Locate it
+   by the host's dispatch record or hold that task for inspection.
+2. Pass `clientRequestId` for all later actions. **start** records the
+   returned `response` with `taskId`, `childThreadId`, `childRunId`.
+   If IDs arrive in stages, supply the complete response when available.
+   Reuse needs `delivery:"started"`, the same `threadId` and **new**
+   `taskId` and `runId`. Reconcile ambiguous or queued delivery.
+3. **observe** takes the [observation](../../../references/t3.md#observe-and-verify).
+   Persist a result once before acting. Missing terminal evidence holds
+   only this attempt. Keep unverified results separate from acceptance.
+   Reconcile failures and late arrivals. Ignore duplicate events.
+4. **cancel** requires a current thread read as `read`. Call the returned
+   tool once. Cancellation can affect later turns on the same thread.
+   Check the latest run again first. Observe the actual terminal state and
+   settled descendants. For a writer, **release** additionally requires
+   an `evidence` pointer after reconciling changes, worktree and release.
+5. For a follow-up reserve a new attempt with verified `owner` and the
+   same compatible responsibility, definition, parent, base, permissions
+   and settings. Require an idle live context check and independent proof
+   of the prior run. Keep active corrections on the current attempt.
+   Never reuse an author for independent acceptance. A stopped writer
+   can hand off only within the original scope, authority and limits.

@@ -2,6 +2,7 @@
 import { readFileSync } from "node:fs";
 import { repoConfig } from "../../../hooks/repo-config.js";
 import { teamConfig } from "../../config/scripts/team-config.mjs";
+import { capabilityRows, t3Request } from "../../orchestrate/scripts/t3.mjs";
 import { discover } from "../../orchestrate/scripts/bindings.mjs";
 import { opaque } from "../../orchestrate/scripts/recovery.mjs";
 import { bundledNeon, route } from "../../orchestrate/scripts/route.mjs";
@@ -80,10 +81,11 @@ export async function runTeam(input, command = "preview", options = {}) {
     scope: nonGit ? "initiative-only" : "clone", modes: modes(layers, {}, packet?.execution) };
   const required = pm.selection !== "preference" || Object.values(pm.sources).some(scope => scope !== "template");
   const match = pm.effective && ["model", "provider", "effort"].every(k => !pm.effective[k] || pm.effective[k] === lead?.[k]);
-  if (bundledNeon(lead?.model) || (required && !match)) {
-    const picker = bundledNeon(lead?.model) ? resolveChoice({ model: "neon", effort: "high" }, leadRows) : pm;
+  const bundled = bundledNeon(lead?.model) || bundledNeon((packet?.host?.t3?.capabilities ?? input.models)?.inheritedModel);
+  if (bundled || (required && !match)) {
+    const picker = bundled ? resolveChoice({ model: "neon", effort: "high" }, leadRows) : pm;
     return { ...summary, action: "blocked", reason: "lead-selection", picker: picker.effective ??
-      (bundledNeon(lead?.model) ? { model: "gemini-4-neon", effort: "high" } : picker.requested),
+      (bundled ? { model: "gemini-4-neon", effort: "high" } : picker.requested),
       continuation: "Resume this initiative with the current PM claim and approved scope. Recheck the team before starting work." };
   }
   if (lead?.model) {
@@ -112,9 +114,28 @@ export async function runTeam(input, command = "preview", options = {}) {
       rule.review = "independent";
     }
     const scopes = [...layers, once];
-    const row = { id, ...describe(role, rows, scopes, rule.owner?.worker), modes: modes(scopes, rule, packet.execution) };
+    const t3 = packet.host && t3Request(packet.host, id);
+    const eligible = !packet.host?.t3 ? rows : rows.filter(r => t3 ? r.transport === "t3" &&
+      r.permission === t3.permission && (!t3.providerInstanceId || t3.providerInstanceId === r.providerInstanceId)
+      : r.transport !== "t3");
+    const row = { id, ...describe(role, eligible, scopes, rule.owner?.worker), modes: modes(scopes, rule, packet.execution) };
+    if (t3) {
+      row.modes.launcher = "t3";
+      if (row.modes.persistent !== "exclude") row.modes.persistentStatus = "unsupported-launcher";
+      if (rule.pin?.effort === "persistent") row.modes.hold ??= "persistent-preflight";
+    }
     const mandatory = row.selection !== "preference" && Object.keys(choice).length > 0;
-    const setting = preference(row, rule, packet.access?.find(a => a.scope === task.scope), rows, mandatory);
+    const grant = t3 ? eligible[0]?.grant : packet.access?.find(a => a.scope === task.scope);
+    const access = t3 && grant?.provider ? { providers: [grant.provider] } : grant;
+    const setting = preference(row, rule, access, eligible, mandatory);
+    if (t3 && setting?.fallback === "unavailable") {
+      // An omitted or out-of-scope deployment is not a proven outage.
+      const c = packet.host.t3.capabilities;
+      const full = resolveChoice(row.requested, capabilityRows(c));
+      if (grant?.model || full.status !== "unavailable" || c.providers.some(p => p.omittedModels > 0)) {
+        setting.hold = "t3-primary-unconfirmed";
+      }
+    }
     const automatic = Object.values(row.sources).every(scope => scope === "template");
     preferences.set(id, { setting, role, automatic, assignment: mandatory ? { source: assignment.source, choice } : undefined });
     resolved.push(row);

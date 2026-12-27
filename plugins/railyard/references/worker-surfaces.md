@@ -14,6 +14,9 @@ missing native settings or permissions. Never fall back to self-launch.
 The only exception is Daybreak Blue work that the original user requested,
 through the exact command in [Blue launch](#blue-launch).
 
+For host-directed [T3 delegation](t3.md), keep this boundary. T3 owns
+the child. Never invoke a local harness to simulate delegation.
+
 | Current harness | Native delegation | Forbidden self-launch |
 | --- | --- | --- |
 | Codex | `spawn_agent` | `codex exec` |

@@ -36,6 +36,9 @@ and current catalog as JSON on stdin to `team update`. For example,
 {"revision":"absent","patch":{"template":"product","roles":{"engineer.archive":{"model":"opus","effort":"medium","backup":{"model":"astra","effort":"high"}}}},"models":[{"model":"anthropic/claude-opus-5-6","provider":"anthropic","levels":["medium"]},{"model":"gpt-6.3-astra","provider":"openai","levels":["high"]}]}
 ```
 
+For [T3](../../references/t3.md) pass the current capabilities object as
+`models`. Only explicit role and mode preferences persist.
+
 Use `null` to remove a role, mode or template override. Within a role
 `"backup":null` means no backup. Use `"backup":"inherit"` to reset it.
 For a full requested reset send only `{"revision":"…"}` to `team reset`.

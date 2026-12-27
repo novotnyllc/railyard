@@ -20,6 +20,11 @@ In T3, choose the lead in the model picker for a new effort. Resume the
 current PM for existing work. Try one of these [team requests](plugins/railyard/skills/manage/SKILL.md#teams)
 in the same composer. Preview and setup alone start no workers. For Neon
 choose regular Gemini Neon, never the bundled Orchestrator preset.
+Check [T3 launch support](plugins/railyard/references/t3.md) before
+dispatch. A model in the picker may lack the options or runtime evidence
+an assignment needs. Ask Manage to report current owners, verified settings,
+unconfirmed work and the next step. Keep the PM and initiative checkpoint
+when changing workers.
 
 ```text
 $railyard:manage Show recommended teams for this project and what would run here.

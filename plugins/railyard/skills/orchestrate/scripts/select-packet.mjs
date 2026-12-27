@@ -1,6 +1,7 @@
 // Stateless helper that expands compact live select/verify specs for route.mjs.
 // Never persists host state and never copies decision fields into observed receipts.
 import { readFileSync } from "node:fs";
+import { t3Id } from "./t3.mjs";
 import { routeKey } from "./bindings.mjs";
 import { pooledSlug } from "./catalog.mjs";
 import { canonical, opaque } from "./recovery.mjs";
@@ -68,7 +69,7 @@ const taskDefaultFields = ["scope", "data", "endpoint", "tools", "effects", "che
 const taskFields = ["id", "outputs", "designCheck", ...taskDefaultFields];
 const sortedTaskArrayFields = ["tools", "effects", "dependencies", "resources"];
 
-const hostFields = ["revision", "session", "sources", "routes", "grants", "checked", "authorizedSwarm", "routeDefaults"];
+const hostFields = ["revision", "session", "sources", "routes", "grants", "checked", "authorizedSwarm", "routeDefaults", "t3"];
 // Only non-authority mechanical launcher plumbing may be shared via routeDefaults.
 // Binding-specific identity, permission, trust, proof, billing, budget, and capability flags stay explicit per route.
 const safeRouteDefaultFields = ["source", "host", "audience", "transport", "tool", "mode", "tools", "levels"];
@@ -216,9 +217,16 @@ export function expandVerify(rawSpec) {
   const session = own(spec, "session");
   const worker = own(spec, "worker");
   const observed = own(spec, "observed");
-  if (!isPlainObject(decision) || !opaque(revision) || !opaque(worker) ||
-      (session !== undefined && !opaque(session))) {
+  const validId = decision?.binding?.transport === "t3" ? t3Id : opaque;
+  if (!isPlainObject(decision) || !opaque(revision) || !validId(worker) ||
+      (session !== undefined && !validId(session))) {
     return blocked("invalid-request");
+  }
+  if (decision.binding?.transport === "t3") {
+    if (!fields(observed, ["origin", "id", "attempt", "clientRequestId", "taskId", "worker", "runId"])) {
+      return blocked("invalid-receipt");
+    }
+    return { decision, revision, worker, receipt: observed };
   }
   if (!fields(observed, observedFields)) return blocked("invalid-receipt");
   const origin = own(observed, "origin");

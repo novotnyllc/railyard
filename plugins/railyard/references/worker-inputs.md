@@ -3,6 +3,7 @@
 Use the same [batch and task fields](native-selection.md) for all clients.
 Supply `host` for launches that require exact tool, destination and grant
 evidence. Each such assignment has its own binding and receipt.
+For [T3](t3.md) use its dedicated projection.
 
 Create `tasks` from work facts. Build
 `host` separately from trusted runtime metadata, applicable instructions
