@@ -120,6 +120,11 @@ function reconcile(command, input, state, options) {
   }
   requireState(command === "observe", "invalid-command");
   if (!pending(a)) return { action: "duplicate", unchanged: true };
+  // Once an independent check holds, a restart without that observer
+  // cannot downgrade the attempt to CLI-only recovery.
+  if (a.observerRequired && options.observeLaunch === undefined) {
+    return { action: "hold", reason: "observer-required", unchanged: true };
+  }
   let result = inspectT3(a, input.observation);
   // A supplied observer must independently confirm closure, including
   // stopped attempts. Use one snapshot for reconciliation and verification.
@@ -135,9 +140,11 @@ function reconcile(command, input, state, options) {
     } catch { result = { action: "hold", reason: "reconnect-by-id" }; }
   }
   if (result.action === "hold") {
+    if (options.observeLaunch !== undefined) a.observerRequired = true;
     a.next = result.reason;
     return result;
   }
+  delete a.observerRequired;
   if (result.action === "stopped") {
     Object.assign(a, { phase: "stopped", next: "reconcile", outcome: result.reason });
     return result;

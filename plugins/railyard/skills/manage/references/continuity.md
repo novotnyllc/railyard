@@ -182,7 +182,8 @@ Check all holds, authorization and accounting before effects.
    only this attempt. Keep unverified results separate from acceptance.
    If a host observer is supplied it must confirm the same closed attempt
    and outcome, including cancellation. Conflicting or unavailable evidence
-   keeps the slot reserved. Recheck on new evidence without relaunching.
+   keeps the slot reserved across restarts. Resume with the independent
+   observer and matching evidence for that attempt without relaunching.
    Reconcile failures and late arrivals. Ignore duplicate events.
 4. **cancel** requires a current thread read as `read`. Call the returned
    tool once. Cancellation can affect later turns on the same thread.

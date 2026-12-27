@@ -628,6 +628,7 @@ test("an independent live, conflicting or unavailable observation holds the slot
   for (const [local, trusted] of [[done, live], [cancelled, live], [cancelled, done], [done, cancelled],
     [other, done], [done, undefined], [done, { ...done, attempt: "other" }], [done, { ...done, base: "bad" }], [done, { ...done, effectiveEffort: "high" }]]) {
     assert.equal((await observe(local, trusted)).action, "hold");
+    assert.equal((await action("observe", { clientRequestId: r.clientRequestId, observation: local })).reason, "observer-required");
     assert.equal(log()[0].phase, "started");
     assert.equal(log()[0].result, undefined);
     await assert.rejects(reserve(packet("direct", "another")), /capacity/);
@@ -635,6 +636,28 @@ test("an independent live, conflicting or unavailable observation holds the slot
   const recovered = await observe(done, done);
   assert.equal(recovered.verified, true);
   assert.equal(recovered.result.digest, createHash("sha256").update("final").digest("hex"));
+  assert.equal((await reserve(packet("direct", "another"))).action, "reserved");
+});
+
+test("a host hold survives a CLI restart until an independent matching resolution", async t => {
+  const { reserve, action, log } = checkpoint(t, { parallel: 1, starts: 2 });
+  const p = packet(), r = receipt(decide(p));
+  await reserve(p);
+  await action("start", startOf(r));
+  const done = observation(r), live = observation(r);
+  live.status.hasPendingChildRuns = true;
+  live.read.thread.settled = false;
+  const event = { clientRequestId: r.clientRequestId, observation: done };
+  assert.equal((await action("observe", event, { observeLaunch: () => live })).reason, "unsettled");
+  const cli = { cli: true };
+  assert.equal((await action("observe", event, cli)).action, "hold");
+  const stopped = observation(r);
+  stopped.status.status = stopped.status.latestTerminalStatus = stopped.read.recentRuns[0].status = "failed";
+  assert.equal((await action("observe", { ...event, observation: stopped }, cli)).action, "hold");
+  assert.equal(log()[0].phase, "started");
+  await assert.rejects(reserve(packet("direct", "another")), /capacity/);
+  assert.equal((await action("observe", event, { observeLaunch: () => done })).verified, true);
+  assert.equal((await action("observe", event, cli)).action, "duplicate");
   assert.equal((await reserve(packet("direct", "another"))).action, "reserved");
 });
 
@@ -662,13 +685,32 @@ test("execution caps account for the exact encoded T3 thread ID without weakenin
   assert.equal((await select()).reason, "invalid-usage");
   delete p.execution.brief.usage;
   p.execution.evidence.usage = [usage[0], { id: r.worker + "-other", requests: 3 }];
+  assert.equal((await select()).reason, "invalid-usage");
+  p.execution.evidence.usage = [usage[0]];
   assert.equal((await select()).reason, "unknown-usage");
   p.execution.evidence.usage = [...usage, usage[1]];
   assert.equal((await select()).reason, "invalid-usage");
+  p.execution.brief.usage = structuredClone(usage);
   p.execution.evidence.usage = usage;
-  delete p.host.t3;
+  p.host.t3.requests = [];
   delete p.constraints;
+  addNative(p);
+  // The T3 child retired but its requests remain in the team total.
+  assert.equal((await select()).action, "assign");
+  p.execution.brief.limits.requests = 5;
+  assert.equal((await select()).reason, "budget");
+  p.execution.brief.limits.requests = 6;
+  delete p.host.t3;
+  assert.equal((await select()).action, "assign");
+  p.execution.evidence.usage = [usage[0], { id: r.worker, requests: 2 }];
   assert.equal((await select()).reason, "invalid-usage");
+  p.execution.evidence.usage = [usage[0]];
+  assert.equal((await select()).reason, "invalid-usage");
+  delete p.execution.brief.usage;
+  for (const id of [r.worker, "thread:other", "thread:delegated-task:", r.runId, r.taskId, r.worker + "%2F"]) {
+    p.execution.evidence.usage = [usage[0], { id, requests: 3 }];
+    assert.equal((await select()).reason, "invalid-usage");
+  }
 });
 
 test("conflicting, malformed or duplicate advertised controls cannot verify or continue a T3 worker", async () => {
@@ -695,12 +737,7 @@ test("conflicting, malformed or duplicate advertised controls cannot verify or c
   }
 });
 
-test("an encoded continuing T3 owner losing its required launcher never blocks unrelated native work", async () => {
-  const d = decide(packet()), r = receipt(d), o = observation(r);
-  o.contextSuitable = true;
-  const p = choice(packet("direct", "follow-up"), { transport: "t3" });
-  p.constraints[0].owner = { worker: r.worker, verified: true, route: d.route, effort: d.effort };
-  p.tasks.push({ ...p.tasks[0], id: "native" });
+function addNative(p) {
   const levels = ["medium", "high"];
   p.host.sources.push({ name: "native", complete: true, revision: "r1", models: [{ slug: astra, enabled: true, levels }] });
   p.host.routes.push({ model: astra, source: "native", provider: "openai", account: "a", allowance: "pool",
@@ -708,6 +745,15 @@ test("an encoded continuing T3 owner losing its required launcher never blocks u
     mode: "explicit", proof: "guarantee", trust: "shared", tools: [], permission: "native", billing: "included", levels });
   p.host.grants.push({ permission: "native", tenant: "t", audience: "team", data: ["public"],
     endpoints: ["local"], scope: "module", tools: [] });
+}
+
+test("an encoded continuing T3 owner losing its required launcher never blocks unrelated native work", async () => {
+  const d = decide(packet()), r = receipt(d), o = observation(r);
+  o.contextSuitable = true;
+  const p = choice(packet("direct", "follow-up"), { transport: "t3" });
+  p.constraints[0].owner = { worker: r.worker, verified: true, route: d.route, effort: d.effort };
+  p.tasks.push({ ...p.tasks[0], id: "native" });
+  addNative(p);
   const select = async () => (await runPacket(p, "select", { ...options, observeLaunch: () => o })).decisions;
   assert.deepEqual((await select()).map(d => d.action), ["retain", "assign"]);
   delete p.host.t3;
@@ -736,5 +782,39 @@ test("a disputed T3 primary is not an outage in preview or selection", async () 
     assert.equal(first(await runTeam(team, command, options)).action, "blocked");
     vendor.models = [];
     assert.equal(first(await runTeam(team, command, options)).model, neon);
+  }
+});
+
+test("a second T3 deployment cannot turn a disputed primary into an effort fallback", async () => {
+  const p = packet();
+  delete p.host.t3.requests[0].providerInstanceId;
+  const providers = p.host.t3.capabilities.providers;
+  delete providers[0].omittedModels;
+  const vendor = providers[1], clean = structuredClone(vendor);
+  clean.providerInstanceId = "other";
+  clean.models[0].options[0] = { id: "effort", values: ["high"] };
+  providers.push(clean);
+  p.host.grants[0].providerInstanceIds.push("other");
+  const primary = vendor.models[0];
+  const pair = { model: "opus", effort: "medium", backup: { model: "neon", effort: "high" } };
+  const team = { nonGit: true, packet: p, assignments: [{ id: "design-1", role: "engineer",
+    source: { id: "design-1", ref: "director" }, choice: pair }] };
+  for (const command of ["preview", "select"]) {
+    vendor.models = [primary, { ...primary, options: [] }];
+    const decide = async () => first(await runTeam(team, command, options));
+    assert.equal((await decide()).action, "blocked");
+    pair.effort = "high";
+    choice(p, { model: neon });
+    assert.equal((await decide()).action, "blocked");
+    delete p.constraints;
+    p.host.t3.requests[0].providerInstanceId = "other";
+    assert.equal((await decide()).model, opus);
+    delete p.host.t3.requests[0].providerInstanceId;
+    pair.effort = "medium";
+    vendor.models = [];
+    assert.equal((await decide()).model, neon);
+    p.host.grants[0].model = neon;
+    assert.equal((await decide()).action, "blocked");
+    delete p.host.grants[0].model;
   }
 });

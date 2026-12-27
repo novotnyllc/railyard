@@ -49,7 +49,7 @@ export function capabilityRows(c) {
       const provider = providerFor(driverKind, model);
       if (ambiguous || !unique(models, model) || (m.provider !== undefined && m.provider !== provider) ||
           (provider && !opaque(provider))) {
-        rows.push({ model, disputed: true });
+        rows.push({ providerInstanceId, model, disputed: true });
         continue;
       }
       if (!enabled || !Array.isArray(m.options) || m.alias || m.nativeAlias ||
@@ -66,7 +66,7 @@ export function capabilityRows(c) {
           (effort.default != null && !effort.values.includes(effort.default)) ||
           (toggle && (driverKind !== "claudeAgent" || !unique(m.options, toggle.id) ||
             !Array.isArray(toggle.values) || !toggle.values.includes(false)))) {
-        rows.push({ model, disputed: true });
+        rows.push({ providerInstanceId, model, disputed: true });
         continue;
       }
       const supported = levels.filter(level => effort.values.includes(level));

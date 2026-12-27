@@ -100,6 +100,8 @@ export async function runTeam(input, command = "preview", options = {}) {
     return summary;
   }
   const preferences = new Map(), resolved = [];
+  const capabilities = packet.host?.t3?.capabilities;
+  const deployments = capabilityRows(capabilities);
   if (assignments.length !== packet.tasks.length) throw Error("missing-assignment");
   for (const assignment of assignments) {
     const { id, role, choice = {}, modes: policy = {} } = assignment;
@@ -118,6 +120,13 @@ export async function runTeam(input, command = "preview", options = {}) {
     const eligible = !packet.host?.t3 ? rows : rows.filter(r => t3 ? r.transport === "t3" &&
       r.permission === t3.permission && (!t3.providerInstanceId || t3.providerInstanceId === r.providerInstanceId)
       : r.transport !== "t3");
+    // Preserve conflicts on permitted deployments before comparing either
+    // member of a pair. A different explicit instance isolates its own rows.
+    if (t3 && eligible.length) {
+      const allowed = eligible[0].grant.providerInstanceIds;
+      eligible.push(...deployments.filter(r => r.disputed && allowed.includes(r.providerInstanceId) &&
+        (!t3.providerInstanceId || t3.providerInstanceId === r.providerInstanceId)));
+    }
     const row = { id, ...describe(role, eligible, scopes, rule.owner?.worker), modes: modes(scopes, rule, packet.execution) };
     if (t3) {
       row.modes.launcher = "t3";
@@ -130,9 +139,8 @@ export async function runTeam(input, command = "preview", options = {}) {
     const setting = preference(row, rule, access, eligible, mandatory);
     if (t3 && setting?.fallback === "unavailable") {
       // An omitted or out-of-scope deployment is not a proven outage.
-      const c = packet.host.t3.capabilities;
-      const full = resolveChoice(row.requested, capabilityRows(c));
-      if (grant?.model || full.status !== "unavailable" || c.providers.some(p => p.omittedModels > 0)) {
+      const full = resolveChoice(row.requested, deployments);
+      if (grant?.model || full.status !== "unavailable" || capabilities.providers.some(p => p.omittedModels > 0)) {
         setting.hold = "t3-primary-unconfirmed";
       }
     }
