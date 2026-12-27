@@ -743,3 +743,58 @@ test("consistently disabled native deployments allow one eligible backup but can
     assert.equal((await pick(input)).action, "blocked");
   }
 });
+
+test("a disabled exact deployment still identifies the grant and contradicts a stale owner", async () => {
+  const model = "example/next", provider = "example";
+  const input = spec();
+  for (const flag of [{ disabled: true }, { enabled: false }, { multi_agent_version: "disabled" }]) {
+    const row = listing(model, { provider, ...flag });
+    input.packet.models = codexCatalog(listing(astra), row);
+    input.packet.access[0].providers = [provider, "openai"];
+    input.packet.constraints = [];
+    input.assignments[0] = { id: "edit", role: "engineer", source: instruction, choice: { model, backup: high } };
+    for (const { decisions: [d], assignments: [a] } of await both(input)) {
+      assert.deepEqual([d.model, d.effort, a.fallback], [astra, "high", "unavailable"]);
+    }
+    input.packet.access[0].providers = ["openai"];
+    assert.equal((await pick(input)).action, "blocked");
+    delete input.packet.access[0].providers;
+    input.assignments[0] = { id: "edit", role: "engineer" };
+    const owner = { worker: "active", model, provider: "other", effort: "medium" };
+    input.packet.constraints = [{ id: "edit", owner }];
+    for (const { decisions: [d] } of await both(input)) assert.equal(d.action, "blocked");
+    owner.provider = provider;
+    assert.equal((await pick(input)).action, "retain");
+    input.packet.constraints = [];
+    input.packet.models = codexCatalog(row);
+    assert.equal((await pick(input)).action, "blocked");
+  }
+});
+
+test("a model-only one-off does not require an unstated provider on the running owner", async () => {
+  const input = spec();
+  const owner = { worker: "active", model: opus, effort: "medium" };
+  input.packet.constraints = [{ id: "edit", owner }];
+  const assignment = { source: instruction, choice: { model: opus, only: true } };
+  const options = { ...isolated(), now: 500, resolveChoice: facts => ({ ...facts, assignment,
+    origin: "user", revoked: false, expiresAt: 501 }) };
+  async function check(action) {
+    Object.assign(input.assignments[0], assignment);
+    for (const { decisions: [d] } of await both(input, options)) assert.deepEqual([d.action, d.verification], [action, "verified"]);
+  }
+  for (const inventory of [[], [models[1]]]) {
+    input.packet.models = inventory;
+    for (const model of [opus, "opus"]) {
+      assignment.choice = { model, only: true };
+      await check("retain");
+      input.packet.access[0].providers = ["anthropic"];
+      await check("blocked");
+      delete input.packet.access[0].providers;
+      assignment.choice.provider = "anthropic";
+      await check("blocked");
+    }
+  }
+  assignment.choice = { model: opus, only: true };
+  owner.provider = "other";
+  await check("blocked");
+});

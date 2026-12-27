@@ -1906,13 +1906,17 @@ test("the full Codex catalog projects hidden rows, splits providers and starts n
   const blue = { available_access_programs: { cyber: ["standard", "daybreak_blue"] } };
   const catalog = { models: [row("gpt-6-astra", "list", blue), row("gpt-6.1-sol", "hide", blue), row("solo", "list", { multi_agent_version: "disabled" }),
     row("off", "list", { enabled: false }), row("gone", "list", { disabled: true }), row("unknown", "none"), row("missing"),
+    row("bad", "list", { disabled: "false" }), row("bad-levels", "list", { enabled: false, supported_reasoning_levels: "none" }),
+    row("alias", "list", { disabled: true, nativeAlias: true }), row("invalid", "unknown", { disabled: true }),
     row("nick", "list", { alias: "gpt-6-astra" }), row("foreign", "list", { owned_by: "other" }), row("routed", "list", { provider: "other" }), row("near/model", "hide", blue)] };
   const project = provider => invoke(catalog, "codex", { file, args: [provider] }).models;
   const enabled = { enabled: true, levels: ["high"] };
   assert.deepEqual(project("openai"), [
     { provider: "openai", slug: "gpt-6-astra", ...enabled, programs: ["daybreak_blue"] },
     { provider: "openai", slug: "gpt-6.1-sol", ...enabled, hidden: true, programs: ["daybreak_blue"] },
-    { provider: "openai", slug: "solo", ...enabled, spawn: false }]);
+    { provider: "openai", slug: "solo", ...enabled, spawn: false },
+    { provider: "openai", slug: "off", ...enabled, enabled: false },
+    { provider: "openai", slug: "gone", ...enabled, enabled: false }]);
   assert.deepEqual(project("near"), [{ provider: "near", slug: "near/model", ...enabled, hidden: true }]);
   assert.equal(invoke({}, "codex", { file, args: ["openai"] }).reason, "catalog-unconfirmed");
   // A contradictory duplicate disqualifies the model. Advice about programs does not.

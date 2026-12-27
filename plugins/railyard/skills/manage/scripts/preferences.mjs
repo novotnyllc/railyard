@@ -90,12 +90,14 @@ export function layered(role, ...layers) {
 
 const namesFor = model => Object.hasOwn(aliases, model) ? aliases[model] : [model];
 
-// Only a running worker can supply a missing identity for continuation.
+// On continuation, resolve the name but require only the requested fields.
+// The selector still checks the owner's identity against grants and the listing.
 export function settingFor({ requested, effective, status }, owner) {
-  if (status === "unavailable" && owner?.model && namesFor(requested.model).includes(owner.model)) {
+  if (!owner) return effective;
+  if (effective) return { ...effective, provider: requested.provider };
+  if (status === "unavailable" && owner.model && namesFor(requested.model).includes(owner.model)) {
     return { ...requested, model: owner.model };
   }
-  return effective;
 }
 
 // Infer a grant family only for an absent, recognized name. A partial live
