@@ -81,6 +81,23 @@ export function layered(role, ...layers) {
   return { ...result, sources };
 }
 
+// An absent friendly name can identify a provider family for a grant check
+// only. Never infer a launch identity or ignore contradictory live rows.
+export function primaryAllowed({ model, provider }, providers, models = []) {
+  if (!providers) return true;
+  if (provider) return providers.includes(provider);
+  if (!Object.hasOwn(aliases, model)) return false;
+  const names = aliases[model];
+  const listed = models.filter(row => names.includes(row?.slug ?? row?.model)).map(nativeModel);
+  if (listed.length) {
+    const candidates = catalog(listed);
+    return candidates.size === 1 && providers.includes(candidates.get(listed[0].model)?.provider);
+  }
+  const families = new Set(names.filter(name => name.includes("/")).map(name => name.split("/")[0]));
+  if (model === "astra") families.add("openai");
+  return families.size === 1 && providers.includes([...families][0]);
+}
+
 export function resolveChoice({ model, effort, provider }, rows) {
   const auto = model === "auto";
   const names = Object.hasOwn(aliases, model) ? aliases[model] : [model];

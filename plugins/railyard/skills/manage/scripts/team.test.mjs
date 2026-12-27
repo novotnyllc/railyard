@@ -68,6 +68,9 @@ test("preview accepts the catalog directly and selection uses the same choices, 
   assert.deepEqual(saved.team, patch);
   assert.deepEqual(await project("update", { patch, revision: saved.revision, models }), saved);
   assert.equal(existsSync(env.RAILYARD_ROUTING_HOME), false);
+  const bad = await team({ ...input, lead: { model: astra, reasoningEffort: "medium" } }, "select");
+  assert.equal(bad.reason, "invalid-lead");
+  assert.match(bad.hint, /lead.effort/);
   const picker = await team({ ...input, lead: { model: astra, effort: "medium" } }, "select");
   assert.deepEqual([picker.reason, picker.picker.model, picker.decisions], ["lead-selection", neon, undefined]);
   input.lead = picker.picker;
@@ -377,4 +380,36 @@ test("a known non-Git project can preview initiative settings without creating a
   assert.throws(() => execFileSync(process.execPath, [config, "team", "update"], { cwd, env, stdio: "pipe", input: "{}" }));
   assert.equal(existsSync(join(cwd, ".git")), false);
   assert.equal(existsSync(join(cwd, ".gitconfig")), false);
+});
+
+test("an absent friendly primary uses its provider family for access checks only", async () => {
+  const input = { ...spec(), nonGit: true };
+  input.packet.models = [{ model: astra, provider: "openai", levels: ["high"] }];
+  input.packet.access[0].providers = ["anthropic", "openai"];
+  input.assignments[0].choice = pair;
+  const run = command => runTeam(input, command, isolated());
+  const results = await Promise.all(["preview", "select"].map(run));
+  assert.deepEqual(results.map(r => [r.decisions[0].model, r.decisions[0].effort, r.assignments[0].fallback]),
+    [[astra, "high", "unavailable"], [astra, "high", "unavailable"]]);
+  assert.equal(results[0].decisions[0].args, undefined);
+  assert.equal(results[1].decisions[0].args.model, astra);
+  const refused = isolated();
+  refused.adaptive.routes = [{ id: "edit", refused: true }];
+  assert.equal((await pick(input, refused)).reason, "refusal");
+  for (const choice of [{ ...pair, model: "unknown" }, { ...pair, provider: "another" }]) {
+    input.assignments[0].choice = choice;
+    assert.equal((await pick(input)).action, "blocked");
+  }
+  input.assignments[0].choice = pair;
+  input.packet.models.push({ model: "opus", provider: "another", levels: ["high"] });
+  assert.equal((await pick(input)).action, "blocked");
+  input.packet.models.push({ model: opus, provider: "anthropic", levels: ["high"] });
+  assert.equal((await pick(input)).action, "blocked");
+  input.packet.models.splice(1, 1);
+  input.packet.models.push({ ...input.packet.models[1], provider: "another" });
+  assert.equal((await pick(input)).action, "blocked");
+  input.packet.models.pop();
+  assert.equal((await pick(input)).model, astra);
+  input.packet.access[0].providers = ["anthropic"];
+  assert.equal((await pick(input)).action, "blocked");
 });

@@ -5,7 +5,7 @@ import { teamConfig } from "../../config/scripts/team-config.mjs";
 import { discover } from "../../orchestrate/scripts/bindings.mjs";
 import { bundledNeon, route } from "../../orchestrate/scripts/route.mjs";
 import { expandSelect } from "../../orchestrate/scripts/select-packet.mjs";
-import { fields, inventory, layered, resolveChoice, roles, validRole, validateTeam } from "./preferences.mjs";
+import { fields, inventory, layered, primaryAllowed, resolveChoice, roles, validRole, validateTeam } from "./preferences.mjs";
 
 function describe(role, rows, layers, owner) {
   const choice = layered(role, ...layers);
@@ -32,7 +32,7 @@ function modes(layers, rule, execution) {
 
 // A backup narrows the first selection. Never retry a launch, change an owner,
 // replace a hard instruction or infer that a restriction is an outage.
-function preference(row, rule, grant) {
+function preference(row, rule, grant, models) {
   if (row.modes.hold) return { hold: row.modes.hold };
   if (rule.owner || rule.history) return;
   if (rule.pin) {
@@ -45,8 +45,7 @@ function preference(row, rule, grant) {
   if (row.status === "automatic" && !row.effective.provider && !row.effective.effort) return;
   if (row.effective) return { ...row.effective, required, backup };
   if (!required) return;
-  if (backup && row.status !== "ambiguous" &&
-      (!grant?.providers || grant.providers.includes(row.requested.provider))) {
+  if (backup && row.status !== "ambiguous" && primaryAllowed(row.requested, grant?.providers, models)) {
     return { ...row.backup.effective, required: true };
   }
   return { hold: "required-" + row.status };
@@ -57,8 +56,11 @@ export async function runTeam(input, command = "preview", options = {}) {
       !["preview", "select"].includes(command)) throw Error("invalid-request");
   if (repoConfig().off) return { action: "blocked", reason: "repository-off" };
   const { initiative = {}, lead, nonGit, assignments = [] } = input;
-  if (![undefined, true, false].includes(nonGit) || !Array.isArray(assignments) ||
-      (lead !== undefined && !fields(lead, ["model", "effort", "provider"]))) throw Error("invalid-request");
+  if (![undefined, true, false].includes(nonGit) || !Array.isArray(assignments)) throw Error("invalid-request");
+  if (lead !== undefined && (!fields(lead, ["model", "effort", "provider"]) || !lead.model ||
+      Object.values(lead).some(value => typeof value !== "string" || !value.trim()))) {
+    return { action: "blocked", reason: "invalid-lead", hint: "Use lead.model and optional lead.provider and lead.effort strings." };
+  }
   validateTeam(initiative);
   const { team, revision } = nonGit === true ? { team: {} } : teamConfig(process.cwd());
   const layers = [team, initiative];
@@ -108,7 +110,7 @@ export async function runTeam(input, command = "preview", options = {}) {
     }
     const scopes = [...layers, once];
     const row = { id, ...describe(role, rows, scopes, rule.owner?.worker), modes: modes(scopes, rule, packet.execution) };
-    preferences.set(id, preference(row, rule, packet.access?.find(a => a.scope === task.scope)));
+    preferences.set(id, preference(row, rule, packet.access?.find(a => a.scope === task.scope), packet.models));
     resolved.push(row);
   }
   const preview = command === "preview";
