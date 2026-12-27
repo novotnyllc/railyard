@@ -7,6 +7,8 @@ becomes a verified, delivered result, on any machine in the fleet.
 
 Deciding and driving work —
 
+- *Product management* — the invoking conversation owns an initiative over
+  time, coordinating assignments through Orchestrate in place (`manage`).
 - *Delivery* — driving one software change through the right workflow to
   merge and post-merge proof (`deliver`).
 - *Orchestration and placement* — decomposing objectives across tasks,

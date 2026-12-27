@@ -1,0 +1,6 @@
+interface:
+  display_name: "Manage"
+  short_description: "Own an initiative from product brief to acceptance."
+  default_prompt: "$railyard:manage Take ownership of this initiative."
+policy:
+  allow_implicit_invocation: false

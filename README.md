@@ -5,6 +5,23 @@
 In Codex, use `$railyard:orchestrate <outcome>`. In Claude Code, use
 `/railyard:orchestrate <outcome>`. A plan file is optional.
 
+For ongoing product ownership, start [Manage](https://railyard.express/skills/manage/)
+with `$railyard:manage` in Codex or `/railyard:manage` in Claude Code.
+Give it a brief or an existing initiative and the limits of your approval.
+The current chat acts as Principal Product Manager.
+
+```text
+$railyard:manage Take over the offline editing initiative. Read the product
+brief and backlog. Identify the next milestone, propose acceptance checks,
+and save a private handoff. Planning only.
+```
+
+Use the [six specialists](plugins/railyard/references/specialists.md)
+individually in Orchestrate as well. Claude Code bundles them with the
+plugin. For standalone Codex agents, use Python 3.11+ on POSIX and authorize
+`$railyard:setup` to sync them after installation or upgrade.
+[Check role versions and local overrides](https://railyard.express/skills/manage/#install-and-check-roles).
+
 To get a model, effort and copyable prompt without starting work, try
 `$railyard:recommend Brainstorm ways to recover dropped webhook retries.`
 In Claude Code, use `/railyard:recommend`. Recommend uses the same launch
@@ -143,6 +160,7 @@ local-only requests stay local.
 | Track | Skills |
 | --- | --- |
 | Setup & health | `setup` — inspect and configure relevant prerequisites; `doctor` — diagnose drift and verify authorized fixes; `config` — per-repository settings |
+| Product management | `manage` — maintain priorities, decisions, evidence and continuity across assignments |
 | Advice | `recommend` — suggest a model, effort and prompt without starting work |
 | Coordination | `orchestrate` — coordinate workers and PR lanes, and arrange authorized fleet placement |
 | Delivery | `deliver` — complete the assigned shipping lane to the authorized endpoint |

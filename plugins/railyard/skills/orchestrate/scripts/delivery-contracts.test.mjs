@@ -8,6 +8,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
+import "../../../scripts/agents.test.mjs";
+import "../../manage/scripts/checkpoint.test.mjs";
 import "./placement.test.mjs";
 import "./routing.test.mjs";
 import "./comparison.test.mjs";
@@ -36,7 +38,7 @@ function walk(directory, keep) {
 }
 
 const markdownFiles = walk(pluginRoot, (file) => file.endsWith(".md"));
-const shippedInstructionFiles = ["skills", "references"].flatMap((top) =>
+const shippedInstructionFiles = ["skills", "references", "agents"].flatMap((top) =>
   walk(path.join(pluginRoot, top), (file) => /\.(md|ya?ml)$/.test(file)));
 const skillNames = readdirSync(path.join(pluginRoot, "skills"))
   .filter((name) => statSync(path.join(pluginRoot, "skills", name)).isDirectory());
@@ -476,14 +478,14 @@ test("native follow-up distinguishes delivery from completion", () => {
 });
 
 test("picker labels match the skills and launch an actionable prompt", () => {
-  for (const name of ["orchestrate", "deliver", "recommend"]) {
+  for (const name of ["manage", "orchestrate", "deliver", "recommend"]) {
     const yaml = read(`skills/${name}/agents/openai.yaml`);
     const fields = Object.fromEntries(
       Array.from(yaml.matchAll(/^  (\w+): (".*")$/gm), ([, key, value]) => [key, JSON.parse(value)])
     );
     assert.equal(fields.display_name, name[0].toUpperCase() + name.slice(1));
     assert.ok(fields.short_description.length >= 25 && fields.short_description.length <= 64);
-    assert.equal(fields.default_prompt.split(" ")[0], name === "recommend" ? "$railyard:recommend" : "$railyard:orchestrate");
+    assert.equal(fields.default_prompt.split(" ")[0], `$railyard:${name === "deliver" ? "orchestrate" : name}`);
     assert.ok(!fields.default_prompt.includes("<plan-path>"));
   }
 });
@@ -967,12 +969,24 @@ test("Orchestrate scopes delegation across clients and guards worker handoffs ag
     assert.match(flat(read(relative)), /assigned stage|assigned worker stage/, relative);
   }
 
-  for (const name of skillNames.filter((name) => !["orchestrate", "deliver", "recommend"].includes(name))) {
+  for (const name of skillNames.filter((name) => !["manage", "orchestrate", "deliver", "recommend"].includes(name))) {
     assert.match(frontmatter(read(`skills/${name}/SKILL.md`)).description, /Assigned.*Start new requests through Orchestrate/, name);
   }
 
   const { defaultPrompt } = JSON.parse(read(".codex-plugin/plugin.json")).interface;
-  assert.ok(defaultPrompt.every((prompt) => /^\$railyard:(orchestrate|recommend) /.test(prompt)));
+  assert.ok(defaultPrompt.every((prompt) => /^\$railyard:(manage|orchestrate|recommend) /.test(prompt)));
+  assert.ok(defaultPrompt.some((prompt) => prompt.startsWith("$railyard:manage ")));
+});
+
+test("specialist selection is opt-in and every shipped role has a canonical link", () => {
+  const specialists = read("references/specialists.md");
+  for (const file of readdirSync(path.join(pluginRoot, "agents")).filter(name => name.endsWith(".md"))) {
+    assert.ok(specialists.includes(`(../agents/${file})`), file);
+  }
+  for (const entry of [orchestrate, providerRouting, read("references/native-selection.md")]) {
+    assert.match(entry, /specialists\.md/);
+  }
+  assert.doesNotMatch(read("hooks/routing-charter.js"), /agents\.py|checkpoint\.mjs|specialists\.md/);
 });
 
 test("standalone CE assignments preserve scope and model limits without a delivery handoff", () => {

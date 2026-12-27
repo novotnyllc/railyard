@@ -10,6 +10,14 @@ nav_order: 8
 Ask Orchestrate for a read-only diagnosis. Doctor reports what it can verify,
 which tool owns each fix and how to check the result.
 
+## Specialist agents
+
+Ask Doctor to [check specialist versions](/skills/manage/#install-and-check-roles)
+in the target project. For Codex, `--fix` authorizes repair of missing and
+outdated, unchanged definitions. Doctor preserves overrides and reports
+name collisions, local edits and newer versions. Verify discovery and
+activation separately after repair.
+
 ## Codex features
 
 Doctor checks `compress_skill_paths` for compact skill locations and

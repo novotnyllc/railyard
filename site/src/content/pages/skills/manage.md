@@ -1,0 +1,125 @@
+---
+layout: default
+title: Manage
+parent: Skills
+nav_order: 1
+---
+
+# Manage
+
+Use Manage when you want one conversation to take responsibility for a product
+initiative across milestones. You set direction and approval boundaries. The
+Principal Product Manager maintains priorities and acceptance criteria, assigns
+work through [Orchestrate](/skills/orchestrate/) and follows authorized
+[delivery](/skills/deliver/) through verification.
+
+## Start or resume
+
+Use `$railyard:manage` in Codex or `/railyard:manage` in Claude Code.
+In Antigravity check the installed skill list for `/manage`.
+Give the PM a brief, existing tracker or handoff, and the permitted scope.
+
+```text
+$railyard:manage Take over offline editing from the brief and issue tracker.
+Make it safe to edit on a train and reconnect without losing work.
+Prioritize the backlog, propose a first milestone and save a private
+checkpoint. Planning only. Bring any storage format decision to me.
+```
+
+A useful first response explains the next decision and what the team can do
+while it waits. Here, the PM could commission research on interrupted edits
+and ask an architect to compare conflict handling. Before proposing acceptance,
+have someone independent try editing offline, reconnecting after a conflicting
+change and recovering both versions. Keep any untested cases visible.
+
+In the same conversation you can pause, stop, change priorities or record
+a decision. To move the work, ask for a handoff, then open a fresh conversation
+with access to the same project and checkpoint.
+
+```text
+/railyard:manage Resume offline editing from the private handoff.
+Reconcile active owners and results. Keep the storage decision on hold.
+Continue the approved research and tell me what changed.
+```
+
+## Choose a specialist
+
+Use any role on a bounded assignment without starting Manage. For example,
+ask Orchestrate to assign the Principal Architect to compare two sync
+protocols and return a recommendation without changing files.
+
+| Role | Agent name | Typical result |
+| --- | --- | --- |
+| Principal Product Manager | `railyard-product-manager` | A prioritized milestone and decision brief |
+| Product Research and Experience Lead | `railyard-product-researcher` | Evidence of user needs and gaps in a journey |
+| Principal Architect | `railyard-architect` | Alternatives, interface choices and tradeoffs |
+| Engineering Lead | `railyard-engineering-lead` | Dependencies, work boundaries and integration order |
+| Software Engineer | `railyard-engineer` | A tested change and verification results |
+| Independent Quality Lead | `railyard-quality-lead` | An independent verdict with evidence and limits |
+
+Each role has its own version. A delegated PM reports to the invoking
+conversation. An implementer cannot give the independent verdict on their
+own work. You retain milestone acceptance.
+
+## Install and check roles
+
+Claude Code discovers plugin agents by qualified name, such as
+`railyard:railyard-architect`. Antigravity converts the Claude plugin at
+install. Check for the raw agent name in the installed client. OpenCode
+workers can receive the same role instructions in an authorized brief.
+
+For Codex, install Railyard through the [marketplace](/start/install/),
+then use `$railyard:setup` to sync the standalone agents after installation
+and upgrades. The installer requires POSIX and Python 3.11+. Use `$railyard:doctor` to inspect versions
+and `$railyard:doctor --fix` for safe repairs. Add `--project` to target
+the current project's `.codex/agents/`. The default is the `agents/`
+directory in `CODEX_HOME`, normally `~/.codex/agents/`.
+
+For direct use, set `PLUGIN_ROOT` to the currently installed Railyard
+plugin directory. Run these from the target project.
+
+```sh
+python3 -I "$PLUGIN_ROOT/scripts/agents.py" check
+python3 -I "$PLUGIN_ROOT/scripts/agents.py" sync --dry-run
+python3 -I "$PLUGIN_ROOT/scripts/agents.py" sync
+python3 -I "$PLUGIN_ROOT/scripts/agents.py" check --role railyard-architect
+python3 -I "$PLUGIN_ROOT/scripts/agents.py" remove --role railyard-architect --dry-run
+```
+
+Review the removal preview before dropping `--dry-run` to uninstall.
+The installer preserves local modifications, newer definitions and name
+collisions. Project sync also avoids masking a newer or customized
+inherited role. Unresolved configuration references block changes. If
+removal reports an interrupted role, preview recovery with `sync --dry-run`,
+run the approved sync and preview removal again.
+
+Start a fresh session or use the client's supported reload. Check which
+definition the client discovered, then confirm the role actually ran on an
+assignment. When a launcher cannot select a role, Railyard can supply its
+instructions to a separate worker if the assignment allows it. This does
+not prove native activation. Resolve any override conflict first.
+
+## What survives a handoff
+
+Manage prefers an existing tracker with exclusive ownership and revision
+checks. Its local fallback requires Node 24 on POSIX, private permissions,
+hard links and atomic rename. Linked Git worktrees share a Markdown
+checkpoint under `railyard/manage/` inside the common Git directory.
+For a non-Git project, agree on an existing private directory outside
+tracked content and pass `--dir /absolute/private/directory` every time.
+A separate clone or machine needs authorized access to the current state.
+See the [checkpoint commands](https://github.com/novotnyllc/railyard/blob/main/plugins/railyard/skills/manage/references/continuity.md#local-fallback).
+
+The PM records ownership before dispatch and reconciles in-flight work
+after interruptions. A stale wake or uncertain launch requires checking the
+original assignment before another worker can start. After compaction or
+a session change the PM reloads decisions, evidence and remaining limits,
+then requests only the missing context.
+
+Live Codex sessions receive worker results. Claude Code can notify the
+top-level session about background work. An authorized Antigravity Swarm
+can wait for board updates. Other workers report through their launcher.
+A saved checkpoint cannot wake a stopped application. Scheduled continuation
+depends on an authorized client wake that can resume the right conversation.
+Railyard installs no scheduler. After a restart, resume explicitly unless
+that wake has been verified.

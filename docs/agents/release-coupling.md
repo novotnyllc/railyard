@@ -18,6 +18,16 @@ Changes under `plugins/` ship to installed fleets. They couple to a release:
 
 Never treat an installed plugin cache as the source repository.
 
+## Specialist versions
+
+The canonical definitions are in `plugins/railyard/agents/`. Keep each role
+self-contained and free of routing settings. Change its semantic version only
+when the effective definition changes. Include changes from any shared behavior
+in the affected definitions. Preserve released rows in `scripts/agents.sha256`
+under the plugin and append only new releases or explicit retirements.
+Run the [repository checks](../../AGENTS.md#verify) against the integration
+base. A plugin bump alone leaves every role version unchanged.
+
 ## Documentation-only exemption
 
 Documentation-only changes (`docs/**`, `README.md`, `UPSTREAM.md`) need no
