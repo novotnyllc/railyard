@@ -10,6 +10,7 @@ import { fileURLToPath } from "node:url";
 import test from "node:test";
 import "../../../scripts/agents.test.mjs";
 import "../../manage/scripts/checkpoint.test.mjs";
+import "../../manage/scripts/team.test.mjs";
 import "./placement.test.mjs";
 import "./routing.test.mjs";
 import "./comparison.test.mjs";

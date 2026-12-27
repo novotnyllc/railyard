@@ -1,6 +1,6 @@
 ---
 name: manage
-description: "Only on explicit request, manage a product initiative across milestones, decisions, interruptions and handoffs as Principal Product Manager."
+description: "Only on explicit request, preview or configure a team or manage a product initiative across milestones, decisions, interruptions and handoffs as Principal Product Manager."
 disable-model-invocation: true
 ---
 
@@ -9,6 +9,32 @@ disable-model-invocation: true
 Codex `$railyard:manage Start from brief.md` · Claude Code
 `/railyard:manage Resume <initiative>`. Elsewhere explicitly invoke the
 discovered Manage skill or supply this file from the installed plugin.
+
+## Teams
+
+Use Manage only on explicit request. Discovery alone never authorizes a
+claim, saved change or start. In T3 use the project composer and the model
+picker for a new lead. Keep the current PM on resume. Follow the
+[team guide](references/team.md) before setup or team assignments.
+
+```text
+$railyard:manage Show recommended teams for this project and what would run here.
+$railyard:manage Start a small team for this project. Use Neon High to coordinate, Opus Medium to implement, Astra High for independent review. Save these preferences for this project. First outcome is a reviewed design for resumable imports. Planning only.
+$railyard:manage Use the product team here. Add an archive engineer using Opus Medium with Astra High as backup. Save for this project.
+$railyard:manage Set the archive engineer backup to Neon High for this project.
+Clear that backup.
+Remove the archive engineer from this project.
+$railyard:manage Change only research workers to Neon High for this project.
+$railyard:manage Remove the research worker override and show the effective team.
+$railyard:manage Use Astra High for this implementation only.
+$railyard:manage Resume this initiative and show owners, work in flight and blockers.
+```
+
+Preview is read-only. Save only on request. Setup alone starts no workers
+and makes no PM claim. One clear start request with an outcome is enough.
+Respect the requested scope, including planning-only. Do not ask again.
+
+## Initiative ownership
 
 The invoking conversation is the one [Principal Product Manager](../../agents/railyard-product-manager.md).
 Apply that role here. A delegated specialist has only its assignment.

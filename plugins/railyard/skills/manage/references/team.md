@@ -1,0 +1,137 @@
+# Teams in Manage
+
+A team is a set of responsibilities and preferences. The PM activates
+people as needed. Never provision a standing fleet, change T3 settings or
+require Workflows. Follow [continuity](continuity.md) for opt-out, current
+owners, claims, spend and recovery. Use the project checkout and active
+plugin root. The following commands are for the agent.
+
+## Preview and setup
+
+1. For a new initiative check the current lead and picker. For an existing
+   one read the active claim and owners first. Never switch a PM or take
+   another claim to meet a preference. For a mismatch show the exact picker
+   entry and continuation prompt. For Gemini use only regular
+   `gemini-4-neon` or `antigravity-acp/gemini-4-neon` with the listed
+   provider. If the bundled `gemini-pro-orchestrator-neon` is active stop
+   before starting. Confirm Manage, required tools and a return path on the
+   actual lead before claiming support. Child tools may differ.
+2. Read current [worker capabilities](../../../references/worker-surfaces.md#model-discovery)
+   and [standing overrides](../../../references/frontier-model-roles.md#user-routing-overrides).
+   Use the existing `catalog.mjs codex` output directly for a first look.
+
+   ```sh
+   team="$plugin/skills/manage/scripts/team.mjs"
+   node "$team" preview < "$catalog"
+   ```
+
+   The input is JSON with `models` from the live catalog, or normalized
+   rows with exact `model`, known `provider` and `levels`. Include separate
+   `leadModels` if the picker differs, and `lead` with the current exact
+   model, effort and known provider. Do not infer an applied setting from
+   a requested option. Supply the current initiative preferences under
+   `initiative`. Use `nonGit:true` only for a known non-Git project.
+3. Show a compact table of role, request, effective model and effort,
+   backup, source, availability and actual owner. Include modes and limits.
+   A listing alone leaves permissions, tools, capacity and launch unverified.
+   Show both templates on a request for recommendations by previewing each
+   with its `initiative.template`. Explain differences and unavailable choices.
+   Do not save, claim or start anything on a preview.
+4. For setup apply only requested changes. Use [Config](../../config/SKILL.md#project-team)
+   for an explicit project save. Save requested initiative overrides in
+   the existing private checkpoint under its current claim and revision.
+   Outside Git disclose that no clone default was saved. Without a current
+   claim keep a proposal in conversation until authorized. Preview again.
+   Stop unless a start and outcome are also authorized. For a start follow
+   [initiative ownership](../SKILL.md#initiative-ownership) once, preserving
+   the stated limits. On resume report owners, in-flight effects and blockers.
+
+## Responsibilities and changes
+
+Use [specialists](../../../references/specialists.md) and current
+[recommendations](../../../references/frontier-model-roles.md).
+
+| Role | Small | Product |
+| --- | --- | --- |
+| PM (`pm`) | Astra Medium | Astra High |
+| `engineering-lead` | Astra High | Astra High |
+| `architect`, `experience` | PM covers | Astra High |
+| `quality` | On demand | Astra High |
+
+Temporary workers default to Opus Medium for `engineer` including repairs,
+Helium Medium for bounded `research`, regular Neon High for broad
+`investigation` and fresh Astra High for independent `review`. Keep a
+worker through related repairs, release after completion and keep evidence.
+The quality lead designs checks. A fresh independent reviewer reports the
+verdict directly to the PM. Preserve mandatory Astra judgments.
+
+Use `template` (`small` or `product`), sparse `roles` and `modes`.
+Use `engineer.archive` for a component. A role can name a model
+(`astra`, `opus`, `helium`, `neon`, `auto` or exact ID), optional provider,
+optional effort and one backup with its own settings. Use friendly names
+only if unambiguous. Resolve a one-off assignment over initiative, then
+project, then template. Within a scope the component overrides its base.
+A model change drops inherited provider and effort. Reset to inherit.
+Template changes retain explicit settings. Never store prompts, credentials,
+runtime IDs or grants in Config.
+
+- “Prefer Opus” gives eligible options a preference after measured tradeoffs.
+- “Opus only” adds `only:true` and holds on mismatch. Preserve direct
+  instructions in [sourced constraints](../../../references/adaptive-host.md#choice-evidence).
+  A saved restriction never grants a role exception or authorizes a switch.
+- “Use Opus with Astra as backup” adds `backup:{"model":"astra"}`.
+  Select one eligible setting before dispatch. Report any change and reason.
+  An explicit clear (`backup:null`) means `no-backup`. Hold if the
+  primary is unavailable. Resetting the override restores inheritance.
+  With no explicit backup policy or pin, a `preference` permits adaptive
+  choice among eligible options, including when the suggestion is absent.
+  No implicit backup, retry through a hard pin, refusal bypass, disclosure
+  across privacy boundaries or automatic substitution after provider error.
+  Stop and report such errors. Reconcile attempts and writers first.
+
+## Assign
+
+Any authorized lead can select eligible workers without an Astra handoff.
+The PM dispatches on each lead's behalf and returns results to that lead.
+Share one concurrency and spending limit across descendants. Leads decide
+routine matters. For consequential reversible choices get one independent
+objection before deciding. For example, have architecture challenge a
+migration before seeing engineering's preference. Record dissent, seek
+requested agreement on a named decision and escalate reserved or unresolved
+material choices to the Director.
+
+Pass a [compact packet](../../../references/native-selection.md) with live
+models or bound host under `packet` and one entry per task under
+`assignments`. For example, to override this implementation only,
+
+```json
+{"packet":{"client":"codex","batch":"app","defaults":{"scope":"app","data":"public","effects":[],"tools":[],"checks":["suite"],"endpoint":"local"},"tasks":[{"id":"edit","outputs":["code"]}],"access":[{"scope":"app","data":["public"],"tools":[]}],"models":[{"model":"gpt-6.3-astra","provider":"openai","levels":["high"]}]},"assignments":[{"id":"edit","role":"engineer","choice":{"model":"astra","effort":"high","only":true}}]}
+```
+
+Use actual work facts, access, mandatory constraints, owners, checks,
+dependencies and remaining budget. Omit `choice` for the role default.
+Use `node "$team" preview` on that input. Refresh the catalog, settings
+and evidence before `node "$team" select` with the same shape. Use
+`decisions` for selection. Both are read-only with respect to ownership
+and launches. Only selection returns launch arguments. Apply normal
+reservation, launch and verification checks. Native requests are unobserved.
+A bound host calls `runTeam(input, "select", options)` with the existing
+independent proof and observation interfaces. Never manufacture proof.
+
+## Modes
+
+Set `modes` on project, initiative or a single assignment. Each of
+`persistent` and `ultracode` accepts `allow`, `exclude` or `required`.
+Keep ordinary adaptive effort by default. A requirement holds that assignment
+when unverified. Report the owner, deadline, limits and blockers.
+
+- Use [Persistent](../../../references/persistent.md) only for an iterative
+  owner with verified feedback, baseline, stopping rules and cutoff. On
+  the coordinator, worker results must drive successive assignments.
+  Include the scoped effort requirement, host verification and execution
+  preflight. Waiting, tenure and one-pass audits do not qualify.
+- Claude Code Ultracode is a parallel workflow, separate from Opus effort.
+  Keep it disabled without explicit authorization, verified launcher support
+  and enforceable descendant limits, costs, cancellation, permissions and
+  isolated writes. One coordinator owns the split. Keep acceptance outside
+  it. Offer ordinary assignments only where authorized.

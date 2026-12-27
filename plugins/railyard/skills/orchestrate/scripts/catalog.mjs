@@ -56,7 +56,7 @@ function projectCodex(catalog, only) {
   const agrees = ([m, provider]) => stated(m).every(name => name === provider);
   // Without a requested provider, rows that disagree about one leave the model unidentified.
   const disputed = new Set(only ? [] : all.filter(pair => !agrees(pair)).map(([m]) => m.slug));
-  const rows = all.filter(pair => pooledSlug(pair[1], pair[0]?.slug) && agrees(pair) && !disputed.has(pair[0].slug)).map(([m, provider]) => ({
+  const rows = all.filter(pair => pooledSlug(pair[1], pair[0]?.slug) && agrees(pair)).map(([m, provider]) => ({
     provider, slug: m.slug,
     enabled: ["list", "hide"].includes(m.visibility) && !m.disabled && m.enabled !== false && !m.alias && !m.nativeAlias,
     ...((m.hidden || m.visibility === "hide") && { hidden: true }),
@@ -67,7 +67,15 @@ function projectCodex(catalog, only) {
   }));
   // Duplicates may disagree about advertised programs only. The selector settles that.
   const same = (a, b) => isDeepStrictEqual({ ...a, programs: undefined }, { ...b, programs: undefined });
-  return { models: rows.filter(a => a.enabled && rows.every(b => b.slug !== a.slug || same(a, b))) };
+  // An omitted row leaves a running owner eligible. Keep a non-launchable
+  // marker for disputed identities so contradictory evidence survives.
+  const models = [];
+  for (const [slug, group] of Map.groupBy(rows, row => row.slug)) {
+    if (!group.some(row => row.enabled)) continue;
+    if (disputed.has(slug) || !group.every(row => same(group[0], row))) models.push({ slug, enabled: false });
+    else models.push(...group);
+  }
+  return { models };
 }
 
 async function catalog({ client, revision, session, ocxPool, ocxBaseUrl, ocxModels, ocxDaybreak }) {

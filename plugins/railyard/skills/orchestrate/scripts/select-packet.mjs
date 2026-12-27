@@ -132,7 +132,7 @@ function expandHost(host) {
 
 // Native selection has one identity per model. Preserve conflicting rows as
 // invalid entries so they cannot qualify through a duplicate or an owner.
-function nativeModel(row) {
+export function nativeModel(row) {
   if (!isPlainObject(row) || row.slug === undefined) return row;
   const { slug, provider, levels, hidden, enabled, spawn, visibility } = row;
   if (!fields(row, ["slug", "provider", "levels", "default", "hidden", "enabled", "spawn", "visibility", "programs"]) ||

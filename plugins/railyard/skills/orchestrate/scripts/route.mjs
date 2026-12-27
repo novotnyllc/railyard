@@ -131,7 +131,9 @@ function validAccess(a) {
     (a.providers === undefined || unique(a.providers));
 }
 
-function catalog(models) {
+export const bundledNeon = model => /(?:^|\/)gemini-pro-orchestrator-neon$/i.test(model);
+
+export function catalog(models) {
   const rows = new Map();
   for (const row of models) {
     if (!canonical(row?.model)) continue;
@@ -141,7 +143,7 @@ function catalog(models) {
       unique(row.levels, level => [...efforts, "persistent", "ultra"].includes(level)) &&
       (row.default === undefined || row.levels.includes(row.default));
     const prior = rows.get(row.model);
-    rows.set(row.model, valid && (!rows.has(row.model) || isDeepStrictEqual({ ...prior }, { ...row })) ? row : null);
+    rows.set(row.model, valid && (!rows.has(row.model) || isDeepStrictEqual({ hidden: false, ...prior }, { hidden: false, ...row })) ? row : null);
   }
   return rows;
 }
@@ -195,6 +197,9 @@ function expectedEffort({ provider, model }, effort) {
   }
 }
 
+const matches = (row, setting) => setting && (!setting.model || setting.model === row.model) &&
+  (!setting.provider || setting.provider === row.provider);
+
 function qualify(unit, rows, grant, { aliases, adaptiveMode, now, launcher, snapshot }) {
   const { task, constraint, locked, review, target } = unit;
   const { owner, history, pin = {}, engine, attempts = [] } = constraint;
@@ -217,13 +222,16 @@ function qualify(unit, rows, grant, { aliases, adaptiveMode, now, launcher, snap
   }
   // Decide an exact setting here so the reason never depends on the catalog.
   if (!owner && [pin.model, history?.model].some(model => model && retired(model))) return blocked("retired-model");
-  const candidates = [];
+  const { preference } = unit;
+  const primaryFailures = !constraint.pin && preference?.backup && new Set();
+  let candidates = [];
   const exclusions = unit.exclusions = new Set();
   if (unit.tracing) unit.rejected = [];
   function consider(row) {
     const reason = row ? eligible(row) : "conflicting-or-invalid-model";
     if (!reason) return;
     exclusions.add(reason);
+    if (primaryFailures && row && matches(row, preference)) primaryFailures.add(reason);
     if (row && unit.rejected) {
       const { model, provider } = row;
       const route = launcher ? row.transport : row.route;
@@ -233,6 +241,7 @@ function qualify(unit, rows, grant, { aliases, adaptiveMode, now, launcher, snap
   function eligible(row) {
     const { model, provider } = row;
     const route = launcher ? row.transport : row.route ?? "native";
+    if (bundledNeon(model)) return "bundled-neon";
     if (row.unusable) return row.unusable;
     // Automatic choice skips hidden rows unless an open request advertises Blue.
     if (!owner && !history && pin.model !== model &&
@@ -259,6 +268,7 @@ function qualify(unit, rows, grant, { aliases, adaptiveMode, now, launcher, snap
     if ((grant?.providers && !grant.providers.includes(provider)) ||
         (model.startsWith("google-ai-plan/") && task.data !== "public")) return "data";
     if (!owner && !row.levels.length) return "no-adjustable-effort";
+    if (primaryFailures && !launcher && binding && snapshot?.mode(binding) === "exhausted") return "exhausted";
     const mode = launcher && snapshot.mode(row);
     if (launcher && (["exhausted", "unresolved-limit"].includes(mode) ||
         (!row.ocxPool && !owner && !locked && ["reserve", "finish"].includes(mode)))) return mode;
@@ -266,7 +276,10 @@ function qualify(unit, rows, grant, { aliases, adaptiveMode, now, launcher, snap
     const exact = (direct || !launcher ? owner?.effort : undefined) ?? history?.effort ?? pin.effort;
     const supported = launcher && row.mode === "inherit" ? [row.inherited] : row.levels;
     const floor = owner && !launcher ? target : supportedTarget(target, review, supported);
+    const wanted = matches(row, preference) ? preference : primaryFailures && matches(row, preference.backup) && preference.backup;
+    if (preference?.required && (!wanted || row.cached)) return "required-choice";
     const requested = [exact ?? floor];
+    if (wanted?.effort && !exact) requested.unshift(wanted.effort);
     if (adaptiveMode && !unit.floored && !exact) {
       requested.push(...efforts.slice(efforts.indexOf(floor) + 1, efforts.indexOf("xhigh")));
     }
@@ -276,7 +289,8 @@ function qualify(unit, rows, grant, { aliases, adaptiveMode, now, launcher, snap
       // A quota association may constrain a level, never authorize the provider.
       const expected = expectedEffort(binding ?? row, effort);
       const effective = expected ?? effort;
-      if ((pin.effort && (pin.effort !== effort || pin.effort !== effective)) ||
+      const suggested = !!wanted && (!wanted.effort || (wanted.effort === effort && effort === effective));
+      if ((preference?.required && !suggested) || (pin.effort && (pin.effort !== effort || pin.effort !== effective)) ||
           (history && history.effort !== effective) ||
           (!specialized && efforts.indexOf(effective) < efforts.indexOf(target)) ||
           ((launcher || !owner) && !row.levels.includes(effort)) || seen.has(effective)) continue;
@@ -291,7 +305,7 @@ function qualify(unit, rows, grant, { aliases, adaptiveMode, now, launcher, snap
       if (launcher && !assignment) return "launch-schema";
       seen.add(effective);
       candidates.push({ model, provider, effort, expected, route, preferred: row.default === effort,
-        stronger: !exact && effort !== floor, quotaMode: row.quotaMode,
+        suggested, stronger: !exact && effort !== floor && !(suggested && wanted.effort), quotaMode: row.quotaMode,
         ...(launcher && { launcher: row, assignment }) });
     }
     if (!seen.size) return failure;
@@ -301,6 +315,13 @@ function qualify(unit, rows, grant, { aliases, adaptiveMode, now, launcher, snap
     const offer = researchOffer(unit, grant);
     if (offer) consider(offer);
     for (const row of gatewayOffers(unit, grant, now)) consider(row);
+  }
+  if (primaryFailures) {
+    // An unavailable primary permits one alternative before selection.
+    // Conflicting identities, permissions and unresolved limits never do.
+    const exhausted = primaryFailures.size === 1 && primaryFailures.has("exhausted") &&
+      !candidates.some(c => matches(c, preference));
+    candidates = candidates.filter(c => matches(c, exhausted ? preference.backup : preference));
   }
   const launchable = candidates.filter(c => !c.assignment?.handoff).filter((c, i, all) => !c.assignment ||
     i === all.findIndex(o => o.assignment.route === c.assignment.route && o.effort === c.effort));
@@ -318,10 +339,10 @@ const keyFor = ids => JSON.stringify(ids.toSorted());
 const idsOf = group => group.map(unit => unit.task.id);
 const modes = ["balanced", "prefer-alternates", "reserve", "finish"];
 
-function groupKey({ task, constraint, boundLaunch, locked, conflict, operation, target, evidence, handoff, routes }) {
+function groupKey({ task, constraint, preference, boundLaunch, locked, conflict, operation, target, evidence, handoff, routes }) {
   const { pin, history, attempts, engine, owner } = constraint;
-  if (boundLaunch || locked || pin || history || attempts?.length || conflict || handoff || evidence.commitment || routes?.cli || routes?.gateway || routes?.refused) return task.id;
-  return JSON.stringify([task.scope, task.data, task.tools.toSorted(), task.effects, operation, target, engine, owner ? undefined : evidence.job,
+  if (boundLaunch || locked || (pin && !owner) || history || attempts?.length || conflict || handoff || evidence.commitment || routes?.cli || routes?.gateway || routes?.refused) return task.id;
+  return JSON.stringify([task.scope, task.data, task.tools.toSorted(), task.effects, operation, target, owner ? undefined : engine, preference, owner ? undefined : evidence.job,
     owner?.worker, owner?.model, owner?.provider, owner?.effort]);
 }
 
@@ -364,7 +385,7 @@ function frontier(choices, context) {
   choices = blueFirst(choices, context);
   const { priority, deadlineSeconds, batch } = context.input;
   // A fixed launcher can require a higher level. Prefer exact fit and compare only known prices.
-  if (choices[0].assignment) {
+  if (choices[0].assignment && !choices.some(c => c.suggested)) {
     const fit = Math.min(...choices.map(c => efforts.indexOf(c.effort)));
     choices = choices.filter(c => efforts.indexOf(c.effort) === fit);
   }
@@ -408,6 +429,7 @@ function frontier(choices, context) {
   return rankBy(peers, [
     ["deadline", deadlineSeconds !== undefined && metrics.includes("elapsed") && (c => Number(!meetsDeadline(c, context)))],
     ...metrics.map(key => [key, c => key === "capability" ? -c[key] : value(c, key)]),
+    ["preference", peers.some(c => c.suggested) && (c => -Number(c.suggested))],
     ["effort", c => efforts.indexOf(c.expected ?? c.effort)],
     ["pool-load", groupLoad(peers)],
     draws[0],
@@ -606,7 +628,7 @@ function choicesFor(group, balance, context, integration, mandatory = false, cla
     // Outstanding obligations constrain admission even when ranking with A.
     const useLedger = adaptiveMode || (Array.isArray(adaptive.forecast) &&
       adaptive.forecast.some(row => row?.commitments?.length));
-    const items = charges(input, candidate.launcher ?? grant, binding, useLedger ? undefined : snapshot, demand, integration ? undefined : group);
+    const items = charges(input, candidate.launcher ?? grant, binding, useLedger ? undefined : snapshot, demand, integration ? undefined : context.claim ?? group);
     if (!items) {
       trace?.exclude(candidate, "budget");
       continue;
@@ -667,7 +689,7 @@ function choicesFor(group, balance, context, integration, mandatory = false, cla
       verified = !unknown && !blocked && !shortfall && !pressure;
     }
     choices.push({ model, provider, effort, expected, preferred, pressure, reported, headroom, actual,
-      verified, stronger: candidate.stronger === true,
+      verified, suggested: candidate.suggested, stronger: candidate.stronger === true,
       charges: items, group, trace,
       assignment: candidate.assignment, costMicros: candidate.launcher?.costMicros,
       binding, route, mandatory, integration: !!integration, demand, recent: estimate?.recent, forecast,
@@ -773,6 +795,7 @@ function decision(choice) {
       : { action: owner ? "retain" : "assign", ...(owner && { worker: owner.worker }),
           reason: owner ? "existing-owner" : constraint.history ? "history" : constraint.pin ? "pin" : conflict ?? choice.adaptiveReason ?? operation }),
     qualified: choice.qualified,
+    ...(group[0].preference && { provider: choice.provider }),
     ...(choice.assignment && { ...choice.assignment,
       reserve: choice.charges.find(([key]) => key.startsWith("budget:"))?.[1] ?? 0 }) };
 }
@@ -826,7 +849,7 @@ function compare(units, context, writers) {
   for (const [key, claim] of ordered) {
     const group = groups.get(key);
     const partial = group?.length !== claim.length;
-    const choice = group && selectGroup(group, partial ? new Map(balance) : balance, context, undefined, true);
+    const choice = group && selectGroup(group, partial ? new Map(balance) : balance, partial ? { ...context, claim } : context, undefined, true);
     const debit = active.has(key) && (!choice || partial) ? ownerDebit(claim, balance, context) : choice;
     if (debit) commit(debit, balance);
     if (!group) continue;
@@ -966,7 +989,7 @@ export function selectBatch(input, options = {}) {
 }
 
 function evaluate(input, { lookup, snapshot, now = Math.floor(Date.now() / 1000), adaptive = {}, observe, trace,
-  providerQuota, resolveChoice }, shadow, prepared = false) {
+  providerQuota, resolveChoice, preferences, preview }, shadow, prepared = false) {
   const { tasks, models = [], access = [], constraints = [], results = [] } = input;
   const launcher = input.host && { ...input.host, client: input.client };
   if (!opaque(input.client) || !Object.hasOwn(clientCli, input.client) || !opaque(input.batch) ||
@@ -1024,14 +1047,19 @@ function evaluate(input, { lookup, snapshot, now = Math.floor(Date.now() / 1000)
       const choice = checkChoice(input, task, rule, resolveChoice, now, prepared);
       // A rejected claim must never influence role floors, reservations or ranking.
       if (choice.failure) rules.set(id, { ...rule, pin: undefined, engine: undefined, source: undefined });
-      ordered.push({ ...derive(task, rules.get(id) ?? {}, observations.get(id)), choice, ...host.forTask(id) });
+      // Preferences narrow or rank ordinary options. They confer no exception,
+      // replace no live owner and cannot change a prior instruction.
+      const requested = preferences?.get(id);
+      if (requested?.hold && !choice.failure) choice.failure = blocked(requested.hold);
+      const preference = rule.history || rule.owner ? undefined : requested;
+      ordered.push({ ...derive(task, rules.get(id) ?? {}, observations.get(id)), choice, preference, ...host.forTask(id) });
     }
   }
 
   const tracing = typeof trace === "function";
   if (tracing) for (const unit of ordered) unit.tracing = true;
   if (!snapshot && (launcher || aliases.size)) {
-    snapshot = aggregateSnapshot(launcher ? { ...input.quota, routes: launcher.routes } : input.quota, now);
+    snapshot = aggregateSnapshot(launcher ? { ...input.quota, routes: launcher.routes } : input.quota, now, false, preview);
     local.add(snapshot);
   }
   const inventory = launcher && discover(launcher);
@@ -1154,7 +1182,9 @@ function evaluate(input, { lookup, snapshot, now = Math.floor(Date.now() / 1000)
     if (ids.some(id => units.get(id).choice.source !== source)) {
       decision.sources = Object.fromEntries(ids.map(id => [id, units.get(id).choice.source ?? null]));
     } else decision.source = source ?? null;
-    decision.verification = verification;
+    if (ids.some(id => units.get(id).choice.verification !== verification)) {
+      decision.verifications = Object.fromEntries(ids.map(id => [id, units.get(id).choice.verification]));
+    } else decision.verification = verification;
     decision.listing = inventory?.gaps ? "gaps" : "unattested";
     const exclusions = new Set(ids.flatMap(id => [...(units.get(id).exclusions ?? [])]));
     if (exclusions.size) decision.exclusions = [...exclusions].sort();
@@ -1164,7 +1194,7 @@ function evaluate(input, { lookup, snapshot, now = Math.floor(Date.now() / 1000)
     }
   }
   if (adaptive.mode === "observe" && (tracing || typeof observe === "function")) {
-    const other = evaluate(input, { lookup, snapshot, now, trace, providerQuota, resolveChoice,
+    const other = evaluate(input, { lookup, snapshot, now, trace, providerQuota, resolveChoice, preferences, preview,
       adaptive: { ...adaptive, mode: "trial", policy: "B", probability: 1 } }, true, prepared);
     if (typeof observe === "function") observe(other);
   }

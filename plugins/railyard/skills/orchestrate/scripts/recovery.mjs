@@ -31,16 +31,18 @@ export function absentSnapshot(name) {
   } catch { return false; }
 }
 
-function open() {
+function open(preview) {
   // Undefined permits in-memory readings. Null means a stored hold cannot be ruled out.
   if (!Number.isInteger(process.getuid?.())) return absentSnapshot("windows.db") ? undefined : null;
   const dir = routingHome();
   if (!dir || !isAbsolute(dir)) return;
   try {
-    mkdirSync(dir, { recursive: true, mode: 0o700 });
+    if (preview && absentSnapshot("windows.db")) return;
+    if (!preview) mkdirSync(dir, { recursive: true, mode: 0o700 });
     const stat = lstatSync(dir);
     if (!stat.isDirectory() || (stat.mode & 0o077) || stat.uid !== process.getuid?.()) return;
   } catch { return; }
+  if (preview) return new DatabaseSync(join(dir, "windows.db"), { timeout: 250, readOnly: true });
   // Concurrent cold starts wait briefly for the first one to create the table.
   const db = new DatabaseSync(join(dir, "windows.db"), { timeout: 250 });
   try {
@@ -161,7 +163,7 @@ function inspect(state, { provider, model }, now, aggregate) {
     meterMode: allowance(meters, now, true, model) };
 }
 
-export function snapshot(host, now, claim = false) {
+export function snapshot(host, now, claim = false, preview = false) {
   if (!host.routes) {
     // A native listing has no serving routes. Accept only already associated pools.
     const associations = Array.isArray(host.associations)
@@ -172,20 +174,20 @@ export function snapshot(host, now, claim = false) {
     host = { associations, readings, readers: Array.isArray(host.readers) ? host.readers : [] };
   }
   try {
-    return transaction(host, now, claim, false);
+    return transaction(host, now, claim, false, preview);
   } catch (error) {
     // SQLITE_BUSY, or SQLITE_READONLY and its extended codes (e.g. a sandboxed
     // caller). Merge the current readings with the committed state without
     // acquiring a write lease or discarding a newly observed hold.
-    if ((error.errcode !== 5 && (error.errcode & 0xff) !== 8) || claim || !host.readings?.length) throw error;
+    if ((error.errcode !== 5 && (error.errcode & 0xff) !== 8) || preview || claim || !host.readings?.length) throw error;
     return transaction(host, now, false, true);
   }
 }
 
-function transaction(host, now, claim, retryReadings) {
-  const db = host.routes || host.associations.length ? open() : undefined;
+function transaction(host, now, claim, retryReadings, preview) {
+  const db = host.routes || host.associations.length ? open(preview) : undefined;
   try {
-    const write = !retryReadings && (claim || host.readings?.length);
+    const write = !preview && !retryReadings && (claim || host.readings?.length);
     const bindings = new Set([...(host.routes ?? host.associations), ...(host.readings ?? [])].filter(bound).map(pool));
     const states = new Map();
     if (db) {

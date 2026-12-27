@@ -1915,12 +1915,12 @@ test("the full Codex catalog projects hidden rows, splits providers and starts n
     { provider: "openai", slug: "solo", ...enabled, spawn: false }]);
   assert.deepEqual(project("near"), [{ provider: "near", slug: "near/model", ...enabled, hidden: true }]);
   assert.equal(invoke({}, "codex", { file, args: ["openai"] }).reason, "catalog-unconfirmed");
-  // A contradictory duplicate removes the model. Advice about programs does not.
+  // A contradictory duplicate disqualifies the model. Advice about programs does not.
   const [first] = catalog.models;
   for (const [change, count] of [[{ disabled: true }, 0], [{ enabled: false }, 0], [{ visibility: "none" }, 0], [{ visibility: "hide" }, 0],
     [{ supported_reasoning_levels: [] }, 0], [{ available_access_programs: undefined }, 2], [{ provider: "other", disabled: true }, 1]]) {
     for (const models of [[first, { ...first, ...change }], [{ ...first, ...change }, first]]) {
-      assert.equal(invoke({ models }, "codex", { file, args: ["openai"] }).models.length, count);
+      assert.equal(invoke({ models }, "codex", { file, args: ["openai"] }).models.filter(m => m.enabled).length, count);
     }
   }
   const input = blueRequest([["gpt-6.1-sol", ["exec"]]]);

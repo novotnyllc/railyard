@@ -656,7 +656,7 @@ test("compact native and bound selection accept catalog rows and hold unsupporte
   assert.deepEqual(project("openai"), models.slice(0, 2));
   // A stated provider settles identity, and rows that disagree about it leave none.
   const slugs = (...rows) => JSON.parse(spawnSync(process.execPath, [join(import.meta.dirname, "catalog.mjs"), "codex"],
-    { input: JSON.stringify({ models: rows }), encoding: "utf8" }).stdout).models.map(m => m.slug);
+    { input: JSON.stringify({ models: rows }), encoding: "utf8" }).stdout).models.filter(m => m.enabled).map(m => m.slug);
   assert.deepEqual(slugs(row(astra), row("future/" + astra, { provider: "future" })), [astra, "future/" + astra]);
   assert.deepEqual(slugs(row("member/" + astra, { provider: "openai" }), null, row(undefined), row("a/b/c")), []);
   assert.deepEqual(slugs(row("future/model"), row("future/model", { provider: "other", disabled: true })), []);
@@ -884,6 +884,12 @@ test("independent references preserve one verified writer and its carried reserv
   spec.budgets = [{ id: "one", exclusive: true, reserved: 1, limit: 1, committed: 0,
     reservations: [{ ...owner, amount: 1, ids }] }];
   await check();
+  spec.budgets[0].limit = 2;
+  spec.tasks.push({ id: "extra", outputs: ["code"], effects: [] });
+  const resolve = options.resolveChoice;
+  options.resolveChoice = facts => facts.id === "extra" ? null : { ...resolve(facts), expiresAt: now + Number(facts.id === "a") };
+  assert.deepEqual((await runPacket(spec, "select", options)).decisions.map(d => [d.action, d.reason]),
+    [["retain", "existing-owner"], ["blocked", "choice-unverified"], ["assign", "implementation"]]);
 });
 
 test("disabled duplicates cannot hide a conflicting provider from an owner", async () => {
@@ -900,9 +906,15 @@ test("disabled duplicates cannot hide a conflicting provider from an owner", asy
 test("identical raw and catalog rows agree before and after JSON serialization", async () => {
   const spec = ordinary(["a"]);
   spec.models = [spec.models[0], { model: astra, provider: "openai", levels }];
-  const raw = await hostRoute(JSON.parse(JSON.stringify(expandSelect(spec))), "select", isolatedOptions());
-  assert.equal(raw.decisions[0].action, "assign");
-  assert.deepEqual(await runPacket(spec, "select", isolatedOptions()), raw);
+  for (const hidden of [undefined, false]) {
+    if (hidden === false) for (const row of spec.models) row.hidden = false;
+    for (const models of [spec.models, spec.models.toReversed()]) {
+      const input = { ...spec, models };
+      const raw = await hostRoute(JSON.parse(JSON.stringify(expandSelect(input))), "select", isolatedOptions());
+      assert.equal(raw.decisions[0].action, "assign");
+      assert.deepEqual(await runPacket(input, "select", isolatedOptions()), raw);
+    }
+  }
 });
 
 test("qualified counts follow capability, effort and deadline exclusions, even for pending checks", async () => {
@@ -918,4 +930,22 @@ test("qualified counts follow capability, effort and deadline exclusions, even f
   options.lookup = ({ model }) => ({ basis: "local-v1", elapsed: model === astra ? 5 : 2 });
   const [choice] = await decisions();
   assert.deepEqual([choice.model, choice.effort, choice.qualified], [opus, "medium", 1]);
+});
+
+test("the Codex projector distinguishes disputed identities from missing and filtered deployments", async () => {
+  const spec = ordinary(["a"]);
+  spec.constraints = [{ id: "a", owner: { worker: "w", model: astra, provider: "other", effort: "medium" } }];
+  const row = { slug: astra, visibility: "list", supported_reasoning_levels: levels.map(effort => ({ effort })) };
+  const project = async (models, ...args) => {
+    const file = join(import.meta.dirname, "catalog.mjs");
+    const listed = JSON.parse(spawnSync(process.execPath, [file, "codex", ...args],
+      { input: JSON.stringify({ models }), encoding: "utf8" }).stdout).models;
+    return (await runPacket({ ...spec, models: listed }, "select", isolatedOptions())).decisions[0].action;
+  };
+  assert.equal(await project([]), "retain");
+  assert.equal(await project([row], "some-provider"), "retain");
+  assert.equal(await project([row]), "blocked");
+  for (const change of [{ disabled: true }, { multi_agent_version: "disabled" }, { provider: "other" }]) {
+    assert.equal(await project([row, { ...row, ...change }]), "blocked");
+  }
 });

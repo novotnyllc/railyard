@@ -1,0 +1,142 @@
+// A Manage conversation owns the claim, checkpoint and any real launch.
+import { readFileSync } from "node:fs";
+import { repoConfig } from "../../../hooks/repo-config.js";
+import { teamConfig } from "../../config/scripts/team-config.mjs";
+import { discover } from "../../orchestrate/scripts/bindings.mjs";
+import { bundledNeon, route } from "../../orchestrate/scripts/route.mjs";
+import { expandSelect } from "../../orchestrate/scripts/select-packet.mjs";
+import { fields, inventory, layered, resolveChoice, roles, validRole, validateTeam } from "./preferences.mjs";
+
+function describe(role, rows, layers, owner) {
+  const choice = layered(role, ...layers);
+  const primary = resolveChoice(choice, rows);
+  const selection = choice.only ? "only" : choice.backup ? "ordered-pair" :
+    choice.backup === null ? "no-backup" : "preference";
+  return { role, ...primary, selection,
+    backup: choice.backup ? resolveChoice(choice.backup, rows) : null,
+    sources: choice.sources, coverage: choice.cover, owner: owner ?? null };
+}
+
+function modes(layers, rule, execution) {
+  const policy = Object.assign({}, ...layers.map(layer => layer?.modes));
+  const persistent = policy.persistent ?? "allow", ultracode = policy.ultracode ?? "exclude";
+  const requested = rule.pin?.effort === "persistent" || rule.owner?.effort === "persistent";
+  const hold = ultracode === "required" ? "ultracode-unverified" :
+    requested && persistent === "exclude" ? "persistent-excluded" :
+    !requested && persistent === "required" ? "persistent-preflight" : undefined;
+  return { persistent, ultracode, hold, owner: rule.owner?.worker ?? null,
+    deadline: execution?.brief?.deadline ?? null, limits: execution?.brief?.limits ?? null,
+    persistentStatus: persistent === "exclude" ? "excluded" : "requires-owner-preflight",
+    ultracodeStatus: ultracode === "exclude" ? "excluded" : "disabled-unverified-launcher" };
+}
+
+// A backup narrows the first selection. Never retry a launch, change an owner,
+// replace a hard instruction or infer that a restriction is an outage.
+function preference(row, rule, grant) {
+  if (row.modes.hold) return { hold: row.modes.hold };
+  if (rule.owner || rule.history) return;
+  if (rule.pin) {
+    if (row.selection !== "only" || row.sources.only !== "assignment") return;
+    if (!row.effective || ["model", "provider", "effort"].some(k =>
+        rule.pin[k] && row.effective[k] && rule.pin[k] !== row.effective[k])) return { hold: "conflicting-choice" };
+  }
+  const required = row.selection !== "preference";
+  const backup = row.selection === "ordered-pair" && !rule.attempts?.length && row.backup.effective;
+  if (row.status === "automatic" && !row.effective.provider && !row.effective.effort) return;
+  if (row.effective) return { ...row.effective, required, backup };
+  if (!required) return;
+  if (backup && row.status !== "ambiguous" &&
+      (!grant?.providers || grant.providers.includes(row.requested.provider))) {
+    return { ...row.backup.effective, required: true };
+  }
+  return { hold: "required-" + row.status };
+}
+
+export async function runTeam(input, command = "preview", options = {}) {
+  if (!fields(input, ["models", "leadModels", "initiative", "lead", "assignments", "packet", "nonGit"]) ||
+      !["preview", "select"].includes(command)) throw Error("invalid-request");
+  if (repoConfig().off) return { action: "blocked", reason: "repository-off" };
+  const { initiative = {}, lead, nonGit, assignments = [] } = input;
+  if (![undefined, true, false].includes(nonGit) || !Array.isArray(assignments) ||
+      (lead !== undefined && !fields(lead, ["model", "effort", "provider"]))) throw Error("invalid-request");
+  validateTeam(initiative);
+  const { team, revision } = nonGit === true ? { team: {} } : teamConfig(process.cwd());
+  const layers = [team, initiative];
+  const packet = input.packet && expandSelect(input.packet);
+  if (packet?.action) return packet;
+  if (packet && input.models) throw Error("duplicate-catalog");
+  const rows = packet?.host ? discover({ ...packet.host, client: packet.client }).routes.filter(r => !r.hidden && !bundledNeon(r.model))
+    : inventory(packet?.models ?? input.models);
+  const leadRows = input.leadModels ? inventory(input.leadModels) : rows;
+  const names = new Set([...roles, ...Object.keys(team.roles ?? {}), ...Object.keys(initiative.roles ?? {})]);
+  const table = [...names].map(role => role === "pm" ? describe(role, leadRows, layers, lead) : describe(role, rows, layers));
+  const pm = table[0];
+  const summary = { template: initiative.template ?? team.template ?? "small", revision, roles: table,
+    scope: nonGit ? "initiative-only" : "clone", modes: modes(layers, {}, packet?.execution) };
+  const required = pm.selection !== "preference" || Object.values(pm.sources).some(scope => scope !== "template");
+  const match = pm.effective && ["model", "provider", "effort"].every(k => !pm.effective[k] || pm.effective[k] === lead?.[k]);
+  if (bundledNeon(lead?.model) || (required && !match)) {
+    const picker = bundledNeon(lead?.model) ? resolveChoice({ model: "neon", effort: "high" }, leadRows) : pm;
+    return { ...summary, action: "blocked", reason: "lead-selection", picker: picker.effective ??
+      (bundledNeon(lead?.model) ? { model: "gemini-4-neon", effort: "high" } : picker.requested),
+      continuation: "Resume this initiative with the current PM claim and approved scope. Recheck the team before starting work." };
+  }
+  if (lead?.model) {
+    pm.effective = lead;
+    pm.status = match ? "current" : "current-unverified";
+    for (const row of table) {
+      if (row.coverage === "pm") Object.assign(row, { owner: lead, effective: lead, status: pm.status });
+    }
+  }
+  if (!packet) {
+    if (command !== "preview" || assignments.length) throw Error("missing-packet");
+    return summary;
+  }
+  const preferences = new Map(), resolved = [];
+  if (assignments.length !== packet.tasks.length) throw Error("missing-assignment");
+  for (const assignment of assignments) {
+    const { id, role, choice = {}, modes: policy = {} } = assignment;
+    const task = packet.tasks.find(t => t.id === id);
+    if (!task || preferences.has(id) || !fields(assignment, ["id", "role", "choice", "modes"]) ||
+        !validRole(role) || role === "pm") throw Error("invalid-assignment");
+    const once = { roles: { [role]: choice }, modes: policy };
+    validateTeam(once);
+    const rule = packet.constraints?.find(c => c.id === id) ?? { id };
+    if (role === "review" && !rule.review) {
+      if (!packet.constraints?.includes(rule)) (packet.constraints ??= []).push(rule);
+      rule.review = "independent";
+    }
+    const scopes = [...layers, once];
+    const row = { id, ...describe(role, rows, scopes, rule.owner?.worker), modes: modes(scopes, rule, packet.execution) };
+    preferences.set(id, preference(row, rule, packet.access?.find(a => a.scope === task.scope)));
+    resolved.push(row);
+  }
+  const preview = command === "preview";
+  const result = await route(packet, "select", { ...options, preferences, preview });
+  for (const decision of result.decisions ?? []) {
+    if (preview) {
+      delete decision.args;
+      delete decision.launch;
+      delete decision.handoff;
+    }
+    for (const row of resolved.filter(r => decision.ids.includes(r.id))) {
+      if (decision.action === "assign" && preferences.get(row.id)?.required &&
+          row.backup?.effective?.model === decision.model && row.effective?.model !== decision.model) {
+        row.fallback = row.effective ? "exhausted" : row.status;
+      }
+      row.effective = decision.model && { model: decision.model, effort: decision.expectedEffort ?? decision.effort,
+        provider: decision.provider ?? rows.find(r => r.model === decision.model)?.provider };
+      row.outcome = decision.reason;
+    }
+  }
+  return { ...summary, assignments: resolved, ...result };
+}
+
+if (import.meta.main) {
+  try {
+    console.log(JSON.stringify(await runTeam(JSON.parse(readFileSync(0, "utf8")), process.argv[2])));
+  } catch (error) {
+    console.log(JSON.stringify({ action: "blocked", reason: /^[a-z-]+$/.test(error.message) ? error.message : "invalid-team-request" }));
+    process.exitCode = 1;
+  }
+}
