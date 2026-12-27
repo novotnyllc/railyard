@@ -43,7 +43,7 @@ current Railyard installation and continue. Reconcile prior effects before retry
    cross-client tools, special review programs, Persistent launches or
    publication. On `metadata`, refresh missing evidence
    once, set `host.checked` and report remaining gaps.
-3. Check [launch evidence](#launch-evidence). Resolve any `advice` first. For `assign`, use only the
+3. Check [choice](adaptive-host.md#choice-evidence) and [launch evidence](#launch-evidence). For `assign`, use only the
    selected tool’s `args`, name and [brief](agent-coordination.md#worker-briefs-and-evidence),
    plus a [verified native role selector](specialists.md#eligibility) when applicable.
    For `retain`, reconnect by ID. [Reconcile](provider-handoffs.md#changing-settings)

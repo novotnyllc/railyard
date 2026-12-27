@@ -48,11 +48,43 @@ function home(t) {
   return dir;
 }
 
+// These routing fixtures describe already authorized work. Keep the synthetic
+// host separate from the actual JSON CLI tested in select-packet.test.mjs.
+function fixture(input) {
+  const approvals = new Map();
+  const constraints = input.constraints?.map(rule => {
+    const { id, engine, pin, review } = rule;
+    if (!engine && !pin) return rule;
+    const ref = "requirement";
+    const task = input.tasks.find(t => t.id === id);
+    approvals.set(id, { id, ref, pin, engine, review, batch: input.batch, scope: task?.scope,
+      outputs: task?.outputs, revision: input.host?.revision, expiresAt: now + 86400, revoked: false,
+      origin: pin?.originalUser ? "user" : "policy", allowRoleOverride: true });
+    return { ...rule, source: { id, ref } };
+  });
+  return { input: { ...input, constraints }, approvals, resolveChoice: ({ id }) => approvals.get(id) ?? null };
+}
+
 function invoke(input, command = "select", { dir, time = now, file = helper, meter, path = "", args = [] } = {}) {
   const scratch = !dir && mkdtempSync(join(tmpdir(), "router-state-"));
   let run;
   try {
-    run = spawnSync(process.execPath, ["--import", "data:text/javascript,Date.now=()=>" + time * 1000, file, command, ...args], {
+    let argv = [file, command, ...args];
+    if (file === helper && command === "select" && Array.isArray(input?.constraints) &&
+        input.constraints.some(rule => rule?.pin || rule?.engine)) {
+      const prepared = fixture(input);
+      input = prepared.input;
+      if (input.constraints.some(({ pin }) => pin?.originalUser || pin?.program || pin?.effort === "persistent")) {
+        argv = ["--input-type=module", "--eval", `
+          import { route } from ${JSON.stringify("file://" + helper)};
+          import { readFileSync } from "node:fs";
+          const approvals = new Map(${JSON.stringify([...prepared.approvals])});
+          console.log(JSON.stringify(await route(JSON.parse(readFileSync(0)), "select",
+            { resolveChoice: ({ id }) => approvals.get(id) ?? null })));
+        `];
+      }
+    }
+    run = spawnSync(process.execPath, ["--import", "data:text/javascript,Date.now=()=>" + time * 1000, ...argv], {
       input: JSON.stringify(input), encoding: "utf8", timeout: 5000, cwd: dir,
       env: { PATH: path, HOME: dir ?? tmpdir(),
         RAILYARD_ROUTING_HOME: dir ?? (scratch || ""), RAILYARD_OCX_READER: meter },
@@ -212,10 +244,10 @@ test("bound receipts and retained workers match the effective serving effort", (
   assert.deepEqual([decision.args.reasoning_effort, effort], ["medium", "high"]);
   const worker = "worker";
   const receipt = { id: "one", origin: "runtime", model, worker, route, effort };
-  const verify = () => invoke({ decision, revision, worker, receipt }, "verify").action;
-  assert.equal(verify(), "verified");
+  const verify = () => invoke({ decision, revision, worker, receipt }, "verify").reason;
+  assert.equal(verify(), "runtime-unverified");
   receipt.effort = "medium";
-  assert.equal(verify(), "hold");
+  assert.equal(verify(), "reconnect-by-id");
   input.constraints = [{ id: "one", owner: { worker, route, verified: true, effort } }];
   assert.equal(one(input).step, "continue");
 });
@@ -303,9 +335,9 @@ test("receipt verification binds the native ID, assignment, revision and applied
   assert.deepEqual(decision.args, { model: astra, reasoning_effort: "medium", fork_turns: "none" });
   const receipt = { origin: "runtime", worker: "w", id: "one", model: astra, effort: "medium", route: decision.route };
   const check = fields => invoke({ decision, revision: "r1", worker: "w", receipt: { ...receipt, ...fields } }, "verify");
-  assert.equal(check({}).action, "verified");
+  assert.equal(check({}).reason, "runtime-unverified");
   for (const fields of [{ origin: "echo" }, { worker: "x" }, { model: "other" }, { effort: "high" }, { id: "x" }]) {
-    assert.equal(check(fields).action, "hold");
+    assert.equal(check(fields).reason, "reconnect-by-id");
   }
 });
 
@@ -408,7 +440,7 @@ test("publication requires shared trust, an explicit grant and a valid receipt",
   delete input.host.grants[0].publication;
   assert.equal(one(input).reason, "publication-authority");
   const invalid = { decision: { action: "assign" }, worker: "w", receipt: { origin: "runtime", worker: "w" } };
-  assert.equal(invoke(invalid, "verify").action, "hold");
+  assert.equal(invoke(invalid, "verify").reason, "reconnect-by-id");
 });
 
 test("the leased timer leaves an unavailable reader due and releases its claim on a failed reading", t => {
@@ -510,7 +542,7 @@ function recordingHost(client, tasks, slugs = models) {
     const route = routeHash(surface);
     const applied = inherited ? surface.inherited : client === "codex" ? args.reasoning_effort : args.effort;
     const receipt = { origin: "runtime", worker, id, model: surface.model, effort: applied, route };
-    assert.equal(invoke({ decision, revision: "r1", worker, receipt }, "verify").action, "verified");
+    assert.equal(invoke({ decision, revision: "r1", worker, receipt }, "verify").reason, "runtime-unverified");
     assert.equal(tool, client === "codex" ? "spawn_agent" : "Agent");
     return [surface.model, applied];
   }
@@ -922,7 +954,7 @@ test("a new grant and CE lock invalidate prior ownership and applied receipts", 
   recorder.input.constraints[0].owner = { worker: "w", route: first.route, effort: "medium", verified: true };
   assert.equal(choose("ce2").action, "blocked");
   const receipt = { worker: "w", origin: "runtime", id: "one", model: astra, effort: "medium", route: first.route };
-  assert.equal(invoke({ decision: second, worker: "w", revision: "r1", receipt }, "verify").action, "hold");
+  assert.equal(invoke({ decision: second, worker: "w", revision: "r1", receipt }, "verify").reason, "reconnect-by-id");
 });
 
 test("a refill blocked after meter execution stays pending until durably saved", { skip: process.platform === "win32" }, async t => {
@@ -999,9 +1031,9 @@ test("an authorized Swarm shares task selection and verifies the fixed serving m
   const decision = { ...d, revision: input.host.revision };
   const receipt = { worker: "s1", origin: "runtime", id: "one", model: "example-medium", effort: "high", route: d.route };
   const evidence = { revision: input.host.revision, decision, receipt, worker: "s1" };
-  assert.equal(invoke(evidence, "verify").action, "hold");
+  assert.equal(invoke(evidence, "verify").reason, "reconnect-by-id");
   receipt.effort = "medium";
-  assert.equal(invoke(evidence, "verify").action, "verified");
+  assert.equal(invoke(evidence, "verify").reason, "runtime-unverified");
 });
 
 function investigation(program = "daybreak_blue") {
@@ -1223,15 +1255,16 @@ test("an open Blue review takes the strongest live model that advertises the pro
   const projected = blue([["gpt-6.1-sol"], ["gpt-6-astra"]]);
   for (const row of projected.host.sources[0].models) row.programs = open;
   const traces = [];
-  const { decisions } = selectBatch(projected, { now, trace: row => traces.push(row) });
+  const prepared = fixture(projected);
+  const { decisions } = selectBatch(prepared.input, { now, resolveChoice: prepared.resolveChoice, trace: row => traces.push(row) });
   assert.deepEqual([decisions[0].model, traces[0].factor], ["gpt-6-astra", "daybreak-fit"]);
   // Contradictory advice on one listing cannot disqualify an exact model.
   assert.equal(one(blue([["gpt-6-sol", open], ["gpt-6-sol", []]], { model: "gpt-6-sol" })).model, "gpt-6-sol");
   for (const change of [{ program: "daybreak_red" }, { program: undefined }, { provider: undefined }, { provider: "anthropic" }]) {
-    assert.equal(invoke(blue([["gpt-6-sol", open]], change)).reason, "invalid-constraint");
+    assert.equal(one(blue([["gpt-6-sol", open]], change)).reason, "invalid-pin");
   }
-  assert.equal(invoke({ ...native(fact("one", "finding")), constraints: [{ id: "one", pin: { originalUser: true, provider: "openai" } }] }).reason,
-    "invalid-constraint");
+  assert.equal(one({ ...native(fact("one", "finding")), constraints: [{ id: "one", pin: { originalUser: true, provider: "openai" } }] }).reason,
+    "invalid-pin");
   const cached = blue([["gpt-6-sol", open]]);
   const dir = home(t);
   mkdirSync(join(dir, ".codex"));
@@ -1409,8 +1442,8 @@ test("retired Claude models take no new assignment on any route and report one r
   const input = request([unit("one")], ["claude-opus-5-6"]);
   const decision = one(input);
   const receipt = { origin: "runtime", worker: "w", id: "one", model: decision.model, effort: decision.effort, route: decision.route };
-  const check = model => invoke({ decision, revision: "r1", worker: "w", receipt: { ...receipt, model } }, "verify").action;
-  assert.deepEqual([check("claude-opus-5-6"), check("claude-opus-5-5")], ["verified", "hold"]);
+  const check = model => invoke({ decision, revision: "r1", worker: "w", receipt: { ...receipt, model } }, "verify").reason;
+  assert.deepEqual([check("claude-opus-5-6"), check("claude-opus-5-5")], ["runtime-unverified", "reconnect-by-id"]);
 });
 
 test("OCX Responses only accepts an explicit, tool-free, authorized Blue review", () => {
@@ -1436,7 +1469,7 @@ test("OCX Responses only accepts an explicit, tool-free, authorized Blue review"
   assert.equal(decision.route, routeHash(route, pin.program, null));
   const { ids: [id], effort, provider, revision } = decision;
   const receipt = { origin: "runtime", worker: "w", id, effort, provider, model, route: decision.route, ocxPool: route.ocxPool };
-  assert.equal(invoke({ decision, revision, worker: "w", receipt }, "verify").action, "verified");
+  assert.equal(invoke({ decision, revision, worker: "w", receipt }, "verify").reason, "runtime-unverified");
   task.outputs = ["adversarial-finding"];
   assert.equal(one(input).args.effort, "high");
   for (const change of [{ program: undefined }, { program: "daybreak_red" }, { originalUser: undefined },
@@ -1682,12 +1715,12 @@ test("Blue receipts bind the launcher and hold on an observed Standard run", () 
     const observed = { ...route, program, sandbox: "read-only", tools: ["repo"] };
     assert.equal(decision.route, routeKey(observed));
     const receipt = { origin: "runtime", worker: "w", id: "one", model, effort: "high", provider: "openai", sandbox: "read-only", route: decision.route };
-    const check = change => invoke({ decision, revision: "r1", worker: "w", receipt: { ...receipt, ...change } }, "verify").action;
-    assert.equal(check({ program }), "verified");
-    assert.equal(check({}), "verified");
+    const check = change => invoke({ decision, revision: "r1", worker: "w", receipt: { ...receipt, ...change } }, "verify").reason;
+    assert.equal(check({ program }), "runtime-unverified");
+    assert.equal(check({}), "runtime-unverified");
     for (const change of [{ program: "standard" }, { program: "daybreak_red" }, { model: "gpt-6-astra" }, { effort: "medium" },
       { route: routeHash(route) }, { sandbox: "workspace-write" }, { sandbox: undefined },
-      { sandbox: "workspace-write", route: routeKey({ ...observed, sandbox: "workspace-write" }) }]) assert.equal(check(change), "hold");
+      { sandbox: "workspace-write", route: routeKey({ ...observed, sandbox: "workspace-write" }) }]) assert.equal(check(change), "reconnect-by-id");
   }
 });
 
@@ -1803,9 +1836,9 @@ test("the packet helper stays closed for sandboxed launches that route.mjs verif
   const packet = change => expandVerify({ decision, revision: "r1", worker: "w", observed: { ...observed, ...change } });
   assert.equal(packet({ sandbox: "read-only" }).reason, "invalid-receipt");
   const receipt = { ...packet({}).receipt };
-  assert.equal(invoke({ decision, revision: "r1", worker: "w", receipt }, "verify").action, "hold");
+  assert.equal(invoke({ decision, revision: "r1", worker: "w", receipt }, "verify").reason, "reconnect-by-id");
   Object.assign(receipt, { sandbox: "read-only", route: routeKey({ ...observed, sandbox: "read-only" }) });
-  assert.equal(invoke({ decision, revision: "r1", worker: "w", receipt }, "verify").action, "verified");
+  assert.equal(invoke({ decision, revision: "r1", worker: "w", receipt }, "verify").reason, "runtime-unverified");
 });
 
 test("a Blue owner is kept only while its task needs the same sandbox", () => {
@@ -1922,15 +1955,15 @@ test("pooled receipts may omit the program but must match the binding", () => {
   assert.ok(!("account" in binding) && !("tenant" in binding));
   const receipt = { origin: "runtime", worker: "w", id, model, program, effort, route, provider, session, ocxPool: binding.ocxPool };
   const check = (changes, time = now) => invoke({ worker: "w", decision, revision, session,
-    receipt: { ...receipt, ...changes } }, "verify", { time }).action;
-  assert.equal(check({}), "verified");
+    receipt: { ...receipt, ...changes } }, "verify", { time }).reason;
+  assert.equal(check({}), "runtime-unverified");
   for (const changes of [{ origin: "worker" }, { worker: "other" }, { provider: undefined }, { provider: "anthropic" },
     { program: "daybreak_red" }, { model: astra }, { effort: "medium" }, { session: "s2" },
     { route: "other" }, { ocxPool: undefined }, { ocxPool: "other" }, { account: "other" }, { tenant: "other" }]) {
-    assert.equal(check(changes), "hold");
+    assert.equal(check(changes), "reconnect-by-id");
   }
-  assert.equal(check({}, now + 60), "hold");
-  assert.equal(check({ startedAt: now + 10 }, now + 300), "verified");
+  assert.equal(check({}, now + 60), "reconnect-by-id");
+  assert.equal(check({ startedAt: now + 10 }, now + 300), "runtime-unverified");
 });
 
 test("mixed ordinary and program tasks share one live CLI binding without suppressing conflicts", () => {
@@ -1981,15 +2014,15 @@ test("effective program, session, account and fresh evidence bind the dispatch a
   const check = (fields, current = session, time = now) => invoke({
     decision, revision: "r1", worker: "w", session: current, receipt: { ...receipt, ...fields },
   }, "verify", { time });
-  assert.equal(check({}).action, "verified");
-  assert.equal(check({ program: undefined }).action, "verified");
+  assert.equal(check({}).reason, "runtime-unverified");
+  assert.equal(check({ program: undefined }).reason, "runtime-unverified");
   for (const fields of [{ program: "daybreak_red" }, { account: "a1" },
     { session: "s2" }, { provider: "anthropic" }, { tenant: "other" }]) {
-    assert.equal(check(fields).action, "hold");
+    assert.equal(check(fields).reason, "reconnect-by-id");
   }
   assert.equal(check({}, "s2").action, "hold");
   assert.equal(check({}, session, now + 60).action, "hold");
-  assert.equal(check({ startedAt: now + 10 }, session, now + 3600).action, "verified");
+  assert.equal(check({ startedAt: now + 10 }, session, now + 3600).reason, "runtime-unverified");
   assert.equal(check({ startedAt: now + 60 }, session, now + 3600).action, "hold");
   input.host.sources[0].models[0].available_access_programs.cyber.push("daybreak_red");
   input.constraints[0].pin.program = "daybreak_red";
@@ -2283,8 +2316,8 @@ test("bound and native launches honor named workers only on the assigned task an
   const decision = one(bound);
   const { ids: [id], effort, route, revision } = decision;
   const verify = provider => invoke({ decision, revision, worker: "w",
-    receipt: { origin: "runtime", worker: "w", id, effort, route, model, provider } }, "verify").action;
-  assert.deepEqual([verify(provider), verify("other"), verify()], ["verified", "hold", "hold"]);
+    receipt: { origin: "runtime", worker: "w", id, effort, route, model, provider } }, "verify").reason;
+  assert.deepEqual([verify(provider), verify("other"), verify()], ["runtime-unverified", "reconnect-by-id", "reconnect-by-id"]);
   const listed = native(fact("one", "brainstorm"));
   listed.constraints = [{ id: "one", pin }];
   const both = () => [one(bound), selected(listed)[0]];
@@ -2801,7 +2834,10 @@ test("native keeps requested DeepSeek arguments and never launches an unadjustab
 
 const policies = [{}, { mode: "baseline" }, { mode: "observe" }, { mode: "rollback" },
   ...["A", "B", "C"].map(policy => ({ mode: "trial", policy, probability: 0.5 }))];
-const hostSelect = (input, adaptive, extra) => selectBatch(input, { now, lookup: () => undefined, adaptive, ...extra });
+function hostSelect(input, adaptive, extra) {
+  const prepared = fixture(input);
+  return selectBatch(prepared.input, { now, lookup: () => undefined, adaptive, resolveChoice: prepared.resolveChoice, ...extra });
+}
 
 test("guarded native modes protect transitive prerequisites before combining related tasks", async t => {
   const input = native(fact("edit", "code"), fact("free", "code"),
@@ -2811,7 +2847,10 @@ test("guarded native modes protect transitive prerequisites before combining rel
   input.constraints = [{ id: "review", pin }];
   for (const policy of policies) {
     const adaptive = { ...policy, jobs: jobHistory([]) };
-    const run = async () => (await hostRoute(input, "select", { now, adaptive, lookup: () => undefined })).decisions;
+    const run = async () => {
+      const prepared = fixture(input);
+      return (await hostRoute(prepared.input, "select", { now, adaptive, lookup: () => undefined, resolveChoice: prepared.resolveChoice })).decisions;
+    };
     const [edit, free, waiting, review] = await run();
     assert.equal(edit.reason, "required-check-unavailable");
     assert.equal(review.action, "blocked");
@@ -3139,8 +3178,8 @@ test("bound media processing outputs require Astra at the routine effort without
     const chosen = one(named);
     assert.deepEqual([chosen.action, chosen.model, chosen.effort, chosen.namedWorker], ["assign", "opus", "medium", true]);
     const receipt = { origin: "runtime", worker: "w", id: "one", model: "opus", effort: "medium", route: chosen.route, provider: "opus" };
-    const check = changes => invoke({ decision: chosen, revision: "r1", worker: "w", receipt: { ...receipt, ...changes } }, "verify").action;
-    assert.deepEqual([check({}), check({ provider: undefined })], ["verified", "hold"]);
+    const check = changes => invoke({ decision: chosen, revision: "r1", worker: "w", receipt: { ...receipt, ...changes } }, "verify").reason;
+    assert.deepEqual([check({}), check({ provider: undefined })], ["runtime-unverified", "reconnect-by-id"]);
     named.host.routes[1].proof = "delegated";
     assert.match(one(named).reason, /unsupported-launch/);
     named.host.routes[1].proof = "guarantee";
@@ -3152,7 +3191,7 @@ test("bound media processing outputs require Astra at the routine effort without
     named.quota.readings = [reading({ weekly: window(0) }, "a1")];
     assert.equal(one(named).action, "blocked");
     delete named.constraints[0].pin.provider;
-    assert.equal(invoke(named).reason, "invalid-constraint");
+    assert.equal(one(named).reason, "invalid-pin");
     delete input.constraints;
     input.quota.readings = [reading({ weekly: window(0) })];
     const held = one(input);
@@ -3198,7 +3237,7 @@ test("native media outputs lock Astra independently of the role floor", async ()
     pinned.constraints = [{ id: "one", pin: { model: "new/model", provider: "new", originalUser: true } }];
     assert.deepEqual(pick(pinned), ["assign", "implementation", "new/model", "medium"]);
     pinned.constraints = [{ id: "one", pin: { model: "new/model", originalUser: true } }];
-    assert.equal(invoke(pinned).reason, "invalid-constraint");
+    assert.equal(one(pinned).reason, "invalid-pin");
     const missing = native(fact("one", output));
     missing.models.pop();
     const unauthorized = native(fact("one", output));

@@ -18,6 +18,50 @@ checks for other clients, special reviews, Persistent launches and publication.
 Use `selectBatch` directly only in offline tests
 with injected time, history, lookup and quota.
 
+## Choice evidence
+
+For compact native batches put the `models` array from
+[`catalog.mjs codex`](worker-surfaces.md#full-codex-catalog) directly into
+`select-packet.mjs --run`. Keep all rows. This mixed batch illustrates the wire format.
+
+```json
+{
+  "batch":"b1","client":"codex",
+  "models":[{"slug":"gpt-6.3-astra","provider":"openai","enabled":true,"levels":["medium","high"]},
+    {"slug":"example/next","provider":"example","enabled":true,"levels":["medium"]}],
+  "defaults":{"scope":"project","data":"public","endpoint":"local","tools":[],"effects":[],"checks":["suite"]},
+  "tasks":[{"id":"edit","outputs":["code"]},{"id":"judge","outputs":["finding"]}],
+  "constraints":[{"id":"edit","source":{"id":"edit","ref":"rule1"},"pin":{"provider":"example"}}],
+  "access":[{"scope":"project","tools":[],"data":["public"]}]
+}
+```
+
+Use a task-scoped `source` with opaque `ref` covering the entire required
+`pin` and/or `engine`. Leave unspecified fields open. The CLI accepts
+ordinary restrictions as `attributed`. It cannot detect an omitted rule,
+verify a claim or attest listing completeness. Missing sources, unverified
+`originalUser`, programs and Persistent choices hold affected tasks.
+Never remove a restriction to proceed.
+
+For independent verification use `route` or `runPacket` with a synchronous
+`options.resolveChoice({batch,revision,id,scope,outputs,review})` controlled
+by the host. Consult authenticated instructions or policy outside the
+coordinator's control for every task, including retries and resumes.
+Return `null` for no requirement. Otherwise return those matching identity
+fields, `ref`, exact required `pin` and/or `engine`, `origin` (`user` or
+`policy`), Unix-second `expiresAt` and `revoked:false`. An `originalUser`
+exception requires user origin and explicit `allowRoleOverride:true`.
+Unavailable evidence or any mismatch holds the task. No such authority
+ships here. Caller-generated callbacks, turn settings, prose overrides and
+T3 message roles alone cannot authenticate worker choices.
+
+For bound verification supply synchronous `options.observeLaunch(worker)`
+from independent runtime telemetry. Return current `revision`, assignment
+`id`, `worker`, effective settings and observed [route fields](worker-inputs.md#verification).
+The CLI can report `consistent:true` but holds without this observation.
+Keep the saved decision outside caller control. Recheck restrictions before
+any effect.
+
 ## Control and assessment
 
 Call `await route(input, "select", options)`. Omit the mode or set

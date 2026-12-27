@@ -61,11 +61,10 @@ turn. Run it from Orchestrate's scripts directory.
 codex debug models 2>/dev/null | node catalog.mjs codex
 ```
 
-Bare IDs belong to `openai`. Use all rows as one complete source in place of
-the shorter listing. Add a provider argument only for a request already
-limited to it. For native `models`
-rename `slug` to `model`, keep only `provider`, `levels` and `hidden`
-with it and drop any `spawn:false` row. Never merge
+Bare IDs belong to `openai`. Replace the shortlist with the full listing.
+Limit the provider argument to requests already restricted to it.
+Pass `models` unchanged to [compact selection](adaptive-host.md#choice-evidence).
+Never merge
 listings or read another installation's catalog. A `hidden` row needs an exact
 model pin or an open Blue request. Reserved rows always need the pin.
 

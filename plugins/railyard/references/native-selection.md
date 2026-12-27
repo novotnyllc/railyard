@@ -50,8 +50,9 @@ and a verified binding. Never infer or transfer that setting.
 
 For native Codex call `list_agent_models` once in the active session when a new worker is
 needed. It is a shortlist, so use the
-[full catalog](worker-surfaces.md#full-codex-catalog) for any other exact ID. Project the exact model ID to `model`, supported effort names to
-`levels`, any listed default to `default` and a hidden row to `hidden:true`. Reuse the listing until a
+[full catalog](worker-surfaces.md#full-codex-catalog) for any other exact ID.
+Use [compact catalog rows](adaptive-host.md#choice-evidence) directly or normalized
+models below. Reuse the listing until a
 session, workspace, access, schema or listing change. Refresh on an actual
 unsupported-model error as described under [recovery](#recovery).
 Do not merge caches or launch a probe. When the registered `antigravity`
@@ -113,7 +114,7 @@ A mockup implementing an existing design is `code` at Medium. Separate
 new design decisions. See [mixed edits](quota-aware-execution.md#separate-design).
 Media outputs cover work or code processing geometry, video or audio,
 never incidental copies, text or docs. An original user's choice
-(`originalUser:true` with resolved `model` and `provider`) overrides Astra
+([verified](adaptive-host.md#choice-evidence) `originalUser:true` with resolved `model` and `provider`) overrides Astra
 defaults, including media.
 
 Apply the [Fable 5.2 review defaults](whole-candidate-review.md#review-level)
@@ -134,7 +135,8 @@ Never substitute a fact task for a missing decision owner.
 Optional `constraints` has at most one entry per task `id`. Carry only
 applicable restrictions. Never accept these from a worker.
 
-- `pin` can require exact `model`, `provider` or `effort`. Preserve role floors
+- Supply [choice evidence](adaptive-host.md#choice-evidence) for every pin and engine.
+  `pin` can require exact `model`, `provider` or `effort`. Preserve role floors
   and [exceptional Max rules](agent-coordination.md#model-and-effort).
   For explicit user choices only, set `originalUser:true` with exact model and provider.
 - For delegated reviews set `review` to the string `"independent"` or
@@ -143,7 +145,7 @@ applicable restrictions. Never accept these from a worker.
   This constraint requests a [bound Blue review](worker-inputs.md#blue-review).
 
   ```json
-  {"id":"review","pin":{"originalUser":true,"provider":"openai","model":"gpt-6-astra","effort":"high","program":"daybreak_blue"},"review":"independent"}
+  {"id":"review","source":{"id":"review","ref":"review1"},"pin":{"originalUser":true,"provider":"openai","model":"gpt-6-astra","effort":"high","program":"daybreak_blue"},"review":"independent"}
   ```
 
 - `owner` has `worker`, `model`, `effort` and known `provider`. A continuing
@@ -159,7 +161,9 @@ applicable restrictions. Never accept these from a worker.
   Preserve pins and budget. Respect refusals.
 
 Each entry in `decisions` groups task `ids` with `operation`, `target`,
-`action` and `reason`. `reuse` accepts passed checks. `defer` waits for a
+`action` and `reason`. Check `qualified` candidate count, `exclusions`, `listing`,
+`source` and `verification`. Native arguments are requested, not observed.
+`reuse` accepts passed checks. `defer` waits for a
 dependency, missing evidence, release or another writer. `blocked` stops
 that unit. Unavailable required checks also hold unfinished prerequisites
 before grouping. An eligible reviewer waiting for input protects that work. `retain` keeps

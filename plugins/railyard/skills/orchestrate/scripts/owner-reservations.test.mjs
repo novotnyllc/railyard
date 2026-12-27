@@ -28,7 +28,8 @@ function meter(input, limit, reserved = 0, reservations = []) {
   input.budgets = [{ id: "budget", limit, reserved, reservations, committed: 0, exclusive: true }];
 }
 
-const select = (input, adaptive, remaining = 100, usage = {}) => selectBatch(input, {
+const select = (input, adaptive, remaining = 100, usage = {}, resolveChoice) => selectBatch(input, {
+  resolveChoice,
   adaptive, now: 100,
   lookup: ({ workload }) => ({ demand: { weekly: usage[workload] ?? 1 } }),
   snapshot: { mode: () => "balanced", windows: () => ({ weekly: { remaining } }) },
@@ -150,7 +151,7 @@ test("replacement preview respects an unavailable or capacity-consuming dependen
     }).decisions;
     assert.equal(choose(5)[0].action, "retain");
     assert.equal(choose(6)[0].reason, "checkpoint-release");
-    input.constraints.push({ id: "review", pin: { model: "missing", provider, originalUser: true } });
+    input.constraints.push({ id: "review", source: { id: "review", ref: "policy" }, pin: { model: "missing", provider, originalUser: true } });
     const [edit, review] = choose(6);
     assert.equal(review.action, "blocked");
     assert.equal(edit.action, "retain");
@@ -172,7 +173,7 @@ test("a confirmed successor precedes new starts and voluntary previews but still
     const fixture = checkpoint(policy);
     const { input, adaptive } = fixture;
     input.tasks[1] = task("a", "tests");
-    input.constraints.push({ id: "a", pin: { model, effort: "medium" } });
+    input.constraints.push({ id: "a", source: { id: "a", ref: "policy" }, pin: { model, effort: "medium" } });
     const run = () => selectBatch(input, { adaptive, now: 100,
       lookup: ({ effort }) => ({ demand: { weekly: effort === "high" ? 1 : 3 } }),
       snapshot: { mode: () => "balanced", windows: () => ({ weekly: { remaining: 5 } }) },
@@ -200,7 +201,7 @@ test("a confirmed successor precedes new starts and voluntary previews but still
     assert.deepEqual(trace.eligible, []);
     assert.ok(trace.excluded.some(e => e.pair.model === model && e.reason === "deadline"));
 
-    input.constraints.push({ id: "review", pin: { model: "missing", provider, originalUser: true } });
+    input.constraints.push({ id: "review", source: { id: "review", ref: "policy" }, pin: { model: "missing", provider, originalUser: true } });
     assert.equal(run().find(d => d.ids.includes("edit")).reason, "required-check-unavailable");
   }
 });
@@ -221,6 +222,7 @@ test("an active or finished owner on a retired model completes without becoming 
     const row = (accepted, elapsed, basis = "local-v1") => ({ basis, count: 10, accepted, capability: accepted / 10, work: 1, elapsed });
     const rows = { [opus]: row(8, 2), [haiku]: row(9, 8), [sonnet]: row(8, 2, "attempt-v1") };
     input.access[0].providers.push("openai");
+    input.constraints[0].source = { id: "edit", ref: "policy" };
     input.constraints[0].pin = { provider: "anthropic" };
     const view = { mode: "balanced", incomplete: false, balances: { weekly: { remaining: 90 } } };
     const [choice] = selectBatch({ ...input, deadlineSeconds: 10 }, { adaptive, now: 100,
@@ -257,9 +259,12 @@ test("an active or finished owner on a retired model completes without becoming 
     assert.deepEqual(select(done, control).map(d => [d.action, d.model]), [["reuse", undefined], ["assign", current]]);
     // An active reviewer on the old model still protects its prerequisite.
     const review = setup(task("edit"), task("review", "finding", ["edit"]));
-    review.constraints = [{ id: "review", pin: { model: stale, provider: "anthropic", originalUser: true },
+    review.constraints = [{ id: "review", source: { id: "review", ref: "policy" }, pin: { model: stale, provider: "anthropic", originalUser: true },
       owner: { ...held, worker: "reviewer", independent: true } }];
-    const [edit, waiting] = select(review, control);
+    const [edit, waiting] = select(review, control, 100, {}, ({ id }) => id === "review" ? {
+      batch: "batch", id, scope: "repo", outputs: ["finding"], ref: "policy", origin: "user", revoked: false,
+      expiresAt: 200, allowRoleOverride: true, pin: { model: stale, provider: "anthropic", originalUser: true },
+    } : null);
     assert.deepEqual([edit.action, edit.model, waiting.reason], ["assign", current, "dependency"]);
     // Related retained work keeps one grouped reservation.
     const grouped = setup(task("edit"), task("more"), task("other", "tests"));

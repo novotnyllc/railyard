@@ -65,26 +65,62 @@ function validConstraint(c, boundLaunch) {
     (efforts.includes(s.effort) || (s === owner && s.model === "gpt-6.3-astra" && s.effort === "persistent"));
   if (![undefined, "independent", "adversarial"].includes(c.review) ||
       (engine !== undefined && !opaque(engine)) || !Array.isArray(attempts)) return false;
-  if (pin !== undefined && !(fields(pin, ["model", "provider", "effort", "originalUser",
-      ...(boundLaunch ? ["program", "transport", "account", "tenant", "route"] : [])]) &&
+  if (pin !== undefined && !(fields(pin, ["model", "provider", "effort", "originalUser", "program",
+      ...(boundLaunch ? ["transport", "account", "tenant", "route"] : [])]) &&
+      [null, Object.prototype].includes(Object.getPrototypeOf(pin)) &&
+      Object.values(Object.getOwnPropertyDescriptors(pin)).every(d => d.enumerable && Object.hasOwn(d, "value")) &&
       (pin.model === undefined || canonical(pin.model)) && (pin.provider === undefined || opaque(pin.provider)) &&
-      (pin.effort === undefined || efforts.includes(pin.effort) || (boundLaunch && pin.effort === "persistent")) &&
+      (pin.effort === undefined || efforts.includes(pin.effort) || pin.effort === "persistent") &&
       [undefined, "responses"].includes(pin.transport) &&
-      (pin.originalUser === undefined || (pin.originalUser === true && pin.provider && (pin.model ||
-        (boundLaunch && pin.provider === "openai" && pin.program === "daybreak_blue")))))) return false;
+      [undefined, true].includes(pin.originalUser))) return false;
   if (boundLaunch) {
-    return fields(c, ["id", "pin", "owner", "review", "engine", "attempts"]) &&
+    return fields(c, ["id", "source", "pin", "owner", "review", "engine", "attempts"]) &&
       (owner === undefined || (fields(owner, ["worker", "route", "effort", "verified", "switchable"]) &&
         opaque(owner.worker) && opaque(owner.route) && owner.verified === true &&
         [undefined, false, true].includes(owner.switchable) && [...efforts, "persistent"].includes(owner.effort))) &&
       attempts.every(a => fields(a, ["route", "outcome"]) && opaque(a.route) && opaque(a.outcome));
   }
-  return fields(c, ["id", "pin", "owner", "history", "engine", "review", "attempts"]) &&
+  return fields(c, ["id", "source", "pin", "owner", "history", "engine", "review", "attempts"]) &&
     (owner === undefined || (fields(owner, ["worker", "model", "provider", "effort", "independent", "reserved"]) &&
       [undefined, true].includes(owner.reserved) &&
       opaque(owner.worker) && setting(owner) && [undefined, true].includes(owner.independent))) &&
     (history === undefined || (fields(history, ["model", "provider", "effort"]) && setting(history) && !owner)) &&
     attempts.every(validAttempt);
+}
+
+// Resolve by task, never by the claimed settings. Only an independent host
+// can establish an exception or detect a requirement omitted from the packet.
+function checkChoice(input, task, rule, resolveChoice, now, prepared) {
+  const { id, scope, outputs } = task;
+  const { source, pin, engine, review } = rule;
+  const ref = opaque(source?.ref) ? source.ref : undefined;
+  const hold = reason => ({ source: ref, verification: "unverified", failure: blocked(reason) });
+  const claimed = pin !== undefined || engine !== undefined;
+  if (pin?.effort === "persistent" && !prepared) return hold("persistent-preflight");
+  if (!input.host && (pin?.program !== undefined || pin?.effort === "persistent")) return hold("missing-binding");
+  if (claimed || source !== undefined) {
+    if (!fields(source, ["id", "ref"]) || source.id !== id || !ref || !claimed) return hold("missing-choice-source");
+    if (pin && !["provider", "model", "effort", "program", "route"].some(k => pin[k] !== undefined)) return hold("invalid-pin");
+    if (pin?.originalUser && (!pin.provider || (!pin.model &&
+        !(pin.provider === "openai" && pin.program === "daybreak_blue")))) return hold("invalid-pin");
+  }
+  if (resolveChoice === undefined) {
+    if (pin?.originalUser || pin?.program || pin?.effort === "persistent") return hold("choice-unverified");
+    return { source: ref, verification: claimed ? "attributed" : "none" };
+  }
+  const { batch } = input, revision = input.host?.revision;
+  let proof;
+  try {
+    proof = resolveChoice({ batch, revision, id, scope, outputs: [...outputs], review });
+  } catch { return hold("choice-unverified"); }
+  if (proof === null && !claimed) return { verification: "none" };
+  if (!proof || !claimed || proof.batch !== batch || proof.revision !== revision || proof.id !== id ||
+      proof.scope !== scope || proof.review !== review || !isDeepStrictEqual(proof.outputs, outputs) ||
+      proof.ref !== ref || proof.engine !== engine || !isDeepStrictEqual(proof.pin, pin && { ...pin }) ||
+      !["user", "policy"].includes(proof.origin) || proof.revoked !== false ||
+      !Number.isSafeInteger(proof.expiresAt) || proof.expiresAt <= now ||
+      (pin?.originalUser && (proof.origin !== "user" || proof.allowRoleOverride !== true))) return hold("choice-unverified");
+  return { source: ref, verification: "verified" };
 }
 
 function validAccess(a) {
@@ -182,7 +218,7 @@ function qualify(unit, rows, grant, { aliases, adaptiveMode, now, launcher, snap
   // Decide an exact setting here so the reason never depends on the catalog.
   if (!owner && [pin.model, history?.model].some(model => model && retired(model))) return blocked("retired-model");
   const candidates = [];
-  const exclusions = new Set();
+  const exclusions = unit.exclusions = new Set();
   if (unit.tracing) unit.rejected = [];
   function consider(row) {
     const reason = row ? eligible(row) : "conflicting-or-invalid-model";
@@ -285,7 +321,7 @@ const modes = ["balanced", "prefer-alternates", "reserve", "finish"];
 function groupKey({ task, constraint, boundLaunch, locked, conflict, operation, target, evidence, handoff, routes }) {
   const { pin, history, attempts, engine, owner } = constraint;
   if (boundLaunch || locked || pin || history || attempts?.length || conflict || handoff || evidence.commitment || routes?.cli || routes?.gateway || routes?.refused) return task.id;
-  return JSON.stringify([task.scope, task.data, task.tools.toSorted(), task.effects, operation, target, engine, owner ? undefined : evidence.job,
+  return JSON.stringify([task.scope, task.data, task.tools.toSorted(), task.effects, operation, target, engine, constraint.source?.ref, owner ? undefined : evidence.job,
     owner?.worker, owner?.model, owner?.provider, owner?.effort]);
 }
 
@@ -584,7 +620,7 @@ function choicesFor(group, balance, context, integration, mandatory = false, cla
         const row = adaptive.evidence?.find(e => e.commitment === deposit.commitment);
         if (!row) return false;
         const task = context.tasksById.get(row.id);
-        const rule = input.constraints?.find(c => c.id === row.id) ?? {};
+        const rule = context.rules.get(row.id) ?? {};
         const unit = derive(task, rule, []);
         if (!checker(unit)) return false;
         const model = rule.owner?.model ?? rule.pin?.model ??
@@ -639,6 +675,7 @@ function choicesFor(group, balance, context, integration, mandatory = false, cla
       providerLoad: providerKey && (balance.get(providerKey) ?? 0),
       basis, elapsed, work, capability, count, standard: qualityBasis(basis) });
   }
+  for (const choice of choices) choice.qualified = choices.length;
   if (choices.length) return adaptiveMode ? rankChoices(choices, { ...context, balance }) : [frontier(choices, context)];
   if (mandatory) for (const key of shortfalls) balance.set(key, Infinity);
   return [];
@@ -734,8 +771,9 @@ function decision(choice) {
     ...(!choice.assignment && choice.route !== "native"
       ? { action: "defer", reason: "host-" + choice.route, route: choice.route }
       : { action: owner ? "retain" : "assign", ...(owner && { worker: owner.worker }),
-          reason: owner ? "existing-owner" : constraint.pin ? "pin" : conflict ?? choice.adaptiveReason ?? operation }),
-    ...(choice.assignment && { ...choice.assignment, qualified: group[0].candidates.length,
+          reason: owner ? "existing-owner" : constraint.history ? "history" : constraint.pin ? "pin" : conflict ?? choice.adaptiveReason ?? operation }),
+    qualified: choice.qualified,
+    ...(choice.assignment && { ...choice.assignment,
       reserve: choice.charges.find(([key]) => key.startsWith("budget:"))?.[1] ?? 0 }) };
 }
 
@@ -922,11 +960,13 @@ function conflicts(writers, { task }, key) {
     (!task.resources?.length || !w.task.resources?.length || task.resources.some(r => w.task.resources.includes(r))));
 }
 
+// Offline replay only. Live callers use route() for preflight, repository and history checks.
 export function selectBatch(input, options = {}) {
   return evaluate(input, options, false);
 }
 
-function evaluate(input, { lookup, snapshot, now = Math.floor(Date.now() / 1000), adaptive = {}, observe, trace, providerQuota }, shadow) {
+function evaluate(input, { lookup, snapshot, now = Math.floor(Date.now() / 1000), adaptive = {}, observe, trace,
+  providerQuota, resolveChoice }, shadow, prepared = false) {
   const { tasks, models = [], access = [], constraints = [], results = [] } = input;
   const launcher = input.host && { ...input.host, client: input.client };
   if (!opaque(input.client) || !Object.hasOwn(clientCli, input.client) || !opaque(input.batch) ||
@@ -980,7 +1020,11 @@ function evaluate(input, { lookup, snapshot, now = Math.floor(Date.now() / 1000)
     if (!ready.length) return blocked("invalid-dependencies");
     for (const id of ready) {
       pending.delete(id);
-      ordered.push({ ...derive(tasksById.get(id), rules.get(id) ?? {}, observations.get(id)), ...host.forTask(id) });
+      const task = tasksById.get(id), rule = rules.get(id) ?? {};
+      const choice = checkChoice(input, task, rule, resolveChoice, now, prepared);
+      // A rejected claim must never influence role floors, reservations or ranking.
+      if (choice.failure) rules.set(id, { ...rule, pin: undefined, engine: undefined, source: undefined });
+      ordered.push({ ...derive(task, rules.get(id) ?? {}, observations.get(id)), choice, ...host.forTask(id) });
     }
   }
 
@@ -1002,7 +1046,7 @@ function evaluate(input, { lookup, snapshot, now = Math.floor(Date.now() / 1000)
   // Trusted host option. Never read from the request, the cache or the ledger.
   const reported = opaque(providerQuota?.ocxPool)
     ? { ocxPool: providerQuota.ocxPool, pools: agyReport(providerQuota.report, now) } : undefined;
-  const context = { input, launcher, bindings: inventory?.routes, tasksById, aliases, standards, snapshot, now, adaptive, adaptiveMode: host.adaptiveMode, reported,
+  const context = { input, rules, launcher, bindings: inventory?.routes, tasksById, aliases, standards, snapshot, now, adaptive, adaptiveMode: host.adaptiveMode, reported,
     ...comparisonFacts(adaptive, lookup, expectedEffort, aliases) };
   const grantFor = task => access.find(a => a.scope === task.scope);
   context.preview = (unit, next, balance, checks) => {
@@ -1054,6 +1098,10 @@ function evaluate(input, { lookup, snapshot, now = Math.floor(Date.now() / 1000)
     const { id } = task;
     const { owner } = constraint;
     const waiting = !task.dependencies.every(dep => complete.has(dep));
+    if (unit.choice.failure) {
+      unit.result = unit.choice.failure;
+      continue;
+    }
     if (guard && !owner) {
       unit.result = guard;
       continue;
@@ -1098,17 +1146,24 @@ function evaluate(input, { lookup, snapshot, now = Math.floor(Date.now() / 1000)
     else if (checker(unit) && task.effects.length && !owner) writers.push({ key: groupKey(unit), task });
   }
   const result = { batch: input.batch, ...(inventory && { gaps: inventory.gaps }), decisions: compare(ordered, context, writers) };
-  if (tracing) {
-    const units = new Map(ordered.map(u => [u.task.id, u]));
-    for (const { ids } of result.decisions) {
-      const unit = units.get(ids[0]);
+  const units = new Map(ordered.map(u => [u.task.id, u]));
+  for (const decision of result.decisions) {
+    const { ids } = decision, unit = units.get(ids[0]);
+    const { source, verification } = unit.choice;
+    decision.qualified ??= decision.action === "blocked" ? 0 : unit.candidates?.length ?? 0;
+    decision.source = source ?? null;
+    decision.verification = verification;
+    decision.listing = inventory?.gaps ? "gaps" : "unattested";
+    const exclusions = new Set(ids.flatMap(id => [...(units.get(id).exclusions ?? [])]));
+    if (exclusions.size) decision.exclusions = [...exclusions].sort();
+    if (tracing) {
       const comparison = unit.trace ?? decisionTrace([unit], aliases);
       trace({ policy: adaptive.policy ?? "A", shadow, ids: [...ids], ...comparison.project() });
     }
   }
   if (adaptive.mode === "observe" && (tracing || typeof observe === "function")) {
-    const other = evaluate(input, { lookup, snapshot, now, trace, providerQuota,
-      adaptive: { ...adaptive, mode: "trial", policy: "B", probability: 1 } }, true);
+    const other = evaluate(input, { lookup, snapshot, now, trace, providerQuota, resolveChoice,
+      adaptive: { ...adaptive, mode: "trial", policy: "B", probability: 1 } }, true, prepared);
     if (typeof observe === "function") observe(other);
   }
   if (snapshot?.info) {
@@ -1134,7 +1189,7 @@ export async function route(input, command = "select", options = {}) {
   if (!input) return blocked("invalid-request");
   if (command === "verify") {
     if (!fields(input, ["decision", "revision", "session", "worker", "receipt"])) return blocked("invalid-request");
-    return verify(input);
+    return verify(input, options.observeLaunch);
   }
   if (command === "watch" || command === "due") {
     const { client, host, quota } = input;
@@ -1167,7 +1222,7 @@ export async function route(input, command = "select", options = {}) {
     if (batch.deadlineSeconds === undefined || (Number.isFinite(batch.deadlineSeconds) && batch.deadlineSeconds > seconds)) {
       batch.deadlineSeconds = seconds;
     }
-    const result = dispatch(batch, options);
+    const result = dispatch(batch, options, true);
     if (Date.now() >= deadline * 1000) return blocked("deadline");
     if (!result.decisions) return result;
     const active = result.decisions.filter(d => d.action === "assign" || d.action === "retain");
@@ -1182,26 +1237,19 @@ export async function route(input, command = "select", options = {}) {
     }
     return { ...result, deadline };
   }
-  if (Array.isArray(input.constraints) && input.constraints.some(c => c?.pin?.effort === "persistent")) return blocked("persistent-preflight");
   return dispatch(input, options);
 }
 
-function dispatch(input, options) {
+function dispatch(input, options, prepared = false) {
   const adaptive = options.adaptive ?? {};
   const jobs = adaptive.jobs ?? jobHistory();
   if (jobs.unavailable) return blocked("job-history-unavailable");
-  const result = selectBatch(input, { ...options, adaptive: { ...adaptive, jobs } });
+  const result = evaluate(input, { ...options, adaptive: { ...adaptive, jobs } }, false, prepared);
   if (!result.decisions) return result;
   const inherited = new Set(input.constraints?.filter(c => c.history).map(c => c.id));
   for (const decision of result.decisions) {
-    if (decision.action !== "assign") continue;
-    // The selector cannot know why a pin exists. Flag one that looks like copied lead settings.
-    if (input.constraints?.some(rule => decision.ids.includes(rule.id) && rule.pin?.model && rule.pin.effort &&
-        !rule.pin.originalUser && !rule.pin.program && !rule.engine &&
-        !derive(input.tasks.find(t => t.id === rule.id), rule, []).locked)) {
-      decision.advice = "Exact pin on open work without originalUser. Unless the user or a policy requires it for this task, remove it and select again before launch.";
-    }
-    if (decision.binding) continue;
+    if (decision.action !== "assign" || decision.binding) continue;
+    decision.launch = "requested, not observed";
     decision.args = inherited.has(decision.ids[0]) ? { fork_turns: "all" } :
       { fork_turns: "none", model: decision.model, reasoning_effort: decision.effort };
   }

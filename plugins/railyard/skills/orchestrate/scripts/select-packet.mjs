@@ -2,6 +2,7 @@
 // Never persists host state and never copies decision fields into observed receipts.
 import { readFileSync } from "node:fs";
 import { routeKey } from "./bindings.mjs";
+import { pooledSlug } from "./catalog.mjs";
 import { canonical, opaque } from "./recovery.mjs";
 import { readOptionalFd3, route } from "./route.mjs";
 
@@ -129,6 +130,20 @@ function expandHost(host) {
   return expanded;
 }
 
+// Native selection has one identity per model. Preserve conflicting rows as
+// invalid entries so they cannot qualify through a duplicate or an owner.
+function nativeModel(row) {
+  if (!isPlainObject(row) || row.slug === undefined) return row;
+  const { slug, provider, levels, hidden, enabled, spawn, visibility } = row;
+  if (!fields(row, ["slug", "provider", "levels", "default", "hidden", "enabled", "spawn", "visibility", "programs"]) ||
+      !pooledSlug(provider, slug) || enabled !== true || ![undefined, true].includes(spawn) ||
+      ![undefined, "list", "hide"].includes(visibility) || ![undefined, false, true].includes(hidden)) {
+    return { model: slug };
+  }
+  return { model: slug, provider, levels, ...(row.default !== undefined && { default: row.default }),
+    ...((hidden || visibility === "hide") && { hidden: true }) };
+}
+
 export function expandSelect(rawSpec) {
   const sanitized = sanitizeTree(rawSpec);
   if (!sanitized.ok || !fields(sanitized.value, selectTopFields)) return blocked("invalid-request");
@@ -175,6 +190,12 @@ export function expandSelect(rawSpec) {
     if (k !== "defaults" && k !== "tasks" && k !== "constraints" && k !== "host" && v !== undefined) setOwn(packet, k, v);
   }
   setOwn(packet, "tasks", expandedTasks);
+  if (Array.isArray(spec.models) && spec.models.some(row => row?.slug !== undefined)) {
+    // A disabled duplicate cannot be revived by another spelling of the same identity.
+    const disabled = new Set(spec.models.filter(row => row?.slug !== undefined &&
+      (row.enabled === false || row.spawn === false)).map(row => row.slug));
+    setOwn(packet, "models", spec.models.filter(row => !disabled.has(row?.slug ?? row?.model)).map(nativeModel));
+  }
   if (constraints !== undefined) setOwn(packet, "constraints", constraints.map(c => safeMerge(null, c)));
   if (host !== undefined) {
     const expandedHost = expandHost(host);

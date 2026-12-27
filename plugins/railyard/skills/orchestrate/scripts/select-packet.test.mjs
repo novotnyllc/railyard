@@ -131,7 +131,7 @@ test("select-packet expands compact specs cleanly and matches route.mjs select a
       { id: "impl", outputs: ["code"] },
       { id: "tests", outputs: ["tests"], dependencies: ["impl"] },
     ],
-    constraints: [{ id: "impl", pin: { model: astra } }],
+    constraints: [{ id: "impl", source: { id: "impl", ref: "policy" }, pin: { model: astra } }],
   });
   const expanded = expandSelect(spec);
   assert.equal(expanded.action, undefined);
@@ -142,7 +142,7 @@ test("select-packet expands compact specs cleanly and matches route.mjs select a
   assert.deepEqual(expanded.tasks[0].tools, ["git", "repo"]);
   assert.deepEqual(expanded.tasks[0].checks, ["suite", "lint"]);
   assert.deepEqual(expanded.host.routes[0].tools, ["git", "repo"]);
-  assert.deepEqual(JSON.parse(JSON.stringify(expanded.constraints)), [{ id: "impl", pin: { model: astra } }]);
+  assert.deepEqual(JSON.parse(JSON.stringify(expanded.constraints)), [{ id: "impl", source: { id: "impl", ref: "policy" }, pin: { model: astra } }]);
 
   const viaPacket = await runPacket(spec, "select", opts);
   const viaRoute = await hostRoute(expanded, "select", opts);
@@ -254,17 +254,16 @@ test("select-packet preserves all route.mjs authorization, separation, review, a
     tasks: [{ id: "long", outputs: ["code"] }],
     constraints: [{ id: "long", pin: { effort: "persistent" } }],
   });
-  assert.deepEqual(await runPacket(persistentSpec, "select", opts), {
-    action: "blocked",
-    reason: "persistent-preflight",
-  });
+  persistentSpec.tasks.push({ id: "other", outputs: ["tests"] });
+  const [held, other] = (await runPacket(persistentSpec, "select", opts)).decisions;
+  assert.deepEqual([held.action, held.reason, other.action], ["blocked", "persistent-preflight", "assign"]);
 });
 
 test("select-packet verify computes route keys strictly from observed runtime fields and never copies decision fields", async () => {
   const opts = isolatedOptions();
   const spec = compactBoundSpec({
     tasks: [{ id: "impl", outputs: ["code"] }],
-    constraints: [{ id: "impl", pin: { model: astra } }],
+    constraints: [{ id: "impl", source: { id: "impl", ref: "policy" }, pin: { model: astra } }],
   });
   const decision = (await runPacket(spec, "select", opts)).decisions[0];
   assert.equal(decision.action, "assign");
@@ -273,11 +272,18 @@ test("select-packet verify computes route keys strictly from observed runtime fi
   // Unsorted tools still produce the exact canonical hash.
   assert.equal(routeKey({ ...observed, tools: ["repo", "git"] }), decision.route);
 
-  const verified = await runPacket({ decision, revision: "r1", worker: "w1", observed }, "verify");
+  const evidence = { decision, revision: "r1", worker: "w1", observed };
+  assert.deepEqual(await runPacket(evidence, "verify"), { action: "hold", reason: "runtime-unverified", consistent: true });
+  const actual = { id: "impl", worker: "w1", model: astra, effort: "medium", revision: "r1",
+    provider: "openai", account: "a0", host: "local", tenant: "t1", audience: "team",
+    transport: "native", tool: "spawn_agent", mode: "explicit", tools: ["repo", "git"], permission: "p-openai" };
+  const observedHost = { observeLaunch: worker => worker === "w1" ? actual : null };
+  const verified = await runPacket(evidence, "verify", observedHost);
   assert.deepEqual(verified, { action: "verified", id: "impl", route: decision.route, worker: "w1" });
 
   // Tampering with any observed runtime field must hold (never silently copied from decision).
   for (const patch of [
+    { revision: "r2" },
     { model: "opus" },
     { effort: "high" },
     { provider: "anthropic" },
@@ -289,10 +295,10 @@ test("select-packet verify computes route keys strictly from observed runtime fi
     { id: "other" },
     { tools: ["repo"] },
   ]) {
-    const res = await runPacket({
-      decision, revision: "r1", worker: "w1", observed: { ...observed, ...patch },
-    }, "verify");
-    assert.equal(res.action, "hold", JSON.stringify(patch));
+    const changed = patch.revision ? { ...evidence, ...patch } : { ...evidence, observed: { ...observed, ...patch } };
+    assert.equal((await runPacket(changed, "verify", observedHost)).action, "hold", JSON.stringify(patch));
+    const drift = { observeLaunch: () => ({ ...actual, ...patch }) };
+    assert.equal((await runPacket(evidence, "verify", drift)).action, "hold", JSON.stringify(patch));
   }
 
   // Attempting to copy decision.route, forge origin, or pass removed runtime boolean is rejected fail-closed.
@@ -312,7 +318,7 @@ test("select-packet verify handles OCX pooled routes and Daybreak sessions while
     defaults: { scope: "project", data: "private", endpoint: "local", effects: [], tools: ["repo"], checks: ["rev"] },
     tasks: [{ id: "rev1", outputs: ["finding"] }],
     constraints: [{
-      id: "rev1",
+      id: "rev1", source: { id: "rev1", ref: "choice" },
       review: "independent",
       pin: { originalUser: true, provider: "openai", model: "gpt-6-sol", program: "daybreak_blue" },
     }],
@@ -357,6 +363,9 @@ test("select-packet verify handles OCX pooled routes and Daybreak sessions while
       }],
     },
   };
+  opts.resolveChoice = () => ({ id: "rev1", batch: "b2", scope: "project", outputs: ["finding"], revision: "r2",
+    review: "independent", ref: "choice", origin: "user", expiresAt: at + 60, revoked: false, allowRoleOverride: true,
+    pin: { originalUser: true, provider: "openai", model: "gpt-6-sol", program: "daybreak_blue" } });
   const decision = (await runPacket(spec, "select", opts)).decisions[0];
   assert.equal(decision.action, "assign");
   assert.equal(decision.program, "daybreak_blue");
@@ -386,20 +395,21 @@ test("select-packet verify handles OCX pooled routes and Daybreak sessions while
   assert.equal(packet.receipt.ocxPool, "gw1");
   assert.equal(packet.receipt.route, decision.route);
 
-  const ok = await runPacket({ decision, revision: "r2", session: "s2", worker: "w-ocx", observed }, "verify");
+  opts.observeLaunch = () => ({ ...observed, revision: "r2" });
+  const ok = await runPacket({ decision, revision: "r2", session: "s2", worker: "w-ocx", observed }, "verify", opts);
   assert.equal(ok.action, "verified");
 
   // Direct route.mjs verify preserves the optional-program receipt contract when program is omitted on the wire.
   const { program: _omitted, ...wireReceipt } = packet.receipt;
   assert.equal((await hostRoute({
     decision, revision: "r2", session: "s2", worker: "w-ocx", receipt: wireReceipt,
-  }, "verify")).action, "verified");
+  }, "verify", opts)).action, "verified");
 
   // Omitting observed session or program in select-packet must NOT copy them from decision -> verify holds.
   for (const omit of [{ session: undefined }, { program: undefined }]) {
     const res = await runPacket({
       decision, revision: "r2", session: "s2", worker: "w-ocx", observed: { ...observed, ...omit },
-    }, "verify");
+    }, "verify", opts);
     assert.equal(res.action, "hold");
   }
 });
@@ -535,7 +545,7 @@ test("select-packet rejects prototype tricks, inherited limits bypass, privilege
 
   // 13. Custom array prototypes, sparse arrays, and Object.prototype pollution cannot satisfy verification.
   const decision = (await runPacket(compactBoundSpec({
-    constraints: [{ id: "impl", pin: { model: astra } }],
+    constraints: [{ id: "impl", source: { id: "impl", ref: "policy" }, pin: { model: astra } }],
   }), "select", opts)).decisions[0];
   const baseObserved = observedFromDirect(decision);
   const forgedTools = Object.setPrototypeOf(Array(2), Object.assign(Object.create(Array.prototype), { 0: "git", 1: "repo" }));
@@ -600,7 +610,7 @@ test("select-packet CLI stays stateless and supports expand-only and --run for s
   const dir = home(t);
   const spec = compactBoundSpec({
     tasks: [{ id: "impl", outputs: ["code"] }],
-    constraints: [{ id: "impl", pin: { model: astra } }],
+    constraints: [{ id: "impl", source: { id: "impl", ref: "policy" }, pin: { model: astra } }],
   });
 
   // Expand-only mode writes no files and returns expanded packet
@@ -618,7 +628,7 @@ test("select-packet CLI stays stateless and supports expand-only and --run for s
   const verified = invoke({
     decision, revision: "r1", worker: "w1", observed: observedFromDirect(decision),
   }, ["verify", "--run"], { dir });
-  assert.equal(verified.action, "verified");
+  assert.deepEqual(verified, { action: "hold", reason: "runtime-unverified", consistent: true });
 
   // Reject invalid CLI combinations including option-shaped --ocx-pool values
   for (const args of [
@@ -633,9 +643,9 @@ test("select-packet CLI stays stateless and supports expand-only and --run for s
   }
 });
 
-test("open work sees the whole catalog and a copied lead pin is flagged before launch", t => {
+test("compact native and bound selection accept catalog rows and hold unsupported claims before ranking", async t => {
   const row = (slug, extra) => ({ slug, visibility: "list", supported_reasoning_levels: levels.map(effort => ({ effort })), ...extra });
-  const catalog = JSON.stringify({ models: [row(astra), row("gpt-6.1-sol"), row("anthropic/claude-opus-5-6"), row("future/model"),
+  const catalog = JSON.stringify({ models: [row(astra, { default_reasoning_level: "medium" }), row("gpt-6.1-sol"), row("anthropic/claude-opus-5-6"), row("future/model"),
     row("member/" + astra), row("openai/other")] });
   const project = (...args) => JSON.parse(spawnSync(process.execPath, [join(import.meta.dirname, "catalog.mjs"), "codex", ...args],
     { input: catalog, encoding: "utf8" }).stdout).models;
@@ -652,7 +662,7 @@ test("open work sees the whole catalog and a copied lead pin is flagged before l
   assert.deepEqual(slugs(row("future/model"), row("future/model", { provider: "other", disabled: true })), []);
   assert.deepEqual(slugs(row(astra), row("future/" + astra, { provider: "future" }), row("future/" + astra, { disabled: true })), [astra]);
 
-  // The documented native projection keeps model, provider, levels and hidden only.
+  // The raw CLI cannot turn a copied lead setting into authority.
   const native = JSON.parse(spawnSync(process.execPath, [join(import.meta.dirname, "route.mjs"), "select"], {
     encoding: "utf8", env: { PATH: "", HOME: home(t), RAILYARD_ROUTING_HOME: home(t) }, input: JSON.stringify({ client: "codex", batch: "b1",
       tasks: [{ id: "fix", scope: "project", data: "public", outputs: ["code"], effects: ["write"], tools: ["repo"], checks: ["suite"],
@@ -661,8 +671,36 @@ test("open work sees the whole catalog and a copied lead pin is flagged before l
       models: models.map(({ slug, provider, levels, hidden }) => ({ model: slug, provider, levels, ...(hidden && { hidden }) })),
       access: [{ scope: "project", data: ["public"], tools: ["repo"] }] }),
   }).stdout).decisions[0];
-  assert.deepEqual([native.action, native.args.model], ["assign", astra]);
-  assert.match(native.advice, /originalUser/);
+  assert.deepEqual([native.action, native.reason, native.args], ["blocked", "missing-choice-source", undefined]);
+  const packet = {
+    client: "codex", batch: "mixed", models,
+    defaults: { scope: "project", data: "public", endpoint: "local", effects: [], tools: [], checks: ["suite"] },
+    tasks: [{ id: "fix", outputs: ["code"] }, { id: "review", outputs: ["finding"] }],
+    access: [{ scope: "project", data: ["public"], tools: [] }],
+  };
+  const normalized = models.map(({ slug, levels, provider }) => ({ model: slug, levels, provider }));
+  normalized[0].default = "medium";
+  const excluded = [{ ...models[0], enabled: false }, { ...models[1], spawn: false }];
+  assert.deepEqual(expandSelect({ ...packet, models: excluded }).models, []);
+  const raw = { ...expandSelect(packet), models: normalized };
+  assert.deepEqual(expandSelect(packet).models, normalized);
+  const opts = isolatedOptions();
+  const mixed = await runPacket(packet, "select", opts);
+  assert.deepEqual(mixed, await hostRoute(raw, "select", opts));
+  assert.deepEqual(mixed.decisions.map(d => d.qualified), [4, 1]);
+  assert.deepEqual(invoke(packet), mixed);
+  const [first] = models;
+  for (const bad of [{ enabled: false }, { spawn: false }, { levels: ["unknown"] }, { default: "unknown" },
+    { provider: "another" }, { visibility: "unknown" }, { hidden: "false" }, { model: "other" }]) {
+    const disputed = await runPacket({ ...packet, models: [...models, { ...first, ...bad }] }, "select", opts);
+    assert.deepEqual(disputed.decisions.map(d => d.qualified), [3, 0], JSON.stringify(bad));
+  }
+  const projected = project();
+  projected[0].default = "medium";
+  projected[0].visibility = "hide";
+  const hidden = { ...packet, models: projected };
+  assert.deepEqual(expandSelect(hidden).models[0], { ...normalized[0], default: "medium", hidden: true });
+  assert.deepEqual((await runPacket(hidden, "select", opts)).decisions.map(d => d.qualified), [3, 0]);
 
   const spec = ({ outputs = ["code", "tests", "publish"], served = ["openai", "anthropic", "future"], ...rule } = {}) => ({
     client: "codex", batch: "b1",
@@ -682,20 +720,19 @@ test("open work sees the whole catalog and a copied lead pin is flagged before l
   assert.equal(invoke(spec({ served: ["openai"] })).action, "metadata");
   assert.equal(pick({ outputs: ["code", "tests", "publish", "design"] }).reason, "separate-design");
   const open = pick();
-  assert.deepEqual([open.action, open.reason, open.effort, open.qualified, open.advice], ["assign", "implementation", "medium", 4, undefined]);
+  assert.deepEqual([open.action, open.reason, open.effort, open.qualified], ["assign", "implementation", "medium", 4]);
 
   const lead = { model: astra, provider: "openai", effort: "high" };
+  const source = { id: "fix", ref: "policy" };
   const copied = pick({ pin: lead });
-  assert.deepEqual([copied.action, copied.model, copied.effort, copied.qualified], ["assign", astra, "high", 1]);
-  assert.match(copied.advice, /originalUser.*remove it and select again/);
-  // Advice never changes a real constraint.
-  const opus = { model: "anthropic/claude-opus-5-6", provider: "anthropic", effort: "medium", originalUser: true };
+  assert.deepEqual([copied.action, copied.args, copied.qualified], ["blocked", undefined, 0]);
+  const opus = { model: "anthropic/claude-opus-5-6", provider: "anthropic", effort: "medium" };
   for (const [options, model] of [[{ pin: opus }, opus.model], [{ pin: { model: astra } }, astra],
     [{ pin: { provider: "future" } }, "future/model"], [{ outputs: ["design"], pin: lead }, astra]]) {
-    const decision = pick(options);
-    assert.deepEqual([decision.action, decision.model, decision.advice], ["assign", model, undefined]);
+    const decision = pick({ ...options, source });
+    assert.deepEqual([decision.action, decision.model, decision.verification], ["assign", model, "attributed"]);
   }
-  const missing = spec({ pin: opus, served: ["openai"] });
+  const missing = spec({ pin: opus, source, served: ["openai"] });
   missing.host.checked = true;
   assert.equal(invoke(missing).decisions[0].action, "blocked");
   const owner = { worker: "w1", route: open.route, effort: open.effort, verified: true };
@@ -703,4 +740,129 @@ test("open work sees the whole catalog and a copied lead pin is flagged before l
 
   const providers = new Set(Array.from({ length: 12 }, (_, i) => invoke({ ...spec({ outputs: ["code"] }), batch: "b" + i }).decisions[0].provider));
   assert.ok(providers.size > 1, "open work spreads across eligible providers");
+});
+
+const opus = "anthropic/claude-opus-5-6";
+function ordinary(ids) {
+  return {
+    client: "codex", batch: "work",
+    defaults: { scope: "project", data: "public", endpoint: "local", effects: [], tools: [], checks: ["suite"] },
+    tasks: ids.map(id => ({ id, outputs: ["code"] })),
+    models: [{ slug: astra, provider: "openai", levels, enabled: true },
+      { slug: opus, provider: "anthropic", levels, enabled: true }],
+    access: [{ scope: "project", data: ["public"], tools: [] }],
+  };
+}
+const source = id => ({ id, ref: "instruction" });
+const approved = id => ({
+  id, ref: "instruction", batch: "work", scope: "project", outputs: ["code"], origin: "user",
+  expiresAt: now + 1, revoked: false, allowRoleOverride: true,
+  pin: { model: astra, provider: "openai", originalUser: true },
+});
+
+test("22 tasks across 27 packets require a scoped choice and preserve legitimate uniform outcomes", async () => {
+  const ids = Array.from({ length: 22 }, (_, i) => "task" + i);
+  const packets = [...ids, ...ids.slice(0, 5)].map(id => ordinary([id]));
+  const approvals = new Map(ids.map(id => [id, approved(id)]));
+  const opts = { ...isolatedOptions(), now, resolveChoice: ({ id }) => approvals.get(id) ?? null };
+  const named = { provider: "openai", model: astra, originalUser: true };
+  for (const packet of packets) {
+    const [{ id }] = packet.tasks;
+    for (const pin of [{ model: astra }, { model: astra, originalUser: true }, named]) {
+      const spec = { ...packet, constraints: [{ id, pin }] };
+      const result = await runPacket(spec, "select", opts);
+      assert.deepEqual(result, await hostRoute(expandSelect(spec), "select", opts));
+      const [d] = result.decisions;
+      assert.deepEqual([d.action, d.reason, d.qualified, d.args], ["blocked", "missing-choice-source", 0, undefined]);
+    }
+    const spec = { ...packet, constraints: [{ id, source: source(id), pin: named }] };
+    const [d] = (await runPacket(spec, "select", opts)).decisions;
+    assert.deepEqual([d.model, d.effort, d.source, d.verification, d.qualified], [astra, "medium", "instruction", "verified", 1]);
+    assert.deepEqual(d.args, { fork_turns: "none", model: astra, reasoning_effort: "medium" });
+    assert.equal(d.launch, "requested, not observed");
+  }
+  const batch = ordinary(ids);
+  const [one, open] = (await runPacket({ ...batch, constraints: [{ id: ids[0], pin: named, source: source(ids[0]) }] },
+    "select", { ...opts, resolveChoice: ({ id }) => id === ids[0] ? approved(id) : null })).decisions;
+  assert.deepEqual([one.model, one.qualified, open.ids.length, open.qualified, open.source], [astra, 1, 21, 2, null]);
+  batch.access[0].providers = ["openai"];
+  const [limited] = (await runPacket(batch, "select", isolatedOptions())).decisions;
+  assert.deepEqual([limited.ids.length, limited.model, limited.qualified, limited.exclusions], [22, astra, 1, ["data"]]);
+  delete batch.access[0].providers;
+  batch.models.pop();
+  const [single] = (await runPacket(batch, "select", isolatedOptions())).decisions;
+  assert.deepEqual([single.model, single.qualified, single.listing, single.exclusions], [astra, 1, "unattested", undefined]);
+});
+
+test("origin, complete requirements and applicability are verified before role selection and on retries", async () => {
+  const spec = ordinary(["a", "b"]);
+  spec.tasks[0].outputs = ["design"];
+  const pin = { provider: "anthropic", model: opus, originalUser: true };
+  spec.constraints = [{ id: "a", source: source("a"), pin, engine: "codex" }];
+  const authority = { ...approved("a"), outputs: ["design"], engine: "codex",
+    pin: { provider: "anthropic", model: opus, originalUser: true } };
+  const select = async (proof, packet = spec) => {
+    const options = { ...isolatedOptions(), now, resolveChoice: ({ id }) => id === "a" ? proof : null };
+    const result = await runPacket(packet, "select", options);
+    assert.deepEqual(result, await hostRoute(expandSelect(packet), "select", options));
+    const [a, b] = result.decisions;
+    assert.equal(b.action, "assign");
+    return a;
+  };
+  assert.equal(invoke(spec).decisions[0].reason, "choice-unverified");
+  for (const resolveChoice of [authority, () => { throw Error("unavailable"); }]) {
+    const result = await runPacket(spec, "select", { ...isolatedOptions(), now, resolveChoice });
+    assert.equal(result.decisions[0].action, "blocked");
+  }
+  assert.equal((await select(authority)).args.model, opus);
+  for (const change of [{ id: "b" }, { batch: "other" }, { scope: "other" }, { outputs: ["code"] },
+    { review: "independent" }, { origin: "policy" }, { ref: "other" }, { revoked: true }, { revoked: undefined },
+    { expiresAt: now }, { pin: { ...pin, effort: "high" } }, { engine: undefined }, { allowRoleOverride: false }]) {
+    const held = await select({ ...authority, ...change });
+    assert.deepEqual([held.reason, held.qualified, held.args], ["choice-unverified", 0, undefined]);
+  }
+  assert.equal((await select(authority, { ...spec, constraints: [] })).reason, "choice-unverified");
+  assert.equal((await select(authority, { ...spec, constraints: [{ ...spec.constraints[0], source: source("b") }] })).reason,
+    "missing-choice-source");
+  spec.constraints[0].attempts = [{ model: opus, outcome: "not-started" }];
+  assert.equal((await select(authority)).action, "blocked");
+  delete spec.constraints[0].attempts;
+  spec.constraints[0].owner = { worker: "w", model: opus, provider: "anthropic", effort: "high" };
+  assert.equal((await select(authority)).action, "retain");
+  assert.equal((await select(null)).action, "blocked");
+  delete spec.constraints[0].owner;
+  const execution = { brief: { longExecution: true, authorized: true, unblocked: true, objective: "build",
+    scope: "project", done: "tested", quality: "contracts", measure: "suite", deadline: Math.floor(Date.now() / 1000) + 600,
+    checks: ["suite"], maxAttempts: 4, maxStalled: 2, trials: [], next: "test" } };
+  assert.equal((await select(authority, { ...spec, execution })).model, opus);
+  assert.equal((await select(null, { ...spec, execution })).action, "blocked");
+  const options = { ...isolatedOptions(), now, resolveChoice: ({ id }) => id === "a" ? authority : null };
+  options.adaptive.mode = "observe";
+  let shadow;
+  options.observe = result => { shadow = result.decisions[0]; };
+  assert.equal((await runPacket(spec, "select", options)).decisions[0].model, opus);
+  assert.deepEqual([shadow.model, shadow.verification], [opus, "verified"]);
+});
+
+test("partial restrictions keep other dimensions open and a held owner or required review protects its lane", async () => {
+  const spec = ordinary(["a", "b"]);
+  const pick = async rule => (await runPacket({ ...spec, constraints: [{ id: "a", ...rule }] }, "select", isolatedOptions())).decisions[0];
+  for (const [rule, count] of [[{ pin: { model: opus } }, 1], [{ pin: { provider: "openai" } }, 1],
+    [{ pin: { effort: "high" } }, 2], [{ engine: "codex" }, 2], [{ engine: "codex", pin: { model: astra } }, 1]]) {
+    assert.equal((await pick(rule)).reason, "missing-choice-source");
+    const d = await pick({ ...rule, source: source("a") });
+    assert.deepEqual([d.action, d.qualified, d.effort], ["assign", count, rule.pin?.effort ?? "medium"]);
+  }
+  assert.equal((await pick({ source: source("a"), pin: { model: "missing" } })).action, "blocked");
+  assert.equal((await pick({ source: source("a"), pin: { program: "daybreak_blue" } })).reason, "missing-binding");
+  const history = await pick({ history: { model: opus, effort: "medium" } });
+  assert.deepEqual([history.reason, history.args], ["history", { fork_turns: "all" }]);
+  const owner = { worker: "active", model: astra, effort: "medium" };
+  spec.defaults.effects = ["write"];
+  spec.constraints = [{ id: "a", owner, pin: { model: astra } }];
+  const decisions = async () => (await runPacket(spec, "select", isolatedOptions())).decisions;
+  assert.deepEqual((await decisions()).map(d => d.reason), ["missing-choice-source", "writer-in-scope"]);
+  spec.tasks[0] = { id: "a", outputs: ["finding"], dependencies: ["b"], effects: [] };
+  delete spec.constraints[0].owner;
+  assert.deepEqual((await decisions()).map(d => d.reason), ["required-check-unavailable", "missing-choice-source"]);
 });

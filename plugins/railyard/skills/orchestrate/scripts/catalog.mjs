@@ -61,6 +61,7 @@ function projectCodex(catalog, only) {
     enabled: ["list", "hide"].includes(m.visibility) && !m.disabled && m.enabled !== false && !m.alias && !m.nativeAlias,
     ...((m.hidden || m.visibility === "hide") && { hidden: true }),
     ...(m.multi_agent_version === "disabled" && { spawn: false }),
+    ...(m.default_reasoning_level != null && { default: m.default_reasoning_level }),
     levels: m.supported_reasoning_levels?.map(l => l.effort).filter(level => efforts.includes(level)),
     ...(provider === "openai" && accessPrograms(m)),
   }));

@@ -96,6 +96,7 @@ test("only a new material change and a feasible net gain justify a voluntary che
   h.comparison.handoff.demand = 11;
   assert.equal(run().worker, "first");
   h.comparison.handoff.demand = 1;
+  constraint.source = { id: "edit", ref: "policy" };
   constraint.pin = { model, effort: "high" };
   assert.equal(run().worker, "first");
 });
@@ -141,9 +142,11 @@ test("a release cannot replay, relax an exclusion, or restore spent budget", () 
   adaptive.handoffs = [];
   held(run());
   adaptive.handoffs = [h];
+  constraint.source = { id: "edit", ref: "policy" };
   constraint.pin = { effort: "high" };
   held(run());
   delete constraint.pin;
+  delete constraint.source;
   constraint.attempts.unshift({ model, outcome: "not-started" });
   held(run());
   constraint.attempts.shift();
