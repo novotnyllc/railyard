@@ -91,10 +91,32 @@ function average(rows) {
   const means = {};
   for (const k of dimensions) {
     if (Number.isSafeInteger(count) && rows.every(r => r.metrics[k] !== undefined)) {
-      means[k] = rows.reduce((n, r) => n + r.metrics[k] * r.metrics.runs, 0) / count;
+      const first = rows[0].metrics[k];
+      if (rows.every(r => r.metrics[k] === first)) {
+        means[k] = first;
+        continue;
+      }
+      // Compensate the sum so error does not grow with the sample count.
+      let sum = 0, error = 0;
+      for (const { metrics } of rows) {
+        const term = metrics[k] * metrics.runs - error;
+        const next = sum + term;
+        error = next - sum - term;
+        sum = next;
+      }
+      means[k] = sum / count;
     }
   }
   return { ...means, standard, count, capability: means.acceptance, rows };
+}
+
+function compareMean(a, b, k) {
+  const delta = a[k] - b[k];
+  // A pooled product, sum and division can move a mean by a few ulps.
+  // Compare standalone costs exactly, including large integer micro-units.
+  if ((a.rows.length > 1 || b.rows.length > 1) &&
+      Math.abs(delta) <= 4 * Number.EPSILON * Math.max(a[k], b[k])) return 0;
+  return k === "acceptance" ? -delta : delta;
 }
 
 export function summarize(entry, now, eligible = () => true) {
@@ -124,7 +146,7 @@ export function summarize(entry, now, eligible = () => true) {
   const samples = Object.values(Object.groupBy(measured, r => JSON.stringify([bySetting(r), r.metrics.method]))).map(average);
   const qualified = qualityRows(samples);
   const frontier = frontierRows(qualified, dimensions,
-    (a, b, k) => k === "acceptance" ? b[k] - a[k] : a[k] - b[k], (a, b) => a.standard === b.standard);
+    compareMean, (a, b) => a.standard === b.standard);
   for (const sample of samples) {
     if (frontier.includes(sample)) continue;
     for (const r of sample.rows) exclude(r, qualified.includes(sample) ? "dominated" : "quality");

@@ -363,3 +363,30 @@ test("common-method means and native quality eligibility precede the frontier", 
   advice("save", { revision: first.revision, updates: [entry([steady, poor, lucky])] });
   assert.equal(team("select", packet()).decisions[0].model, baseline);
 });
+
+test("equal per-run costs and pooled roundoff never manufacture a Pareto winner", t => {
+  const { team, advice, invoke } = fixture(t);
+  const n = measured(next, { pressure: .1, runs: 100 });
+  const h = measured(baseline, { pressure: .1, runs: 96 });
+  const higher = { ...measured(baseline, { pressure: .2, runs: 1 }), ref: "other", origin: "other" };
+  const parts = [measured(baseline, { pressure: .1, runs: 1 }), higher];
+  const combined = measured(next, { pressure: .15, runs: 2 });
+  for (const count of [3, 6, 12, 24, 48, 96]) {
+    assert.equal(check(n, measured(baseline, { runs: count })).reason, "tradeoff");
+  }
+  assert.equal(check(...parts, combined).reason, "tradeoff");
+  assert.equal(check(...parts, measured(next, { pressure: .15 + 1e-12 })).suggestion.model, baseline);
+  const input = packet();
+  let revision = "absent";
+  for (const reports of [[n, h], [...parts, combined]]) {
+    const updates = [entry(reports)];
+    assert.equal(advice("preview", { updates }).changes[0].after.reason, "tradeoff");
+    ({ revision } = advice("save", { revision, updates }));
+    assert.equal(advice("inspect").entries[0].reason, "tradeoff");
+    for (const result of [team("preview", input), team("select", input),
+      invoke("route", ["select"], input), invoke("select-packet", ["--run"], input)]) {
+      assert.equal(result.decisions[0].model, baseline);
+      assert.equal(result.decisions[0].recommendation.reason, "tradeoff");
+    }
+  }
+});
