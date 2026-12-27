@@ -88,7 +88,10 @@ python3 -I "$PLUGIN_ROOT/scripts/agents.py" remove --role railyard-architect --d
 
 Review the removal preview before dropping `--dry-run` to uninstall.
 The installer preserves local modifications, newer definitions and name
-collisions. A project override can shadow an installed user role.
+collisions. Project sync also avoids masking a newer or customized
+inherited role. Unresolved configuration references block changes. If
+removal reports an interrupted role, preview recovery with `sync --dry-run`,
+run the approved sync and preview removal again.
 
 Start a fresh session or use the client's supported reload. Check which
 definition the client discovered, then confirm the role actually ran on an

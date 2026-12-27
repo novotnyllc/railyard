@@ -2,7 +2,7 @@
 
 import argparse
 from collections import defaultdict
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass
 import hashlib
 import json
@@ -95,6 +95,8 @@ def catalog(base=None):
     if folder.is_symlink():
         raise Problem("expected native role directory")
     for path in sorted(folder.iterdir()):
+        if path.name == ".DS_Store" and stat.S_ISREG(path.lstat().st_mode):
+            continue
         if path.is_symlink() or not path.is_file() or path.suffix != ".md":
             raise Problem("expected flat native Markdown roles only")
         name, role = render(path)
@@ -251,25 +253,28 @@ def link(fd, src, dest):
     os.link(src, dest, src_dir_fd=fd, dst_dir_fd=fd, follow_symlinks=False)
 
 
-def recover(fd, filename, versions, write):
+def recovery(fd, filename, versions, now):
     if fd is None:
-        return False
-    for held in os.listdir(fd):
-        if not re.fullmatch(rf"\.{re.escape(filename)}\.previous-[0-9a-f]{{24}}", held):
-            continue
-        old = read(fd, held)
-        now = read(fd, filename)
-        if (inspect(old, versions)[0] not in ("current", "outdated")
-                or (now != old and inspect(now, versions)[0] not in ("current", "missing"))):
-            raise Problem(f"conflict for {filename}, preserve .{filename}.previous-* and reconcile")
-        if not write:
-            return True
-        if now is None:
-            link(fd, held, filename)
-        if read(fd, held) != old:
-            raise Problem(f"changed recovery file for {filename}")
-        os.unlink(held, dir_fd=fd)
-    return False
+        return None
+    held = [name for name in os.listdir(fd)
+            if re.fullmatch(rf"\.{re.escape(filename)}\.previous-[0-9a-f]{{24}}", name)]
+    if not held:
+        return None
+    old = read(fd, held[0])
+    if (len(held) != 1 or inspect(old, versions)[0] not in ("current", "outdated")
+            or (now != old and inspect(now, versions)[0] not in ("current", "missing"))):
+        raise Problem(f"conflict for {filename}, preserve .{filename}.previous-* and reconcile")
+    return held[0], old
+
+
+def restore(fd, filename, now, held, old):
+    if read(fd, held) != old or read(fd, filename) != now:
+        raise Problem(f"changed recovery files for {filename}")
+    if now is None:
+        link(fd, held, filename)
+    if read(fd, held) != old:
+        raise Problem(f"changed recovery file for {filename}")
+    os.unlink(held, dir_fd=fd)
 
 
 def replace(fd, filename, old, new):
@@ -329,64 +334,99 @@ def manage(args, roles, releases):
             break
     target = project / ".codex" if args.project else home
     write = not args.dry_run and args.action != "check"
-    ok = True
-    overrides = set()
+    roots = [home, *reversed(layers)]
+    # Only create a missing target after preflight, then recheck under its new lock.
+    for create in (False, True):
+        with ExitStack() as stack:
+            folders = {}
+            locks = {}
+            for root in roots:
+                fd = stack.enter_context(directory(root / "agents", create and root == target))
+                folders[root] = fd
+                if fd is not None:
+                    info = os.fstat(fd)
+                    identity = (info.st_dev, info.st_ino)
+                    if identity in locks:
+                        raise Problem("aliased agent directories")
+                    locks[identity] = fd
+            for _, fd in sorted(locks.items()):
+                exclusive = write and fd == folders[target]
+                fcntl.flock(fd, fcntl.LOCK_EX if exclusive else fcntl.LOCK_SH)
+
+            rows, edits, status = plan(args, names, roles, releases, minimum, home, target, folders)
+            if write and edits:
+                if folders[target] is None:
+                    continue
+                for operation, params in edits:
+                    operation(folders[target], *params)
+            for row in rows:
+                print(*row)
+            return status
+
+
+def plan(args, names, roles, releases, minimum, home, target, folders):
+    rows, edits = [], []
+    protected = set()
+    shadows = set()
     effective = False
-    for root in [home, *reversed(layers)]:
+    ok = True
+    for root, fd in folders.items():
         selected = root == target
         scope = "user" if root == home else "project"
-        with directory(root / "agents", selected and write and args.action == "sync") as fd:
-            if fd is not None and selected:
-                fcntl.flock(fd, fcntl.LOCK_EX if write else fcntl.LOCK_SH)
-            conflicts = declarations(root, fd)
-            for name in names:
-                filename = name + ".toml"
-                role = roles.get(name)
-                pending = recover(fd, filename, releases[name], selected and write and name not in conflicts)
-                data = read(fd, filename)
-                state, v = inspect(data, releases[name])
-                if name in conflicts:
-                    state = "conflict"
-                elif pending:
-                    state = "interrupted"
-                if not role and state == "missing":
-                    continue
-                if not selected and state == "missing":
-                    continue
+        conflicts = declarations(root, fd)
+        for name in names:
+            filename = name + ".toml"
+            role = roles.get(name)
+            data = read(fd, filename)
+            pending = recovery(fd, filename, releases[name], data)
+            action = ""
+            blocked = selected and data is None and name in protected
+            if pending and selected and args.action == "sync" and name not in conflicts and not blocked:
+                edits.append((restore, (filename, data, *pending)))
+                data = data or pending[1]
+                action = "recover"
 
-                compatible = role is not None and (state == "current" or (
-                    minimum is not None and state == "outdated" and version(v) >= minimum))
-                if state != "missing":
-                    effective = compatible
-                    if root != home:
-                        if compatible or selected:
-                            overrides.discard(name)
-                        else:
-                            overrides.add(name)
-                action = ""
-                if not selected:
-                    action = "inherited" if root == home else "project override"
-                elif state == "missing" and name in overrides:
-                    action = "preserve project override"
-                elif args.action == "remove":
-                    if state in ("current", "outdated"):
-                        action = "remove"
-                        if write:
-                            replace(fd, filename, data, None)
-                    elif state != "missing":
-                        ok = False
-                elif role and args.action == "sync" and state in ("missing", "outdated"):
-                    action = "install" if data is None else "update"
-                    if write:
-                        replace(fd, filename, data, role.data)
-                elif not compatible:
+            state, v = inspect(data, releases[name])
+            if name in conflicts:
+                state = "conflict"
+            elif pending and not action:
+                state = "interrupted"
+            if state == "missing" and (not role or not selected):
+                continue
+
+            compatible = role is not None and (state == "current" or (
+                minimum is not None and state == "outdated" and version(v) >= minimum))
+            if state != "missing":
+                effective = compatible
+            if not selected:
+                action = "inherited" if root == home else "project override"
+                if state not in ("current", "outdated"):
+                    protected.add(name)
+                if target == home:
+                    if compatible:
+                        shadows.discard(name)
+                    else:
+                        shadows.add(name)
+            elif blocked and args.action == "sync":
+                action = "preserve inherited role"
+                ok = False
+            elif args.action == "remove":
+                if state in ("current", "outdated"):
+                    action = "remove"
+                    edits.append((replace, (filename, data, None)))
+                elif state != "missing":
                     ok = False
-                print(scope, name, state, v or "-", "->", role.version if role else "obsolete",
-                      "would" if args.dry_run and selected and action else "", action)
+            elif role and args.action == "sync" and state in ("missing", "outdated"):
+                action += (" and " if action else "") + ("install" if data is None else "update")
+                edits.append((replace, (filename, data, role.data)))
+            elif not compatible:
+                ok = False
+            rows.append((scope, name, state, v or "-", "->", role.version if role else "obsolete",
+                         "would" if args.dry_run and selected and action else "", action))
     if args.action == "check" and args.role:
-        print("effective", args.role, "compatible" if effective else "unverified")
-        return int(not effective)
-    return int(not ok or bool(overrides))
+        rows.append(("effective", args.role, "compatible" if effective else "unverified"))
+        return rows, edits, int(not effective)
+    return rows, edits, int(not ok or bool(shadows))
 
 
 def main():

@@ -49,8 +49,10 @@ python3 "<plugin-root>/scripts/agents.py" check
 ```
 
 Honor dry runs. Sync installs missing roles and updates only known pristine
-older releases. Repeat after plugin upgrades. Keep project overrides and
-local edits. See [Doctor](../doctor/SKILL.md#specialists) for conflicts,
+older releases. Repeat after plugin upgrades. A project install leaves a
+slot empty when it would mask a newer, edited, unmanaged or uncertain
+inherited definition. Resolve conflicting aliases before retrying.
+See [Doctor](../doctor/SKILL.md#specialists) for conflicts,
 removal and verification.
 
 Claude Code and Antigravity use plugin agents. Verify them through the

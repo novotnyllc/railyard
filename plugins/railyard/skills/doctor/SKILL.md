@@ -37,7 +37,10 @@ release can satisfy that requirement. Exit 1 signals drift or unmet
 compatibility. Exit 2 means validation or inspection could not complete.
 
 With Doctor `--fix`, run `sync` in the same scope and recheck. Respect
-`--dry-run`. Sync can recover an interrupted update with a known original.
+`--dry-run`. Inspect `sync --dry-run` for recovery and any following update.
+Removal skips interrupted roles. For a known original, recover with an
+authorized sync and preview removal again. Unresolved configuration
+references stop changes before recovery.
 Preserve edited, newer and unmanaged files, conflicting declarations,
 symlinks and ambiguous recovery files for manual reconciliation. Avoid
 following external configuration references. Never replace an intentional

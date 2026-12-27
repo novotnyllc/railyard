@@ -220,6 +220,104 @@ class Specialists(unittest.TestCase):
             self.assertEqual(self.file.read_bytes(), b"concurrent")
             self.assertEqual(next(self.folder.glob(".*.previous-*")).read_bytes(), b"local")
 
+    def test_project_alias_prevents_user_writes_and_recovery(self):
+        self.cli("sync")
+        old = self.file.read_bytes()
+        self.release()
+        config = self.project / ".codex/config.toml"
+        config.parent.mkdir()
+        config.write_text(f'[agents.team]\nconfig_file = "{self.file}"\n')
+        snapshot = {p: p.read_bytes() for p in self.folder.iterdir()}
+        for action in ("remove", "sync"):
+            with self.subTest(action=action):
+                self.cli(action, status=2)
+                self.assertEqual(snapshot, {p: p.read_bytes() for p in self.folder.iterdir()})
+        held = self.folder / (f".{self.file.name}.previous-" + "a" * 24)
+        self.file.rename(held)
+        self.cli("sync", status=2)
+        self.assertEqual(held.read_bytes(), old)
+        self.assertFalse(self.file.exists())
+
+    def test_project_cannot_shadow_protected_inherited_roles(self):
+        self.cli("sync", *SELECT)
+        current = self.file.read_bytes()
+        source, history = self.native.read_bytes(), self.history.read_bytes()
+        self.release()
+        self.cli("sync", *SELECT)
+        newer = self.file.read_bytes()
+        self.native.write_bytes(source)
+        self.history.write_bytes(history)
+        parent = self.project / ".codex/agents"
+        parent.mkdir(parents=True)
+        self.project = self.project / "child"
+        self.project.mkdir()
+        target = self.project / ".codex/agents" / self.file.name
+        for inherited in (self.file, parent / self.file.name):
+            for state, content in (("newer", newer), ("modified", current + b"# edit"),
+                                   ("unmanaged", b'name = "local"')):
+                inherited.write_bytes(content)
+                for preview in (["--dry-run"], []):
+                    output = self.cli("sync", "--project", *SELECT, *preview, status=1)
+                    self.assertIn(state, output)
+                    self.assertFalse(target.exists())
+                    self.assertEqual(inherited.read_bytes(), content)
+            inherited.unlink()
+        self.file.write_bytes(current)
+        config = self.folder.parent / "config.toml"
+        config.write_text(f'[agents.alias]\nconfig_file = "agents/{self.file.name}"\n')
+        self.cli("sync", "--project", *SELECT, status=1)
+        self.assertFalse(target.exists())
+        config.unlink()
+        held = self.folder / (f".{self.file.name}.previous-" + "a" * 24)
+        self.file.rename(held)
+        self.cli("sync", "--project", *SELECT, status=1)
+        self.assertFalse(target.exists())
+        held.rename(self.file)
+        self.cli("sync", "--project", *SELECT)
+        self.assertEqual(target.read_bytes(), current)
+        target.unlink()
+        self.release()
+        self.cli("sync", "--project", *SELECT)
+        self.assertEqual(target.read_bytes(), newer)
+        self.assertEqual(self.file.read_bytes(), current)
+
+    def test_recover_before_removal_and_preview_repair(self):
+        self.cli("sync", *SELECT)
+        old = self.file.read_bytes()
+        self.release()
+        held = self.folder / (f".{self.file.name}.previous-" + "a" * 24)
+        self.file.rename(held)
+        for alongside in (False, True):
+            held.write_bytes(old)
+            snapshot = {p: p.read_bytes() for p in self.folder.iterdir()}
+            for preview in (["--dry-run"], []):
+                result = self.cli("remove", *SELECT, *preview, status=1)
+                self.assertIn("interrupted", result)
+            planned = self.cli("sync", *SELECT, "--dry-run")
+            self.assertIn("would recover", planned)
+            self.assertEqual("update" in planned, not alongside)
+            self.assertEqual(snapshot, {p: p.read_bytes() for p in self.folder.iterdir()})
+            self.cli("sync", *SELECT)
+            self.assertFalse(held.exists())
+            self.assertEqual(self.file.read_bytes(), agents.render(self.native)[1].data)
+        self.cli("remove", *SELECT)
+        self.assertFalse(self.file.exists())
+
+    def test_only_regular_finder_metadata_is_ignored(self):
+        metadata = self.native.parent / ".DS_Store"
+        metadata.write_bytes(b"metadata")
+        self.cli("validate")
+        self.cli("sync")
+        metadata.unlink()
+        metadata.symlink_to(self.native)
+        self.cli("validate", status=2)
+        metadata.unlink()
+        metadata.mkdir()
+        self.cli("validate", status=2)
+        metadata.rmdir()
+        (metadata.parent / "unknown.txt").touch()
+        self.cli("validate", status=2)
+
     def test_invalid_sources(self):
         source = self.native.read_text()
         for invalid in [
