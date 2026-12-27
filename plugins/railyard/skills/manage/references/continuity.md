@@ -1,9 +1,14 @@
 # One initiative, one PM
 
-Work from the project. Check `node "$plugin/skills/config/scripts/config.mjs" show`
-using the active plugin root. Stand down if off. Identify the initiative
-and authoritative location before acting, including on another clone or
-host. Prefer an existing tracker with an exclusive conditional PM claim
+Work from the project. In Git only, check
+`node "$plugin/skills/config/scripts/config.mjs" show` using the active
+plugin root. Stand down if off. Skip this check for known non-Git projects.
+If Git or permissions fail, resolve access before proceeding. A failed
+check cannot establish non-Git status or justify a second store.
+
+Identify the initiative
+and agreed authoritative location before acting, including on another clone
+or host. Prefer an existing tracker with an exclusive conditional PM claim
 and revision-checked updates. Otherwise use the [local fallback](#local-fallback)
 for coordination. Keep product facts in their existing sources and link
 to them. A private checkpoint is no authority to send data elsewhere.
@@ -104,13 +109,19 @@ prompt, e.g. `$railyard:manage Resume catalog from this checkout`.
 
 ## Local fallback
 
-Run Node 24 from the project using the installed skill. The default file is
+Use Node 24 with POSIX `process.getuid()`, an owned private directory
+(0700) and a trusted local filesystem supporting exclusive creation, hard
+links and atomic same-directory rename. Where unavailable, coordinate via
+a tracker with conditional claims and revisions. Reconcile existing state
+before any authorized move. This helper provides cooperative coordination,
+without authentication or distributed locking.
+
+Run from the project using the installed skill. The default file is
 `railyard/manage/<slug>.md` inside the Git common directory, shared across
-linked worktrees only. For non-Git projects or protected storage choose one
-trusted existing private directory outside tracked content and append
+linked worktrees only. For non-Git projects or a prearranged private store,
+use the agreed existing directory outside tracked content and append
 `--dir /absolute/private/directory` to **every** invocation. Do not switch
-stores on error. Use a trusted local filesystem and owned directory (0700).
-This is cooperative coordination, not authentication or a distributed lock.
+stores on error.
 
 ```sh
 cp_script="$plugin/skills/manage/scripts/checkpoint.mjs"

@@ -87,7 +87,7 @@ test("non-Git projects require an explicit private store", async (t) => {
   const { run } = project(t);
   const dir = mkdtempSync(join(tmpdir(), "manage-store-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
-  await assert.rejects(run("init app pm", "brief", dir), /Checkpoint failed/);
+  await assert.rejects(run("init app pm", "brief", dir), /Check Git access.*--dir.*second store/);
   await run("init app pm --dir " + dir, "brief", dir);
   assert.equal((await run("read app --dir " + dir, "", dir)).body, "brief");
   await assert.rejects(run("read ../app --dir " + dir, "", dir), /slug/);

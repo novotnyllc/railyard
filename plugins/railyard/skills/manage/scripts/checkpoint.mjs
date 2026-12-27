@@ -5,12 +5,19 @@ import { isAbsolute, join } from "node:path";
 import { closeSync, fsyncSync, linkSync, lstatSync, mkdirSync, openSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
 import { repoConfig } from "../../../hooks/repo-config.js";
 
+const requirements = "Local checkpoints require POSIX getuid, private permissions, hard links and atomic rename. Reconcile before using a conditional tracker.";
+
 function directory(explicit, create) {
   if (explicit !== undefined && !isAbsolute(explicit)) throw Error("Expected absolute private directory");
   let dir = explicit;
   if (!dir) {
-    const common = execFileSync("git", ["rev-parse", "--path-format=absolute", "--git-common-dir"],
-      { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).replace(/\n$/, "");
+    let common;
+    try {
+      common = execFileSync("git", ["rev-parse", "--path-format=absolute", "--git-common-dir"],
+        { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).replace(/\n$/, "");
+    } catch {
+      throw Error("Check Git access. For known non-Git projects supply the agreed --dir. Do not create a second store.");
+    }
     if (!isAbsolute(common)) throw Error("Missing Git common directory");
     dir = common;
     for (const name of ["railyard", "manage"]) {
@@ -41,6 +48,7 @@ function read(file) {
 }
 
 function main(args) {
+  if (typeof process.getuid !== "function") throw Error(requirements);
   if (repoConfig().off) throw Error("repository-off");
   const explicit = args.at(-2) === "--dir" ? args.splice(-2)[1] : undefined;
   const [action, slug, value, actor] = args;
@@ -89,5 +97,6 @@ function main(args) {
 try { main(process.argv.slice(2)); }
 catch (error) {
   console.error("Checkpoint failed. Reconcile before retrying.", error.code ?? error.message);
+  if (["link", "rename"].includes(error.syscall) && error.code !== "EEXIST") console.error(requirements);
   process.exitCode = 1;
 }
