@@ -1267,13 +1267,9 @@ export async function route(input, command = "select", options = {}) {
   if (input.execution !== undefined) {
     const { execution, ...batch } = input;
     if (!execution?.brief) return blocked("invalid-execution");
-    // Retired T3 children remain on the roster even for a native-only turn.
-    // Newly reported encoded IDs must belong to a current T3 owner.
-    const roster = new Set(Array.isArray(execution.brief.usage) ? execution.brief.usage.map(row => row?.id) : []);
-    if (batch.host && Array.isArray(batch.constraints)) {
-      for (const rule of batch.constraints) if (requiresT3(batch.host, rule)) roster.add(rule?.owner?.worker);
-    }
-    const gate = preflight(execution, id => roster.has(id) && /^thread:delegated-task:[a-zA-Z0-9_.-]/.test(id) && t3Id(id));
+    const t3Owners = batch.host && Array.isArray(batch.constraints)
+      ? batch.constraints.filter(rule => requiresT3(batch.host, rule)).map(rule => rule?.owner?.worker) : [];
+    const gate = preflight(execution, t3Owners);
     const baseline = gate.decision === "measure-once" && gate.effort === "ordinary";
     if ((!baseline && gate.decision !== "persistent") || !gate.repaired?.deadline) {
       return blocked(gate.reason ?? "invalid-execution");

@@ -14,8 +14,10 @@ discovered Manage skill or supply this file from the installed plugin.
 
 Use Manage only on explicit request. Discovery alone never authorizes a
 claim, saved change or start. In T3 use the project composer and the model
-picker for a new lead. Keep the current PM on resume. Follow the
-[team guide](references/team.md) before setup or team assignments.
+picker for a new lead. Keep the current PM on resume. For native workers
+even inside T3, go straight to the [small team setup](references/team.md#small-team-setup)
+with the target harness catalog. Use T3 provider inventory only for
+app-owned delegation. Follow the [team guide](references/team.md) for assignments.
 
 ```text
 $railyard:manage Show recommended teams for this project and what would run here.

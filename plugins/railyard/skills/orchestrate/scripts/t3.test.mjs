@@ -381,22 +381,60 @@ test("cancel only current task and hold all writers through approvals, descendan
   assert.equal(log().length, 2);
 });
 
-test("project setup can use the capability response without installing roles or saving host state", t => {
+function setup(t) {
   const dir = mkdtempSync(join(tmpdir(), "setup-t3-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const env = { HOME: dir, PATH: process.env.PATH, GIT_CONFIG_NOSYSTEM: "1", RAILYARD_ROUTING_HOME: join(dir, "routing") };
   const call = (command, args, input) => execFileSync(command, args, { cwd: dir, env, input, stdio: "pipe", encoding: "utf8" });
   call("git", ["init", "-q"]);
   const config = join(import.meta.dirname, "../../config/scripts/config.mjs");
-  const update = body => JSON.parse(call(process.execPath, [config, "team", "update"], JSON.stringify(body)));
+  const team = join(import.meta.dirname, "../../manage/scripts/team.mjs");
+  const project = (command, body) => JSON.parse(call(process.execPath, [config, "team", command], JSON.stringify(body)));
+  const preview = body => JSON.parse(call(process.execPath, [team, "preview"], JSON.stringify(body)));
+  return { dir, project, preview, call };
+}
+
+test("the small team recipe keeps the active Codex lead and native catalog distinct from T3 deployments", t => {
+  const { project, preview, call } = setup(t);
+  const guide = readFileSync(join(import.meta.dirname, "../../manage/references/team.md"), "utf8");
+  const lead = JSON.parse(guide.match(/^lead='(.+)'$/m)[1]);
+  const patch = JSON.parse(guide.match(/^patch='(.+)'$/m)[1]);
+  const mixed = capabilities();
+  const native = [astra, "anthropic/" + opus, "antigravity-acp/" + neon];
+  mixed.providers[0].models = native.map(id => ({ ...mixed.providers[0].models[0], id }));
+  const blocked = preview({ lead, initiative: patch, models: mixed });
+  assert.equal(blocked.reason, "lead-selection");
+  assert.equal(blocked.roles.find(r => r.role === "engineer").status, "ambiguous");
+  const state = project("show");
+  const catalog = { models: native.map(slug => ({ slug, visibility: "list",
+    supported_reasoning_levels: [{ effort: "medium" }, { effort: "high" }] })) };
+  const { models } = JSON.parse(call(process.execPath, [join(import.meta.dirname, "catalog.mjs"), "codex"], JSON.stringify(catalog)));
+  const separate = preview({ lead, leadModels: models, models: mixed, initiative: patch });
+  assert.equal(separate.roles[0].status, "current");
+  assert.equal(separate.roles.find(r => r.role === "engineer").status, "ambiguous");
+  const proposed = preview({ lead, models, initiative: patch });
+  assert.equal(proposed.revision, state.revision);
+  const saved = project("update", { revision: state.revision, patch, models });
+  assert.deepEqual(saved.team, patch);
+  const after = preview({ lead, models });
+  assert.equal(after.revision, saved.revision);
+  for (const result of [proposed, after]) {
+    assert.equal(result.roles[0].status, "current");
+    assert.deepEqual(result.roles[0].effective, lead);
+    assert.equal(result.roles.find(r => r.role === "engineer").effective.model, native[1]);
+    assert.equal(result.roles.find(r => r.role === "review").effective.model, astra);
+  }
+});
+
+test("project setup can use the capability response without installing roles or saving host state", t => {
+  const { dir, project, preview } = setup(t);
+  const update = body => project("update", body);
   const roles = { engineer: { model: "opus", effort: "medium" }, investigation: { model: "neon", effort: "high" } };
   const models = capabilities();
   const stored = update({ models, patch: { roles }, revision: "absent" });
   assert.deepEqual(stored.team, { roles });
   assert.doesNotMatch(readFileSync(join(dir, ".git", "config"), "utf8"), /parentThread|vendor|driverKind|full-access/);
-  const team = join(import.meta.dirname, "../../manage/scripts/team.mjs");
-  const preview = JSON.parse(call(process.execPath, [team, "preview"], JSON.stringify({ models })));
-  assert.equal(preview.roles.find(r => r.role === "investigation").effective.model, neon);
+  assert.equal(preview({ models }).roles.find(r => r.role === "investigation").effective.model, neon);
   models.providers[2].models.shift();
   assert.throws(() => update({ models, patch: { roles }, revision: stored.revision }));
 });
@@ -661,6 +699,38 @@ test("a host hold survives a CLI restart until an independent matching resolutio
   assert.equal((await reserve(packet("direct", "another"))).action, "reserved");
 });
 
+function capped(usage) {
+  return { brief: { longExecution: true, authorized: true, unblocked: true, objective: "Revise comparison",
+    scope: "module", done: "verified examples", quality: "cases", measure: "fixture", deadline: now + 3600,
+    checks: ["look"], maxAttempts: 4, maxStalled: 2, trials: [], next: "repair", limits: { requests: 6 }, usage },
+    evidence: { usage, reserved: { requests: 1 } } };
+}
+
+for (const mode of [[], ["select"]]) {
+  test(`standalone Persistent ${mode[0] ?? "repair"} keeps known retired T3 usage`, () => {
+    const previous = [{ id: "lead", requests: 2 }, { id: child, requests: 3 }];
+    const input = capped(structuredClone(previous));
+    input.evidence.usage = structuredClone(previous);
+    if (mode.length) Object.assign(input, { role: "owner",
+      destination: { verifiedAstraPersistent: true, enforcesDeadline: true } });
+    const run = () => JSON.parse(execFileSync(process.execPath, [join(import.meta.dirname, "persistent.mjs"), ...mode],
+      { encoding: "utf8", input: JSON.stringify(input) }));
+    const exact = run();
+    assert.equal(exact.decision, "persistent", JSON.stringify(exact));
+    assert.equal(exact.team.requests, 5);
+    input.brief.limits.requests = 5;
+    assert.equal(run().reason, "budget");
+    input.brief.limits.requests = 6;
+    input.evidence.usage[1].requests--;
+    assert.equal(run().reason, "invalid-usage");
+    input.evidence.usage.pop();
+    assert.equal(run().reason, "invalid-usage");
+    input.evidence.usage = previous;
+    delete input.brief.usage;
+    assert.equal(run().reason, "invalid-usage");
+  });
+}
+
 test("execution caps account for the exact encoded T3 thread ID without weakening ordinary usage", async () => {
   const d = decide(packet());
   const r = receipt(d);
@@ -671,10 +741,7 @@ test("execution caps account for the exact encoded T3 thread ID without weakenin
   const select = async () => first(await runPacket(p, "select", { ...options, observeLaunch: () => o }));
   assert.equal((await select()).action, "retain");
   const usage = [{ id: "lead", requests: 2 }, { id: r.worker, requests: 3 }];
-  p.execution = { brief: { longExecution: true, authorized: true, unblocked: true, objective: "Revise comparison",
-    scope: "module", done: "verified examples", quality: "cases", measure: "fixture", deadline: now + 3600,
-    checks: ["look"], maxAttempts: 4, maxStalled: 2, trials: [], next: "repair", limits: { requests: 6 }, usage },
-    evidence: { usage, reserved: { requests: 1 } } };
+  p.execution = capped(usage);
   const result = await select();
   assert.equal(result.action, "retain", JSON.stringify(result));
   assert.equal(result.args.threadId, r.worker);

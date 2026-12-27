@@ -36,8 +36,11 @@ and current catalog as JSON on stdin to `team update`. For example,
 {"revision":"absent","patch":{"template":"product","roles":{"engineer.archive":{"model":"opus","effort":"medium","backup":{"model":"astra","effort":"high"}}}},"models":[{"model":"anthropic/claude-opus-5-6","provider":"anthropic","levels":["medium"]},{"model":"gpt-6.3-astra","provider":"openai","levels":["high"]}]}
 ```
 
-For [T3](../../references/t3.md) pass the current capabilities object as
-`models`. Only explicit role and mode preferences persist.
+For native teams inside T3 use the target harness catalog in preview and
+update. Follow the [small team recipe](../manage/references/team.md#small-team-setup).
+Only for [app-owned T3 workers](../../references/t3.md) pass the live
+capabilities object as `models`. Preview a separate lead picker with
+`leadModels`. Save only explicit preferences, never launch settings.
 
 Use `null` to remove a role, mode or template override. Within a role
 `"backup":null` means no backup. Use `"backup":"inherit"` to reset it.

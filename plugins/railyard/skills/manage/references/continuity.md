@@ -187,8 +187,9 @@ Check all holds, authorization and accounting before effects.
    Reconcile failures and late arrivals. Ignore duplicate events.
 4. **cancel** requires a current thread read as `read`. Call the returned
    tool once. Cancellation can affect later turns on the same thread.
-   Check the latest run again first. Observe the actual terminal state and
-   settled descendants. For a writer, **release** additionally requires
+   Check the latest run again first. A cancellation can suppress completion
+   delivery. [Reconcile the exact run](../../../references/t3.md#observe-and-verify)
+   and confirm settled descendants. For a writer, **release** additionally requires
    an `evidence` pointer after reconciling changes, worktree and release.
 5. For a follow-up reserve a new attempt with verified `owner` and the
    same compatible responsibility, definition, parent, base, permissions
