@@ -1,7 +1,9 @@
 # Delivery routing
 
 Answer everyday questions and handle short standalone tasks
-directly. Use [Orchestrate](../../plugins/railyard/skills/orchestrate/SKILL.md#where-to-start)
+directly. For ongoing initiative ownership use [Manage](../../plugins/railyard/skills/manage/SKILL.md)
+on request. Its lead uses Orchestrate in the same conversation. [Specialist roles](../../plugins/railyard/references/specialists.md)
+can also be assigned independently. Use [Orchestrate](../../plugins/railyard/skills/orchestrate/SKILL.md#where-to-start)
 for explicit Railyard requests, work requiring coordination or sustained
 effort, complex tasks and authorized repository delivery. The coordinator assigns workers and synthesizes returned evidence.
 Brief the authorized endpoint alongside the current step. Keep one eligible

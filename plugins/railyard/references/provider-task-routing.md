@@ -44,7 +44,8 @@ current Railyard installation and continue. Reconcile prior effects before retry
    publication. On `metadata`, refresh missing evidence
    once, set `host.checked` and report remaining gaps.
 3. Check [launch evidence](#launch-evidence). Resolve any `advice` first. For `assign`, use only the
-   selected tool’s `args`, name and [brief](agent-coordination.md#worker-briefs-and-evidence).
+   selected tool’s `args`, name and [brief](agent-coordination.md#worker-briefs-and-evidence),
+   plus a [verified native role selector](specialists.md#eligibility) when applicable.
    For `retain`, reconnect by ID. [Reconcile](provider-handoffs.md#changing-settings)
    before changing settings. Never launch for another action.
 4. For a decision with a `binding`, follow [verification](worker-inputs.md#verification).

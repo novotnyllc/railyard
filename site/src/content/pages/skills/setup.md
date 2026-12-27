@@ -19,6 +19,13 @@ anything or enroll this machine in a fleet.
 
 Look for a short inventory and a next step for each missing tool. Setup checks that the selected skills are enabled. It leaves disabled entries alone and installs only dependencies you authorize through their supported managers. A machine can be ready for local work without any fleet configuration.
 
+## Specialist agents
+
+For Codex, authorize Setup to [sync the specialist agents](/skills/manage/#install-and-check-roles)
+after installing or upgrading Railyard. Add `--project` for this project only.
+Claude Code loads the agents from its plugin. Check discovery in a fresh
+session before relying on the updated definitions.
+
 ## Ponytail
 
 Ask “Set up Railyard and its dependencies in Codex and Claude Code.” Setup adds [Ponytail](https://github.com/DietrichGebert/ponytail) from its upstream repository in each selected harness that needs it. In Codex, review its hooks in `/hooks`. Antigravity uses the installed skill directly.

@@ -23,12 +23,18 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@395ad3262231945c25e8478fd5baf05154b1d79f # v6.0.0
         with:
           node-version: 24
       - name: Manifest validation
         run: |
           node -e 'for (const f of ["plugins/railyard/.claude-plugin/plugin.json","plugins/railyard/.codex-plugin/plugin.json"]) JSON.parse(require("fs").readFileSync(f))'
+      - name: Validate specialist versions against the integration base
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: python3 -I plugins/railyard/scripts/agents.py validate --base "$BASE_SHA"
       - name: JS contract suites
         run: |
           node --test --test-timeout=60000 --test-force-exit \

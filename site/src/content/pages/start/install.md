@@ -53,6 +53,11 @@ claude plugin install roundhouse@novotnyllc
 
 In Codex, run `codex plugin list --marketplace novotnyllc --json`. Find the plugin by name and confirm `installed` and `enabled` are both true. In Claude Code, run `claude plugin list` and check that the selected `@novotnyllc` plugin is enabled. Start a fresh session to load its skills. Installing Roundhouse leaves fleet enrollment and scheduled updates off until you request them.
 
+For ongoing product work, [Manage](/skills/manage/) ships with Railyard.
+Claude Code bundles the specialist agents. To add standalone Codex roles,
+[run Setup after installation or upgrade](/skills/manage/#install-and-check-roles)
+with Python 3.11 or newer.
+
 ## First conversation
 
 With Railyard, ask [Orchestrate](/skills/orchestrate/) to check the prerequisites for [your first delivery](/start/first-delivery/).

@@ -17,7 +17,9 @@ Use the command for your client and include limits such as “local only.”
 | Claude Code | `/railyard:orchestrate docs/plans/my-plan.md` |
 | Authorized Antigravity Swarm | `/swarm /orchestrate Execute docs/plans/my-plan.md` |
 
-Native workers can run without OpenCodex.
+For ongoing product ownership use [Manage](/skills/manage/).
+You can also ask Orchestrate for [one specialist](/skills/manage/#choose-a-specialist)
+on its own. Native workers can run without OpenCodex.
 
 ## Get a prompt before starting
 

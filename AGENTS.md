@@ -28,9 +28,11 @@ source lives under `plugins/railyard/`; everything else is documentation.
 
 ## Verify
 
-Node 24, no package manager and no install step:
+Use Node 24 and Python 3.11+ (standard library). For a PR, fetch the current
+base and use its exact commit for the independent role version check.
 
 ```sh
+python3 -I plugins/railyard/scripts/agents.py validate --base "$(git rev-parse origin/main)"
 node --test \
   plugins/railyard/skills/orchestrate/scripts/delivery-contracts.test.mjs \
   plugins/railyard/hooks/lean-hooks.test.mjs \

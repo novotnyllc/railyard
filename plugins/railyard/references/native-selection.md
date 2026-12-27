@@ -199,7 +199,8 @@ For decisions with a `binding`, use the [selected launcher](worker-inputs.md#ver
 
 For an ordinary Codex `assign`, call `spawn_agent` or its active equivalent once for the group.
 Use exactly the returned `args` plus a task name and authorized
-[brief](agent-coordination.md#worker-briefs-and-evidence).
+[brief](agent-coordination.md#worker-briefs-and-evidence). A [verified native role selector](specialists.md#eligibility)
+may supplement these only when it preserves all routed settings.
 
 ```json
 {"task_name":"facts","message":"Compare the authorized options and return citations.",
