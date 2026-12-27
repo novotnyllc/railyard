@@ -78,6 +78,11 @@ export function layered(role, ...layers) {
       if (Object.hasOwn(edit, "model")) delete result.cover;
     }
   }
+  // A model-only requirement leaves effort to the task and its own constraints.
+  if ((result.only || result.backup !== undefined) && sources.effort === "template") {
+    delete result.effort;
+    delete sources.effort;
+  }
   return { ...result, sources };
 }
 

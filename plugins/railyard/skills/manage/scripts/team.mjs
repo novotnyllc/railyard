@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { repoConfig } from "../../../hooks/repo-config.js";
 import { teamConfig } from "../../config/scripts/team-config.mjs";
 import { discover } from "../../orchestrate/scripts/bindings.mjs";
+import { opaque } from "../../orchestrate/scripts/recovery.mjs";
 import { bundledNeon, route } from "../../orchestrate/scripts/route.mjs";
 import { expandSelect } from "../../orchestrate/scripts/select-packet.mjs";
 import { fields, inventory, layered, primaryAllowed, resolveChoice, roles, validRole, validateTeam } from "./preferences.mjs";
@@ -20,9 +21,9 @@ function describe(role, rows, layers, owner) {
 function modes(layers, rule, execution) {
   const policy = Object.assign({}, ...layers.map(layer => layer?.modes));
   const persistent = policy.persistent ?? "allow", ultracode = policy.ultracode ?? "exclude";
-  const requested = rule.pin?.effort === "persistent" || rule.owner?.effort === "persistent";
+  const requested = rule.pin?.effort === "persistent";
   const hold = ultracode === "required" ? "ultracode-unverified" :
-    requested && persistent === "exclude" ? "persistent-excluded" :
+    (requested || rule.owner?.effort === "persistent") && persistent === "exclude" ? "persistent-excluded" :
     !requested && persistent === "required" ? "persistent-preflight" : undefined;
   return { persistent, ultracode, hold, owner: rule.owner?.worker ?? null,
     deadline: execution?.brief?.deadline ?? null, limits: execution?.brief?.limits ?? null,
@@ -34,21 +35,21 @@ function modes(layers, rule, execution) {
 // replace a hard instruction or infer that a restriction is an outage.
 function preference(row, rule, grant, models) {
   if (row.modes.hold) return { hold: row.modes.hold };
-  if (rule.owner || rule.history) return;
-  if (rule.pin) {
-    if (row.selection !== "only" || row.sources.only !== "assignment") return;
-    if (!row.effective || ["model", "provider", "effort"].some(k =>
-        rule.pin[k] && row.effective[k] && rule.pin[k] !== row.effective[k])) return { hold: "conflicting-choice" };
-  }
+  if (rule.owner) return;
   const required = row.selection !== "preference";
-  const backup = row.selection === "ordered-pair" && !rule.attempts?.length && row.backup.effective;
+  const restrictions = [rule.pin, rule.history].filter(Boolean);
+  if (!required && restrictions.length) return;
+  const fits = setting => setting && restrictions.every(limit =>
+    ["model", "provider", "effort"].every(key => !limit[key] || !setting[key] || limit[key] === setting[key]));
+  const backup = row.selection === "ordered-pair" && !rule.attempts?.length &&
+    fits(row.backup.effective) && row.backup.effective;
   if (row.status === "automatic" && !row.effective.provider && !row.effective.effort) return;
-  if (row.effective) return { ...row.effective, required, backup };
+  if (fits(row.effective)) return { ...row.effective, required, backup };
   if (!required) return;
-  if (backup && row.status !== "ambiguous" && primaryAllowed(row.requested, grant?.providers, models)) {
-    return { ...row.backup.effective, required: true };
+  if (backup && row.status !== "ambiguous" && primaryAllowed(row.effective ?? row.requested, grant?.providers, models)) {
+    return { ...backup, required: true, fallback: row.effective ? "constraint" : row.status };
   }
-  return { hold: "required-" + row.status };
+  return { hold: restrictions.length ? "conflicting-choice" : "required-" + row.status };
 }
 
 export async function runTeam(input, command = "preview", options = {}) {
@@ -99,7 +100,7 @@ export async function runTeam(input, command = "preview", options = {}) {
   for (const assignment of assignments) {
     const { id, role, choice = {}, modes: policy = {} } = assignment;
     const task = packet.tasks.find(t => t.id === id);
-    if (!task || preferences.has(id) || !fields(assignment, ["id", "role", "choice", "modes"]) ||
+    if (!task || preferences.has(id) || !fields(assignment, ["id", "role", "choice", "source", "modes"]) ||
         !validRole(role) || role === "pm") throw Error("invalid-assignment");
     const once = { roles: { [role]: choice }, modes: policy };
     validateTeam(once);
@@ -110,7 +111,9 @@ export async function runTeam(input, command = "preview", options = {}) {
     }
     const scopes = [...layers, once];
     const row = { id, ...describe(role, rows, scopes, rule.owner?.worker), modes: modes(scopes, rule, packet.execution) };
-    preferences.set(id, preference(row, rule, packet.access?.find(a => a.scope === task.scope), packet.models));
+    const setting = preference(row, rule, packet.access?.find(a => a.scope === task.scope), packet.models);
+    const mandatory = row.selection !== "preference" && Object.keys(choice).length > 0;
+    preferences.set(id, { setting, assignment: mandatory ? { source: assignment.source, choice } : undefined });
     resolved.push(row);
   }
   const preview = command === "preview";
@@ -122,9 +125,13 @@ export async function runTeam(input, command = "preview", options = {}) {
       delete decision.handoff;
     }
     for (const row of resolved.filter(r => decision.ids.includes(r.id))) {
-      if (decision.action === "assign" && preferences.get(row.id)?.required &&
-          row.backup?.effective?.model === decision.model && row.effective?.model !== decision.model) {
-        row.fallback = row.effective ? "exhausted" : row.status;
+      const { setting, assignment } = preferences.get(row.id);
+      if (assignment) {
+        row.source = opaque(assignment.source?.ref) ? assignment.source.ref : null;
+        row.verification = decision.verifications?.[row.id] ?? decision.verification;
+      }
+      if (decision.action === "assign" && setting?.required && row.backup?.effective?.model === decision.model) {
+        row.fallback = setting.fallback ?? (row.effective?.model !== decision.model ? "exhausted" : undefined);
       }
       row.effective = decision.model && { model: decision.model, effort: decision.expectedEffort ?? decision.effort,
         provider: decision.provider ?? rows.find(r => r.model === decision.model)?.provider };

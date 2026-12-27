@@ -90,13 +90,20 @@ function validConstraint(c, boundLaunch) {
 
 // Resolve by task, never by the claimed settings. Only an independent host
 // can establish an exception or detect a requirement omitted from the packet.
-function checkChoice(input, task, rule, resolveChoice, now, prepared) {
+function checkChoice(input, task, rule, resolveChoice, now, prepared, assignment) {
   const { id, scope, outputs } = task;
   const { source, pin, engine, review } = rule;
   const ref = opaque(source?.ref) ? source.ref : undefined;
-  const hold = reason => ({ source: ref, verification: "unverified", failure: blocked(reason) });
+  const oneOff = assignment?.source;
+  const attribution = ref ?? (opaque(oneOff?.ref) ? oneOff.ref : undefined);
+  const hold = reason => ({ source: attribution, verification: "unverified", failure: blocked(reason) });
   const claimed = pin !== undefined || engine !== undefined;
-  if (pin?.effort === "persistent" && !prepared) return hold("persistent-preflight");
+  const required = claimed || !!assignment;
+  if (assignment && (!fields(oneOff, ["id", "ref"]) || oneOff.id !== id || !opaque(oneOff.ref))) {
+    return hold("missing-choice-source");
+  }
+  if ((pin?.effort === "persistent" && !prepared) ||
+      (input.host && rule.owner?.effort === "persistent" && pin?.effort !== "persistent")) return hold("persistent-preflight");
   if (!input.host && (pin?.program !== undefined || pin?.effort === "persistent")) return hold("missing-binding");
   if (claimed || source !== undefined) {
     if (!fields(source, ["id", "ref"]) || source.id !== id || !ref || !claimed) return hold("missing-choice-source");
@@ -106,21 +113,22 @@ function checkChoice(input, task, rule, resolveChoice, now, prepared) {
   }
   if (resolveChoice === undefined) {
     if (pin?.originalUser || pin?.program || pin?.effort === "persistent") return hold("choice-unverified");
-    return { source: ref, verification: claimed ? "attributed" : "none" };
+    return { source: attribution, verification: required ? "attributed" : "none" };
   }
   const { batch } = input, revision = input.host?.revision;
   let proof;
   try {
     proof = resolveChoice({ batch, revision, id, scope, outputs: [...outputs], review });
   } catch { return hold("choice-unverified"); }
-  if (proof === null && !claimed) return { verification: "none" };
-  if (!proof || !claimed || proof.batch !== batch || proof.revision !== revision || proof.id !== id ||
+  if (proof === null && !required) return { verification: "none" };
+  if (!proof || !required || !isDeepStrictEqual(proof.assignment, assignment) ||
+      proof.batch !== batch || proof.revision !== revision || proof.id !== id ||
       proof.scope !== scope || proof.review !== review || !isDeepStrictEqual(proof.outputs, outputs) ||
       proof.ref !== ref || proof.engine !== engine || !isDeepStrictEqual(proof.pin, pin && { ...pin }) ||
       !["user", "policy"].includes(proof.origin) || proof.revoked !== false ||
       !Number.isSafeInteger(proof.expiresAt) || proof.expiresAt <= now ||
       (pin?.originalUser && (proof.origin !== "user" || proof.allowRoleOverride !== true))) return hold("choice-unverified");
-  return { source: ref, verification: "verified" };
+  return { source: attribution, verification: "verified" };
 }
 
 function validAccess(a) {
@@ -223,7 +231,7 @@ function qualify(unit, rows, grant, { aliases, adaptiveMode, now, launcher, snap
   // Decide an exact setting here so the reason never depends on the catalog.
   if (!owner && [pin.model, history?.model].some(model => model && retired(model))) return blocked("retired-model");
   const { preference } = unit;
-  const primaryFailures = !constraint.pin && preference?.backup && new Set();
+  const primaryFailures = preference?.backup && new Set();
   let candidates = [];
   const exclusions = unit.exclusions = new Set();
   if (unit.tracing) unit.rejected = [];
@@ -1044,14 +1052,15 @@ function evaluate(input, { lookup, snapshot, now = Math.floor(Date.now() / 1000)
     for (const id of ready) {
       pending.delete(id);
       const task = tasksById.get(id), rule = rules.get(id) ?? {};
-      const choice = checkChoice(input, task, rule, resolveChoice, now, prepared);
+      const request = preferences?.get(id);
+      const choice = checkChoice(input, task, rule, resolveChoice, now, prepared, request?.assignment);
       // A rejected claim must never influence role floors, reservations or ranking.
       if (choice.failure) rules.set(id, { ...rule, pin: undefined, engine: undefined, source: undefined });
       // Preferences narrow or rank ordinary options. They confer no exception,
       // replace no live owner and cannot change a prior instruction.
-      const requested = preferences?.get(id);
+      const requested = request?.setting;
       if (requested?.hold && !choice.failure) choice.failure = blocked(requested.hold);
-      const preference = rule.history || rule.owner ? undefined : requested;
+      const preference = rule.owner ? undefined : requested;
       ordered.push({ ...derive(task, rules.get(id) ?? {}, observations.get(id)), choice, preference, ...host.forTask(id) });
     }
   }

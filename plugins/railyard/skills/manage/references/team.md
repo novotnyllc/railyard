@@ -102,10 +102,23 @@ material choices to the Director.
 
 Pass a [compact packet](../../../references/native-selection.md) with live
 models or bound host under `packet` and one entry per task under
-`assignments`. For example, to override this implementation only,
+`assignments`. For a mandatory one-off (only, ordered pair or no backup),
+include a task-scoped `source` alongside `choice`. It covers that exact
+instruction, including backup terms. Never borrow a source from another
+task or a coexisting packet pin. A preference or an unchanged saved
+restriction needs no new attribution. A model-only requirement leaves
+effort open unless explicitly constrained. For one implementation,
 
 ```json
-{"packet":{"client":"codex","batch":"app","defaults":{"scope":"app","data":"public","effects":[],"tools":[],"checks":["suite"],"endpoint":"local"},"tasks":[{"id":"edit","outputs":["code"]}],"access":[{"scope":"app","data":["public"],"tools":[]}],"models":[{"model":"gpt-6.3-astra","provider":"openai","levels":["high"]}]},"assignments":[{"id":"edit","role":"engineer","choice":{"model":"astra","effort":"high","only":true}}]}
+{"packet":{"client":"codex","batch":"app","defaults":{"scope":"app","data":"public","effects":[],"tools":[],"checks":["suite"],"endpoint":"local"},"tasks":[{"id":"edit","outputs":["code"]}],"access":[{"scope":"app","data":["public"],"tools":[]}],"models":[{"model":"gpt-6.3-astra","provider":"openai","levels":["high"]}]},"assignments":[{"id":"edit","role":"engineer","source":{"id":"edit","ref":"user-edit"},"choice":{"model":"astra","effort":"high","only":true}}]}
+```
+
+An effort-only pin still limits both members of a pair. Here Opus Medium
+qualifies. Neither Neon Medium nor the Astra High backup satisfies both
+instructions. Hold if Opus disappears.
+
+```json
+{"packet":{"client":"codex","batch":"app","defaults":{"scope":"app","data":"public","effects":[],"tools":[],"checks":["suite"],"endpoint":"local"},"tasks":[{"id":"edit","outputs":["code"]}],"access":[{"scope":"app","data":["public"],"tools":[]}],"models":[{"model":"anthropic/claude-opus-5-6","provider":"anthropic","levels":["medium"]},{"model":"gpt-6.3-astra","provider":"openai","levels":["high"]},{"model":"antigravity-acp/gemini-4-neon","provider":"antigravity-acp","levels":["medium"]}],"constraints":[{"id":"edit","source":{"id":"edit","ref":"limit"},"pin":{"effort":"medium"}}]},"assignments":[{"id":"edit","role":"engineer","source":{"id":"edit","ref":"user-edit"},"choice":{"model":"opus","effort":"medium","backup":{"model":"astra","effort":"high"}}}]}
 ```
 
 Use actual work facts, access, mandatory constraints, owners, checks,
@@ -116,7 +129,12 @@ and evidence before `node "$team" select` with the same shape. Use
 and launches. Only selection returns launch arguments. Apply normal
 reservation, launch and verification checks. Native requests are unobserved.
 A bound host calls `runTeam(input, "select", options)` with the existing
-independent proof and observation interfaces. Never manufacture proof.
+[independent proof and observation interfaces](../../../references/adaptive-host.md#choice-evidence).
+CLI attribution alone (`attributed`) cannot authenticate an instruction.
+Only matching independent evidence gives `verified`. Never manufacture
+proof. Check the assignment source separately from the packet pin.
+Inherited context must satisfy both requirements. Keep active owners until
+a safe handoff.
 
 ## Modes
 
@@ -129,7 +147,8 @@ when unverified. Report the owner, deadline, limits and blockers.
   owner with verified feedback, baseline, stopping rules and cutoff. On
   the coordinator, worker results must drive successive assignments.
   Include the scoped effort requirement, host verification and execution
-  preflight. Waiting, tenure and one-pass audits do not qualify.
+  preflight even for a switchable current Persistent owner. Hold on missing
+  proof. Waiting, tenure and one-pass audits do not qualify.
 - Claude Code Ultracode is a parallel workflow, separate from Opus effort.
   Keep it disabled without explicit authorization, verified launcher support
   and enforceable descendant limits, costs, cancellation, permissions and

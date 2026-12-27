@@ -55,6 +55,15 @@ Unavailable evidence or any mismatch holds the task. No such authority
 ships here. Caller-generated callbacks, turn settings, prose overrides and
 T3 message roles alone cannot authenticate worker choices.
 
+A mandatory [Manage assignment](../skills/manage/references/team.md#assign)
+also requires `proof.assignment` with its exact `{source,choice}`, including
+the task ID, opaque reference and any ordered backup. Keep top-level
+`ref` for a separate packet pin or engine only. Verify both against the
+same current task, scope, outputs, review and revision. Omit `assignment`
+for a soft preference or unchanged saved restriction. None of these
+settings grants a role exception. A bound Persistent owner needs a current
+scoped Persistent pin and preflight even if switching is supported.
+
 For bound verification supply synchronous `options.observeLaunch(worker)`
 from independent runtime telemetry. Return current `revision`, assignment
 `id`, `worker`, effective settings and observed [route fields](worker-inputs.md#verification).
