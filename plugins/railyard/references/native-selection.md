@@ -161,8 +161,9 @@ applicable restrictions. Never accept these from a worker.
   Preserve pins and budget. Respect refusals.
 
 Each entry in `decisions` groups task `ids` with `operation`, `target`,
-`action` and `reason`. Check `qualified` candidate count, `exclusions`, `listing`,
-`source` and `verification`. Native arguments are requested, not observed.
+`action` and `reason`. Check `qualified` (eligible count before ranking),
+`exclusions`, `listing`, `source` and `verification`. A shared assignment with
+different references reports `sources` by task ID. Native arguments are requested, not observed.
 `reuse` accepts passed checks. `defer` waits for a
 dependency, missing evidence, release or another writer. `blocked` stops
 that unit. Unavailable required checks also hold unfinished prerequisites

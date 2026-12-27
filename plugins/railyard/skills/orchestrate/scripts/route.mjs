@@ -141,7 +141,7 @@ function catalog(models) {
       unique(row.levels, level => [...efforts, "persistent", "ultra"].includes(level)) &&
       (row.default === undefined || row.levels.includes(row.default));
     const prior = rows.get(row.model);
-    rows.set(row.model, valid && (!rows.has(row.model) || isDeepStrictEqual(prior, row)) ? row : null);
+    rows.set(row.model, valid && (!rows.has(row.model) || isDeepStrictEqual({ ...prior }, { ...row })) ? row : null);
   }
   return rows;
 }
@@ -321,7 +321,7 @@ const modes = ["balanced", "prefer-alternates", "reserve", "finish"];
 function groupKey({ task, constraint, boundLaunch, locked, conflict, operation, target, evidence, handoff, routes }) {
   const { pin, history, attempts, engine, owner } = constraint;
   if (boundLaunch || locked || pin || history || attempts?.length || conflict || handoff || evidence.commitment || routes?.cli || routes?.gateway || routes?.refused) return task.id;
-  return JSON.stringify([task.scope, task.data, task.tools.toSorted(), task.effects, operation, target, engine, constraint.source?.ref, owner ? undefined : evidence.job,
+  return JSON.stringify([task.scope, task.data, task.tools.toSorted(), task.effects, operation, target, engine, owner ? undefined : evidence.job,
     owner?.worker, owner?.model, owner?.provider, owner?.effort]);
 }
 
@@ -378,6 +378,7 @@ function frontier(choices, context) {
   const eligible = choices.filter(b => !b.count || !choices.some(a =>
     a.standard === b.standard && a.count && a.capability > b.capability &&
     (!b.capability || bound95(a, -1) > bound95(b, 1))));
+  for (const choice of eligible) choice.qualified = eligible.length;
   const shared = pressureShare(eligible, batch, real);
   const measured = eligible.some(c => c.reported !== undefined);
   const comparable = (a, b, k) => k === "pressure" || k === "costMicros" || a.basis === b.basis ||
@@ -675,7 +676,6 @@ function choicesFor(group, balance, context, integration, mandatory = false, cla
       providerLoad: providerKey && (balance.get(providerKey) ?? 0),
       basis, elapsed, work, capability, count, standard: qualityBasis(basis) });
   }
-  for (const choice of choices) choice.qualified = choices.length;
   if (choices.length) return adaptiveMode ? rankChoices(choices, { ...context, balance }) : [frontier(choices, context)];
   if (mandatory) for (const key of shortfalls) balance.set(key, Infinity);
   return [];
@@ -924,7 +924,7 @@ function compare(units, context, writers) {
       const fallback = !choice.assignment && choice.effort === "persistent" ? "specialized-owner" : undefined;
       return Array.from(Map.groupBy(group, u => u.defer ?? fallback), ([reason, units]) =>
         reason ? { ids: idsOf(units), operation: units[0].operation, target: units[0].target,
-          action: units[0].guard?.action ?? "defer", reason }
+          action: units[0].guard?.action ?? "defer", reason, qualified: choice.qualified }
           : decision({ ...choice, group: units }));
     }
     const scope = group[0].task.scope;
@@ -948,7 +948,7 @@ function compare(units, context, writers) {
       commit(choice, balance);
       if (task.effects.length) writers.push({ key, task });
       const { model, effort, assignment: { program }, binding: { hidden } } = choice;
-      offer = { handoff: { model, effort, program, ...(hidden && { hidden }) } };
+      offer = { qualified: choice.qualified, handoff: { model, effort, program, ...(hidden && { hidden }) } };
     }
     Object.assign(decisions.find(d => d.ids[0] === task.id), offer);
   }
@@ -1150,8 +1150,10 @@ function evaluate(input, { lookup, snapshot, now = Math.floor(Date.now() / 1000)
   for (const decision of result.decisions) {
     const { ids } = decision, unit = units.get(ids[0]);
     const { source, verification } = unit.choice;
-    decision.qualified ??= decision.action === "blocked" ? 0 : unit.candidates?.length ?? 0;
-    decision.source = source ?? null;
+    decision.qualified ??= 0;
+    if (ids.some(id => units.get(id).choice.source !== source)) {
+      decision.sources = Object.fromEntries(ids.map(id => [id, units.get(id).choice.source ?? null]));
+    } else decision.source = source ?? null;
     decision.verification = verification;
     decision.listing = inventory?.gaps ? "gaps" : "unattested";
     const exclusions = new Set(ids.flatMap(id => [...(units.get(id).exclusions ?? [])]));

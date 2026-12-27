@@ -388,6 +388,7 @@ export function rankChoices(choices, context) {
     if (marginal) b.trace?.exclude(b, "diminishing-returns");
     return !marginal;
   }).filter(context.admit ?? (() => true));
+  for (const choice of peers) choice.qualified = peers.length;
   if (peers.length < 2) return peers;
   // A surviving optional effort counts on a dimension only with a matching
   // reading on its base effort, including a base that lacks other evidence.

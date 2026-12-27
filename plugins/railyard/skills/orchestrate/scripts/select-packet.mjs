@@ -191,10 +191,7 @@ export function expandSelect(rawSpec) {
   }
   setOwn(packet, "tasks", expandedTasks);
   if (Array.isArray(spec.models) && spec.models.some(row => row?.slug !== undefined)) {
-    // A disabled duplicate cannot be revived by another spelling of the same identity.
-    const disabled = new Set(spec.models.filter(row => row?.slug !== undefined &&
-      (row.enabled === false || row.spawn === false)).map(row => row.slug));
-    setOwn(packet, "models", spec.models.filter(row => !disabled.has(row?.slug ?? row?.model)).map(nativeModel));
+    setOwn(packet, "models", spec.models.map(nativeModel));
   }
   if (constraints !== undefined) setOwn(packet, "constraints", constraints.map(c => safeMerge(null, c)));
   if (host !== undefined) {

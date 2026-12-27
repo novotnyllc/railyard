@@ -681,7 +681,7 @@ test("compact native and bound selection accept catalog rows and hold unsupporte
   const normalized = models.map(({ slug, levels, provider }) => ({ model: slug, levels, provider }));
   normalized[0].default = "medium";
   const excluded = [{ ...models[0], enabled: false }, { ...models[1], spawn: false }];
-  assert.deepEqual(expandSelect({ ...packet, models: excluded }).models, []);
+  assert.deepEqual(expandSelect({ ...packet, models: excluded }).models, excluded.map(({ slug }) => ({ model: slug })));
   const raw = { ...expandSelect(packet), models: normalized };
   assert.deepEqual(expandSelect(packet).models, normalized);
   const opts = isolatedOptions();
@@ -865,4 +865,57 @@ test("partial restrictions keep other dimensions open and a held owner or requir
   spec.tasks[0] = { id: "a", outputs: ["finding"], dependencies: ["b"], effects: [] };
   delete spec.constraints[0].owner;
   assert.deepEqual((await decisions()).map(d => d.reason), ["required-check-unavailable", "missing-choice-source"]);
+});
+
+test("independent references preserve one verified writer and its carried reservation", async () => {
+  const ids = ["a", "b"], spec = ordinary(ids);
+  spec.defaults.effects = ["write"];
+  const owner = { worker: "active", model: astra, provider: "openai", effort: "medium" };
+  spec.constraints = ids.map(id => ({ id, owner, engine: "codex", source: { id, ref: "policy-" + id } }));
+  const options = { ...isolatedOptions(), now, resolveChoice: facts => ({ ...facts, origin: "policy", engine: "codex",
+    ref: "policy-" + facts.id, revoked: false, expiresAt: now + 1 }) };
+  const check = async () => {
+    const { decisions } = await runPacket(spec, "select", options);
+    assert.deepEqual(decisions.map(d => [d.action, d.ids, d.verification, d.sources]),
+      [["retain", ids, "verified", { a: "policy-a", b: "policy-b" }]]);
+  };
+  await check();
+  Object.assign(spec.access[0], { billing: "metered", budget: "one", maximum: 1 });
+  spec.budgets = [{ id: "one", exclusive: true, reserved: 1, limit: 1, committed: 0,
+    reservations: [{ ...owner, amount: 1, ids }] }];
+  await check();
+});
+
+test("disabled duplicates cannot hide a conflicting provider from an owner", async () => {
+  const spec = ordinary(["a"]);
+  spec.constraints = [{ id: "a", owner: { worker: "w", model: astra, provider: "openai", effort: "medium" } }];
+  const [listing] = spec.models;
+  spec.models = [{ model: astra, provider: "other", levels }];
+  for (const row of [undefined, { spawn: false }, { enabled: false }]) {
+    const models = row ? [...spec.models, { ...listing, ...row }] : spec.models;
+    assert.equal((await runPacket({ ...spec, models }, "select", isolatedOptions())).decisions[0].action, "blocked");
+  }
+});
+
+test("identical raw and catalog rows agree before and after JSON serialization", async () => {
+  const spec = ordinary(["a"]);
+  spec.models = [spec.models[0], { model: astra, provider: "openai", levels }];
+  const raw = await hostRoute(JSON.parse(JSON.stringify(expandSelect(spec))), "select", isolatedOptions());
+  assert.equal(raw.decisions[0].action, "assign");
+  assert.deepEqual(await runPacket(spec, "select", isolatedOptions()), raw);
+});
+
+test("qualified counts follow capability, effort and deadline exclusions, even for pending checks", async () => {
+  const spec = ordinary(["a", "b"]);
+  const options = { ...isolatedOptions(), lookup: ({ model }) => ({ basis: "local-v1", count: 100,
+    capability: model === astra ? 1 : 0 }) };
+  const decisions = async () => (await runPacket(spec, "select", options)).decisions;
+  spec.tasks[1] = { id: "b", outputs: ["acceptance"], dependencies: ["a"] };
+  assert.deepEqual((await decisions()).map(d => [d.action, d.qualified]), [["assign", 1], ["defer", 1]]);
+  spec.tasks.pop();
+  spec.deadlineSeconds = 4;
+  Object.assign(options.adaptive, { mode: "trial", policy: "B", probability: 1 });
+  options.lookup = ({ model }) => ({ basis: "local-v1", elapsed: model === astra ? 5 : 2 });
+  const [choice] = await decisions();
+  assert.deepEqual([choice.model, choice.effort, choice.qualified], [opus, "medium", 1]);
 });
