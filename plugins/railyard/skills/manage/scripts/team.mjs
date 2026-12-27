@@ -115,7 +115,8 @@ export async function runTeam(input, command = "preview", options = {}) {
     const row = { id, ...describe(role, rows, scopes, rule.owner?.worker), modes: modes(scopes, rule, packet.execution) };
     const mandatory = row.selection !== "preference" && Object.keys(choice).length > 0;
     const setting = preference(row, rule, packet.access?.find(a => a.scope === task.scope), rows, mandatory);
-    preferences.set(id, { setting, assignment: mandatory ? { source: assignment.source, choice } : undefined });
+    const automatic = Object.values(row.sources).every(scope => scope === "template");
+    preferences.set(id, { setting, role, automatic, assignment: mandatory ? { source: assignment.source, choice } : undefined });
     resolved.push(row);
   }
   const preview = command === "preview";

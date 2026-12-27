@@ -19,6 +19,9 @@ Local Git settings override `git config --global railyard.review <level>`
 across worktrees in new sessions. Separate clones and submodules have their
 own settings. See [review scope](../../references/whole-candidate-review.md).
 
+[Personal recommendations](../../references/recommendations.md) are
+independent of project settings. Refresh them explicitly through Manage.
+
 ## Project team
 
 For explicit [Manage team requests](../manage/references/team.md), run

@@ -34,6 +34,14 @@ $railyard:manage Use Astra High for this implementation only.
 $railyard:manage Resume this initiative and show owners, work in flight and blockers.
 ```
 
+[Refresh recommendations](plugins/railyard/references/recommendations.md)
+independently of plugin releases. Preview first, then ask to save the
+scopes you want. You can inspect the sources and revert the last refresh.
+
+```text
+$railyard:manage Refresh model recommendations for parametric CAD and engineering coordination using the last 30 days. Show what changed and why.
+```
+
 Use the [six specialists](plugins/railyard/references/specialists.md)
 individually in Orchestrate as well. Claude Code bundles them with the
 plugin. For standalone Codex agents, use Python 3.11+ on POSIX and authorize

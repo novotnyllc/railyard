@@ -13,6 +13,7 @@ import "../../manage/scripts/checkpoint.test.mjs";
 import "../../manage/scripts/team.test.mjs";
 import "./placement.test.mjs";
 import "./routing.test.mjs";
+import "./recommendations.test.mjs";
 import "./comparison.test.mjs";
 import "./adaptive-handoff.test.mjs";
 import "./selection-data.test.mjs";

@@ -1,6 +1,6 @@
 ---
 name: manage
-description: "Only on explicit request, preview or configure a team or manage a product initiative across milestones, decisions, interruptions and handoffs as Principal Product Manager."
+description: "Only on explicit request, refresh model recommendations, preview or configure a team or manage a product initiative across milestones, decisions, interruptions and handoffs as Principal Product Manager."
 disable-model-invocation: true
 ---
 
@@ -33,6 +33,16 @@ $railyard:manage Resume this initiative and show owners, work in flight and bloc
 Preview is read-only. Save only on request. Setup alone starts no workers
 and makes no PM claim. One clear start request with an outcome is enough.
 Respect the requested scope, including planning-only. Do not ask again.
+
+## Model recommendations
+
+Use the [refresh workflow](../../references/recommendations.md) for explicit
+research, preview, scoped save, source inspection or rollback. A refresh
+alone starts no work and changes no settings. For example,
+
+```text
+$railyard:manage Refresh model recommendations for parametric CAD and engineering coordination using the last 30 days. Show what changed and why.
+```
 
 ## Initiative ownership
 

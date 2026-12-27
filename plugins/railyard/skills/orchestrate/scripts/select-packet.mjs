@@ -62,7 +62,7 @@ const sortStrings = values => Array.isArray(values) && values.every(v => typeof 
 
 const selectTopFields = [
   "client", "batch", "defaults", "tasks", "models", "access", "host", "constraints",
-  "results", "quota", "budgets", "standards", "slots", "priority", "deadlineSeconds", "execution",
+  "results", "quota", "budgets", "standards", "versions", "slots", "priority", "deadlineSeconds", "execution",
 ];
 const taskDefaultFields = ["scope", "data", "endpoint", "tools", "effects", "checks", "dependencies", "resources"];
 const taskFields = ["id", "outputs", "designCheck", ...taskDefaultFields];

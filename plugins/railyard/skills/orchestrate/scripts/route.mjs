@@ -11,7 +11,7 @@ import { agySource, canonical, opaque, pool, bound, snapshot as aggregateSnapsho
 import { jobHistory, selectionData } from "./selection-data.mjs";
 import { hostEvidence, guardDecision, nativeRestriction, researchOffer, gatewayOffers } from "./adaptive-guards.mjs";
 import { handoffFor, validAttempt, unresolved, attempted } from "./adaptive-handoff.mjs";
-import { comparisonFacts, groupLoad, heldPath, meetsDeadline, pathEstimate, rankBy, rankChoices, planBatch, pressureShare, retired, siblingStarts, spread } from "./adaptive-comparison.mjs";
+import { comparisonFacts, frontierRows, groupLoad, heldPath, meetsDeadline, pathEstimate, rankBy, rankChoices, planBatch, pressureShare, retired, siblingStarts, spread } from "./adaptive-comparison.mjs";
 import { forecastQuota } from "./quota-forecast.mjs";
 import { agyPool, agyProvider, agyReport, applies, availability, extraWindow } from "./quota.mjs";
 
@@ -417,11 +417,7 @@ function frontier(choices, context) {
   const measured = eligible.some(c => c.reported !== undefined);
   const comparable = (a, b, k) => k === "pressure" || k === "costMicros" || a.basis === b.basis ||
     (k !== "work" && a.standard === b.standard);
-  const peers = eligible.filter(b => !eligible.some(a => {
-    if (dimensions.some(k => number(a[k]) !== number(b[k]))) return false;
-    const known = dimensions.filter(k => number(a[k]) && comparable(a, b, k));
-    return known.every(k => compare(a, b, k) <= 0) && known.some(k => compare(a, b, k) < 0);
-  }));
+  const peers = frontierRows(eligible, dimensions, compare, comparable);
   const metrics = dimensions.filter(k => peers.every(c => number(c[k]) && comparable(c, peers[0], k)));
   const first = priority === "time" ? "elapsed" : priority;
   if (metrics.includes(first)) metrics.unshift(metrics.splice(metrics.indexOf(first), 1)[0]);
@@ -802,11 +798,14 @@ function decision(choice) {
   if (choice.trace) for (const unit of group) unit.trace = choice.trace;
   const { constraint, target, conflict, operation } = group[0];
   const { owner } = constraint;
+  const resolve = group.length === 1 && group[0].advice;
+  const recommendation = choice.recommendation ?? (typeof resolve === "function" && resolve([choice]));
   return { ids: idsOf(group), operation, target, model, effort, ...(choice.expected && { expectedEffort: choice.expected }),
     ...(!choice.assignment && choice.route !== "native"
       ? { action: "defer", reason: "host-" + choice.route, route: choice.route }
       : { action: owner ? "retain" : "assign", ...(owner && { worker: owner.worker }),
           reason: owner ? "existing-owner" : constraint.history ? "history" : constraint.pin ? "pin" : conflict ?? choice.adaptiveReason ?? operation }),
+    ...(recommendation && { recommendation }),
     qualified: choice.qualified,
     ...(group[0].preference && { provider: choice.provider }),
     ...(choice.assignment && { ...choice.assignment,
@@ -1002,7 +1001,7 @@ export function selectBatch(input, options = {}) {
 }
 
 function evaluate(input, { lookup, snapshot, now = Math.floor(Date.now() / 1000), adaptive = {}, observe, trace,
-  providerQuota, resolveChoice, preferences, preview }, shadow, prepared = false) {
+  providerQuota, resolveChoice, preferences, preview, advice }, shadow, prepared = false) {
   const { tasks, models = [], access = [], constraints = [], results = [] } = input;
   const launcher = input.host && { ...input.host, client: input.client };
   if (!opaque(input.client) || !Object.hasOwn(clientCli, input.client) || !opaque(input.batch) ||
@@ -1010,7 +1009,7 @@ function evaluate(input, { lookup, snapshot, now = Math.floor(Date.now() / 1000)
         !opaque(launcher.revision) || !Array.isArray(launcher.routes) || input.models !== undefined || input.access !== undefined ||
         input.quota?.associations !== undefined || adaptive.handoffs?.length || adaptive.forecast?.length || adaptive.routes?.length || (adaptive.mode && adaptive.mode !== "baseline")) : input.client !== "codex") ||
       !fields(input, ["host", "batch", "client", "tasks", "models", "access", "constraints", "results",
-        "quota", "budgets", "standards", "slots", "priority", "deadlineSeconds"]) ||
+        "quota", "budgets", "standards", "versions", "slots", "priority", "deadlineSeconds"]) ||
       !Array.isArray(tasks) || !tasks.length || !tasks.every(validTask) || !unique(tasks.map(t => t.id)) ||
       !Array.isArray(models) || !Array.isArray(access) || !access.every(validAccess) || !unique(access.map(a => a.scope)) ||
       !Array.isArray(constraints) || !Array.isArray(results)) return blocked("invalid-request");
@@ -1067,7 +1066,9 @@ function evaluate(input, { lookup, snapshot, now = Math.floor(Date.now() / 1000)
       if (requested?.hold && !choice.failure) choice.failure = blocked(requested.hold);
       const preference = rule.owner ? undefined : requested;
       const ownerChoice = rule.owner && request?.assignment && requested;
-      ordered.push({ ...derive(task, rules.get(id) ?? {}, observations.get(id)), choice, preference, ownerChoice, ...host.forTask(id) });
+      const unit = { ...derive(task, rules.get(id) ?? {}, observations.get(id)), choice, preference, ownerChoice, ...host.forTask(id) };
+      if (advice) unit.advice = advice(unit, standards.get(keyFor([id])), request);
+      ordered.push(unit);
     }
   }
 
@@ -1200,6 +1201,14 @@ function evaluate(input, { lookup, snapshot, now = Math.floor(Date.now() / 1000)
     if (ids.some(id => units.get(id).choice.verification !== verification)) {
       decision.verifications = Object.fromEntries(ids.map(id => [id, units.get(id).choice.verification]));
     } else decision.verification = verification;
+    if (unit.advice) {
+      const summary = decision.recommendation ?? (typeof unit.advice === "function" ? unit.advice([]) : unit.advice);
+      const { suggestion } = summary;
+      const outcome = ids.length > 1 ? "grouped" : !suggestion ? "built-in" :
+        decision.reason === "local-advice" ? "tie" :
+        suggestion.model === decision.model && suggestion.effort === decision.effort ? "unchanged" : "ineligible-or-not-tied";
+      decision.recommendation = { ...summary, outcome };
+    }
     decision.listing = inventory?.gaps ? "gaps" : "unattested";
     const exclusions = new Set(ids.flatMap(id => [...(units.get(id).exclusions ?? [])]));
     if (exclusions.size) decision.exclusions = [...exclusions].sort();
@@ -1209,7 +1218,7 @@ function evaluate(input, { lookup, snapshot, now = Math.floor(Date.now() / 1000)
     }
   }
   if (adaptive.mode === "observe" && (tracing || typeof observe === "function")) {
-    const other = evaluate(input, { lookup, snapshot, now, trace, providerQuota, resolveChoice, preferences, preview,
+    const other = evaluate(input, { lookup, snapshot, now, trace, providerQuota, resolveChoice, preferences, preview, advice,
       adaptive: { ...adaptive, mode: "trial", policy: "B", probability: 1 } }, true, prepared);
     if (typeof observe === "function") observe(other);
   }
@@ -1249,6 +1258,12 @@ export async function route(input, command = "select", options = {}) {
     return recovery({ ...quota, ...host }, command);
   }
   if (command !== "select") return blocked("invalid-request");
+  // The offline replay path never consults the user's recommendation file.
+  if (input.versions !== undefined && Array.isArray(input.standards)) {
+    const { readAdvice, matchAdvice } = await import("./recommendations.mjs");
+    const at = options.now ?? now(), state = readAdvice(at);
+    options = { ...options, advice: (unit, standard, request) => matchAdvice(state, input, unit, standard, request, at) };
+  }
   // Keep the host's job brief out of worker selection, traces and receipts.
   if (input.execution !== undefined) {
     const { execution, ...batch } = input;

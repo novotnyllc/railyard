@@ -6,6 +6,10 @@ OCX and Antigravity pools, or when delegating from a Codex conductor. Preserve
 [whole-candidate review](whole-candidate-review.md) and
 [aggregate quota](quota-aware-execution.md#read-the-shared-allowance).
 
+For specialty work apply [local recommendations](recommendations.md#apply-offline)
+at preview and new assignment time. Use the built-ins below if evidence
+is missing, stale or inapplicable. Refresh only on explicit request.
+
 ## Cross-model delegation
 
 When a Codex `gpt-6.3-astra` conductor (`high` or `persistent`) delegates

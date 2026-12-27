@@ -123,7 +123,8 @@ instructions. Hold if Opus disappears.
 {"packet":{"client":"codex","batch":"app","defaults":{"scope":"app","data":"public","effects":[],"tools":[],"checks":["suite"],"endpoint":"local"},"tasks":[{"id":"edit","outputs":["code"]}],"access":[{"scope":"app","data":["public"],"tools":[]}],"models":[{"model":"anthropic/claude-opus-5-6","provider":"anthropic","levels":["medium"]},{"model":"gpt-6.3-astra","provider":"openai","levels":["high"]},{"model":"antigravity-acp/gemini-4-neon","provider":"antigravity-acp","levels":["medium"]}],"constraints":[{"id":"edit","source":{"id":"edit","ref":"limit"},"pin":{"effort":"medium"}}]},"assignments":[{"id":"edit","role":"engineer","source":{"id":"edit","ref":"user-edit"},"choice":{"model":"opus","effort":"medium","backup":{"model":"astra","effort":"high"}}}]}
 ```
 
-Use actual work facts, access, mandatory constraints, owners, checks,
+For specialty work include the [versioned workload and current releases](../../../references/recommendations.md#apply-offline)
+in both preview and selection. Use actual work facts, access, mandatory constraints, owners, checks,
 dependencies and remaining budget. Omit `choice` for the role default.
 Use `node "$team" preview` on that input. Refresh the catalog, settings
 and evidence before `node "$team" select` with the same shape. Use

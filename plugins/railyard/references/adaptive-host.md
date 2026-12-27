@@ -18,6 +18,10 @@ checks for other clients, special reviews, Persistent launches and publication.
 Use `selectBatch` directly only in offline tests
 with injected time, history, lookup and quota.
 
+For matching specialties carry [current versions and standards](recommendations.md#apply-offline)
+in both packet forms. Local tie advice is separate from classifier advice.
+Offline replay never consults this file.
+
 ## Choice evidence
 
 For compact native batches put the `models` array from
