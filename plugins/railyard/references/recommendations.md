@@ -37,7 +37,9 @@ Recommend and ordinary routing only read local advice.
    neither. For engineering coordination check resumed assignments, missed
    requirements, unnecessary workers and user interventions. Include
    descendant work, correction, verification and waits through acceptance.
-4. Give reposts and results derived from one study the same origin. Record
+4. Give reposts and results derived from one study the same origin. Linked
+   origins and references count once, using the oldest observation and all
+   caveats. Contradictory findings on the same setting remain unresolved. Record
    contrary results, vendor promotion, exposure bias, sample limitations
    and unknown dimensions. Keep early releases provisional. Explain conflicts
    and the smallest useful check, such as one authorized dimension change
@@ -95,12 +97,15 @@ evidence ID for `local`. No prose, commands or launch settings.
   `rebuild`, `resumption`, `requirements`, `workers` and `interventions`.
 - For local and benchmark results include `metrics` with a common versioned
   `method` identifying protocol and units, positive `runs`, `whole:true`
-  and the known dimensions. Use `acceptance` as a fraction, `elapsed` in
+  and the known dimensions as per-complete-run means, including all
+  descendant work. Pool independent samples of the same setting and
+  method by run count. Keep different methods separate. Use `acceptance` as a fraction, `elapsed` in
   seconds, total `work` in the method's units, and metered `costMicros` or
   subscription `pressure` as a fraction of the same allowance window.
   Never impute zero. Omit missing dimensions and describe the gap.
 - Prefer comparable local results over benchmarks and reports. Preserve
-  [non-dominated alternatives](native-comparison.md). Missing dimensions,
+  [native quality eligibility and non-dominated alternatives](native-comparison.md).
+  Exclude clearly inferior acceptance before comparing tradeoffs. Missing dimensions,
   tradeoffs or conflicting reports can leave the choice unresolved.
   Promotions and releases alone never establish superiority.
 
@@ -119,7 +124,10 @@ with the actual task, grant, checks and team. Recommend stops there.
 For a single task supply `standards` with its exact workload and versioned
 acceptance check. Use its real output. A comparison of visual concepts is
 different from creating a 3D model or making a design decision. Preserve
-all mandatory roles. Do not split or relabel work to apply advice.
+all mandatory roles. Advice must include the assigned role. Without
+a team assignment, only an exact match to the derived operation qualifies
+(e.g. `comparison` maps to `research`). Never infer an engineer specialty
+from code. Do not split or relabel work to apply advice.
 
 Read the actual session's harness version from its reported build or About
 panel. For the matching installed CLI only, use `codex --version`,

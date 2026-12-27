@@ -5,7 +5,7 @@ import { closeSync, constants, fstatSync, fsyncSync, lstatSync, mkdirSync, openS
 import { homedir } from "node:os";
 import { isAbsolute, join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
-import { frontierRows } from "./adaptive-comparison.mjs";
+import { frontierRows, qualityRows } from "./adaptive-comparison.mjs";
 import { canonical, opaque } from "./recovery.mjs";
 import { repoConfig } from "../../../hooks/repo-config.js";
 
@@ -30,7 +30,7 @@ const check = s => token(s) && /-v\d+$/.test(s);
 const link = s => typeof s === "string" && s.length <= 240 &&
   /^https:\/\/[A-Za-z0-9.-]+\.[A-Za-z]{2,}(?:\/[A-Za-z0-9._~/-]*)?$/.test(s);
 function measurement(m) {
-  return fields(m, [...dimensions, "method", "runs", "whole"]) && token(m.method) && m.whole === true &&
+  return fields(m, [...dimensions, "method", "runs", "whole"]) && check(m.method) && m.whole === true &&
     Number.isSafeInteger(m.runs) && m.runs > 0 && dimensions.some(k => m[k] !== undefined) &&
     dimensions.every(k => m[k] === undefined || (Number.isFinite(m[k]) && m[k] >= 0 &&
       m[k] <= (k === "acceptance" || k === "pressure" ? 1 : Number.MAX_SAFE_INTEGER)));
@@ -55,48 +55,93 @@ function valid(entry, now) {
     entry.reports.length > 0;
 }
 
+// Count a connected set of original sources and links once. A single
+// study can measure several settings, and report both wins and failures.
+function studies(reports) {
+  const pending = new Set(reports.toSorted((a, b) => a.observedAt - b.observedAt ||
+    a.origin.localeCompare(b.origin) || a.ref.localeCompare(b.ref) || bySetting(a).localeCompare(bySetting(b)) || a.kind.localeCompare(b.kind)));
+  const groups = [];
+  for (const r of pending) {
+    const group = new Set([r]);
+    for (const member of group) {
+      pending.delete(member);
+      for (const copy of pending) {
+        if (member.origin === copy.origin || member.ref === copy.ref) group.add(copy);
+      }
+    }
+    groups.push([...group]);
+  }
+  return groups;
+}
+
+const bySetting = r => JSON.stringify(setting(r));
+function combine(copies) {
+  const [first] = copies;
+  const inconsistent = copies.some(r => r.kind !== first.kind || !isDeepStrictEqual(r.metrics, first.metrics));
+  const disagreement = inconsistent || copies.some(r => r.finding !== first.finding);
+  return { ...first, inconsistent, finding: disagreement ? "mixed" : first.finding,
+    caveats: [...new Set(copies.flatMap(r => r.caveats ?? []))].sort() };
+}
+
+// Each independent report gives per-run means under one method. One
+// incomplete observation leaves the combined dimension unknown.
+function average(rows) {
+  const standard = rows[0].metrics.method;
+  const count = rows.reduce((n, r) => n + r.metrics.runs, 0);
+  const means = {};
+  for (const k of dimensions) {
+    if (Number.isSafeInteger(count) && rows.every(r => r.metrics[k] !== undefined)) {
+      means[k] = rows.reduce((n, r) => n + r.metrics[k] * r.metrics.runs, 0) / count;
+    }
+  }
+  return { ...means, standard, count, capability: means.acceptance, rows };
+}
+
 export function summarize(entry, now, eligible = () => true) {
   const excluded = [], rows = [];
+  const exclude = (r, reason) => excluded.push({ ...setting(r), origin: r.origin, reason });
   const relevant = entry.reports.filter(r => {
     if (comparable(entry, r)) return true;
-    excluded.push({ ...setting(r), origin: r.origin, reason: "different-standard" });
+    exclude(r, "different-standard");
     return false;
   });
-  // A benchmark can cover multiple models. Reposts share the original
-  // observation date and supply no additional votes for any setting.
-  const sameSource = (a, b) => a.origin === b.origin || a.ref === b.ref;
-  for (const r of relevant.toSorted((a, b) => a.observedAt - b.observedAt)) {
-    const copies = relevant.filter(o => sameSource(r, o) && same(r, o) && o.version === r.version && o.effort === r.effort);
-    const reason = copies.some(o => now - o.observedAt >= fresh) ? "stale" :
-      !eligible(r) ? "not-current-or-eligible" : rows.some(o => copies.includes(o)) ? "same-source" : undefined;
-    if (reason) excluded.push({ ...setting(r), origin: r.origin, reason });
-    else rows.push(r);
+  for (const group of studies(relevant)) {
+    for (const copies of Object.values(Object.groupBy(group, bySetting))) {
+      const [first, ...rest] = copies;
+      const reason = now - group[0].observedAt >= fresh ? "stale" : !eligible(first) ? "not-current-or-eligible" : undefined;
+      if (reason) exclude(first, reason);
+      else rows.push({ ...combine(copies), group });
+      for (const r of rest) exclude(r, reason ?? "same-source");
+    }
   }
   const gaps = kinds.filter(k => !rows.some(r => r.kind === k));
-  const early = rows.some(r => r.kind === "release" || r.caveats?.includes("early"));
+  const early = rows.some(r => r.kind === "release" || r.caveats.includes("early"));
   const usable = rows.filter(r => r.kind !== "release" && r.finding !== "available" &&
-    !r.caveats?.some(c => ["promotion", "indirect"].includes(c)));
+    !r.caveats.some(c => ["promotion", "indirect"].includes(c)));
   const basis = ["local", "benchmark", "practitioner"].find(k => usable.some(r => r.kind === k));
   const peers = usable.filter(r => r.kind === basis);
   const measured = peers.filter(r => r.metrics);
-  const contrary = peers.some(r => r.finding !== "supports" || r.metrics?.acceptance === 0);
-  const missing = measured.some(({ metrics: m }) => [m.acceptance, m.elapsed, m.work].includes(undefined) ||
+  const samples = Object.values(Object.groupBy(measured, r => JSON.stringify([bySetting(r), r.metrics.method]))).map(average);
+  const qualified = qualityRows(samples);
+  const frontier = frontierRows(qualified, dimensions,
+    (a, b, k) => k === "acceptance" ? b[k] - a[k] : a[k] - b[k], (a, b) => a.standard === b.standard);
+  for (const sample of samples) {
+    if (frontier.includes(sample)) continue;
+    for (const r of sample.rows) exclude(r, qualified.includes(sample) ? "dominated" : "quality");
+  }
+  const remaining = measured.length ? frontier.flatMap(s => s.rows) : peers;
+  const contrary = peers.some(r => r.inconsistent) || remaining.some(r => r.finding !== "supports") || frontier.some(s => s.acceptance === 0);
+  const missing = frontier.some(m => [m.acceptance, m.elapsed, m.work].includes(undefined) ||
     (m.costMicros === undefined && m.pressure === undefined));
-  const frontier = frontierRows(measured.map(r => r.metrics), dimensions,
-    (a, b, k) => k === "acceptance" ? b[k] - a[k] : a[k] - b[k], (a, b) => a.method === b.method);
-  const remaining = peers.filter(b => {
-    if (!b.metrics || frontier.includes(b.metrics)) return true;
-    excluded.push({ ...setting(b), origin: b.origin, reason: "dominated" });
-    return false;
-  });
-  const alternatives = [...new Map(remaining.map(r => [JSON.stringify(setting(r)), setting(r)])).values()];
+  const alternatives = [...new Map(remaining.map(r => [bySetting(r), setting(r)])).values()];
   const reason = !rows.length ? (excluded[0]?.reason ?? "no-match") : !basis ? "no-task-evidence" : contrary ? "conflict" :
     missing ? "missing-dimensions" : alternatives.length !== 1 ? "tradeoff" : basis;
   const suggestion = reason === basis ? alternatives[0] : undefined;
   return { reason, suggestion, alternatives, excluded, gaps,
-    independent: peers.filter((r, i) => !peers.slice(0, i).some(o => sameSource(o, r))).length,
+    caveats: [...new Set(rows.flatMap(r => r.caveats))].sort(),
+    independent: new Set(peers.map(r => r.group)).size,
     confidence: !suggestion ? "unresolved" : early || !measured.length || measured.some(r => r.metrics.runs < 5 ||
-      r.caveats?.length) ? "provisional" : "measured" };
+      r.caveats.length) ? "provisional" : "measured" };
 }
 
 const requireData = (ok, reason = "invalid-evidence") => { if (!ok) throw Error(reason); };
@@ -177,7 +222,7 @@ export function matchAdvice(state, input, unit, standard, request, now) {
   const entry = state.entries.find(e => key(e) === target);
   if (!entry) return skip(state.status === "ok" ? "no-match" : state.status);
   if (entry.harness !== versions.harness) return skip("harness-changed");
-  if (request && !entry.roles.includes(request.role)) return skip("different-role");
+  if (!entry.roles.includes(request ? request.role : unit.operation)) return skip("different-role");
   if (request && !request.automatic || unit.locked || unit.conflict || unit.review ||
       constraint.pin || constraint.owner || constraint.history || constraint.engine || constraint.attempts?.length) return skip("protected");
   return peers => summarize(entry, now, r =>

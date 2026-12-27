@@ -189,6 +189,13 @@ function bound({ count: n, capability: p }, sign) {
   return (p + 2 * offset + sign * z * Math.sqrt((p * (1 - p) + offset) / n)) / (1 + 4 * offset);
 }
 
+// Baseline comparison and scoped advice use the same quality floor.
+export function qualityRows(choices) {
+  return choices.filter(b => !b.count || !choices.some(a =>
+    a.standard === b.standard && a.count && a.capability > b.capability &&
+    (!b.capability || bound(a, -1) > bound(b, 1))));
+}
+
 const sample = c => c.standard && Number.isSafeInteger(c.count) && c.count > 0 && quality(c.capability);
 const fixed = c => c.integration || c.mandatory || c.group.some(({ locked, constraint }) =>
   locked || constraint.pin?.model || constraint.history || constraint.owner);

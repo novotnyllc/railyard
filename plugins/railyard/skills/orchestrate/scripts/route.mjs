@@ -11,7 +11,7 @@ import { agySource, canonical, opaque, pool, bound, snapshot as aggregateSnapsho
 import { jobHistory, selectionData } from "./selection-data.mjs";
 import { hostEvidence, guardDecision, nativeRestriction, researchOffer, gatewayOffers } from "./adaptive-guards.mjs";
 import { handoffFor, validAttempt, unresolved, attempted } from "./adaptive-handoff.mjs";
-import { comparisonFacts, frontierRows, groupLoad, heldPath, meetsDeadline, pathEstimate, rankBy, rankChoices, planBatch, pressureShare, retired, siblingStarts, spread } from "./adaptive-comparison.mjs";
+import { comparisonFacts, qualityRows, frontierRows, groupLoad, heldPath, meetsDeadline, pathEstimate, rankBy, rankChoices, planBatch, pressureShare, retired, siblingStarts, spread } from "./adaptive-comparison.mjs";
 import { forecastQuota } from "./quota-forecast.mjs";
 import { agyPool, agyProvider, agyReport, applies, availability, extraWindow } from "./quota.mjs";
 
@@ -361,13 +361,6 @@ function groupKey({ task, constraint, preference, boundLaunch, locked, conflict,
 
 const qualityBasis = basis => /^(?:parts:)?(?:local|attempt)-v1\b/.exec(basis)?.[0] ?? basis;
 
-// Compare the ends of 95% Wilson intervals before excluding a peer on observed quality.
-function bound95({ capability: p, count: n }, sign) {
-  const z = 1.96;
-  const offset = z * z / (4 * n);
-  return (p + 2 * offset + sign * z * Math.sqrt((p * (1 - p) + offset) / n)) / (1 + 4 * offset);
-}
-
 // The strongest advertised family comes first, then its highest version.
 function strongestBlue(a, b) {
   const [first, second] = [a, b].map(c => {
@@ -409,9 +402,7 @@ function frontier(choices, context) {
   const value = (c, k) => k === "pressure" ? (shared ?? real)(c) : c[k];
   const compare = (a, b, k) => k === "capability" ? b[k] - a[k] : value(a, k) - value(b, k);
   // Whole jobs, attempts and each benchmark index have different quality bases.
-  const eligible = choices.filter(b => !b.count || !choices.some(a =>
-    a.standard === b.standard && a.count && a.capability > b.capability &&
-    (!b.capability || bound95(a, -1) > bound95(b, 1))));
+  const eligible = qualityRows(choices);
   for (const choice of eligible) choice.qualified = eligible.length;
   const shared = pressureShare(eligible, batch, real);
   const measured = eligible.some(c => c.reported !== undefined);

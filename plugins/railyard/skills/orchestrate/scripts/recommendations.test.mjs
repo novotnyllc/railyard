@@ -73,7 +73,7 @@ test("comparable outcomes leave a Pareto frontier and unknown measurements stay 
   const peers = [measured(next), measured(baseline, { work: 7, elapsed: 75 }), measured("third/v1", { elapsed: 70 })];
   const result = check(...peers);
   assert.equal(result.reason, "tradeoff");
-  assert.deepEqual(result.alternatives.map(a => a.model), [next, baseline]);
+  assert.deepEqual(result.alternatives.map(a => a.model).sort(), [baseline, next]);
   assert.equal(result.excluded[0].reason, "dominated");
   assert.equal(result.independent, 1);
   assert.equal(check(measured(next, { work: undefined }), peers[0]).suggestion, undefined);
@@ -312,4 +312,54 @@ test("a new nomination cannot reverse a Claude sibling fit decision", t => {
     assert.equal(result.team.model, sonnet);
     assert.equal(result.direct.model, sonnet);
   }
+});
+
+test("the same role scope protects all four automatic selection paths", t => {
+  const { advice, team, invoke } = fixture(t), input = packet();
+  advice("save", { revision: "absent", updates: [entry(undefined, { roles: ["engineer"] })] });
+  for (const answer of [team("preview", input), team("select", input),
+    invoke("route", ["select"], input), invoke("select-packet", ["--run"], input)]) {
+    assert.equal(answer.decisions[0].model, baseline);
+    assert.equal(answer.decisions[0].recommendation.reason, "different-role");
+  }
+  assert.equal(team("select", input, { role: "engineer" }).decisions[0].model, next);
+});
+
+test("same study findings, caveats and linked reposts do not depend on order", t => {
+  const a = report(next, { dimension: "fidelity" });
+  const b = report(next, { finding: "against", dimension: "intent" });
+  const promo = report(next, { caveats: ["promotion"] });
+  assert.equal(check(a, b).reason, "conflict");
+  assert.deepEqual(check(a, b), check(b, a));
+  assert.equal(check(a, promo).suggestion, undefined);
+  assert.deepEqual(check(a, promo).caveats, ["promotion"]);
+  assert.deepEqual(check(a, promo), check(promo, a));
+  const stale = { ...a, observedAt: now - 31 * 86400 };
+  const repost = { ...a, ref: "https://example.org/other" };
+  const copy = { ...repost, origin: "different" };
+  const { advice } = fixture(t);
+  for (const rows of [[stale, repost, copy], [copy, stale, repost]]) {
+    assert.equal(check(...rows).reason, "stale");
+    assert.throws(() => advice("save", { revision: "absent", updates: [entry(rows)] }));
+  }
+});
+
+test("common-method means and native quality eligibility precede the frontier", t => {
+  const good = measured(next, { runs: 100, elapsed: 5 });
+  const weak = measured(baseline, { runs: 100, acceptance: .1, elapsed: 4 });
+  assert.equal(check(good, weak).suggestion?.model, next);
+  assert.equal(check(good, { ...weak, finding: "against" }).suggestion?.model, next);
+  const dominated = { ...measured(baseline, { elapsed: 6 }), finding: "against" };
+  assert.equal(check(good, dominated).suggestion?.model, next);
+  const steady = measured(baseline, { runs: 100, acceptance: .9, elapsed: 5, work: 5 });
+  const poor = measured(next, { runs: 100, acceptance: .1, elapsed: 5, work: 10 });
+  const lucky = { ...measured(next, { runs: 1, elapsed: 5, work: 1 }), ref: "job-2", origin: "study-2" };
+  assert.equal(check(steady, poor, lucky).suggestion?.model, baseline);
+  assert.equal(check(steady, poor, { ...lucky, metrics: { ...lucky.metrics, method: "another-v1" } }).reason, "tradeoff");
+  assert.equal(check(good, { ...lucky, metrics: { ...lucky.metrics, elapsed: undefined } }).reason, "missing-dimensions");
+  const { team, advice } = fixture(t);
+  const first = advice("save", { revision: "absent", updates: [entry([good, weak])] });
+  assert.equal(team("select", packet()).decisions[0].model, next);
+  advice("save", { revision: first.revision, updates: [entry([steady, poor, lucky])] });
+  assert.equal(team("select", packet()).decisions[0].model, baseline);
 });
