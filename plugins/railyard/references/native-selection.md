@@ -104,7 +104,8 @@ judgment, candidates, model or effort.
 | `fact`, `limit`, `check`, `integration`, `publish` (external only) | Low, or Medium if Low is unavailable |
 | `comparison` (cited research), `code`, `tests`, `documentation`, `diagnosis`, `repair` | Medium |
 | `3d-modeling`, `video-processing`, `audio-processing` | Astra Medium |
-| `recommendation`, `design`, `acceptance`, `plan`, `brainstorm`, `model-choice` | Astra High |
+| `recommendation`, `design`, `acceptance`, `plan`, `brainstorm` | Astra High |
+| `model-choice` | High on any eligible model |
 | `finding` | Astra Medium, or High if Medium is unavailable |
 | `architecture`, `substantial-plan`, `adversarial-finding` | Astra High |
 

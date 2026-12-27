@@ -132,7 +132,7 @@ function derive(task, constraint, results) {
   const conflict = results.find(r => r.conflict)?.conflict;
   const persistent = constraint.pin?.effort === "persistent";
   const floored = persistent || floor === "high";
-  const locked = floored || requested.some(name => media.includes(name));
+  const locked = persistent || (floor === "high" && operation !== "selection") || requested.some(name => media.includes(name));
   const target = persistent ? "persistent" : conflict ? "high" : review ? reviewTarget(constraint.pin, operation === "adversarial") : floor;
   return { task, constraint, operation, target, review, locked, floored,
     conflict, satisfied: results.length === task.checks.length && results.every(r => r.status === "passed") };

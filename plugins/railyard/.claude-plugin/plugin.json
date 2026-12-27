@@ -1,6 +1,6 @@
 {
   "name": "railyard",
-  "version": "0.47.0",
+  "version": "0.47.1",
   "description": "Manage product initiatives, coordinate workers and deliver authorized repository changes.",
   "author": {
     "name": "Claire Novotny LLC",

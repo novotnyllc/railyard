@@ -41,7 +41,8 @@ inputs, failures and expired readings. Use [handoffs](provider-handoffs.md#chang
 when inherited values differ.
 Before a fresh worker check checkpoint, running jobs and publisher authority.
 
-Default to Astra 6.3 for discretionary model selection, brainstorming,
+Any authorized lead can choose worker models and effort.
+Default to Astra 6.3 for brainstorming,
 planning, design, acceptance and review. Only an
 explicit model named by the original user for a specific assignment
 [overrides](worker-inputs.md#host-projection) that for that pass;

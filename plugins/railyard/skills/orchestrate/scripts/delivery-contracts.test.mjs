@@ -305,7 +305,7 @@ test("review reuse and effort routing avoid repeated work without weakening revi
   const effort = flat(read("references/agent-coordination.md"));
   assert.match(effort, /set the lowest sufficient effort explicitly\. Escalate reasoning gaps exposed by checks/);
   assert.match(effort, /\*\*Low\*\* \| Mechanical edits, lookups.*\*\*Medium\*\* \| Routine implementation with strong checks/);
-  assert.match(effort, /Default to Astra 6.3 for discretionary.*acceptance/s);
+  assert.match(effort, /Default to Astra 6.3 for brainstorming.*acceptance/s);
   assert.match(effort, /reassess model and effort.*Apply both to retries/);
   assert.match(effort, /Justify High and above against the \[next lower effort\]\(quota-aware-execution\.md#check-progress\)/);
   const quota = flat(read("references/quota-aware-execution.md"));
@@ -1716,7 +1716,7 @@ test("Recommend checks fit without delegating discretionary model selection", ()
   assert.ok(JSON.parse(read(".claude-plugin/plugin.json")).skills.includes("./skills/recommend"));
   assert.match(recommend, /\$railyard:recommend.*\/railyard:recommend.*advice.*even if it says to execute/);
   assert.match(recommend, /agent-coordination\.md#recommend-a-relaunch.*even when the current settings fit.*stop.*Do not invoke.*delegate/);
-  assert.match(recommend, /Any lead can check fit and apply prescribed routing.*discretionary model selection and the lead is not Astra 6\.3.*specific blocker and stop without delegating/);
+  assert.match(recommend, /Any authorized lead can choose models and effort within routing constraints/);
   assert.match(orchestrate, /invocation advice only.*recommend\/SKILL.md.*stop/);
   const policy = flat(read("references/lead-relaunch.md"));
   assert.match(policy, /Repository count and ordered steps alone do not raise effort.*marketplace repin stays Medium.*rollback tradeoffs warrants High/);
@@ -1727,7 +1727,7 @@ test("a suitable Neon High lead can route a rebase through delivery without taki
   const policy = flat(read("references/agent-coordination.md"));
   assert.match(policy, /Any lead can assess its own fit and apply prescribed routes/);
   assert.match(policy, /Any lead can assess its own fit.*keep Gemini 4 Neon High for a routine rebase through authorized delivery/);
-  assert.match(policy, /Astra 6\.3 for discretionary model selection.*planning, design, acceptance and review.*explicit model named by the original user/);
+  assert.match(policy, /Astra 6\.3 for brainstorming.*planning, design, acceptance and review.*explicit model named by the original user/);
   assert.match(policy, /route\.mjs.*decision are routine coordination.*blocker for that unit.*continue independent work/);
   assert.doesNotMatch(policy + read("references/lead-relaunch.md"), /non-Astra lead|fixed Astra 6\.3 High handoff|Drop High to Medium/i);
 });
