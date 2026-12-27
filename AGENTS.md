@@ -28,7 +28,7 @@ source lives under `plugins/railyard/`; everything else is documentation.
 
 ## Verify
 
-Use Node 24 and Python 3.11+ (standard library). For a PR, fetch the current
+Use Node 24 and Python 3.11+ (standard library) on POSIX. Fetch the current
 base and use its exact commit for the independent role version check.
 
 ```sh

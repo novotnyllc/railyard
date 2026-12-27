@@ -9,12 +9,13 @@ import { promisify } from "node:util";
 function project(t) {
   const cwd = mkdtempSync(join(tmpdir(), "manage-"));
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
-  const git = (...args) => execFileSync("git", args, { cwd, stdio: "pipe" });
+  const env = { PATH: process.env.PATH, HOME: cwd, GIT_CONFIG_NOSYSTEM: "1" };
+  const git = (...args) => execFileSync("git", args, { cwd, env, stdio: "pipe" });
   function run(args, input = "", dir = cwd) {
     const [command, store] = args.split(" --dir ");
     const options = store ? ["--dir", store] : [];
     const result = promisify(execFile)(process.execPath,
-      [join(import.meta.dirname, "checkpoint.mjs"), ...command.split(" "), ...options], { cwd: dir });
+      [join(import.meta.dirname, "checkpoint.mjs"), ...command.split(" "), ...options], { cwd: dir, env });
     result.child.stdin.end(input);
     return result.then(({ stdout }) => {
       const [revision, owner, , ...body] = stdout.split("\n");
@@ -27,7 +28,7 @@ function project(t) {
 
 test("linked worktrees share one initiative, exclusive init and one successor", async (t) => {
   const { git, cwd, run } = project(t);
-  git("-c", "user.name=Fixture", "-c", "user.email=test@example.org", "commit", "--no-gpg-sign", "--allow-empty", "-m", "base");
+  git("-c", "user.name=Fixture", "-c", "user.email=fixture", "commit", "--no-gpg-sign", "--allow-empty", "-m", "base");
   const other = join(cwd, "linked");
   git("worktree", "add", "--detach", other);
   const body = "# Hold delivery\nA1 reserved, writer w, launch unknown, 2 units left\n";

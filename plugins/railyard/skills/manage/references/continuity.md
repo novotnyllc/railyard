@@ -6,8 +6,7 @@ plugin root. Stand down if off. Skip this check for known non-Git projects.
 If Git or permissions fail, resolve access before proceeding. A failed
 check cannot establish non-Git status or justify a second store.
 
-Identify the initiative
-and agreed authoritative location before acting, including on another clone
+Identify the initiative and agreed authoritative location before acting, including on another clone
 or host. Prefer an existing tracker with an exclusive conditional PM claim
 and revision-checked updates. Otherwise use the [local fallback](#local-fallback)
 for coordination. Keep product facts in their existing sources and link
@@ -23,7 +22,7 @@ claiming responsibility. Adopt existing work once. If another PM is active,
 send changes through that owner under existing communication grants or wait
 for handoff. Never initialize around a missing, inaccessible or stale record.
 
-Keep one short Markdown body, for example:
+Adapt this short Markdown body to the initiative.
 
 ```md
 # Outcome and approved scope

@@ -18,7 +18,7 @@ and save a private handoff. Planning only.
 
 Use the [six specialists](plugins/railyard/references/specialists.md)
 individually in Orchestrate as well. Claude Code bundles them with the
-plugin. For standalone Codex agents, use Python 3.11+ and authorize
+plugin. For standalone Codex agents, use Python 3.11+ on POSIX and authorize
 `$railyard:setup` to sync them after installation or upgrade.
 [Check role versions and local overrides](https://railyard.express/skills/manage/#install-and-check-roles).
 

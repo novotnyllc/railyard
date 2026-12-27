@@ -56,7 +56,7 @@ In Codex, run `codex plugin list --marketplace novotnyllc --json`. Find the plug
 For ongoing product work, [Manage](/skills/manage/) ships with Railyard.
 Claude Code bundles the specialist agents. To add standalone Codex roles,
 [run Setup after installation or upgrade](/skills/manage/#install-and-check-roles)
-with Python 3.11 or newer.
+on POSIX with Python 3.11 or newer.
 
 ## First conversation
 

@@ -69,8 +69,8 @@ install. Check for the raw agent name in the installed client. OpenCode
 workers can receive the same role instructions in an authorized brief.
 
 For Codex, install Railyard through the [marketplace](/start/install/),
-then use `$railyard:setup` to sync the standalone agents with Python 3.11+
-after installation and upgrades. Use `$railyard:doctor` to inspect versions
+then use `$railyard:setup` to sync the standalone agents after installation
+and upgrades. The installer requires POSIX and Python 3.11+. Use `$railyard:doctor` to inspect versions
 and `$railyard:doctor --fix` for safe repairs. Add `--project` to target
 the current project's `.codex/agents/`. The default is the `agents/`
 directory in `CODEX_HOME`, normally `~/.codex/agents/`.
@@ -98,11 +98,14 @@ not prove native activation. Resolve any override conflict first.
 
 ## What survives a handoff
 
-Manage uses your existing tracker where possible. Its local fallback is a
-private Markdown checkpoint in the repository's shared Git directory under
-`railyard/manage/`, or a private location you select outside Git. Worktrees
-share the Git checkpoint. A separate clone or machine needs authorized
-access to the current state. See the [checkpoint commands](https://github.com/novotnyllc/railyard/blob/main/plugins/railyard/skills/manage/SKILL.md).
+Manage prefers an existing tracker with exclusive ownership and revision
+checks. Its local fallback requires Node 24 on POSIX, private permissions,
+hard links and atomic rename. Linked Git worktrees share a Markdown
+checkpoint under `railyard/manage/` inside the common Git directory.
+For a non-Git project, agree on an existing private directory outside
+tracked content and pass `--dir /absolute/private/directory` every time.
+A separate clone or machine needs authorized access to the current state.
+See the [checkpoint commands](https://github.com/novotnyllc/railyard/blob/main/plugins/railyard/skills/manage/references/continuity.md#local-fallback).
 
 The PM records ownership before dispatch and reconciles in-flight work
 after interruptions. A stale wake or uncertain launch requires checking the

@@ -41,8 +41,8 @@ These links are the canonical definitions. Read only the one you need.
 
 ## Client checks
 
-- **Codex** uses standalone TOML. From the project, resolve `PLUGIN_ROOT` from
-  the current installation. Run
+- **Codex** uses standalone TOML. On POSIX with Python 3.11+, resolve `PLUGIN_ROOT` from
+  the current installation. From the intended project, run
   `python3 -I "$PLUGIN_ROOT/scripts/agents.py" check --role railyard-architect`,
   substituting the role, with `--min-version X.Y.Z` only when needed.
   Exit 0 indicates a healthy check. For exit 1 inspect drift, shadows or
@@ -50,7 +50,11 @@ These links are the canonical definitions. Read only the one you need.
   source error. Hold the affected role on uncertainty.
   Use [Setup](../skills/setup/SKILL.md) for an authorized install and
   [Doctor](../skills/doctor/SKILL.md) for drift. Check whether the current
-  launch schema can actually select that name.
+  launch schema can actually select that name. Where supported, inspect
+  `codex debug prompt-input` locally for the exact role in the available
+  agents list. Filter in memory and report only matching role names.
+  Never save or display the raw prompt. A successful exit can omit an
+  invalid definition. This checks discovery without launching an agent.
 - **Claude Code** discovers the plugin's `agents/` files. Verify the
   qualified name, for example `railyard:railyard-architect`, in the active
   Agent tool.
