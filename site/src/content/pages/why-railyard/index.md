@@ -22,6 +22,16 @@ While updating these guides, we compared [Railyard’s auto-archive claim](https
 
 The merge left another job open. Railyard needed a manual marketplace update. [Agent Utilities expected an automatic one](https://github.com/novotnyllc/agent-utilities/blob/8b9759d522583800be11ee9621f2b3c79a651a8c/docs/agents/release-coupling.md#L19-L25), but the catalog still pointed to 0.24.3 after its merge. [Marketplace #139](https://github.com/novotnyllc/marketplace/pull/139) published Railyard 0.49.1 and Agent Utilities 0.24.4. Fresh installs in Codex and Claude Code matched the pinned source files. [Check your installation](/start/install/#verify-the-install) separately.
 
+### Five merges, one hold still open
+
+During this documentation release, we tested [Manage’s 0.49.1 checkpoint helper](https://github.com/novotnyllc/railyard/blob/d33407dafd7cf218036d79af678179916f402e6e/plugins/railyard/skills/manage/references/continuity.md#local-fallback) in a disposable checkout. Five PRs had merged and we’d verified the plugin installs. The website still needed browser and Git checks and independent review.
+
+The helper rejected a stale write after the status changed. Releasing and reclaiming the checkpoint preserved its contents. Given only that record and the helper guide, a fresh agent correctly kept publication on hold.
+
+This was a [handoff exercise](/teams/#pause-and-resume), without a live PM takeover or automatic wake-up. Someone still has to record the right facts and recheck the current state.
+
+**What this shows.** The public record documents specific repairs and the work needed to publish them. These cases don’t compare the same task with and without Railyard, show Manage leading a product through multiple milestones, or establish savings in time or cost.
+
 In your project, try asking for a similar check before authorizing a fix.
 
 ```text

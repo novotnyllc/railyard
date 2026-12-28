@@ -220,7 +220,7 @@ local-only requests stay local.
 
 ## Compound Engineering workflows
 
-Native tools are the default for delivery, including Git and the forge CLI for PR creation, feedback, and CI, with one delivery owner. PRs open ready for review and never as drafts. Railyard uses the external
+Native tools are the default for delivery, including Git and the forge CLI for PR creation, feedback, and CI, with one delivery owner. In [T3](https://railyard.express/teams/t3/#know-who-launches-a-worker), the PM uses host tools directly for host-only actions such as PR watches. PRs open ready for review and never as drafts. Railyard uses the external
 [Compound Engineering](https://github.com/EveryInc/compound-engineering-plugin)
 plugin (3.38.2 or newer) for `ce-*` workflows only when you request them or the repository requires them. An active CE watcher is preserved. Use the
 repository's merge process and confirm the PR landed. Railyard's startup hook

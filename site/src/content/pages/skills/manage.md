@@ -92,17 +92,33 @@ Project installs use `.codex/agents/`. The default is the `agents/`
 directory in `CODEX_HOME`, normally `~/.codex/agents/`.
 
 For direct use, set `PLUGIN_ROOT` to the currently installed Railyard
-plugin directory. Run these from the target project.
+plugin directory. Use canonical paths without symlinks for the checkout and
+Codex home. You can check a directory’s physical path with `pwd -P`.
+From the target Git checkout, preview the **project-only** changes first.
 
 ```sh
-python3 -I "$PLUGIN_ROOT/scripts/agents.py" check
-python3 -I "$PLUGIN_ROOT/scripts/agents.py" sync --dry-run
-python3 -I "$PLUGIN_ROOT/scripts/agents.py" sync
-python3 -I "$PLUGIN_ROOT/scripts/agents.py" check --role railyard-architect
-python3 -I "$PLUGIN_ROOT/scripts/agents.py" remove --role railyard-architect --dry-run
+python3 -I "$PLUGIN_ROOT/scripts/agents.py" sync --project --dry-run
 ```
 
-For project scope, add `--project` after the action, as in `sync --project --dry-run`. Run the check with the same scope.
+Review the paths, overrides and conflicts. Only if you approve this project installation, run the sync.
+
+```sh
+python3 -I "$PLUGIN_ROOT/scripts/agents.py" sync --project
+```
+
+Stop on failure. Check the installed versions separately.
+
+```sh
+python3 -I "$PLUGIN_ROOT/scripts/agents.py" check --project
+```
+
+For a **user-wide** install, omit `--project` from the preview, sync and check. Review that wider preview before authorizing any write.
+
+To inspect removal of just one project role, use a separate preview.
+
+```sh
+python3 -I "$PLUGIN_ROOT/scripts/agents.py" remove --project --role railyard-architect --dry-run
+```
 
 Review the removal preview before dropping `--dry-run` to uninstall.
 The installer preserves local modifications, newer definitions and name

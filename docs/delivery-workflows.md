@@ -23,8 +23,8 @@ spending and publication at the action they govern.
 | Assigned investigation | Worker using the relevant tools | Answer and evidence |
 | Planning, debugging, or review | Native worker, or the matching CE or specialist skill when requested | Requested artifact or findings |
 | Implementation or fix | Deliver worker using native tools (CE when requested or required) | Authorized endpoint and verification |
-| Create a PR or push user-requested commits to an existing PR | Native Git and forge CLI within Deliver; PRs open ready for review, never as drafts | Deliver continues to the authorized endpoint |
-| Address PR feedback or watch CI | The delivery owner using native tools, or an active CE watcher | One owner for review settlement, CI, and the watch loop |
+| Create a PR or push user-requested commits to an existing PR | Git and the forge CLI by default. Open PRs ready for review, never as drafts | Deliver continues to the authorized endpoint |
+| Address PR feedback or watch CI | The delivery owner or an active CE watcher. The [T3 PM](https://railyard.express/teams/t3/#know-who-launches-a-worker) owns host-only actions such as PR watches. | One owner for review settlement, CI, and the watch loop |
 | Authorized fleet placement | Worker on a verified route | Acceptance evidence from the assigned host and carrier |
 
 Assign `deliver` for implementation, fixes, and open-PR intent. The worker

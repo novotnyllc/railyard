@@ -21,21 +21,39 @@ roundhouse validate-config
 
 ## Create host 1
 
-Replace the example URL with your private remote. Run each command separately and stop on any failure. Enrollment creates a node key on this host and commits the first signed roster.
+Run these steps separately. **Stop on any failure** and check what changed before retrying. First initialize the colocated store, local pins and scaffold. This leaves signing and history unset.
 
 ```sh
-ROUNDHOUSE_STORE_URL=git@code.example:fleet/store.git
-
 roundhouse fleet-init
+```
+
+Check the store location. Once you authorize enrollment, create the node key at `~/.ssh/roundhouse_node_ed25519` and commit the initial signed roster.
+
+```sh
 roundhouse fleet-enroll
-roundhouse fleet-set-remote "$ROUNDHOUSE_STORE_URL"
+```
+
+Record the resulting `store_id` privately. Replace the example URL with the intended private remote. This command adds or changes `origin`.
+
+```sh
+roundhouse fleet-set-remote git@code.example:fleet/store.git
+```
+
+Confirm the destination and check privacy before sharing anything.
+
+```sh
 roundhouse fleet-verify-remote
+```
+
+The probe requires an authentication refusal. An unauthenticated read indicates a public remote. An unreachable remote leaves privacy unverified. Stop in either case.
+
+After successful verification, authorize discovery and seed the host records.
+
+```sh
 roundhouse fleet-seed
 ```
 
-`fleet-init` creates the colocated store, repository-local pins, and scaffold while leaving signing and history unset. `fleet-enroll` mints `~/.ssh/roundhouse_node_ed25519`, writes the signing identity, and commits `trust/signers.yaml`. That roster commit is the genesis and produces the `store_id`. `fleet-set-remote` adds or moves `origin`. `fleet-seed` turns discovery into `hosts/<name>.yaml` and `applied/<name>.yaml`, recording packages, platform, and groups. Declare plugins and skills separately. If you intend to stage updates, confirm the designated canary’s group in its signed host file, such as `hosts/sponsor.yaml`. An empty canary group skips the wait.
-
-The privacy probe requires an authentication refusal before the first push. A remote that serves unauthenticated content is public. An unreachable remote leaves privacy unverified.
+Check `hosts/<name>.yaml` and `applied/<name>.yaml` for packages, platform and groups. Declare plugins and skills separately. If you intend to stage updates, confirm the designated canary’s group in its signed host file. An empty canary group skips the wait.
 
 ## Verify the remote before sharing
 

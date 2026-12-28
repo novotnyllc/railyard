@@ -30,9 +30,7 @@ Roundhouse gives each privileged host two monotonic high-water marks: `generatio
 5. **Verify.** The host checks that archived reference with the ordinary trust ratchet.
 6. **Decide.** A valid path adopts and advances marks; a failed or missing proof holds and alerts with `anti-rollback`.
 
-Read the diagram as the operator's recovery decision: a missing archive is itself a hold plus alert, which is the rollback protection.
-
-The checkpoint re-root protocol keeps a legitimate history migration byte-for-byte indistinguishable from a rollback attack except for one mandatory published archive ref. A host that was offline across the re-root verifies its own reviewed reference inside that archive using the ordinary trust ratchet. An absent archive produces hold plus alert; that refusal is the protection.
+A returning host needs its reviewed history in a verified archive before accepting a break in ancestry. Missing or invalid evidence triggers a hold and an alert. Archive publication alone cannot establish that the remote now serves a different root.
 
 ## Receipt
 
@@ -61,7 +59,9 @@ In the higher-stakes case, an anonymized host sees generation 17 after it has al
 
 ## Recovery completes
 
-Recovery does not lower either high-water mark. `fleet-checkpoint` publishes its ordinary signed commit as `refs/tags/rh-checkpoint-<epoch>` and `refs/roundhouse/archive/YYYYMMDD`. Before re-rooting, `fleet-reroot` refreshes origin and atomically republishes that archive ref; it refuses unless fetched `main@origin` and this host's resolvable `reviewed-ref` are covered by the checkpoint, or if local `main` has advanced beyond it. On reconnect, the host finds its reviewed reference in the archive, replays the ordinary ratchet through the checkpoint, checks that the checkpoint generation is at least 18, verifies the new root against the checkpoint roster, and only then advances root-owned `reviewed-ref` to the new root.
+Keep both high-water marks. [Check the tagged checkpoint and archive separately](/roundhouse/store-recovery/#checkpoint-before-re-rooting). In Roundhouse 0.9.70, `fleet-reroot` can accept a divergent local `main` and publishes the archive without moving the fetched remote `main`. Verify the expected store identity and actual ancestry in a fresh disposable clone before treating a migration as complete.
+
+If a new root is present, a returning host must find its reviewed commit in the archive, replay the trust checks through the checkpoint, verify the generation and check the new root against the signed roster. Only then can the host advance its reviewed reference. The following illustrates the evidence needed in the generation 18 example.
 
 ```plaintext
 checkpoint_tag=refs/tags/rh-checkpoint-<epoch>

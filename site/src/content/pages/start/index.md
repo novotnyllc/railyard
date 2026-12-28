@@ -13,8 +13,8 @@ has_children: true
 In an empty directory, get a fixed version of this project. Skip this step if you already have a checkout you want to inspect.
 
 ```sh
-git clone https://github.com/novotnyllc/railyard.git
-cd railyard
+git clone https://github.com/novotnyllc/railyard.git &&
+cd railyard &&
 git switch --detach d33407dafd7cf218036d79af678179916f402e6e
 ```
 

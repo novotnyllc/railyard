@@ -11,7 +11,7 @@ Use verification that can reveal a meaningful failure in the change. Repository 
 
 ## One review and CI owner
 
-One delivery owner handles review settlement, feedback resolution, CI, and the watch loop with native tools. Keep any active watcher. Start a CE watcher only for requested or required CE settlement on an unwatched PR. By default, native Git and the forge CLI create PRs and push user-requested commits. Railyard preserves the requested completion boundary and checks the returned evidence without adding a second watcher.
+One delivery owner handles review settlement, feedback resolution, CI, and the watch loop with native tools. Keep any active watcher. Start a CE watcher only for requested or required CE settlement on an unwatched PR. Git and the forge CLI are the defaults for publication. In [T3](/teams/t3/#know-who-launches-a-worker), the PM owns host-only operations such as PR watches. Railyard preserves the requested completion boundary and checks the returned evidence without adding a second watcher.
 
 Unresolved feedback and stale checks must be handled before an authorized merge. A local check passing does not settle a PR, and a green PR does not establish post-merge or deployment success.
 
@@ -62,7 +62,7 @@ This sequence shows the optional `full` level. The delivery owner uses the compl
 1. **Ready.** Freeze the complete cumulative candidate and its relevant lifecycle evidence.
 2. **Gates.** Keep required and relevant checks tied to the current implementation.
 3. **Thermos.** Run both correctness/security and quality lenses alongside Codex review against the same complete candidate.
-4. **Return.** Synthesize actionable findings and send fixes to the implementation owner.
+4. **Return.** Send findings to the implementation owner. After repairs return to step 1 and repeat the full review on the updated change.
 5. **Settle.** Bind the review receipt before publishing; let one delivery owner handle feedback resolution, review settlement and CI. Revalidate the complete candidate before each repair push.
 6. **Review.** Confirm the current evidence satisfies the repository's requirements.
 7. **Merge.** Follow the repository's merge process and confirm the PR lands when merge is in scope.
