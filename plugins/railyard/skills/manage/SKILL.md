@@ -57,6 +57,12 @@ Answer questions first, even while work runs. For settings advice use
 [Recommend](../recommend/SKILL.md). Respect repository opt-out and existing
 authority. A planning request authorizes planning alone.
 
+For T3 visual checks, workers hand off safe screenshots and preserve them for delivery.
+Before reporting any visual UI result in T3 or clearing its evidence,
+the user-facing lead must [show representative screenshots inline](../../references/visual-ui.md)
+and verify delivery, or report the gap and keep only safe retry evidence.
+Only this lead posts, including for interim updates and solo checks.
+
 1. **Orient.** Follow [continuity](references/continuity.md) before taking
    ownership, changing state or resuming. For assessment alone read current
    evidence and report gaps without claiming work. On takeover preserve

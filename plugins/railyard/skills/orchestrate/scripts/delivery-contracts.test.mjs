@@ -51,10 +51,11 @@ const retiredRouting = ["model", "routing"].join("-");
 const textFiles = walk(pluginRoot, (file) => !/\.(png|jpe?g|gif|ico)$/.test(file));
 
 test("T3 visual verification hands screenshots to the lead through confirmed delivery", () => {
-  for (const skill of ["orchestrate", "deliver"]) {
-    assert.match(read(`skills/${skill}/SKILL.md`), /visual-ui\.md/);
-  }
+  assert.match(read("skills/orchestrate/SKILL.md"), /Show screenshots before T3 visual reports\/cleanup.*visual-ui\.md/);
+  assert.match(flat(read("skills/manage/SKILL.md")), /workers hand off safe screenshots.*Before reporting any visual UI result in T3.*lead must .*screenshots inline.*visual-ui\.md.*verify delivery.*report the gap.*Only this lead posts.*interim updates and solo checks/);
+  assert.match(flat(read("skills/deliver/SKILL.md")), /visual-ui\.md.*workers hand off safe screenshots.*leave cleanup to the lead.*verify inline delivery before reporting.*deleting selected files/);
   const policy = flat(read("references/visual-ui.md"));
+  assert.match(policy, /Before each visual report or cleanup.*actual state.*chart.*view_image.*cannot cover.*Reuse a confirmed match.*report the gap.*nonvisual work/);
   assert.match(policy, /Workers return representative screenshots.*lead-readable.*redact before sharing.*outside disposable worktrees until the lead/);
   assert.match(policy, /Only the lead in the user-facing thread.*embedded PNG.*html_preview.*only if every selected image is visible and readable.*80–2000.*preview again.*failed delivery.*html_render.*htmlRender\.attachmentId.*before removing/);
   assert.match(policy, /reconcile.*before retrying.*Never repost.*wake yourself.*unsupported, failed or unconfirmed.*report.*Retain only permitted, undelivered evidence/);

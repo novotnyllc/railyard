@@ -111,7 +111,10 @@ throughout delivery.
 
 To continue this lane in another thread use [Handoff](../handoff/SKILL.md).
 
-For [visual UI verification](../../references/visual-ui.md), preserve screenshots through lead delivery.
+For [visual UI verification in T3](../../references/visual-ui.md), workers
+hand off safe screenshots and leave cleanup to the lead. The lead must verify inline
+delivery before reporting results or deleting selected files. Otherwise
+report the gap and keep only permitted retry evidence.
 
 Before handoff, confirm evidence for each requested behavior including later corrections through the actual entry point. Reuse it across phases while inputs are unchanged. For fixes first reproduce the failure unless CI evidence already identifies the cause. Trace inputs to the visible result. When sources can disagree, test conflicting values and missing data against an independently calculated expectation. Verify the intended path ran without silent fallback. Prove results, state and recovery at the cheapest sufficient layer, with integration checks where components interact. Keep required suites. Check the observable outcome once after installation. Cleanup needs no new proof of unchanged source. Report changes, evidence, unverified behavior and blockers. Reconcile uncertain writes before retrying. Stop on approval denial.
 
