@@ -96,8 +96,10 @@ and target. Treat items marked as inferred as open assumptions.
 Ask once, with what you found and the choice you recommend. Continue
 independent read-only checks meanwhile.
 
-- **Already in use.** `claim` returned `in-use`, or the initiative record
-  is still held. Show who holds it and since when. Offer `recover` only after
+- **Already in use.** `claim` returned `in-use` for another thread, or the
+  initiative record is still held by another owner (verified same-thread
+  ownership follows the partial-takeover retry rule above). Show who holds
+  it and since when. Offer `recover` only after
   verifying the prior thread is genuinely dead and its wakes cannot fire.
   Age, silence and a missing `pid` prove nothing. The recorded `pid` belongs
   to the helper, which exits at once. Pass the `generation` of the claim you
