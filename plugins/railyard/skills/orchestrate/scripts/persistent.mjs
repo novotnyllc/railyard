@@ -2,6 +2,7 @@
 import { readFileSync } from "node:fs";
 import { isDeepStrictEqual } from "node:util";
 import { opaque } from "./recovery.mjs";
+import { t3Id } from "./t3.mjs";
 import { teamUsage } from "./quota.mjs";
 
 const present = value => typeof value === "string" && value.trim().length > 0;
@@ -45,7 +46,7 @@ function executionProgress(checks, open) {
   };
 }
 
-function assess(brief, reserved, previous) {
+function assess(brief, reserved, previous, additionalId) {
   if (brief?.authorized !== true || brief.unblocked !== true) {
     return { decision: "blocked", reason: "authority-or-blocker" };
   }
@@ -77,10 +78,11 @@ function assess(brief, reserved, previous) {
   if (missing.length) return { decision: "bounded", missing };
 
   const { limits, usage } = brief;
-  const team = usage === undefined ? undefined : teamUsage(usage, previous);
+  const team = usage === undefined ? undefined : teamUsage(usage, previous, additionalId);
   if (usage !== undefined && !team) return { decision: "blocked", reason: "invalid-usage" };
   if (limits !== undefined) {
     if (!validLimits(limits)) return { decision: "blocked", reason: "invalid-limits" };
+    if (!usage?.some(row => row.id === "lead")) return { decision: "blocked", reason: "unknown-usage" };
     for (const [unit, cap] of Object.entries(limits)) {
       const used = team?.[unit], reserve = reserved?.[unit];
       if (used == null) return { decision: "blocked", reason: "unknown-usage" };
@@ -144,7 +146,7 @@ function validLimits(limits) {
 }
 
 // Only the caller can attest to authority and the actual execution history.
-function repair({ brief, evidence, role }) {
+function repair({ brief, evidence, role }, t3Owners) {
   const execution = brief?.longExecution === true;
   if (brief?.authorized !== true || brief.unblocked !== true || (!execution && brief.longOptimization !== true)) {
     return assess(brief);
@@ -187,13 +189,18 @@ function repair({ brief, evidence, role }) {
       repaired.limits[unit] = Math.min(repaired.limits[unit] ?? cap, cap);
     }
   }
+  // Both standalone commands and routed turns keep retired workers.
+  // Only the router can identify a newly active T3 owner.
+  const roster = new Set(t3Owners);
+  if (Array.isArray(brief.usage)) for (const row of brief.usage) roster.add(row?.id);
+  const additionalId = id => roster.has(id) && /^thread:delegated-task:[a-zA-Z0-9_.-]/.test(id) && t3Id(id);
   if (evidence?.usage !== undefined) {
-    if (brief.usage !== undefined && !teamUsage(brief.usage)) return { decision: "blocked", reason: "invalid-usage" };
+    if (brief.usage !== undefined && !teamUsage(brief.usage, [], additionalId)) return { decision: "blocked", reason: "invalid-usage" };
     repaired.usage = evidence.usage;
   } else if (repaired.limits) return { decision: "blocked", reason: "unknown-usage" };
   else if (brief.usage !== undefined) repaired.usage = brief.usage;
 
-  const result = assess(repaired, evidence?.reserved, brief.usage);
+  const result = assess(repaired, evidence?.reserved, brief.usage, additionalId);
   if (!["persistent", "measure-once"].includes(result.decision)) return result;
   // Keep the full history local. Send only the remaining budget and current experiment.
   const { trials, checks, usage, ...plan } = repaired;
@@ -235,10 +242,10 @@ function repair({ brief, evidence, role }) {
 }
 
 // Use only the host selection projected by the caller. Prompt text is never a selector.
-export function preflight(input) {
-  if (input?.role !== undefined || input?.destination !== undefined) return select(input);
+export function preflight(input, t3Owners) {
+  if (input?.role !== undefined || input?.destination !== undefined) return select(input, t3Owners);
   if (input?.intake === undefined && !input?.brief) return assess(input);
-  const result = repair(input);
+  const result = repair(input, t3Owners);
   if (input.intake === undefined || input.intake?.reasoningEffort === "persistent" ||
       !result.prompt) return result;
   return { decision: "bounded", reason: "verify-selection", repaired: result.repaired };
@@ -247,7 +254,7 @@ export function preflight(input) {
 // Only the coordinator follows the current picker. Verify each worker separately.
 // A human-selected, already active Persistent session may honor an ordinary user cap cooperatively.
 // New autonomous launches and explicit hard-cancellation requirements need host-enforced cutoffs.
-function select(input) {
+function select(input, t3Owners) {
   const { role, destination } = input ?? {};
   const coordinator = role === "coordinator";
   // Attests only the current session. Any set hardCancellation other than false fails closed.
@@ -257,7 +264,7 @@ function select(input) {
   if (coordinator && input.brief === undefined) return ordinary;
   if ((!coordinator && role !== "owner") || !input.brief) return { decision: "blocked", reason: "assignment" };
 
-  const result = repair(input);
+  const result = repair(input, t3Owners);
   if (coordinator) {
     if (result.decision === "stop" || result.decision === "blocked") return result;
     if (input.intake?.reasoningEffort !== "persistent" || input.workerFeedback !== true ||

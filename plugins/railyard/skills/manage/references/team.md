@@ -18,19 +18,16 @@ plugin root. The following commands are for the agent.
    actual lead before claiming support. Child tools may differ.
 2. Read current [worker capabilities](../../../references/worker-surfaces.md#model-discovery)
    and [standing overrides](../../../references/frontier-model-roles.md#user-routing-overrides).
-   Use the existing `catalog.mjs codex` output directly for a first look.
-
-   ```sh
-   team="$plugin/skills/manage/scripts/team.mjs"
-   node "$team" preview < "$catalog"
-   ```
-
-   The input is JSON with `models` from the live catalog, or normalized
-   rows with exact `model`, known `provider` and `levels`. Include separate
-   `leadModels` if the picker differs, and `lead` with the current exact
-   model, effort and known provider. Do not infer an applied setting from
-   a requested option. Supply the current initiative preferences under
-   `initiative`. Use `nonGit:true` only for a known non-Git project.
+   Choose the catalog for the intended worker launcher. For ordinary
+   native work in T3 use the target harness catalog, as in the
+   [Codex recipe](#small-team-setup). Only for app-owned [T3 delegation](../../../references/t3.md)
+   pass the current `orchestrator_capabilities` response as `models`.
+   Never merge listings. A short catalog can omit supported models.
+   If the lead picker differs, pass its own listing as `leadModels`.
+   Include `lead` with the current exact model, effort and known provider.
+   A requested option alone cannot establish applied settings. Supply
+   initiative preferences under `initiative`. Use `nonGit:true` only for
+   a known non-Git project.
 3. Show a compact table of role, request, effective model and effort,
    backup, source, availability and actual owner. Include modes and limits.
    A listing alone leaves permissions, tools, capacity and launch unverified.
@@ -45,6 +42,42 @@ plugin root. The following commands are for the agent.
    Stop unless a start and outcome are also authorized. For a start follow
    [initiative ownership](../SKILL.md#initiative-ownership) once, preserving
    the stated limits. On resume report owners, in-flight effects and blockers.
+
+## Small team setup
+
+For the [small team request](../SKILL.md#teams) with native Codex workers,
+run these commands in the project checkout with Node 24 and jq.
+Set `plugin` to the active Railyard plugin root. Use the active host's
+[full Codex catalog](../../../references/worker-surfaces.md#full-codex-catalog).
+Replace the example `lead` with verified current settings. Keep exact pins.
+
+```sh
+config="$plugin/skills/config/scripts/config.mjs"
+team="$plugin/skills/manage/scripts/team.mjs"
+state=$(node "$config" team show)
+printf '%s\n' "$state"
+catalog=$(codex debug models 2>/dev/null | node "$plugin/skills/orchestrate/scripts/catalog.mjs" codex)
+lead='{"model":"antigravity-acp/gemini-4-neon","provider":"antigravity-acp","effort":"high"}'
+patch='{"template":"small","roles":{"pm":{"model":"neon","effort":"high"},"engineer":{"model":"opus","effort":"medium"},"review":{"model":"astra","effort":"high"}}}'
+preview=$(printf '%s' "$catalog" | jq -ce --argjson lead "$lead" 'select(.models | length > 0) + {lead:$lead}')
+printf '%s' "$preview" | jq --argjson initiative "$patch" '. + {initiative:$initiative}' | node "$team" preview
+```
+
+Stop on errors, a hold, a changed revision or an ambiguous requested
+choice. Check the PM is current and requested workers are listed. The
+preview uses a temporary initiative overlay. Only on an explicit project
+save use the inspected revision and sparse patch, then preview without
+the overlay.
+
+```sh
+printf '%s' "$catalog" | jq --argjson state "$state" --argjson patch "$patch" '{revision:$state.revision,patch:$patch,models}' | node "$config" team update
+printf '%s' "$preview" | node "$team" preview
+```
+
+Verify the returned revision and choices. For setup alone report the
+result and stop without a claim or workers. With an authorized start and
+outcome, continue [as PM](../SKILL.md#initiative-ownership) within scope.
+For the example, produce the reviewed design only.
 
 ## Responsibilities and changes
 
@@ -100,6 +133,10 @@ migration before seeing engineering's preference. Record dissent, seek
 requested agreement on a named decision and escalate reserved or unresolved
 material choices to the Director.
 
+For host-directed T3 assignments, [bind the actual launcher](../../../references/t3.md).
+Keep provider instance, driver and model provider distinct. Never assume
+a T3 child can call tools from its parent's session.
+
 Pass a [compact packet](../../../references/native-selection.md) with live
 models or bound host under `packet` and one entry per task under
 `assignments`. For a mandatory one-off (only, ordered pair or no backup),
@@ -123,7 +160,8 @@ instructions. Hold if Opus disappears.
 {"packet":{"client":"codex","batch":"app","defaults":{"scope":"app","data":"public","effects":[],"tools":[],"checks":["suite"],"endpoint":"local"},"tasks":[{"id":"edit","outputs":["code"]}],"access":[{"scope":"app","data":["public"],"tools":[]}],"models":[{"model":"anthropic/claude-opus-5-6","provider":"anthropic","levels":["medium"]},{"model":"gpt-6.3-astra","provider":"openai","levels":["high"]},{"model":"antigravity-acp/gemini-4-neon","provider":"antigravity-acp","levels":["medium"]}],"constraints":[{"id":"edit","source":{"id":"edit","ref":"limit"},"pin":{"effort":"medium"}}]},"assignments":[{"id":"edit","role":"engineer","source":{"id":"edit","ref":"user-edit"},"choice":{"model":"opus","effort":"medium","backup":{"model":"astra","effort":"high"}}}]}
 ```
 
-Use actual work facts, access, mandatory constraints, owners, checks,
+For specialty work include the [versioned workload and current releases](../../../references/recommendations.md#apply-offline)
+in both preview and selection. Use actual work facts, access, mandatory constraints, owners, checks,
 dependencies and remaining budget. Omit `choice` for the role default.
 Use `node "$team" preview` on that input. Refresh the catalog, settings
 and evidence before `node "$team" select` with the same shape. Use
@@ -157,3 +195,8 @@ when unverified. Report the owner, deadline, limits and blockers.
   and enforceable descendant limits, costs, cancellation, permissions and
   isolated writes. One coordinator owns the split. Keep acceptance outside
   it. Offer ordinary assignments only where authorized.
+- T3 currently holds both required modes. If authorized to compare elsewhere,
+  match High and Persistent on the same iterative job, or ordinary Opus
+  and Ultracode on the same parallel job. Record accepted work, first useful
+  result, elapsed time, combined use including repairs and oversight,
+  interventions and interruptions. Report unsupported cases separately.

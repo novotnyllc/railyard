@@ -189,6 +189,13 @@ function bound({ count: n, capability: p }, sign) {
   return (p + 2 * offset + sign * z * Math.sqrt((p * (1 - p) + offset) / n)) / (1 + 4 * offset);
 }
 
+// Baseline comparison and scoped advice use the same quality floor.
+export function qualityRows(choices) {
+  return choices.filter(b => !b.count || !choices.some(a =>
+    a.standard === b.standard && a.count && a.capability > b.capability &&
+    (!b.capability || bound(a, -1) > bound(b, 1))));
+}
+
 const sample = c => c.standard && Number.isSafeInteger(c.count) && c.count > 0 && quality(c.capability);
 const fixed = c => c.integration || c.mandatory || c.group.some(({ locked, constraint }) =>
   locked || constraint.pin?.model || constraint.history || constraint.owner);
@@ -313,6 +320,16 @@ function sharedDemand(peers, balance) {
   return c => demand.get(c);
 }
 
+// Missing observations never supply a win. Different measurement bases
+// can restrict which of the remaining dimensions are comparable.
+export function frontierRows(rows, dimensions, compare, comparable) {
+  return rows.filter(b => !rows.some(a => {
+    if (dimensions.some(k => number(a[k]) !== number(b[k]))) return false;
+    const known = dimensions.filter(k => number(a[k]) && comparable(a, b, k));
+    return known.every(k => compare(a, b, k) <= 0) && known.some(k => compare(a, b, k) < 0);
+  }));
+}
+
 // Use the actual ordering for diagnostics, before any stable tie-break.
 // Batch placement may remove contenders, so resolve the runner-up only at dispatch.
 export function rankBy(peers, criteria, adaptive = false) {
@@ -358,6 +375,29 @@ export function rankBy(peers, criteria, adaptive = false) {
     if ((moved && decides(first, prior)) || (pair && decides(first, second))) return explain ? fit.name : 1;
     const rules = pair ? unsampled : tied.get(first) === tied.get(second) ? order : across;
     return compare(moved && !pair ? prior : first, second, explain, explain ? rules : decisive(rules));
+  }
+  // Advisory evidence may replace a template or draw only after every
+  // non-arbitrary criterion ties, including sibling fit and partial readings.
+  const first = ranked[0];
+  const resolve = first.group.length === 1 && first.group[0].advice;
+  if (typeof resolve === "function") first.recommendation = resolve(ranked);
+  const advice = first.recommendation?.suggestion;
+  if (advice && !fixed(first) && !first.group[0].handoff && first.route === "native") {
+    const candidate = ranked.find(c => c.route === "native" && c.model === advice.model && c.provider === advice.provider &&
+      c.effort === advice.effort && (!c.expected || c.expected === c.effort));
+    const tiedOn = ["basis", "count", "capability", "elapsed", "work", "demand", "costMicros", "pressure",
+      "reported", "actual", "headroom", "verified", "poolLoad", "providerLoad", "modelLoad", "starts", "recent"];
+    const tiedRules = order.filter(([name]) => !["spread", "preference"].includes(name));
+    if (candidate && candidate !== first && !candidate.binding?.cached &&
+        tiedOn.every(k => isDeepStrictEqual(first[k], candidate[k])) &&
+        !compare(first, candidate, false, tiedRules) &&
+        (!fit.has(candidate) || orderSiblings(ranked.filter(c => fit.has(c) && c.provider === candidate.provider &&
+          c.route === candidate.route && level(c) === level(candidate)), fit).rows[0] === candidate)) {
+      ranked.splice(ranked.indexOf(candidate), 1);
+      ranked.unshift({ ...candidate, recommendation: first.recommendation, adaptiveReason: "local-advice" });
+      if (first.trace) first.trace.decide = () => "local-advice";
+      return ranked;
+    }
   }
   const { trace } = ranked[0];
   if (trace) trace.decide = () => {

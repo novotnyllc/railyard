@@ -19,6 +19,9 @@ Local Git settings override `git config --global railyard.review <level>`
 across worktrees in new sessions. Separate clones and submodules have their
 own settings. See [review scope](../../references/whole-candidate-review.md).
 
+[Personal recommendations](../../references/recommendations.md) are
+independent of project settings. Refresh them explicitly through Manage.
+
 ## Project team
 
 For explicit [Manage team requests](../manage/references/team.md), run
@@ -32,6 +35,12 @@ and current catalog as JSON on stdin to `team update`. For example,
 ```json
 {"revision":"absent","patch":{"template":"product","roles":{"engineer.archive":{"model":"opus","effort":"medium","backup":{"model":"astra","effort":"high"}}}},"models":[{"model":"anthropic/claude-opus-5-6","provider":"anthropic","levels":["medium"]},{"model":"gpt-6.3-astra","provider":"openai","levels":["high"]}]}
 ```
+
+For native teams inside T3 use the target harness catalog in preview and
+update. Follow the [small team recipe](../manage/references/team.md#small-team-setup).
+Only for [app-owned T3 workers](../../references/t3.md) pass the live
+capabilities object as `models`. Preview a separate lead picker with
+`leadModels`. Save only explicit preferences, never launch settings.
 
 Use `null` to remove a role, mode or template override. Within a role
 `"backup":null` means no backup. Use `"backup":"inherit"` to reset it.
