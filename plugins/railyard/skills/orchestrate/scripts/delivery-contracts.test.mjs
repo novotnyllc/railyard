@@ -1986,3 +1986,27 @@ test("handoff resumes automatically after one claim and stops only on hazards", 
   assert.match(continuity, /handoff\/SKILL\.md/);
   assert.match(continuity, /settle every attempt and release every writer.*rebind-parent.*newParentThreadId/);
 });
+
+test("pivots protect active PMs, offer Manage once, and guard opt-in T3 auto-settle", () => {
+  const titles = flat(read("references/task-titles.md"));
+  const readme = flat(read("../../README.md"));
+  const charter = flat(read("hooks/routing-charter.js"));
+  assert.match(charter, /At pivots\/completion apply references\/task-titles\.md#thread-settlement\./);
+  assert.match(orchestrate, /\[Top-level title\]\(\.\.\/\.\.\/references\/task-titles\.md\)/);
+  assert.match(orchestrate, /references\/task-titles\.md#thread-settlement/);
+  assert.match(titles, /Manage once per initiative.*\$railyard:manage.*\/railyard:manage/);
+  assert.match(titles, /whether Manage has already been offered/);
+  assert.match(titles, /Never pitch Manage.*existing PM.*competing owner.*unrelated topics.*single complex delivery/);
+  assert.match(titles, /existing PM thread stays open.*explicit retirement or confirmed transfer/);
+  assert.match(titles, /Never suggest or prompt to settle/);
+  assert.match(titles, /explicit user opt-in and affirmative evidence/);
+  assert.match(titles, /general opt-in alone cannot override an unknown `Never`/);
+  assert.match(titles, /fresh metadata for the current thread only.*skip unrelated threads/);
+  assert.match(titles, /`Never` or unknown/);
+  assert.match(titles, /t3_thread_organize\(\{action:"settle"\}\).*last tool call.*omitting `threadId`/);
+  assert.match(titles, /Never archive.*generic thread-update/);
+  assert.match(titles, /Never modify T3 settings.*Inability to settle never fails a completed task/);
+  assert.match(readme, /`Auto-settle behavior` → `Never`.*never modifies T3 settings/);
+  assert.match(readme, /I checked that Auto-settle behavior isn't Never for this thread/);
+  assert.match(readme, /\$railyard:manage Use this chat as the standing PM/);
+});

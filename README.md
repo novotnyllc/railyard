@@ -272,6 +272,33 @@ Native subagents are
 the default for assigned local work; user-visible tasks go only to
 destinations the owner permits.
 
+### T3 thread settlement
+
+Railyard never suggests settling a thread at task end. When ongoing related
+work spans milestones or decisions, it suggests Manage once per initiative at a
+natural pause with a copyable command for the current client (`$railyard:manage`
+in Codex or `/railyard:manage` in Claude Code) and the actual scope:
+
+```text
+$railyard:manage Use this chat as the standing PM for imports. Reconcile decisions, open commitments and deferred ideas. Recommend a team. Do not start new assignments yet.
+```
+
+T3 independently auto-settles threads using its own inactivity and PR settings,
+and users can choose `Auto-settle behavior` → `Never` on PM chats. Railyard
+never modifies T3 settings. Auto-settlement requires both explicit user opt-in
+and affirmative evidence that the thread permits auto-settle. Because current
+T3 reads do not expose `Auto-settle behavior`, a general opt-in alone leaves
+the thread open silently. Example opt-in prompt:
+
+```text
+I checked that Auto-settle behavior isn't Never for this thread. Fix the typo in README.md, verify checks pass, and auto-settle it when every request is complete and nothing needs my attention.
+```
+
+When every request is verified with routine success and no veto applies, a
+top-level T3 thread calls `t3_thread_organize({action:"settle"})` once as its
+last tool call before the final reply. Inability to settle leaves the thread
+open silently and never fails a completed task.
+
 ## The family
 
 [Roundhouse](https://github.com/novotnyllc/roundhouse) handles inventory,
