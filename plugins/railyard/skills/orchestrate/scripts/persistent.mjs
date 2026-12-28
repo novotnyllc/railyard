@@ -82,6 +82,7 @@ function assess(brief, reserved, previous, additionalId) {
   if (usage !== undefined && !team) return { decision: "blocked", reason: "invalid-usage" };
   if (limits !== undefined) {
     if (!validLimits(limits)) return { decision: "blocked", reason: "invalid-limits" };
+    if (!usage?.some(row => row.id === "lead")) return { decision: "blocked", reason: "unknown-usage" };
     for (const [unit, cap] of Object.entries(limits)) {
       const used = team?.[unit], reserve = reserved?.[unit];
       if (used == null) return { decision: "blocked", reason: "unknown-usage" };

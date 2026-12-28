@@ -728,6 +728,15 @@ for (const mode of [[], ["select"]]) {
     input.evidence.usage = previous;
     delete input.brief.usage;
     assert.equal(run().reason, "invalid-usage");
+    input.brief.usage = [previous[1]];
+    input.evidence.usage = [previous[1]];
+    input.brief.limits.requests = 4;
+    assert.equal(run().reason, "unknown-usage");
+    input.evidence.usage.push({ id: "lead", requests: 0 });
+    assert.equal(run().decision, "persistent");
+    input.evidence.usage.pop();
+    delete input.brief.limits;
+    assert.equal(run().decision, "persistent");
   });
 }
 

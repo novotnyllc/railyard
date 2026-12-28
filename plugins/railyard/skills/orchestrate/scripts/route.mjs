@@ -1279,7 +1279,7 @@ export async function route(input, command = "select", options = {}) {
       const accounted = new Set(usage.map(row => row.id));
       if (batch.constraints !== undefined && !Array.isArray(batch.constraints)) return blocked("invalid-request");
       const owners = batch.constraints?.map(c => c?.owner);
-      if (!accounted.has("lead") || owners?.some(o => o && !accounted.has(o.worker))) return blocked("unknown-usage");
+      if (owners?.some(o => o && !accounted.has(o.worker))) return blocked("unknown-usage");
     }
     const seconds = deadline - Date.now() / 1000;
     if (batch.deadlineSeconds === undefined || (Number.isFinite(batch.deadlineSeconds) && batch.deadlineSeconds > seconds)) {
