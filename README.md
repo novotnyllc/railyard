@@ -92,8 +92,11 @@ starting more. In [T3 Code](https://railyard.express/teams/t3/), distinguish
 the current client’s subagents from T3-owned children. Only host evidence
 can confirm the settings that ran. A saved checkpoint can't wake an app.
 
-Use the [six specialists](plugins/railyard/references/specialists.md)
-individually or through Manage. Claude Code bundles the agents. For
+Use the [nine specialists](plugins/railyard/references/specialists.md)
+individually or through Manage. Bring in a Product Designer for interactions
+and prototypes, a Security Engineer for requirements or an independent
+assessment, or a Reverse Engineer to explain changes between releases.
+Claude Code bundles the agents. For
 standalone Codex roles, ask Orchestrate for Setup after an install or
 upgrade. That step requires Python 3.11+ on POSIX.
 [Verify discovery and activation](https://railyard.express/skills/manage/#install-and-check-roles).

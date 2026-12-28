@@ -9,17 +9,37 @@ These links are the canonical definitions. Read only the one you need.
 | --- | --- |
 | [Principal Product Manager](../agents/railyard-product-manager.md) | Resolve a backlog conflict or propose milestone scope. Only the invoking Manage conversation owns the initiative. |
 | [Product Research and Experience Lead](../agents/railyard-product-researcher.md) | Trace a user journey against existing evidence and identify gaps. |
+| [Product Designer](../agents/railyard-product-designer.md) | Turn research into journeys, accessible interactions, visual states and prototypes. Verify the implementation against the handoff. |
+| [Security Engineer](../agents/railyard-security-engineer.md) | Define defensive requirements early, revisit them as risk changes or independently assess a candidate. |
+| [Reverse Engineer](../agents/railyard-reverse-engineer.md) | Explain authorized interoperability, crash or release differences from behavior evidence. |
 | [Principal Architect](../agents/railyard-architect.md) | Compare alternatives and propose shared interfaces. |
 | [Engineering Lead](../agents/railyard-engineering-lead.md) | Plan work boundaries, integration order and dependency resolution. |
 | [Software Engineer](../agents/railyard-engineer.md) | Implement, test and repair a bounded change. Keep one [Deliver](../skills/deliver/SKILL.md) owner for shipping. |
 | [Independent Quality Lead](../agents/railyard-quality-lead.md) | Exercise representative acceptance cases and report findings and limits. |
+
+Use Impeccable whenever available for relevant UI work in any role. Apply
+native or web workflows within the assignment's access and write limits.
+Keep platform, optimization and debugging specialties with Software Engineers.
+
+For Security Engineer requirements request design, recommendations or
+evidence. Hand fixes to engineering. Use a **different**, fresh Security
+Engineer to assess the exact candidate. Report severity, evidence, impact,
+minimal mitigation and unresolved risk. Keep independent Quality Lead checks.
+Neither role can waive risk or authorize release. Use [security routing](frontier-model-roles.md#security-and-reverse-engineering)
+only with the required approvals.
+
+For reverse engineering use live REA workflows when available and permitted.
+Confirm tools in the current session. Separate observations, inferences and
+unknowns with build and evidence identifiers. For clean-room work follow
+clean-room-rebuild when available. Only a checked behavior specification
+crosses to a fresh builder, never the analyst's context or raw artifacts.
 
 ## Eligibility
 
 1. [Route the actual deliverables](provider-task-routing.md#host-protocol).
    Keep role names out of `route.mjs` inputs. Preserve overrides, grants, deadlines,
    effort, model, transport, tool limits, current owners and the shared budget.
-   A role grants no authority. For an independent Quality Lead pass use a
+   A role grants no authority. For independent quality or security assessment use a
    fresh read-only worker with no inherited history, finding outputs only and
    the [independent review constraint](native-selection.md#constraints-and-result).
    Exclude all contributors to the work under review. The Director retains milestone acceptance.

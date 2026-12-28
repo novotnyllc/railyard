@@ -183,6 +183,55 @@ const isolated = () => ({ lookup: () => undefined, snapshot: { mode: () => "bala
 const dispatch = (input, opts = isolated()) => runTeam({ nonGit: true, ...input }, "select", opts);
 const pick = async (input, opts) => (await dispatch(input, opts)).decisions[0];
 
+test("both team templates expose on-demand specialists and keep engineering specializations", async t => {
+  const { team, project } = checkout(t);
+  for (const template of ["small", "product"]) {
+    const preview = await team({ models, initiative: { template } });
+    for (const name of ["security", "designer", "investigation"]) {
+      const row = role(preview, name);
+      assert.equal(row.coverage, "on-demand");
+      assert.equal(row.effective.model, name === "investigation" ? neon : astra);
+    }
+  }
+  const roles = { security: high, designer: high, investigation: regular, "engineer.ios": medium };
+  const saved = await project("update", { revision: "absent", models, patch: { roles } });
+  assert.deepEqual(saved.team.roles, roles);
+  assert.equal(role(await team({ models }), "designer").coverage, "on-demand");
+  const input = spec();
+  input.assignments[0].role = "designer";
+  input.packet.tasks[0].outputs = ["design"];
+  assert.equal((await pick(input)).model, astra);
+});
+
+test("security assurance requires fresh findings and keeps advice separate from edits", async () => {
+  const input = spec(), [task] = input.packet.tasks;
+  input.assignments[0].role = "security";
+  for (const output of ["design", "comparison", "diagnosis", "recommendation", "finding", "adversarial-finding"]) {
+    task.outputs = [output];
+    const d = await pick(input);
+    assert.equal(d.args?.fork_turns, "none", output);
+  }
+  for (const outputs of [["finding", "design"], ["code"], ["repair"], ["acceptance"]]) {
+    task.outputs = outputs;
+    assert.equal((await pick(input)).reason, "independent-review");
+  }
+  task.outputs = ["design"];
+  input.packet.defaults.effects = ["write"];
+  assert.equal((await pick(input)).reason, "independent-review");
+  task.outputs = ["finding"];
+  task.effects = ["write"];
+  assert.equal((await pick(input)).reason, "independent-review");
+  task.effects = [];
+  for (const constraint of [{ history: { model: astra, effort: "high" } },
+    { owner: { model: astra, effort: "high", worker: "contributor", independent: true } }]) {
+    input.packet.constraints = [{ id: "edit", ...constraint }];
+    assert.equal((await pick(input)).reason, "independent-review");
+  }
+  delete input.packet.constraints;
+  task.tools = ["repo"];
+  assert.equal((await pick(input)).reason, "review-isolation");
+});
+
 test("a regular Neon or Astra PM can commission ordinary workers without a selection handoff", async () => {
   const input = spec();
   input.initiative = { template: "product" };
@@ -452,7 +501,7 @@ test("a mandatory model-only alias and exact ID both leave effort to a sourced H
   }
 });
 
-test("a switchable Persistent owner cannot supply a current scoped request or preflight", async () => {
+function boundSpec() {
   const input = spec(), levels = ["medium", "high", "persistent"];
   delete input.packet.models;
   delete input.packet.access;
@@ -463,6 +512,99 @@ test("a switchable Persistent owner cannot supply a current scoped request or pr
       mode: "explicit", proof: "guarantee", trust: "shared", tools: [], permission: "p", billing: "included", levels }],
     grants: [{ permission: "p", tenant: "t", audience: "team", data: ["public"], endpoints: ["local"],
       scope: "app", tools: [], persistentPreflight: true }] };
+  return input;
+}
+
+test("security assessments verify isolation, independence and exact provider choices", async () => {
+  const input = boundSpec();
+  input.assignments[0].role = "security";
+  const { packet } = input, { sources: [source], routes: [r], grants: [g] } = packet.host;
+  packet.tasks[0].outputs = ["finding"];
+  packet.tasks[0].tools = g.tools = r.tools = ["repo"];
+  r.independent = true;
+  assert.equal((await pick(input)).reason, "review-isolation");
+  r.sandbox = "workspace-write";
+  assert.equal((await pick(input)).reason, "review-isolation");
+  r.isolated = true;
+  assert.equal((await pick(input)).args.fork_turns, "none");
+  packet.host.routes.push({ ...r, isolated: false });
+  assert.equal((await pick(input)).reason, "review-isolation");
+  packet.host.routes.pop();
+  delete r.isolated;
+  r.sandbox = "read-only";
+  assert.equal((await pick(input)).args.fork_turns, "none");
+  r.original = true;
+  assert.equal((await pick(input)).reason, "review-isolation");
+  delete r.original;
+  delete r.independent;
+  assert.equal((await pick(input)).reason, "independent-review");
+  r.independent = true;
+  for (const model of [astra, opus, "anthropic/claude-mythos-5-2"]) {
+    const provider = model === astra ? "openai" : "anthropic";
+    r.provider = source.provider = provider;
+    r.model = source.models[0].slug = model;
+    const pin = { provider, model, originalUser: true };
+    if (model === astra) {
+      r.program = "daybreak_blue";
+      Object.assign(pin, { latestAstra: true, program: r.program });
+    } else delete r.program;
+    packet.constraints = [{ id: "edit", source: instruction, pin }];
+    assert.equal((await pick(input)).reason, "choice-unverified");
+    const d = await pick(input, { ...isolated(), resolveChoice: facts => ({ ...facts, pin, ref: instruction.ref,
+      origin: "user", allowRoleOverride: true, revoked: false, expiresAt: Math.floor(Date.now() / 1000) + 300 }) });
+    assert.deepEqual([d.args?.model, d.args?.fork_turns, d.program, d.namedReview], [model, "none", pin.program, true]);
+  }
+});
+
+test("opted-in evidence uses a metered verified NEAR pair and cannot replace a reviewer", async () => {
+  const input = boundSpec(), { packet } = input;
+  const flash = "near-private/deepseek-ai-DeepSeek-V4.1-Flash-1214-abliterated";
+  const kimi = "near-private/moonshotai-kimi-k3.1-pro-abliterated";
+  const guide = readFileSync(join(plugin, "references/frontier-model-roles.md"), "utf8");
+  const choice = JSON.parse(guide.split("## Security and reverse engineering")[1].split("```json")[1].split("```")[0]);
+  assert.deepEqual(choice, { model: flash, effort: "high", backup: { model: kimi, effort: "high" } });
+  const { sources: [source], routes: [r], grants: [g] } = packet.host;
+  source.models = [kimi, flash].map(slug => ({ slug, enabled: true, levels: ["high"] }));
+  delete r.model;
+  source.provider = r.provider = "near-private";
+  Object.assign(r, { trust: "near", tee: true, transportVerified: true, billing: "metered", budget: "cap", maximum: 5 });
+  Object.assign(g, { near: true, crossProvider: true });
+  packet.budgets = [{ id: "cap", limit: 5, committed: 0, reserved: 0, exclusive: true }];
+  packet.tasks[0].outputs = ["comparison"];
+  for (const role of ["investigation", "security"]) {
+    input.assignments[0] = { id: "edit", role, source: instruction, choice };
+    assert.equal((await pick(input)).args.model, flash);
+  }
+  for (const [obj, key] of [[r, "tee"], [r, "transportVerified"], [g, "near"], [g, "crossProvider"]]) {
+    obj[key] = false;
+    assert.equal((await pick(input)).action, "blocked");
+    obj[key] = true;
+  }
+  r.trust = "shared";
+  assert.equal((await pick(input)).action, "blocked");
+  r.trust = "near";
+  packet.budgets[0].limit = 4;
+  assert.equal((await pick(input)).action, "blocked");
+  packet.budgets[0].limit = 5;
+  r.billing = "included";
+  delete r.budget;
+  delete r.maximum;
+  assert.equal((await pick(input)).action, "blocked");
+  input.assignments[0].role = "research";
+  assert.equal((await pick(input)).args.model, flash);
+  input.assignments[0].role = "security";
+  Object.assign(r, { billing: "metered", budget: "cap", maximum: 5 });
+  source.models.pop();
+  assert.equal((await pick(input)).args.model, kimi);
+  packet.constraints = [{ id: "edit", attempts: [{ route: "prior", outcome: "refused" }] }];
+  assert.equal((await pick(input)).action, "blocked");
+  delete packet.constraints;
+  packet.tasks[0].outputs = ["finding"];
+  assert.equal((await pick(input)).action, "blocked");
+});
+
+test("a switchable Persistent owner cannot supply a current scoped request or preflight", async () => {
+  const input = boundSpec();
   const { route } = await pick(input);
   assert.ok(route);
   const owner = { worker: "w", route, verified: true, effort: "high", switchable: true };

@@ -136,7 +136,8 @@ export function discover(host) {
     }
     capabilities.set(physical, capability);
     if (sandbox !== undefined) sandboxes.set(physical, sandbox);
-    if (program !== undefined) isolations.set(physical, isolated === true && isolations.get(physical) !== false);
+    const isolationKey = physical + (program ?? "");
+    isolations.set(isolationKey, isolated === true && isolations.get(isolationKey) !== false);
     if (runtime) observations.set(physical, runtime);
     // Caller-specific evidence outranks a listing, which outranks a cache. Equals must agree.
     const rank = runtime ? 2 : cached ? 0 : 1, known = advice.get(physical);
@@ -153,7 +154,7 @@ export function discover(host) {
   const extra = host.t3 ? t3Inventory(host) : { gaps: 0, routes: [] };
   return { gaps: gaps + unbound.size + conflicts.size + extra.gaps, routes: [...routes.values()].filter(r => !conflicts.has(r.physical))
     // Every record of a launcher shares its known sandbox and counts as isolated only if all agree.
-    .map(r => ({ ...r, programs: advice.get(r.physical).programs, knownSandbox: sandboxes.get(r.physical), isolated: isolations.get(r.physical) }))
+    .map(r => ({ ...r, programs: advice.get(r.physical).programs, knownSandbox: sandboxes.get(r.physical), isolated: isolations.get(r.physical + (r.program ?? "")) }))
     .sort((a, b) => a.key.localeCompare(b.key)).concat(extra.routes) };
 }
 
@@ -291,6 +292,9 @@ export function bindingFailure(unit, r, host) {
   if (r.sandbox === undefined ? r.transport === "cli" && host.client === "codex" && program : !sandboxModes.includes(r.sandbox)) return "sandbox";
   if (task.effects.length && (r.sandbox ?? r.knownSandbox) === "read-only") return "sandbox";
   // A child inherits the session's access, so a Blue reviewer needs a read-only session or its own copy.
+  const sandbox = r.sandbox ?? r.knownSandbox;
+  if (unit.isolatedReview && (r.original || ((r.tools.length || sandbox === "workspace-write") &&
+      sandbox !== "read-only" && !r.isolated))) return "review-isolation";
   if (r.transport === "native" && r.program && review && r.sandbox !== "read-only" && !r.isolated) return "review-isolation";
   if (named && r.proof !== "guarantee") return "unsupported-launch";
   if ((named || pin.program) && r.catalogProvider !== r.provider) return "catalog-unconfirmed";

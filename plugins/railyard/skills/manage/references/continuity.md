@@ -181,7 +181,7 @@ Follow [host observation](../../../references/t3.md#observe-and-verify).
 
 1. **reserve** takes `team` (the [selection input](../../../references/t3.md)),
    task `id`, checked `definition` such as
-   `{"name":"engineer","version":"1.0.0","evidence":"check-1"}`,
+   `{"name":"engineer","version":"1.1.0","evidence":"check-1"}`,
    `limits` such as `{"parallel":2,"starts":6}` on first use and
    `other` such as `{"active":0,"starts":0}` for other commitments on
    every reservation. Count the whole team, descendants, acceptance and

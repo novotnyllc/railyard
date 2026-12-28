@@ -1512,6 +1512,24 @@ function blueRequest(rows, output = "finding", change = {}) {
   return input;
 }
 
+test("latest Astra Blue checks the exact live version before launch eligibility or program advertising", () => {
+  const old = "gpt-6.9-astra", model = "gpt-6.10-astra";
+  const rows = [[old, ["proven"]], [model, ["proven"], { programs: [] }]];
+  const latest = { model, latestAstra: true };
+  assert.equal(one(blueRequest(rows)).model, old);
+  assert.equal(one(blueRequest(rows, "finding", { model: old })).model, old);
+  const d = one(blueRequest(rows, "finding", latest));
+  assert.deepEqual([d.args.model, d.program], [model, "daybreak_blue"]);
+  const stale = { ...latest, model: old };
+  assert.equal(one(blueRequest(rows, "finding", stale)).reason, "latest-astra-unconfirmed");
+  assert.equal(one(blueRequest(rows.slice(0, 1), "finding", latest)).reason, "latest-astra-unconfirmed");
+  assert.equal(one(blueRequest(rows, "finding", { ...latest, program: undefined })).reason, "invalid-pin");
+  rows[1][1] = ["native"];
+  const held = one(blueRequest(rows, "finding", latest));
+  assert.equal(held.args, undefined);
+  assert.deepEqual(held.handoff, { model, effort: "high", program: "daybreak_blue" });
+});
+
 test("Codex runs Blue on a proven subagent, then its own CLI, and never on OCX by default", () => {
   const model = "gpt-6-sol", program = "daybreak_blue";
   const launch = (...names) => one(blueRequest([[model, names]]));

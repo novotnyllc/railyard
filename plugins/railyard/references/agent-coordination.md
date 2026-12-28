@@ -80,11 +80,13 @@ For unsupported modes keep the selected engine with ordinary effort with explici
 Brief the authorized endpoint, assigned stage, current goal, owned paths, constraints, [checks](smallest-system.md#verification), prior results, stops and [Ponytail guidance](smallest-system.md) once per fresh context or changed instruction.
 Name tasks at dispatch; leave child [titles](task-titles.md) alone. Apply [readiness](../skills/orchestrate/references/readiness.md) and [Persistent](persistent.md) as needed. Workers never re-enter Orchestrate or redispatch.
 
-Use hub-and-spoke messaging: workers message only the coordinator (forbid peer `send_message` unless brief-authorized for one checkpoint/unblock payload) and return results in their final message; coordinators batch follow-ups and skip acks. On fan-out, optionally share one revision-specific orientation artifact (entry points, contracts, check or code-graph MCP) within the same scope/data boundary.
+Use hub-and-spoke messaging. Workers message only the coordinator (forbid peer `send_message` unless brief-authorized for one checkpoint/unblock payload). Return results in final messages. Coordinators batch follow-ups, skip acks and may share one revision-specific orientation artifact within the same scope/data boundary.
 
 Reuse confirmed tool identities, facts and verified evidence on unchanged inputs. Ask the owner to close gaps. Rerun only for changed inputs, missing or contradictory evidence or mandated independent checks. Send changes once. Resume eligible owners, otherwise hand off after [verified release](provider-handoffs.md#checkpoint-evidence) (checking [context/compaction signals](quota-aware-execution.md#compaction)). Keep stable instructions first and check [cache evidence](quota-aware-execution.md#manage-context). For every handoff (native and same-host), supply only the context needed, never credentials. Caller authority and endpoint are upper bounds. Workers report changes, failures and completion as filtered decisions, failing assertions and private log paths. [Batch reports](worker-surfaces.md#tool-behavior).
 
 Only the coordinator sequences dependencies. Workers may change tactics within owned paths and permissions but cannot issue holds or approvals to one another.
+
+Use Impeccable whenever available across UI design, implementation and assessment.
 
 For motion, interaction or sound use an authorized recording if tooling supports and routing permits the data, otherwise only
 permitted screenshots, frames or transcripts, or report the

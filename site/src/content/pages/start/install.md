@@ -56,7 +56,7 @@ claude plugin install roundhouse@novotnyllc
 In Codex, run `codex plugin list --marketplace novotnyllc --json`. Find the plugin by name and confirm `installed` and `enabled` are both true. In Claude Code, run `claude plugin list` and check that the selected `@novotnyllc` plugin is enabled. Start a fresh session to load its skills. Installing Roundhouse leaves fleet enrollment and scheduled updates off until you request them.
 
 For ongoing product work, [Manage](/skills/manage/) ships with Railyard.
-Claude Code bundles the specialist agents. To add standalone Codex roles,
+Claude Code bundles the [nine specialist agents](/skills/manage/#choose-a-specialist). To add standalone Codex roles,
 [ask Orchestrate to assign Setup after installation or upgrade](/skills/manage/#install-and-check-roles)
 on POSIX with Python 3.11 or newer.
 
@@ -84,7 +84,7 @@ agy plugin install "$PWD/plugins/railyard" &&
 agy plugin list --json
 ```
 
-With Antigravity 1.6.4 the Claude plugin conversion of Railyard 0.49.3 installs ten skills, six agents and the `SessionStart` hook that supplies the startup guide. Earlier Railyard versions converted no hooks, so reinstall to add it. Check your session’s skill list and use the names it exposes. An installed hook doesn’t prove it ran. In a fresh session, ask whether the context includes “Railyard routing and publishing”. Agent activation needs separate verification. A catalog URL or GitHub file page isn't an installation directory.
+Antigravity 1.6.4 converted the `SessionStart` hook in Railyard 0.49.3. Check the current [specialist names](/skills/manage/#choose-a-specialist) after each conversion. Earlier Railyard versions converted no hooks, so reinstall to add it. Check your session’s skill list and use the names it exposes. An installed hook doesn’t prove it ran. In a fresh session, ask whether the context includes “Railyard routing and publishing”. Agent activation needs separate verification. A catalog URL or GitHub file page isn't an installation directory.
 
 ## First conversation
 

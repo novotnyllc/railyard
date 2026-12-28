@@ -188,7 +188,7 @@ Never require an echoed program.
 
 ### Blue review
 
-Check [direct review](lead-relaunch.md#direct-review) first. For delegated Blue requests from the original user pin
+Check [direct review](lead-relaunch.md#direct-review) and [latest Astra](frontier-model-roles.md#security-and-reverse-engineering) first. For delegated Blue pin
 `originalUser:true`, `provider:"openai"`, `program:"daybreak_blue"` and any
 named `model`. An exact model must be live and enabled but needs no program metadata. Without `model`, only live rows
 advertising Blue qualify, ordered by family (Astra, Sol, Terra, Luna, other),

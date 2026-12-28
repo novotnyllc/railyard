@@ -66,7 +66,7 @@ function validConstraint(c, boundLaunch, t3) {
     (efforts.includes(s.effort) || (s === owner && s.model === "gpt-6.3-astra" && s.effort === "persistent"));
   if (![undefined, "independent", "adversarial"].includes(c.review) ||
       (engine !== undefined && !opaque(engine)) || !Array.isArray(attempts)) return false;
-  if (pin !== undefined && !(fields(pin, ["model", "provider", "effort", "originalUser", "program", "transport",
+  if (pin !== undefined && !(fields(pin, ["model", "provider", "effort", "originalUser", "program", "transport", "latestAstra",
       ...(boundLaunch ? ["account", "tenant", "route"] : [])]) &&
       [null, Object.prototype].includes(Object.getPrototypeOf(pin)) &&
       Object.values(Object.getOwnPropertyDescriptors(pin)).every(d => d.enumerable && Object.hasOwn(d, "value")) &&
@@ -109,6 +109,17 @@ function checkChoice(input, task, rule, resolveChoice, now, prepared, assignment
   if (claimed || source !== undefined) {
     if (!fields(source, ["id", "ref"]) || source.id !== id || !ref || !claimed) return hold("missing-choice-source");
     if (pin && pin.transport !== "t3" && !["provider", "model", "effort", "program", "route"].some(k => pin[k] !== undefined)) return hold("invalid-pin");
+    if (pin?.latestAstra !== undefined) {
+      if (pin.latestAstra !== true || !pin.originalUser || pin.provider !== "openai" ||
+          pin.program !== "daybreak_blue" || !pin.model) return hold("invalid-pin");
+      // Resolve before checking Blue metadata, effort, launchers or available capacity.
+      const models = (input.host.sources ?? []).flatMap(source => source?.complete === true && !source.cache &&
+        source.revision === input.host.revision && Array.isArray(source.models) ? source.models
+          .filter(row => (row?.provider ?? source.provider) === "openai" && !row?.alias && !row?.nativeAlias)
+          .map(row => ({ model: row?.slug ?? row?.model })) : []);
+      const latest = models.filter(row => /^gpt-\d+(?:\.\d+)?-astra$/.test(row.model)).sort(strongestBlue)[0];
+      if (latest?.model !== pin.model) return hold("latest-astra-unconfirmed");
+    }
     if (pin?.originalUser && (!pin.provider || (!pin.model &&
         !(pin.provider === "openai" && pin.program === "daybreak_blue")))) return hold("invalid-pin");
   }
@@ -186,11 +197,11 @@ function derive(task, constraint, results) {
     conflict, satisfied: results.length === task.checks.length && results.every(r => r.status === "passed") };
 }
 
-function independent({ task, constraint }, constraints, tasksById) {
+function independent({ task, constraint, isolatedReview }, constraints, tasksById) {
   const { history, owner } = constraint;
   if (history || task.effects.length || task.outputs.some(name => !["finding", "adversarial-finding"].includes(name))) return false;
   if (!owner) return true;
-  if (!owner.independent || constraints.some(c => c.id !== task.id && c.owner?.worker === owner.worker)) return false;
+  if (isolatedReview || !owner.independent || constraints.some(c => c.id !== task.id && c.owner?.worker === owner.worker)) return false;
   // Transferring a lane does not erase authorship of the work under review.
   const inputs = prerequisites(task, tasksById);
   return !constraints.some(c => inputs.has(c.id) && tasksById.get(c.id).effects.length &&
@@ -214,6 +225,7 @@ function qualify(unit, rows, grant, { aliases, adaptiveMode, now, launcher, snap
   const { task, constraint, locked, review, target } = unit;
   const { owner, history, pin = {}, engine, attempts = [] } = constraint;
   if (!launcher) {
+    if (unit.isolatedReview && task.tools.length) return blocked("review-isolation");
     if (task.endpoint === "external") return blocked("publication-authority");
     if (engine && engine !== "codex") return blocked("engine-lock");
     if (!grant?.data.includes(task.data) || !task.tools.every(t => grant.tools.includes(t))) return blocked("permission");
@@ -252,6 +264,10 @@ function qualify(unit, rows, grant, { aliases, adaptiveMode, now, launcher, snap
     const { model, provider } = row;
     const route = launcher ? row.transport : row.route ?? "native";
     if (bundledNeon(model)) return "bundled-neon";
+    if (unit.nearEvidence !== undefined && (provider === "near-private" || model.startsWith("near-private/"))) {
+      if (!launcher || provider !== "near-private" || row.trust !== "near" || row.billing !== "metered") return "transport";
+      if (review || !unit.nearEvidence) return "evidence-only";
+    }
     if (row.unusable) return row.unusable;
     if (!owner && row.spawn === false) return "unavailable";
     // Automatic choice skips hidden rows unless an open request advertises Blue.
@@ -1064,7 +1080,8 @@ function evaluate(input, { lookup, snapshot, now = Math.floor(Date.now() / 1000)
       if (requested?.hold && !choice.failure) choice.failure = blocked(requested.hold);
       const preference = rule.owner ? undefined : requested;
       const ownerChoice = rule.owner && request?.assignment && requested;
-      const unit = { ...derive(task, rules.get(id) ?? {}, observations.get(id)), choice, preference, ownerChoice, ...host.forTask(id) };
+      const unit = { ...derive(task, rules.get(id) ?? {}, observations.get(id)), choice, preference, ownerChoice,
+        isolatedReview: request?.isolatedReview, nearEvidence: request?.nearEvidence, ...host.forTask(id) };
       if (advice) unit.advice = advice(unit, standards.get(keyFor([id])), request);
       ordered.push(unit);
     }

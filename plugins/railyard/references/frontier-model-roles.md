@@ -36,6 +36,37 @@ weakening review independence or refusal boundaries:
 | Fast parallel scouts (repo exploration, test/log triage, docs, multi-model council moderation) | `antigravity-acp/gemini-helium` | `medium` / `high` | Offloads read-heavy work from Astra and Opus conductors. |
 | Scoped (`<200k`) parallel boilerplate or ZDR overflow | DeepSeek V4.1 Flash (`1214`, e.g., `near-private/deepseek-ai-DeepSeek-V4.1-Flash-1214-abliterated` or direct DeepSeek) | `medium` / `high` | Use prefix-cache-compatible runners only (never breakpoint-caching harnesses); deprioritize metered routes while expiring included or credit capacity remains. |
 
+## Security and reverse engineering
+
+For requested **latest Astra with Daybreak Blue** resolve the highest numeric
+`gpt-X[.Y]-astra` version in the full live OpenAI catalog before checking
+launchers or advertised programs. This is an exact choice. In Codex chat
+verify the active model and program for [direct review](lead-relaunch.md#direct-review).
+For delegated work add `latestAstra:true` to the [verified Blue pin](worker-inputs.md#blue-review)
+with that exact model. If the listing is missing, disputed or changed
+(`latest-astra-unconfirmed`), refresh the listing and pin or hold. Never
+select an older advertised row or Standard. Follow the [Blue handoff](worker-surfaces.md#blue-launch)
+when the host cannot enforce Blue. An open Blue request keeps its usual selection.
+
+For user-requested Claude Mythos or Opus pin the exact live Anthropic
+model and provider. Defense Access applies automatically where available.
+Use no access flag or eligibility probe. Report unverified access as such.
+Preserve the [authorized Mythos fallback](whole-candidate-review.md#review-level).
+
+For authorized **evidence analysis** only, when the owner opts into both
+metered [NEAR routes](provider-handoffs.md#near), prefer DeepSeek over
+Kimi. For difficult evidence use this [ordered choice](../skills/manage/references/team.md#assign)
+on `security` or `investigation`, with task-scoped evidence for the order.
+
+```json
+{"model":"near-private/deepseek-ai-DeepSeek-V4.1-Flash-1214-abliterated","effort":"high","backup":{"model":"near-private/moonshotai-kimi-k3.1-pro-abliterated","effort":"high"}}
+```
+
+Require a [bound](worker-inputs.md#host-projection) metered budget,
+`provider:"near-private"`, `trust:"near"`, verified E2EE and per-exchange
+TEE checks. Respect single-model pins. Never switch on refusal or replace
+a protected reviewer. A synthetic comparison cannot prove live tool use.
+
 ## User routing overrides
 
 When an absolute `$RAILYARD_ROUTING_OVERRIDE` or

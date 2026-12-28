@@ -56,10 +56,26 @@ protocols and return a recommendation without changing files.
 | --- | --- | --- |
 | Principal Product Manager | `railyard-product-manager` | A prioritized milestone and decision brief |
 | Product Research and Experience Lead | `railyard-product-researcher` | Evidence of user needs and gaps in a journey |
+| Product Designer | `railyard-product-designer` | Accessible flows, visual states, prototypes and implementation checks |
+| Security Engineer | `railyard-security-engineer` | Defensive requirements or a fresh, findings-only assessment |
+| Reverse Engineer | `railyard-reverse-engineer` | Behavior evidence for interoperability, release differences and crashes |
 | Principal Architect | `railyard-architect` | Alternatives, interface choices and tradeoffs |
 | Engineering Lead | `railyard-engineering-lead` | Dependencies, work boundaries and integration order |
 | Software Engineer | `railyard-engineer` | A tested change and verification results |
 | Independent Quality Lead | `railyard-quality-lead` | An independent verdict with evidence and limits |
+
+Both templates offer these specialists on demand. For example, ask for
+`designer` to prototype an import failure and recovery, `security` to specify
+who can reopen an import, and a fresh Security Engineer to check the result.
+Use `investigation` with the Reverse Engineer to compare behavior across
+authorized builds. General investigations can still use research or engineering.
+Keep iOS, mobile, web, performance and debugging work with a specialized
+engineer such as `engineer.ios`.
+
+Use Impeccable when available for relevant design, implementation and
+assessment within existing permissions. Use live REA workflows when available
+for authorized analysis. In clean-room work give the fresh builder only the
+checked behavior specification.
 
 Each role has its own version. A delegated PM reports to the invoking
 conversation. An implementer cannot give the independent verdict on their
@@ -78,7 +94,7 @@ Doctor for version checks or authorized repairs. Standalone agent sync
 requires Python 3.11+ on POSIX.
 
 ```text
-$railyard:orchestrate Have Setup preview the six standalone Codex
+$railyard:orchestrate Have Setup preview the nine standalone Codex
 roles for this project. Show existing overrides and any conflicts.
 Do not install anything yet.
 ```
