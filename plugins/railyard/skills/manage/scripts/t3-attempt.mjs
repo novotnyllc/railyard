@@ -8,7 +8,7 @@ import { opaque } from "../../orchestrate/scripts/recovery.mjs";
 import { t3Id } from "../../orchestrate/scripts/t3.mjs";
 import { inspectHostT3, inspectT3 } from "../../orchestrate/scripts/t3-observation.mjs";
 import { verify } from "../../orchestrate/scripts/bindings.mjs";
-import { runTeam } from "./team.mjs";
+import { evidenceOnly, runTeam } from "./team.mjs";
 
 const marker = "\n## T3 assignments\n";
 const requireState = (condition, reason) => { if (!condition) throw Error(reason); };
@@ -46,13 +46,15 @@ async function reserve(input, state, options) {
     records.filter(pending).length + other.active < limits.parallel &&
     records.length + other.starts < limits.starts, "capacity");
   requireState(team.packet?.host?.session === state.parentThreadId, "wrong-parent");
+  const task = team.packet.tasks.find(row => row.id === id);
+  if (definition?.name === "reverse-engineer") requireState(evidenceOnly(task, team.packet.defaults), "analyst-scope");
   const selected = await runTeam(team, "select", options);
   const d = selected.decisions?.find(row => row.ids.includes(id));
   requireState(["assign", "retain"].includes(d?.action) && d.binding?.transport === "t3" && d.args,
     d?.reason ?? selected.reason ?? "no-t3-assignment");
   const { attempt, binding, revision, route, effort } = d;
   const { clientRequestId } = d.args;
-  const { scope, effects } = team.packet.tasks.find(row => row.id === id);
+  const { scope, effects } = task;
   const role = selected.assignments.find(row => row.id === id).role;
   const write = effects?.includes("write") ?? team.packet.defaults?.effects?.includes("write");
   const responsibility = scope ?? team.packet.defaults.scope;

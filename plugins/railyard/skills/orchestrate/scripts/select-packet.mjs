@@ -79,7 +79,7 @@ const verifyTopFields = ["decision", "revision", "session", "worker", "observed"
 const observedFields = [
   "origin", "id", "worker", "model", "effort", "provider", "account", "ocxPool", "host",
   "tenant", "audience", "transport", "tool", "mode", "tools", "permission", "engine",
-  "program", "session", "startedAt",
+  "program", "session", "sandbox", "startedAt",
 ];
 
 function safeMerge(base, override) {
@@ -252,6 +252,7 @@ export function expandVerify(rawSpec) {
   const tenant = own(observed, "tenant");
   const obsSession = own(observed, "session");
   const program = own(observed, "program");
+  const sandbox = own(observed, "sandbox");
   const receipt = Object.create(null);
   setOwn(receipt, "origin", "runtime");
   setOwn(receipt, "id", id);
@@ -267,6 +268,7 @@ export function expandVerify(rawSpec) {
   }
   if (obsSession != null) setOwn(receipt, "session", obsSession);
   if (program != null) setOwn(receipt, "program", program);
+  if (sandbox != null) setOwn(receipt, "sandbox", sandbox);
   if (startedAt !== undefined) setOwn(receipt, "startedAt", startedAt);
 
   const out = Object.create(null);

@@ -228,6 +228,8 @@ test("security assurance requires fresh findings and keeps advice separate from 
     assert.equal((await pick(input)).reason, "independent-review");
   }
   delete input.packet.constraints;
+  input.packet.access[0].tools = ["repo"];
+  assert.equal((await pick(input)).reason, "review-isolation");
   task.tools = ["repo"];
   assert.equal((await pick(input)).reason, "review-isolation");
 });
@@ -556,6 +558,50 @@ test("security assessments verify isolation, independence and exact provider cho
   }
 });
 
+test("security advice rejects known writable runtimes without blocking a parallel engineer", async () => {
+  const input = boundSpec(), { packet } = input;
+  input.assignments[0].role = "security";
+  packet.tasks[0].outputs = ["design"];
+  packet.deadlineSeconds = 45;
+  packet.tasks.push({ id: "other", outputs: ["code"], effects: ["write"] });
+  input.assignments.push({ id: "other", role: "engineer" });
+  const [r] = packet.host.routes;
+  r.sandbox = "workspace-write";
+  const { decisions } = await dispatch(input);
+  assert.equal(decisions.find(d => d.ids.includes("edit")).reason, "review-isolation");
+  assert.equal(decisions.find(d => d.ids.includes("other")).action, "assign");
+  r.sandbox = "read-only";
+  const advice = (await dispatch(input)).decisions.find(d => d.ids.includes("edit"));
+  assert.equal(advice.action, "assign");
+});
+
+test("NEAR trust and provider identifiers enforce metered evidence even for named choices", async () => {
+  for (const provider of ["near", "gateway"]) {
+    const input = boundSpec(), { packet } = input;
+    input.assignments[0].role = "security";
+    const { sources: [source], routes: [r], grants: [g] } = packet.host;
+    const model = provider + "/model";
+    source.models[0].slug = r.model = model;
+    source.provider = r.provider = provider;
+    Object.assign(r, { trust: "near", tee: true, transportVerified: true, independent: true });
+    Object.assign(g, { near: true, crossProvider: true });
+    packet.tasks[0].outputs = ["comparison"];
+    const pin = { model, provider, originalUser: true, effort: "high" };
+    packet.constraints = [{ id: "edit", source: instruction, pin }];
+    const options = { ...isolated(), resolveChoice: facts => ({ ...facts, pin, ref: instruction.ref,
+      origin: "user", allowRoleOverride: true, revoked: false, expiresAt: Math.floor(Date.now() / 1000) + 300 }) };
+    assert.equal((await pick(input, options)).action, "blocked");
+    Object.assign(r, { billing: "metered", budget: "cap", maximum: 1 });
+    packet.budgets = [{ id: "cap", limit: 1, committed: 0, reserved: 0, exclusive: true }];
+    assert.equal((await pick(input, options)).args.model, model);
+    g.near = false;
+    assert.equal((await pick(input, options)).action, "blocked");
+    g.near = true;
+    packet.tasks[0].outputs = ["finding"];
+    assert.equal((await pick(input, options)).reason, "evidence-only");
+  }
+});
+
 test("opted-in evidence uses a metered verified NEAR pair and cannot replace a reviewer", async () => {
   const input = boundSpec(), { packet } = input;
   const flash = "near-private/deepseek-ai-DeepSeek-V4.1-Flash-1214-abliterated";
@@ -594,7 +640,13 @@ test("opted-in evidence uses a metered verified NEAR pair and cannot replace a r
   assert.equal((await pick(input)).args.model, flash);
   input.assignments[0].role = "security";
   Object.assign(r, { billing: "metered", budget: "cap", maximum: 5 });
-  source.models.pop();
+  packet.host.checked = true;
+  source.models.push({ slug: flash, enabled: false, levels: ["high"] });
+  for (const result of await both(input)) {
+    assert.equal(result.decisions[0].action, "blocked");
+    assert.equal(result.assignments[0].status, "disputed");
+  }
+  source.models.splice(1);
   assert.equal((await pick(input)).args.model, kimi);
   packet.constraints = [{ id: "edit", attempts: [{ route: "prior", outcome: "refused" }] }];
   assert.equal((await pick(input)).action, "blocked");

@@ -1845,18 +1845,18 @@ test("a handoff never holds a writer slot and waits for real writers, inputs and
   assert.deepEqual(seen(batch(["native", "exec"])), { one: "codex", two: "writer-in-scope" });
 });
 
-test("the packet helper stays closed for sandboxed launches that route.mjs verifies", () => {
+test("the packet helper preserves the observed sandbox on Blue launches", () => {
   const input = blueRequest([["gpt-6-sol", ["exec"]]]);
   const decision = one(input), [route] = input.host.routes;
   const { provider, account, host, tenant, audience, transport, tool, mode, tools, permission } = route;
   const observed = { origin: "runtime", id: "one", worker: "w", model: "gpt-6-sol", effort: "high", program: "daybreak_blue",
     provider, account, host, tenant, audience, transport, tool, mode, tools, permission };
   const packet = change => expandVerify({ decision, revision: "r1", worker: "w", observed: { ...observed, ...change } });
-  assert.equal(packet({ sandbox: "read-only" }).reason, "invalid-receipt");
-  const receipt = { ...packet({}).receipt };
-  assert.equal(invoke({ decision, revision: "r1", worker: "w", receipt }, "verify").reason, "reconnect-by-id");
-  Object.assign(receipt, { sandbox: "read-only", route: routeKey({ ...observed, sandbox: "read-only" }) });
-  assert.equal(invoke({ decision, revision: "r1", worker: "w", receipt }, "verify").reason, "runtime-unverified");
+  for (const sandbox of [undefined, "workspace-write"]) {
+    assert.equal(invoke(packet({ sandbox }), "verify").reason, "reconnect-by-id");
+  }
+  assert.deepEqual(invoke(packet({ sandbox: "read-only" }), "verify"),
+    { action: "hold", reason: "runtime-unverified", consistent: true });
 });
 
 test("a Blue owner is kept only while its task needs the same sandbox", () => {

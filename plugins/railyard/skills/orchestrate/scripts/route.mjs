@@ -225,7 +225,7 @@ function qualify(unit, rows, grant, { aliases, adaptiveMode, now, launcher, snap
   const { task, constraint, locked, review, target } = unit;
   const { owner, history, pin = {}, engine, attempts = [] } = constraint;
   if (!launcher) {
-    if (unit.isolatedReview && task.tools.length) return blocked("review-isolation");
+    if (unit.isolatedReview && (task.tools.length || grant?.tools.length)) return blocked("review-isolation");
     if (task.endpoint === "external") return blocked("publication-authority");
     if (engine && engine !== "codex") return blocked("engine-lock");
     if (!grant?.data.includes(task.data) || !task.tools.every(t => grant.tools.includes(t))) return blocked("permission");
@@ -264,8 +264,10 @@ function qualify(unit, rows, grant, { aliases, adaptiveMode, now, launcher, snap
     const { model, provider } = row;
     const route = launcher ? row.transport : row.route ?? "native";
     if (bundledNeon(model)) return "bundled-neon";
-    if (unit.nearEvidence !== undefined && (provider === "near-private" || model.startsWith("near-private/"))) {
-      if (!launcher || provider !== "near-private" || row.trust !== "near" || row.billing !== "metered") return "transport";
+    if (unit.nearEvidence !== undefined && (row.trust === "near" || provider === "near" ||
+        provider === "near-private" || /^near(?:-private)?\//.test(model))) {
+      if (!launcher || row.trust !== "near" || row.billing !== "metered" ||
+          (model.startsWith("near-private/") && provider !== "near-private")) return "transport";
       if (review || !unit.nearEvidence) return "evidence-only";
     }
     if (row.unusable) return row.unusable;
@@ -1081,7 +1083,8 @@ function evaluate(input, { lookup, snapshot, now = Math.floor(Date.now() / 1000)
       const preference = rule.owner ? undefined : requested;
       const ownerChoice = rule.owner && request?.assignment && requested;
       const unit = { ...derive(task, rules.get(id) ?? {}, observations.get(id)), choice, preference, ownerChoice,
-        isolatedReview: request?.isolatedReview, nearEvidence: request?.nearEvidence, ...host.forTask(id) };
+        isolatedReview: request?.isolatedReview, readOnlyAdvice: request?.readOnlyAdvice,
+        nearEvidence: request?.nearEvidence, ...host.forTask(id) };
       if (advice) unit.advice = advice(unit, standards.get(keyFor([id])), request);
       ordered.push(unit);
     }

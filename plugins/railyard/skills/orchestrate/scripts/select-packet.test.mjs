@@ -309,6 +309,21 @@ test("select-packet verify computes route keys strictly from observed runtime fi
   }
 });
 
+test("read-only review receipts bind the observed sandbox through independent verification", async () => {
+  const spec = compactBoundSpec({ tasks: [{ id: "review", outputs: ["finding"] }] });
+  Object.assign(spec.host.routes[0], { independent: true, sandbox: "read-only" });
+  const [decision] = (await runPacket(spec, "select", isolatedOptions())).decisions;
+  const observed = observedFromDirect(decision, { sandbox: "read-only" });
+  const input = { decision, revision: "r1", worker: "w1", observed };
+  const host = { observeLaunch: () => ({ ...observed, revision: "r1" }) };
+  assert.equal((await runPacket(input, "verify", host)).action, "verified");
+  for (const sandbox of [undefined, "workspace-write"]) {
+    assert.equal((await runPacket({ ...input, observed: { ...observed, sandbox } }, "verify", host)).action, "hold");
+    assert.equal((await runPacket(input, "verify", { observeLaunch: () => ({ ...host.observeLaunch(), sandbox }) })).action, "hold");
+  }
+  assert.equal(expandVerify({ ...input, observed: { ...observed, sandbox: "other" } }).reason, "invalid-receipt");
+});
+
 test("select-packet verify handles OCX pooled routes and Daybreak sessions while direct route.mjs keeps optional program", async () => {
   const opts = isolatedOptions();
   const at = Math.floor(Date.now() / 1000);

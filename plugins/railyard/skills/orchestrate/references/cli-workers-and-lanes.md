@@ -114,9 +114,10 @@ Use `read-only` for every review and any task without edits. Use
 
 State the same `sandbox` on every record of one launcher. A decision's
 `sandbox` is part of its route. Build the receipt from the session
-ID, model, effort and sandbox that the command prints. Compute its `route` with
-`routeKey` in `bindings.mjs` and run `route.mjs verify` directly, because
-`select-packet.mjs` does not accept `sandbox`. To resume, repeat the program and
+ID, model, effort and sandbox that the command prints. Include the observed
+`sandbox` in `select-packet.mjs verify`. If the runtime omits the program,
+compute the route from the verified binding with `routeKey` in `bindings.mjs`
+and run `route.mjs verify` directly. To resume, repeat the program and
 sandbox flags before `resume`. The program applies to one turn only.
 
 Omit the flag for ordinary work. Only the server can authorize access.

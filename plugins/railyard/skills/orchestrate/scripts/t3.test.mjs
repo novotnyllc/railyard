@@ -284,6 +284,27 @@ test("T3 verifies specialist definitions and isolates security assessments", asy
   }
 });
 
+test("T3 keeps the reverse engineer out of implementation while preserving general investigations", async t => {
+  const { reserve, log } = checkpoint(t);
+  const p = packet("main"), [task] = p.tasks;
+  const team = { nonGit: true, packet: p, assignments: [{ id: task.id, role: "investigation" }] };
+  const definition = { name: "reverse-engineer", version: "1.0.0", evidence: "checked-role" };
+  p.host.t3.requests[0].purpose = "work";
+  const opts = { authorizeT3: () => true };
+  await assert.rejects(reserve(p, opts, { team, definition }), /analyst-scope/);
+  task.outputs = ["comparison", "repair"];
+  await assert.rejects(reserve(p, opts, { team, definition }), /analyst-scope/);
+  task.outputs = ["diagnosis"];
+  delete task.effects;
+  p.defaults = { effects: ["write"] };
+  await assert.rejects(reserve(p, opts, { team, definition }), /analyst-scope/);
+  task.outputs = ["code"];
+  task.effects = [];
+  definition.name = "engineer";
+  assert.equal((await reserve(p, opts, { team, definition })).args.role, "implementation");
+  assert.equal(log().length, 1);
+});
+
 function startOf(r, reused = false) {
   const { clientRequestId, worker, taskId, runId } = r;
   const response = reused ? { threadId: worker, runId, taskId, delivery: "started" } :

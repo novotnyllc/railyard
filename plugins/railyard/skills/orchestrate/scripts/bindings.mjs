@@ -41,7 +41,7 @@ function catalog(source) {
 export function discover(host) {
   // A mixed gateway may list the same slug on independent providers.
   const modelKey = (provider, slug) => JSON.stringify([provider, slug]);
-  const sources = new Map();
+  const sources = new Map(), disputed = new Set();
   let gaps = 0;
   for (const s of host.sources ?? []) {
     const rows = s?.complete === true && s.revision === host.revision && catalog(s);
@@ -68,8 +68,10 @@ export function discover(host) {
       // and only a program every duplicate advertises counts.
       const prior = models.get(key);
       const conflict = models.has(key) && !isDeepStrictEqual({ ...prior, programs: m.programs }, m);
-      if (conflict) gaps++;
-      else if (prior) m.programs = agreed(prior.programs, m.programs);
+      if (conflict) {
+        gaps++;
+        disputed.add(m.slug);
+      } else if (prior) m.programs = agreed(prior.programs, m.programs);
       models.set(key, conflict ? null : m);
     }
     sources.set(s.name, models);
@@ -132,6 +134,7 @@ export function discover(host) {
         (sandbox !== undefined && sandboxes.has(physical) && sandboxes.get(physical) !== sandbox) ||
         (runtime && observations.has(physical) && !isDeepStrictEqual(observations.get(physical), runtime))) {
       conflicts.add(physical);
+      disputed.add(r.model);
       continue;
     }
     capabilities.set(physical, capability);
@@ -152,7 +155,9 @@ export function discover(host) {
     routes.set(route.key, route);
   }
   const extra = host.t3 ? t3Inventory(host) : { gaps: 0, routes: [] };
-  return { gaps: gaps + unbound.size + conflicts.size + extra.gaps, routes: [...routes.values()].filter(r => !conflicts.has(r.physical))
+  // A disputed primary cannot establish an outage for ordered team preferences.
+  return { disputed: [...disputed].map(model => ({ model, disputed: true })),
+    gaps: gaps + unbound.size + conflicts.size + extra.gaps, routes: [...routes.values()].filter(r => !conflicts.has(r.physical))
     // Every record of a launcher shares its known sandbox and counts as isolated only if all agree.
     .map(r => ({ ...r, programs: advice.get(r.physical).programs, knownSandbox: sandboxes.get(r.physical), isolated: isolations.get(r.physical + (r.program ?? "")) }))
     .sort((a, b) => a.key.localeCompare(b.key)).concat(extra.routes) };
@@ -291,10 +296,11 @@ export function bindingFailure(unit, r, host) {
   if (r.transport === "native" && program && !(blue && r.tool === "spawn_agent" && (r.program || !owner))) return "unsupported-native-program";
   if (r.sandbox === undefined ? r.transport === "cli" && host.client === "codex" && program : !sandboxModes.includes(r.sandbox)) return "sandbox";
   if (task.effects.length && (r.sandbox ?? r.knownSandbox) === "read-only") return "sandbox";
-  // A child inherits the session's access, so a Blue reviewer needs a read-only session or its own copy.
   const sandbox = r.sandbox ?? r.knownSandbox;
+  if (unit.readOnlyAdvice && sandbox === "workspace-write") return "review-isolation";
   if (unit.isolatedReview && (r.original || ((r.tools.length || sandbox === "workspace-write") &&
       sandbox !== "read-only" && !r.isolated))) return "review-isolation";
+  // A child inherits the session's access, so a Blue reviewer needs a read-only session or its own copy.
   if (r.transport === "native" && r.program && review && r.sandbox !== "read-only" && !r.isolated) return "review-isolation";
   if (named && r.proof !== "guarantee") return "unsupported-launch";
   if ((named || pin.program) && r.catalogProvider !== r.provider) return "catalog-unconfirmed";

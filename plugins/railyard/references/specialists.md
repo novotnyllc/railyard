@@ -21,8 +21,9 @@ Use Impeccable whenever available for relevant UI work in any role. Apply
 native or web workflows within the assignment's access and write limits.
 Keep platform, optimization and debugging specialties with Software Engineers.
 
-For Security Engineer requirements request design, recommendations or
-evidence. Hand fixes to engineering. Use a **different**, fresh Security
+Bring in a Security Engineer early when work changes authentication,
+permissions, sensitive data, code execution, third-party integrations or
+the supply chain. Ask for testable requirements and evidence. Hand fixes to engineering. Use a **different**, fresh Security
 Engineer to assess the exact candidate. Report severity, evidence, impact,
 minimal mitigation and unresolved risk. Keep independent Quality Lead checks.
 Neither role can waive risk or authorize release. Use [security routing](frontier-model-roles.md#security-and-reverse-engineering)
