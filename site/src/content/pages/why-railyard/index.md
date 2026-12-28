@@ -24,9 +24,9 @@ The merge left another job open. Railyard needed a manual marketplace update. [A
 
 ### Five merges, one hold still open
 
-During this documentation release, we tested [Manage’s 0.49.1 checkpoint helper](https://github.com/novotnyllc/railyard/blob/d33407dafd7cf218036d79af678179916f402e6e/plugins/railyard/skills/manage/references/continuity.md#local-fallback) in a disposable checkout. Five PRs had merged and we’d verified the plugin installs. The website still needed browser and Git checks and independent review.
+During this documentation release, we tested [Manage’s 0.49.1 checkpoint helper](https://github.com/novotnyllc/railyard/blob/d33407dafd7cf218036d79af678179916f402e6e/plugins/railyard/skills/manage/references/continuity.md#local-fallback) in a temporary private directory using the actual release status. Five PRs had merged and we’d verified the plugin installs. The website still needed browser and Git checks and independent review.
 
-The helper rejected a stale write after the status changed. Releasing and reclaiming the checkpoint preserved its contents. Given only that record and the helper guide, a fresh agent correctly kept publication on hold.
+The helper rejected a stale write after the status changed. Releasing and reclaiming the checkpoint preserved its contents. Given only that record and the helper guide, a fresh agent recommended waiting for those checks before publishing.
 
 This was a [handoff exercise](/teams/#pause-and-resume), without a live PM takeover or automatic wake-up. Someone still has to record the right facts and recheck the current state.
 
