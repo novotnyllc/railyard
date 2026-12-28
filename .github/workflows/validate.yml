@@ -36,11 +36,14 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: python3 -I plugins/railyard/scripts/agents.py validate --base "$BASE_SHA"
       - name: Guide contracts
+        timeout-minutes: 10
         run: |
-          node --test --test-timeout=60000 --test-force-exit \
+          # --test-force-exit can drop unflushed results on macOS. The step timeout bounds hangs.
+          node --test --test-timeout=60000 \
             plugins/railyard/skills/orchestrate/scripts/delivery-contracts.test.mjs \
             plugins/railyard/hooks/routing-charter.test.mjs
       - name: Runtime suites
+        timeout-minutes: 10
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
@@ -49,6 +52,6 @@ jobs:
             echo "Only docs, site or README.md changed. Guide contracts cover them."
             exit 0
           fi
-          node --test --test-timeout=60000 --test-force-exit 'plugins/railyard/**/!(delivery-contracts|routing-charter).test.mjs'
+          node --test --test-timeout=60000 'plugins/railyard/**/!(delivery-contracts|routing-charter).test.mjs'
       - name: Offline routing replay
         run: node --test --test-timeout=60000 tools/routing-pilot/adaptive-replay.test.mjs

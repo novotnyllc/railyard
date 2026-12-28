@@ -90,13 +90,12 @@ complete required releases and verify consumers in order. Keep the same eligible
 Aim for one concern per PR and at most 500 changed lines when practical.
 
 Apply [focused verification](../../references/smallest-system.md#verification)
-throughout delivery. Investigate any job or cumulative verification pass
-reaching five minutes. Keep mandatory gates and reuse unaffected results.
+throughout delivery.
 
 ## Verification and reporting
 
 To continue this lane in another thread use [Handoff](../handoff/SKILL.md).
 
-Before handoff, confirm evidence for each requested behavior including later corrections through the actual entry point. Reuse it across phases while inputs are unchanged. For fixes first reproduce the failure unless CI evidence already identifies the cause. Trace inputs to the visible result. When sources can disagree, test conflicting values and missing data against an independently calculated expectation. Verify the intended path ran without silent fallback. Prefer durable integration checks of results, state and recovery. Add focused unit cases for otherwise hard-to-reach invariants. Keep required suites. Check the observable outcome once after installation. Cleanup needs no new proof of unchanged source. Report changes, evidence, unverified behavior and blockers. Reconcile uncertain writes before retrying. Stop on approval denial.
+Before handoff, confirm evidence for each requested behavior including later corrections through the actual entry point. Reuse it across phases while inputs are unchanged. For fixes first reproduce the failure unless CI evidence already identifies the cause. Trace inputs to the visible result. When sources can disagree, test conflicting values and missing data against an independently calculated expectation. Verify the intended path ran without silent fallback. Prove results, state and recovery at the cheapest sufficient layer, with integration checks where components interact. Keep required suites. Check the observable outcome once after installation. Cleanup needs no new proof of unchanged source. Report changes, evidence, unverified behavior and blockers. Reconcile uncertain writes before retrying. Stop on approval denial.
 
 Verification and delivery workers may bundle compatible checks within a single approval boundary into one reviewable script per phase (for example, one read-only verification script for one target environment), with explicit script review before execution, scoped credentials and targets, redacted logs, strict error propagation and immediate stop on denial. Never bundle unrelated privileged operations or cross-boundary mutations to evade review.

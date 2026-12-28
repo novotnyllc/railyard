@@ -1014,13 +1014,15 @@ test("deliver verifies settings by reading the effective value back", () => {
   assert.match(landing, /inference canaries, and testing third-party tools' internals are out of scope unless the user asks/);
 });
 
-test("workers and publishers share focused verification and a five-minute diagnostic threshold", () => {
+test("workers and publishers share focused verification and diagnose delays early", () => {
   for (const file of ["references/agent-coordination.md", "references/whole-candidate-review.md", "skills/deliver/SKILL.md"]) {
     assert.match(read(file), /smallest-system\.md#verification/, file);
   }
   const policy = flat(read("references/smallest-system.md"));
+  assert.match(policy, /Minimize total wall time.*required gates and the fewest checks.*cheapest layer/);
+  assert.match(policy, /required full suite on the finished combined candidate.*only affected checks unless the gate requires more/);
   assert.match(policy, /Reuse passing evidence.*relevant inputs changed/);
-  assert.match(policy, /Five minutes or more.*cumulative verification pass.*retries.*diagnose.*required coverage/);
+  assert.match(policy, /Diagnose unexpected delays early.*retries across workers.*required coverage.*Never cancel a required check/);
 });
 
 

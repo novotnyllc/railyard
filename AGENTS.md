@@ -34,9 +34,9 @@ when only `docs/`, `site/` or `README.md` changed. Preserve required CI gates.
 
 - For repository prose, verify changed links, examples and claims.
 - For plugin changes, parse both manifests and check skill frontmatter.
-  For shipped guidance, run both guide contract files below in full. They take
-  seconds and cover every guide's links, word limits and policy.
-  For hooks, run the affected hook tests.
+  For shipped guidance, run `delivery-contracts.test.mjs`, which covers guide
+  links, word limits and policy. Add `routing-charter.test.mjs` for the startup
+  guide or a file it reads. For other hooks, run the affected hook tests.
 - For specialist definitions or version tooling, fetch the current base and
   validate against its exact commit. For routing changes include applicable
   replay cases. Broaden coverage when shared behavior or uncertain impact
