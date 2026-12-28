@@ -290,12 +290,12 @@ T3 independently auto-settles threads using its own inactivity and PR settings,
 and users can choose `Auto-settle behavior` → `Never` on PM chats. Railyard
 never modifies T3 settings. By default, a user-facing top-level T3 thread
 auto-settles when every request is verified with routine success, nothing needs
-user attention, and the trusted installed plugin's `scripts/t3-settle-check.mjs` (a read-only
-single-row lookup for `T3CODE_THREAD_ID` in `statev2.sqlite`) outputs `clear`.
-Whenever the check outputs `hold`, fails, or is unavailable — or any veto such
-as active PM ownership, open PRs, pins, snooze, background work, unresolved
-commitments, results needing attention, pending decisions, or
-`Auto-settle behavior` → `Never` applies — the thread stays open silently.
+user attention, and the trusted installed plugin's `scripts/t3-settle-check.mjs`
+returns `clear` immediately before settlement. This read-only check looks up
+only the current thread's metadata in T3's local `statev2.sqlite` database.
+If the check fails or T3's storage format is unsupported, the thread stays
+open silently. Standing PM threads, unresolved commitments, pending decisions,
+open PRs, watches, background work, pins, snooze and `Never` also keep it open.
 
 When cleared with no veto, the top-level T3 thread calls
 `t3_thread_organize({action:"settle"})` once as its last tool call before the

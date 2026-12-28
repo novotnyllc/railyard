@@ -1995,7 +1995,7 @@ test("pivots protect active PMs, offer Manage once, and guard default T3 auto-se
   const titles = flat(read("references/task-titles.md"));
   const readme = flat(read("../../README.md"));
   const charter = flat(read("hooks/routing-charter.js"));
-  assert.match(charter, /Pivots\/completion: references\/task-titles\.md#thread-settlement; auto-settle eligible T3 tasks\./);
+  assert.match(charter, /references\/task-titles\.md#thread-settlement.*Auto-settle eligible T3 tasks/);
   assert.match(orchestrate, /\[Top-level title\]\(\.\.\/\.\.\/references\/task-titles\.md\)/);
   assert.match(orchestrate, /references\/task-titles\.md#thread-settlement/);
   assert.match(titles, /Manage once per initiative.*\$railyard:manage.*\/railyard:manage/);
@@ -2003,9 +2003,10 @@ test("pivots protect active PMs, offer Manage once, and guard default T3 auto-se
   assert.match(titles, /Never pitch Manage.*existing PM.*competing owner.*unrelated topics.*single complex delivery/);
   assert.match(titles, /existing PM thread stays open.*explicit retirement or confirmed transfer/);
   assert.match(titles, /Never suggest or prompt to settle/);
-  assert.match(titles, /auto-settles by default.*trusted installed Railyard plugin root.*never a workspace path.*<installed-plugin-root>\/scripts\/t3-settle-check\.mjs/);
+  assert.match(titles, /auto-settles by default.*trusted installed Railyard plugin root.*never a workspace path.*scripts\/t3-settle-check\.mjs/);
+  assert.match(titles, /fresh metadata for the current thread only.*After all other checks.*immediately before each settlement request.*Never reuse.*scripts\/t3-settle-check\.mjs.*Only a fresh `clear`.*t3_thread_organize/);
   assert.match(titles, /read-only single-row lookup.*T3CODE_THREAD_ID.*statev2\.sqlite/);
-  assert.match(titles, /prints `hold`, fails, or is unavailable.*unconditionally/);
+  assert.match(titles, /prints `hold`, fails, or is unavailable.*leave the thread open silently/);
   assert.doesNotMatch(titles, /unless the user explicitly confirmed/);
   assert.match(titles, /Verified routine completion reports.*implementation.*green delivery.*short verification.*require no user acknowledgement/);
   assert.match(titles, /unresolved commitments.*distinct from mere ideas/);

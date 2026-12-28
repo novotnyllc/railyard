@@ -112,7 +112,7 @@ function startupText(config) {
     `Before each push (including CE/LFG), ${review}`,
     "Reassess model/effort at dispatch/resume (references/worker-surfaces.md#model-discovery). Any eligible model decides/reviews. Keep selected models (references/agent-coordination.md).",
     ...(overridePath ? [`User override: ${overridePath}.`] : []),
-    "Pivots/completion: references/task-titles.md#thread-settlement; auto-settle eligible T3 tasks.",
+    "Read [pivots/completion](references/task-titles.md#thread-settlement). Auto-settle eligible T3 tasks.",
     "Suggest /compact at milestones per references/quota-aware-execution.md#compaction. Keep watchers. CE only if user-requested/repository-required.",
   ];
   return lines.join("\n") + "\n";

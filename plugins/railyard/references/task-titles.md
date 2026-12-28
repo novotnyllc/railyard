@@ -55,35 +55,35 @@ thread stays open even when idle until explicit retirement or confirmed
 transfer.
 
 Never suggest or prompt to settle a thread at task end. A user-facing
-top-level T3 thread auto-settles by default when every request in the
-conversation is verified with routine success, nothing needs user attention,
-and the read-only local check from the trusted installed Railyard plugin root
-(never a workspace path) outputs `clear`:
-
-```sh
-node --disable-warning=ExperimentalWarning <installed-plugin-root>/scripts/t3-settle-check.mjs
-```
-
-That script performs a read-only single-row lookup for `T3CODE_THREAD_ID` in
-`${T3CODE_HOME:-~/.t3}/userdata/statev2.sqlite` (`orchestration_v2_projection_threads`),
-checking top-level lineage and the absence of `autoSettleDisabledAt`, `pinnedAt`,
-`snoozedAt`, `snoozedUntil`, and `settledOverride`. It prints only `clear` or
-`hold`. Whenever it prints `hold`, fails, or is unavailable, treat the thread
-as ineligible unconditionally (it can mean `Never`, pinned, snoozed, non-root,
-or unknown) and leave the thread open silently.
-
+top-level T3 thread auto-settles by default once every request is complete
+and verified, nothing needs user attention and all checks below pass.
 Verified routine completion reports (including completed implementation, green
 delivery, and short verification answers) require no user acknowledgement.
-Before requesting settlement, read fresh metadata for the current thread only
+
+Read fresh metadata for the current thread only
 (pins, snooze, waiting input, tasks, watches and PR state) and skip unrelated
-threads. Leave the thread open on any veto: active PM ownership, unresolved
+threads. Keep it open for active PM ownership, unresolved
 commitments (distinct from mere ideas, deferred suggestions, or concluded
 notes), pending suggestions, ongoing discussion, pending decisions or approvals,
 blockers, results needing attention, running or unsettled children, background
-work, open PRs or watches, active holds, pins, snooze, keep-open requests,
-`Never` or unknown auto-settle preference, or any other uncertainty.
+work, queued requests, open PRs or watches, active holds, pins, snooze,
+keep-open requests or `Auto-settle behavior` → `Never`.
 
-Only a user-facing top-level T3 thread may settle itself, calling
+T3's thread tools can omit the `Never` preference. The local check performs
+a read-only single-row lookup for `T3CODE_THREAD_ID` in
+`${T3CODE_HOME:-~/.t3}/userdata/statev2.sqlite`. It checks top-level ownership,
+`Never`, pins, snoozes and manual overrides. If it prints `hold`, fails, or is
+unavailable, or anything is uncertain, leave the thread open silently.
+
+After all other checks, immediately before each settlement request, run this
+from the trusted installed Railyard plugin root (never a workspace path).
+Never reuse a result from a pivot, earlier turn or previous check.
+
+```sh
+node --disable-warning=ExperimentalWarning scripts/t3-settle-check.mjs
+```
+
+Only a fresh `clear` allows the current top-level T3 thread to call
 `t3_thread_organize({action:"settle"})` once as its last tool call before the
 final reply while omitting `threadId`. For host on-merge triggers with
 unfinished work, call `unsettle` only when T3 explicitly instructs it. Never
