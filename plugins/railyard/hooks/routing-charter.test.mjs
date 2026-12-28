@@ -22,6 +22,7 @@ function environment(home, overrides = {}) {
     CODEX_HOME: path.join(home, ".codex"),
     CLAUDE_CONFIG_DIR: path.join(home, ".claude"),
     CLAUDE_PLUGIN_ROOT: "",
+    PLUGIN_ROOT: "",
     RAILYARD_ROUTING_OVERRIDE: "",
     ...overrides,
   };
@@ -262,8 +263,6 @@ test("other clients keep the plain guide when stdin is empty, malformed or not a
     { hookEventName: 1, workspacePaths: "private", conversationId: null }]) {
     assert.equal(run(home, {}, input).out, guide);
   }
-  const oversized = JSON.stringify({ conversationId: "x".repeat(1024 * 1024) });
-  assert.equal(run(home, {}, oversized).out, guide);
 });
 
 test("forged Antigravity input never reaches the guide", (t) => {
@@ -281,16 +280,52 @@ test("forged Antigravity input never reaches the guide", (t) => {
   assert.equal(injected(out), run(home).out.trimEnd());
 });
 
-test("a client that leaves stdin open still gets the guide", async (t) => {
-  const home = fixture(t);
-  for (const input of ["", JSON.stringify({ conversationId: "c1" })]) {
-    const child = spawn(process.execPath, [script], { env: environment(home), timeout: 5000 });
-    t.after(() => child.kill());
-    let out = "";
-    child.stdout.setEncoding("utf8").on("data", (chunk) => { out += chunk; });
-    child.stdin.write(input);
-    const status = await new Promise((resolve, reject) => child.on("error", reject).on("close", resolve));
+// Resolves with the output, elapsed time and any stdin write error.
+function stream(t, home, input, { end = false, args = [], env = {} } = {}) {
+  const started = performance.now();
+  const child = spawn(process.execPath, [script, ...args], { env: environment(home, env), timeout: 5000 });
+  t.after(() => child.kill());
+  let out = "";
+  let writeError;
+  child.stdout.setEncoding("utf8").on("data", (chunk) => { out += chunk; });
+  child.stdin.on("error", (error) => { writeError = error; });
+  child.stdin.write(input);
+  if (end) child.stdin.end();
+  return new Promise((resolve, reject) => child.on("error", reject).on("close", (status) => {
     assert.equal(status, 0);
-    assert.match(input ? injected(out) : out, /^Railyard routing and publishing:/);
+    resolve({ out, writeError, elapsed: performance.now() - started });
+  }));
+}
+
+test("oversized input is drained and keeps each client's output format", async (t) => {
+  const home = fixture(t);
+  const guide = run(home).out;
+  const filler = "x".repeat(2.5 * 1024 * 1024);
+  const claude = { hook_event_name: "SessionStart", prompt: filler };
+  for (const [payload, options, expected] of [
+    [{ conversationId: "c1", lastUserInput: filler }, {}, "{}\n"],
+    [{ workspacePaths: [home], lastUserInput: filler }, {}, "{}\n"],
+    [{ lastUserInput: filler, conversationId: "c1" }, { env: { PLUGIN_ROOT: home } }, "{}\n"],
+    [claude, { args: ["--antigravity"] }, "{}\n"],
+    [claude, {}, guide],
+    // Codex sets both variables.
+    [claude, { env: { PLUGIN_ROOT: home, CLAUDE_PLUGIN_ROOT: home } }, guide],
+    // Text that quotes the marker is not a key.
+    [{ prompt: '{"conversationId":"c1"}', filler }, {}, guide],
+  ]) {
+    const { out, writeError } = await stream(t, home, JSON.stringify(payload), { ...options, end: true });
+    assert.equal(writeError, undefined);
+    assert.equal(out, expected);
+  }
+});
+
+test("a client that leaves stdin open gets the guide, at once when its payload is complete", async (t) => {
+  const home = fixture(t);
+  assert.match((await stream(t, home, "")).out, /^Railyard routing and publishing:/);
+  for (const payload of [{ conversationId: "c1" }, { hook_event_name: "SessionStart", nested: { a: {} } }]) {
+    const { out, elapsed } = await stream(t, home, JSON.stringify(payload) + "\n");
+    assert.match(payload.conversationId ? injected(out) : out, /^Railyard routing and publishing:/);
+    // The open-pipe fallback alone takes 1000 ms.
+    assert.ok(elapsed < 500, `took ${Math.round(elapsed)} ms`);
   }
 });

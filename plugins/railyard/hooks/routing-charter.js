@@ -6,34 +6,56 @@ const { repoConfig } = require("./repo-config.js");
 
 const MAX_INPUT = 1024 * 1024;
 
-// Reads the client's JSON payload. Anything unusable counts as no payload.
+function parseObject(text) {
+  try {
+    const value = JSON.parse(text);
+    return value && typeof value === "object" && !Array.isArray(value) ? value : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+// Reads the client's JSON payload. Anything unusable counts as an empty payload.
 async function hookInput() {
-  if (process.stdin.isTTY) return {};
+  if (process.stdin.isTTY) return { payload: {} };
   // A client that leaves stdin open must not hold the guide past the hook timeout.
   const timer = setTimeout(() => process.stdin.destroy(), 1000);
   let text = "";
+  let oversized = false;
   try {
     process.stdin.setEncoding("utf8");
     for await (const chunk of process.stdin) {
+      // Keep draining so the writer does not get EPIPE.
+      if (oversized) continue;
       text += chunk;
-      if (text.length > MAX_INPUT) return {};
+      oversized = text.length > MAX_INPUT;
+      // A complete object ends the read, since clients may never close stdin.
+      const payload = !oversized && chunk.trimEnd().endsWith("}") && parseObject(text);
+      if (payload) return { payload };
     }
   } catch {} finally {
     clearTimeout(timer);
   }
-  try {
-    const payload = JSON.parse(text);
-    return payload && typeof payload === "object" && !Array.isArray(payload) ? payload : {};
-  } catch {
-    return {};
+  return oversized ? { payload: {}, oversizedPrefix: text } : { payload: {} };
+}
+
+function isAntigravity({ payload, oversizedPrefix }) {
+  if (process.argv.includes("--antigravity")) return true;
+  if (oversizedPrefix !== undefined) {
+    // Codex sets both variables, Antigravity only PLUGIN_ROOT.
+    return Boolean(process.env.PLUGIN_ROOT && !process.env.CLAUDE_PLUGIN_ROOT)
+      || /"(?:(?:hookEventName|conversationId)"\s*:\s*"|workspacePaths"\s*:\s*\[)/.test(oversizedPrefix);
   }
+  return typeof payload.hookEventName === "string"
+    || Array.isArray(payload.workspacePaths)
+    || typeof payload.conversationId === "string";
 }
 
 function isPlainAbsolutePath(value) {
   return typeof value === "string" && !/[\x00-\x1f\x7f]/.test(value) && value.trim() === value && path.isAbsolute(value);
 }
 
-// Antigravity runs plugin hooks from the plugin root, so the payload names the workspace.
+// Antigravity runs plugin hooks from the plugin root, so only its payload names the workspace.
 function targetDirectory(payload) {
   const workspace = Array.isArray(payload.workspacePaths) ? payload.workspacePaths[0] : undefined;
   for (const candidate of [payload.cwd, workspace]) {
@@ -86,14 +108,17 @@ function startupText(config) {
   return lines.join("\n") + "\n";
 }
 
-hookInput().then((payload) => {
-  const text = startupText(repoConfig(targetDirectory(payload)));
-  const antigravity = process.argv.includes("--antigravity")
-    || typeof payload.hookEventName === "string"
-    || Array.isArray(payload.workspacePaths)
-    || typeof payload.conversationId === "string";
+hookInput().then((input) => {
+  if (!isAntigravity(input)) {
+    process.stdout.write(startupText(repoConfig()));
+    return;
+  }
+  // The workspace is unknown, so the guide could contradict its railyard.off.
+  if (input.oversizedPrefix !== undefined) {
+    process.stdout.write("{}\n");
+    return;
+  }
+  const text = startupText(repoConfig(targetDirectory(input.payload)));
   // Antigravity parses stdout as strict protojson, which rejects unknown keys.
-  process.stdout.write(antigravity
-    ? JSON.stringify({ injectSteps: [{ systemMessage: { systemMessage: text.trimEnd() } }] }) + "\n"
-    : text);
+  process.stdout.write(JSON.stringify({ injectSteps: [{ systemMessage: { systemMessage: text.trimEnd() } }] }) + "\n");
 });

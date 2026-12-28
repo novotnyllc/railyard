@@ -137,7 +137,6 @@ test("Antigravity settings come from the workspace in the payload, not the hook'
 
   configure(main, home, "off");
   for (const target of targets) assert.match(message(target), /^Railyard is off in this repository/);
-  assert.match(charter(pluginRoot, home, { cwd: main }), /^Railyard is off in this repository/);
   // The payload's cwd wins over the first workspace.
   assert.match(message({ cwd: pluginRoot, workspacePaths: [main] }), /^Railyard routing and publishing:/);
 
@@ -150,6 +149,13 @@ test("Antigravity settings come from the workspace in the payload, not the hook'
     assert.equal(message({ cwd: bad }), fallback);
     assert.equal(message({ workspacePaths: [bad] }), fallback);
   }
+});
+
+test("Claude Code and Codex settings ignore a different directory in the payload", (t) => {
+  const { root, main, home } = realRepo(t);
+  configure(main, home, "off");
+  assert.match(charter(main, home, { hook_event_name: "SessionStart", cwd: root }), /^Railyard is off in this repository/);
+  assert.match(charter(root, home, { hook_event_name: "SessionStart", cwd: main }), /^Railyard routing and publishing:/);
 });
 
 test("the config script rejects unknown values and non-repositories", (t) => {
