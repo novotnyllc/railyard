@@ -4,13 +4,49 @@ const { statSync } = require("node:fs");
 const path = require("node:path");
 const { repoConfig } = require("./repo-config.js");
 
-const config = repoConfig();
+const MAX_INPUT = 1024 * 1024;
+
+// Reads the client's JSON payload. Anything unusable counts as no payload.
+async function hookInput() {
+  if (process.stdin.isTTY) return {};
+  // A client that leaves stdin open must not hold the guide past the hook timeout.
+  const timer = setTimeout(() => process.stdin.destroy(), 1000);
+  let text = "";
+  try {
+    process.stdin.setEncoding("utf8");
+    for await (const chunk of process.stdin) {
+      text += chunk;
+      if (text.length > MAX_INPUT) return {};
+    }
+  } catch {} finally {
+    clearTimeout(timer);
+  }
+  try {
+    const payload = JSON.parse(text);
+    return payload && typeof payload === "object" && !Array.isArray(payload) ? payload : {};
+  } catch {
+    return {};
+  }
+}
+
+function isPlainAbsolutePath(value) {
+  return typeof value === "string" && !/[\x00-\x1f\x7f]/.test(value) && value.trim() === value && path.isAbsolute(value);
+}
+
+// Antigravity runs plugin hooks from the plugin root, so the payload names the workspace.
+function targetDirectory(payload) {
+  const workspace = Array.isArray(payload.workspacePaths) ? payload.workspacePaths[0] : undefined;
+  for (const candidate of [payload.cwd, workspace]) {
+    try {
+      if (isPlainAbsolutePath(candidate) && statSync(candidate).isDirectory()) return candidate;
+    } catch {}
+  }
+  return process.cwd();
+}
 
 function routingOverride() {
   const explicit = process.env.RAILYARD_ROUTING_OVERRIDE || "";
-  if (explicit && (/[\x00-\x1f\x7f]/.test(explicit) || explicit.trim() !== explicit || !path.isAbsolute(explicit))) {
-    return null;
-  }
+  if (explicit && !isPlainAbsolutePath(explicit)) return null;
   const home = process.env.HOME || process.env.USERPROFILE || "";
   const candidate = explicit || (home ? path.join(home, ".config", "railyard", "routing-override.md") : "");
   if (!candidate) return null;
@@ -22,30 +58,42 @@ function routingOverride() {
   return explicit ? "$RAILYARD_ROUTING_OVERRIDE" : "~/.config/railyard/routing-override.md";
 }
 
-const review = {
-  full: "load the references/whole-candidate-review.md gate (full).",
-  light: "apply light per references/whole-candidate-review.md. Independently review the whole change before first push and affected behavior for routine repairs.",
-  checks: "run the repository's checks; no review passes.",
-}[config.review];
-const overridePath = routingOverride();
-const lines = [
-  "Railyard routing and publishing:",
-  "Expand aliases via mapped files/roots/<skill>/SKILL.md. Links source-relative, references/ Railyard-relative.",
-  "Handle questions/short tasks directly. railyard:recommend advises. railyard:orchestrate handles explicit Railyard requests, coordination, long/complex work and authorized delivery.",
-  "Ponytail Ultra for planning/design/scope review (references/smallest-system.md), Full otherwise. Honor overrides/off.",
-  "First prompt/follow-up/resume: human-selected Persistent, repair briefs (references/persistent.md, cumulative limits).",
-  "Apply references/lead-relaunch.md#direct-review (Codex active-turn.mjs) before confirmation/delegation. Coordinators delegate natively in-harness, resume eligible owners, verify without duplication. Never self-launch outside references/worker-surfaces.md#harness-boundary. Ask only about user-dependent blockers.",
-  "One owner implements, checks, repairs through feedback/CI. Batch reads. Report decisions/failures/completion/evidence once. Workers never re-enter. Preserve scope, approvals, data boundaries.",
-  "Planning/review never authorize execution/publication. Offer client Orchestrate command/plan path, await execution intent.",
-  "railyard:deliver ships through consumer verification. Honor holds/stops.",
-  "Ready PRs only, never drafts.",
-  "Run required and affected checks only.",
-  `Before each push (including CE/LFG), ${review}`,
-  "Reassess model/effort at dispatch/resume (references/worker-surfaces.md#model-discovery). Astra 6.3 defaults for decisions/reviews unless user-specified (references/agent-coordination.md).",
-  ...(overridePath ? [`User override: ${overridePath}.`] : []),
-  "Suggest /compact at milestones per references/quota-aware-execution.md#compaction. Keep watchers. CE only if user-requested/repository-required.",
-];
+function startupText(config) {
+  if (config.off) return "Railyard is off in this repository (railyard.off): the startup guide is disabled here.\n";
+  const review = {
+    full: "load the references/whole-candidate-review.md gate (full).",
+    light: "apply light per references/whole-candidate-review.md. Independently review the whole change before first push and affected behavior for routine repairs.",
+    checks: "run the repository's checks; no review passes.",
+  }[config.review];
+  const overridePath = routingOverride();
+  const lines = [
+    "Railyard routing and publishing:",
+    "Expand aliases via mapped files/roots/<skill>/SKILL.md. Links source-relative, references/ Railyard-relative.",
+    "Handle questions/short tasks directly. railyard:recommend advises. railyard:orchestrate handles explicit Railyard requests, coordination, long/complex work and authorized delivery.",
+    "Ponytail Ultra for planning/design/scope review (references/smallest-system.md), Full otherwise. Honor overrides/off.",
+    "First prompt/follow-up/resume: human-selected Persistent, repair briefs (references/persistent.md, cumulative limits).",
+    "Apply references/lead-relaunch.md#direct-review (Codex active-turn.mjs) before confirmation/delegation. Coordinators delegate natively in-harness, resume eligible owners, verify without duplication. Never self-launch outside references/worker-surfaces.md#harness-boundary. Ask only about user-dependent blockers.",
+    "One owner implements, checks, repairs through feedback/CI. Batch reads. Report decisions/failures/completion/evidence once. Workers never re-enter. Preserve scope, approvals, data boundaries.",
+    "Planning/review never authorize execution/publication. Offer client Orchestrate command/plan path, await execution intent.",
+    "railyard:deliver ships through consumer verification. Honor holds/stops.",
+    "Ready PRs only, never drafts.",
+    "Run required and affected checks only.",
+    `Before each push (including CE/LFG), ${review}`,
+    "Reassess model/effort at dispatch/resume (references/worker-surfaces.md#model-discovery). Astra 6.3 defaults for decisions/reviews unless user-specified (references/agent-coordination.md).",
+    ...(overridePath ? [`User override: ${overridePath}.`] : []),
+    "Suggest /compact at milestones per references/quota-aware-execution.md#compaction. Keep watchers. CE only if user-requested/repository-required.",
+  ];
+  return lines.join("\n") + "\n";
+}
 
-process.stdout.write(config.off
-  ? "Railyard is off in this repository (railyard.off): the startup guide is disabled here.\n"
-  : lines.join("\n") + "\n");
+hookInput().then((payload) => {
+  const text = startupText(repoConfig(targetDirectory(payload)));
+  const antigravity = process.argv.includes("--antigravity")
+    || typeof payload.hookEventName === "string"
+    || Array.isArray(payload.workspacePaths)
+    || typeof payload.conversationId === "string";
+  // Antigravity parses stdout as strict protojson, which rejects unknown keys.
+  process.stdout.write(antigravity
+    ? JSON.stringify({ injectSteps: [{ systemMessage: { systemMessage: text.trimEnd() } }] }) + "\n"
+    : text);
+});

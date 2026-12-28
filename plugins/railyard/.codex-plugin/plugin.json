@@ -1,6 +1,6 @@
 {
   "name": "railyard",
-  "version": "0.49.2",
+  "version": "0.49.3",
   "description": "Coordinate a team of agents, verify what ships and guide a product across sessions.",
   "author": {
     "name": "Claire Novotny LLC",
@@ -10,7 +10,7 @@
   "repository": "https://github.com/novotnyllc/railyard",
   "license": "MIT",
   "skills": "./skills/",
-  "hooks": "./codex/hooks.json",
+  "hooks": "./hooks/hooks.json",
   "interface": {
     "displayName": "Railyard",
     "shortDescription": "Coordinate agents and verify delivery",
