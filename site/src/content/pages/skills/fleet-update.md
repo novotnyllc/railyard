@@ -18,7 +18,12 @@ Fleet update handles approved package and plugin maintenance. It snapshots curre
 Updates are grouped by owner, platform, and action type. Protected package actions carry an exact payload and permission context; interactive privilege remains an explicit host decision. Each new run rechecks the state before applying.
 
 ```text
-> Prepare the approved update for host-a, show the sealed plan, and wait at the apply boundary.
+Prepare the approved update for host-a, show the sealed plan, and wait at the apply boundary.
+```
+
+Illustrative result
+
+```plaintext
 owner=package-manager platform=macos
 item=packages.tool from=4.1 to=4.2
 precondition=sha256:12af... permission=attended
@@ -33,9 +38,9 @@ Fleet update owns packages and the maintenance work started by the fleet schedul
 
 Ships in the `roundhouse` plugin.
 
-## Proof point
+## What to verify
 
-```text
+```plaintext
 item=packages.tool desired=4.2 precondition=passed
 manager=native action=update
 journal=host-a/2026-08-13.yaml result=applied

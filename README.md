@@ -2,93 +2,30 @@
 
 # Railyard
 
-In Codex, use `$railyard:orchestrate <outcome>`. In Claude Code, use
-`/railyard:orchestrate <outcome>`. A plan file is optional.
+Give one agent responsibility for a change through review, CI and verification where people use it. For an ongoing product, keep the roadmap, active owners and open decisions with an AI product manager. You decide what can ship.
 
-For ongoing product ownership, start [Manage](https://railyard.express/skills/manage/)
-with `$railyard:manage` in Codex or `/railyard:manage` in Claude Code.
-Give it a brief or an existing initiative and the limits of your approval.
-The current chat acts as Principal Product Manager.
+Railyard is a plugin for Codex and Claude Code. Start on one machine.
+If your agent already handles the work end to end, keep using it directly.
+[Compare native agents, Persistent, T3 Code and Agentastic](https://railyard.express/why-railyard/).
 
-```text
-$railyard:manage Take over the offline editing initiative. Read the product
-brief and backlog. Identify the next milestone, propose acceptance checks,
-and save a private handoff. Planning only.
-```
+**What changed in real work?** In [#64](https://github.com/novotnyllc/railyard/pull/64),
+Railyard’s Thermos review led to a separate restart process. [Copilot spotted](https://github.com/novotnyllc/railyard/pull/64#discussion_r4125415346)
+that a helper could fool that process. The repair and [regression test](https://github.com/novotnyllc/railyard/blob/be23b2014f83a8e28cb0202232247f020def34f0/plugins/railyard/skills/cleanup-codex/scripts/desktop.test.mjs#L875-L884)
+shipped in [0.12.4](https://github.com/novotnyllc/marketplace/pull/27).
+That skill now lives in [Agent Utilities](https://github.com/novotnyllc/agent-utilities).
 
-In T3, choose the lead in the model picker for a new effort. Resume the
-current PM for existing work. Try one of these [team requests](plugins/railyard/skills/manage/SKILL.md#teams)
-in the same composer. Preview and setup alone start no workers. For Neon
-choose regular Gemini Neon, never the bundled Orchestrator preset.
-Check [T3 launch support](plugins/railyard/references/t3.md) before
-dispatch. A model in the picker may lack the options or runtime evidence
-an assignment needs. Ask Manage to report current owners, verified settings,
-unconfirmed work and the next step. Keep the PM and initiative checkpoint
-when changing workers.
-
-```text
-$railyard:manage Show recommended teams for this project and what would run here.
-$railyard:manage Start a small team for this project. Use Neon High to coordinate, Opus Medium to implement, Astra High for independent review. Save these preferences for this project. First outcome is a reviewed design for resumable imports. Planning only.
-$railyard:manage Use the product team here. Add an archive engineer using Opus Medium with Astra High as backup. Save for this project.
-$railyard:manage Set the archive engineer backup to Neon High for this project.
-Clear that backup.
-Remove the archive engineer from this project.
-$railyard:manage Change only research workers to Neon High for this project.
-$railyard:manage Remove the research worker override and show the effective team.
-$railyard:manage Use Astra High for this implementation only.
-$railyard:manage Resume this initiative and show owners, work in flight and blockers.
-```
-
-[Refresh recommendations](plugins/railyard/references/recommendations.md)
-independently of plugin releases. Preview first, then ask to save the
-scopes you want. You can inspect the sources and revert the last refresh.
-
-```text
-$railyard:manage Refresh model recommendations for parametric CAD and engineering coordination using the last 30 days. Show what changed and why.
-```
-
-Use the [six specialists](plugins/railyard/references/specialists.md)
-individually in Orchestrate as well. Claude Code bundles them with the
-plugin. For standalone Codex agents, use Python 3.11+ on POSIX and authorize
-`$railyard:setup` to sync them after installation or upgrade.
-[Check role versions and local overrides](https://railyard.express/skills/manage/#install-and-check-roles).
-
-To get a model, effort and copyable prompt without starting work, try
-`$railyard:recommend Brainstorm ways to recover dropped webhook retries.`
-In Claude Code, use `/railyard:recommend`. Recommend uses the same launch
-check as Orchestrate and stops even when your settings already fit.
-
-Ask “Which models and efforts can I use here?” in any supported client.
-[Model discovery](plugins/railyard/references/worker-surfaces.md#model-discovery)
-uses the current client and provider catalogs without a personal model list
-or an extra setup step. Name a specific model and any required access
-program for an individual review. Other reviews still default to Astra 6.3.
-The same independence, authorization and verification gates apply.
-
-Keep a suitable lead for routine work. For example, **Gemini 4 Neon High**
-can coordinate a rebase through delivery in Antigravity. When choosing Astra,
-use **Medium** for routine work, **High** for complex coordination and **Persistent** for
-a supervised run when each worker's results determine what to assign next.
-If only one worker iterates, keep the lead bounded.
-[How effort changes work](https://railyard.express/skills/orchestrate/#when-to-use-persistent-effort)
-
-Everyday questions and quick standalone tasks stay in chat. Use **Orchestrate** for
-long or complex work, coordination, and repository delivery. You can also
-request it explicitly for a small task. The current chat reports what the
-workers verified and flags any blocked assignments.
-
-[Get started](https://railyard.express/start/) · [Examples](https://railyard.express/what-it-does/) · [Skills](https://railyard.express/skills/)
+[Install](#install-and-try-it) · [Read-only first task](https://railyard.express/start/) · [Verify delivery](https://railyard.express/delivery/lifecycle/) · [Direct a team](https://railyard.express/teams/) · [Teams in T3](https://railyard.express/teams/t3/)
 
 ## Install and try it
 
-With Node available, use your harness’s plugin manager.
+Use Node 24 and your client’s plugin manager. Add the marketplace once.
 
 **Codex**
 
 ```sh
 codex plugin marketplace add novotnyllc/marketplace
 codex plugin add railyard@novotnyllc
-codex plugin list --json
+codex plugin list --marketplace novotnyllc --json
 ```
 
 **Claude Code**
@@ -99,12 +36,11 @@ claude plugin install railyard@novotnyllc
 claude plugin list
 ```
 
-Confirm Railyard is enabled. In a fresh chat in your repository, try a
-read-only request. To test delegation, ask Orchestrate explicitly.
+Confirm Railyard is enabled. Set your client’s permissions to read-only
+and start a fresh chat in your repository.
 
 ```text
-$railyard:orchestrate Show me which checks run on a pull request and how to run them locally.
-Cite the files you used. Don’t change anything.
+Use Railyard’s Orchestrate skill to assign a worker to find this repository’s pull request checks. Show the workflow files and the commands I can run locally. Flag anything that needs a service or another machine. Read only. Don’t edit files or run the checks.
 ```
 
 Expect commands and file references, or an explanation of what’s missing.
@@ -116,6 +52,86 @@ including Persistent, without changing personal defaults.
 Add [Roundhouse](https://railyard.express/roundhouse/)
 when you want to inventory machines or check which host can run a task.
 
+Try the [public checkout](https://railyard.express/start/#try-railyard-in-a-repository)
+to compare the answer with a real validation workflow. See [installation
+and compatibility](https://railyard.express/start/install/) for Antigravity,
+T3 Code and platform limits.
+
+## Decide what to hand over
+
+Use `$railyard:orchestrate` in Codex or `/railyard:orchestrate` in Claude Code
+for coordinated work or authorized delivery. You don’t need a plan file.
+For advice without starting work, ask [Recommend](https://railyard.express/skills/recommend/).
+
+```text
+$railyard:recommend How should I investigate lost webhook orders
+and check for duplicates? Give me a model, effort and a prompt.
+```
+
+For one product initiative, [Manage](https://railyard.express/skills/manage/)
+keeps ownership in the current conversation. Give it a decision and a limit.
+
+```text
+$railyard:manage Plan how to recover orders after receiver outages.
+Compare replay with manual review. Have a fresh reviewer challenge
+the proposal. Save a private checkpoint. Planning only. Bring the
+decision back to me. No code edits, replay or customer contact.
+```
+
+To try [Small and Product teams](https://railyard.express/teams/#preview-a-team)
+first, use a separate preview. In Claude Code substitute `/railyard:manage`.
+
+```text
+$railyard:manage Show recommended teams for this project. Include effective
+models, effort, backups and gaps. Do not save or launch anything.
+```
+
+For project defaults, [save only the roles you want](https://railyard.express/skills/config/).
+For an existing initiative, resume the original PM and reconcile work before
+starting more. In [T3 Code](https://railyard.express/teams/t3/), distinguish
+the current client’s subagents from T3-owned children. Only host evidence
+can confirm the settings that ran. A saved checkpoint can't wake an app.
+
+Use the [six specialists](plugins/railyard/references/specialists.md)
+individually or through Manage. Claude Code bundles the agents. For
+standalone Codex roles, ask Orchestrate for Setup after an install or
+upgrade. That step requires Python 3.11+ on POSIX.
+[Verify discovery and activation](https://railyard.express/skills/manage/#install-and-check-roles).
+
+<details>
+<summary>Team setup, changes and resume prompts</summary>
+
+Use one request at a time in Codex. The first saves preferences and
+starts planning. The next examples change local project settings.
+Check the effective roles after every edit.
+
+```text
+$railyard:manage Start a small team for this project. Use Neon High to coordinate, Opus Medium to implement, Astra High for independent review. Save these preferences for this project. First outcome is a reviewed design for resumable imports. Planning only.
+```
+
+```text
+$railyard:manage Use the product team here. Add an archive engineer using Opus Medium with Astra High as backup. Save for this project. Setup only.
+```
+
+| Intent | Request |
+| --- | --- |
+| Change a backup | `$railyard:manage Set the archive engineer backup to Neon High for this project.` |
+| Disable that backup | `Clear that backup.` |
+| Remove the specialized role | `Remove the archive engineer from this project.` |
+| Set one role | `$railyard:manage Change only research workers to Neon High for this project.` |
+| Restore inheritance | `$railyard:manage Remove the research worker override and show the effective team.` |
+| Include in a single assignment before launch | `$railyard:manage Use Astra High for this implementation only.` |
+| Resume with the same PM | `$railyard:manage Resume this initiative and show owners, work in flight and blockers.` |
+
+[Refresh recommendations](plugins/railyard/references/recommendations.md)
+separately. Preview the changes before choosing what to save.
+
+```text
+$railyard:manage Refresh model recommendations for parametric CAD and engineering coordination using the last 30 days. Show what changed and why.
+```
+
+</details>
+
 ## Worker selection
 
 Give Orchestrate the outputs and checks. It groups related work, reserves
@@ -125,6 +141,11 @@ when the task changes. [See an example](plugins/railyard/references/native-selec
 
 Codex uses its native model list automatically. Claude Code and
 Antigravity use the same task and effort rules with their own launch tools.
+Any authorized lead can select eligible workers. For an iterative goal with
+feedback and a stopping rule, [consider Persistent for the owner](https://railyard.express/skills/orchestrate/#when-to-use-persistent-effort).
+[Refresh scoped model advice](https://railyard.express/skills/recommend/#refresh-evidence-on-request)
+when you need newer evidence. Preview before saving and inspect sources
+or roll back the last refresh independently of plugin updates.
 
 ## Choose where to stop
 

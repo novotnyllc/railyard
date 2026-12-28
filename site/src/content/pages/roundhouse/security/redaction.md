@@ -19,7 +19,7 @@ Roundhouse's redaction floor scans every commit before it can publish. It combin
 
 Attach the scan to the exact publication decision. It follows the new commit, not a range diff, and includes metadata surfaces that often carry copied command output. The remedy happens before publication; a later un-publish cannot retract bytes already sent.
 
-```text
+```plaintext
 commit=write-02
 scan=secret-classes+entropy
 surfaces=findings,alerts,description,trailers
@@ -35,7 +35,7 @@ The 400-byte cap bounds the scanned candidate and prevents a large opaque blob f
 
 An operator who accidentally carries a secret-shaped value in a trailer gets a local, actionable refusal with the class, surface, size, and entropy signal:
 
-```text
+```plaintext
 [roundhouse] push refused: commit write-02 contains a redaction finding
 class=named-secret-class surface=trailers bytes=48 entropy=high
 publication=stopped

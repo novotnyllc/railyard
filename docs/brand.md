@@ -22,8 +22,8 @@ a boast.
 
 | Plugin | One-liner | Tagline |
 | --- | --- | --- |
-| **railyard** | The delivery system for agent work | "Say 'go do X.' Get back a merged, verified change — not a claim that it's done." |
-| **roundhouse** | Machine and infrastructure administration for agent fleets | "Your machines, always ready for agent work." |
+| **railyard** | Coordinate agents, verify delivery and guide a product across sessions | "One owner for the whole change." |
+| **roundhouse** | Check a machine and maintain a fleet | "Know where the work can run." |
 | **agent-utilities (private identity)** | The craft-skill toolbox | "Self-contained craft skills for any session." |
 | **tart-xcode-runner** | Xcode builds and XCUITests in disposable VMs | "Your agent runs the UI tests. Your screen stays yours." |
 
@@ -70,6 +70,14 @@ Regeneration prompt skeleton (Atlas Cloud, current flagship image model):
 | Shop teal | `#0F766E` | private agent-utilities identity accent |
 | Charcoal ink | `#3D3D3D` | outlines, text on light |
 | Clean white | `#FFFFFF` | grounds |
+
+## Public site
+
+Pair a delivery question with an inspectable answer. Link real review
+findings, repairs and published versions together. Label worked examples
+and stop where the evidence stops. Show a one-machine start before fleet
+setup, and a product milestone alongside a single delivery. See the
+[site design](../site/DESIGN.md) for the reading and dispatch layouts.
 
 ## Usage rules
 

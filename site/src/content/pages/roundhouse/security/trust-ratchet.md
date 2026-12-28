@@ -17,6 +17,8 @@ Roundhouse makes a roster edit count only when a key trusted by the roster at th
 
 ![Trust ratchet parent rule: every parent verifies a roster edit before the roster advances; unknown, removed, or class-refused signers are held and alerted.](/diagrams/m3-trust-ratchet.svg)
 
+[Open the full-size diagram](/diagrams/m3-trust-ratchet.svg)
+
 ### Sequence
 
 1. **Ask.** The new commit asks the roster at its parent position who signed it.
@@ -44,10 +46,10 @@ For a merge, an any-parent proof that admits a removed member is a held result. 
 
 Give each signer only the reach its job requires:
 
-| Class | Fleet-layer writes | Own host evidence | Sponsorship |
-| --- | --- | --- | --- |
-| `durable` | allowed | allowed | may sponsor durable and ephemeral members |
-| `ephemeral` | held | allowed for its own host-keyed paths | cannot sponsor; the graph stays one hop deep |
+| Class | Who can write | Sponsorship |
+| --- | --- | --- |
+| `durable` | Fleet settings and own host evidence | Can sponsor durable and ephemeral members |
+| `ephemeral` | Own host evidence only. Fleet writes are held | Cannot sponsor. The graph stays one hop deep |
 
 Signing keys belong to the commit's author. If another host rewrites the commit, the rewrite strips the original signature and records only authorship it can prove.
 
@@ -57,7 +59,7 @@ Revocation freezes a key's position in future history while preserving the valid
 
 An anonymized fleet accepts a durable enrollment and a skill update. When an unknown key later tries to rewrite the roster, every host needs the same held outcome and the same named principal for operator action:
 
-```text
+```plaintext
 commit=enroll-01 parent=genesis signer=durable-key result=accepted roster=host-a
 commit=write-02 parent=enroll-01 signer=durable-key path=skills.my-review result=accepted
 commit=roster-03 parent=write-02 signer=unknown-key path=trust/signers.yaml result=HELD

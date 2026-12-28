@@ -12,13 +12,13 @@ For coordinated work or delivery, start with [Orchestrate](/skills/orchestrate/)
 ## Railyard
 
 - [Manage](/skills/manage/) owns a product initiative across assignments and sessions.
-- [Recommend](/skills/orchestrate/#get-a-prompt-before-starting) suggests a model, effort and prompt without starting work.
+- [Recommend](/skills/recommend/) suggests a model, effort and prompt without starting work.
 - [Orchestrate](/skills/orchestrate/) assigns workers and reports the result.
 - [Deliver](/skills/deliver/) takes an authorized change through verification.
-- [Thermos](/skills/thermos/) combines a [correctness and security review](/skills/thermos/#use-one-lens-deliberately) with a maintainability review.
+- [Thermos](/skills/thermos/) combines a [correctness and security review](https://github.com/novotnyllc/railyard/blob/main/plugins/railyard/skills/thermo-nuclear-review/SKILL.md) with a [maintainability review](https://github.com/novotnyllc/railyard/blob/main/plugins/railyard/skills/thermo-nuclear-code-quality-review/SKILL.md). [Request one lens](/skills/thermos/#use-one-lens-deliberately) when that fits the question.
 - [Setup](/skills/setup/) checks for missing prerequisites.
 - [Doctor](/skills/doctor/) diagnoses failures and verifies authorized fixes.
-- [Config](https://github.com/novotnyllc/railyard/blob/main/plugins/railyard/skills/config/SKILL.md) shows or changes the [review level](/delivery/gates/#local-review-before-publication) across the repository’s worktrees.
+- [Config](/skills/config/) manages local team defaults and the [review level](/delivery/gates/#local-review-before-publication) across the repository’s worktrees.
 
 ## Roundhouse
 

@@ -37,6 +37,10 @@ roundhouse fleet-seed
 
 The privacy probe requires an authentication refusal before the first push. A remote that serves unauthenticated content is public. An unreachable remote leaves privacy unverified.
 
+## Verify the remote before sharing
+
+On each target, confirm that the store has the intended private `origin` and run `roundhouse fleet-verify-remote` there. On SSH targets, `remote-posture` can report `ok` even when `origin` is absent. Stop before sync until the actual remote is verified.
+
 ## Share settings across machines
 
 Edit `fleet.yaml` **in the store**. Promote only the settings that other machines should share. Leave host-specific facts under `hosts/`.

@@ -7,28 +7,29 @@ nav_order: 7
 
 # iOS and Mac apps
 
-An XCUITest suite needs a clean Mac and control of the screen while the developer is still working. Put the native workload in a disposable macOS VM, keep the delivery lifecycle intact, and return build plus test evidence from a pristine execution boundary. The app gets credible native validation while the working screen stays available.
+An XCUITest needs control of the screen while you keep working. If a compatible disposable Mac VM is available, put the UI test there.
 
-## Easy path
+## Try it
 
 ```text
-> Run the app build and XCUITests in an isolated macOS test environment.
+Use the approved Tart runner for this app’s build and XCUITests.
+Confirm the input revision, Xcode version and simulator first.
+Report failed cases and where to inspect the test result bundle.
+Keep the host display free. No deployment or fallback to my desktop.
 ```
-
-The delivery route offers `tart-xcode-runner` for work that needs Xcode or UI tests.
 
 ## The run
 
-The operator asks for an app change to receive credible Xcode and UI-test evidence without taking over the working screen. Railyard keeps the change inside its ordinary delivery lifecycle while Tart Xcode Runner supplies a clean, disposable macOS execution boundary. The turn is the native test route: the workload moves offscreen, but review, merge, and proof stay with the delivery. The run closes when build and test receipts return from the VM and the merged result passes its focused post-merge proof.
+Confirm the runner can see the exact change, including any approved uncommitted inputs. If a simulator runtime is missing, decide whether to use an approved image with that runtime or leave the check pending.
 
 ## What happens
 
-The optional runner supplies a clean Tart VM for the build and test commands. Delivery keeps the app change, review gates, and merge proof in the same lifecycle; the VM provides the execution boundary for the native test workload.
+The [Tart integration](/integrations/tart-xcode-runner/) handles the VM. [Deliver](/skills/deliver/) keeps track of which revision was tested and which checks remain.
 
-## Proof point
+## What to verify
 
-The [Deliver skill](/skills/deliver/) names the Tart runner as the preferred path for Xcode builds, simulator tests, and XCUITests.
+Before accepting a pass, look for the specific UI test in the result bundle. A successful build with the test skipped leaves the behavior unverified. On a failure, repair the change and rerun that case on the new revision.
 
 ## Next
 
-[Read the Tart integration](/integrations/tart-xcode-runner/) or [ship a change](/what-it-does/ship-a-change/).
+[Check a remote Mac](/what-it-does/run-work-on-another-machine/) or [ship a change](/what-it-does/ship-a-change/).

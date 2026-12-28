@@ -14,13 +14,17 @@ No. [Railyard](/start/first-delivery/) coordinates work in a repository. [Roundh
 
 Railyard runs in Claude Code and Codex. Use CE to select an external implementation engine from the owning chat, with the destination CLI and account already configured. [Work across harnesses](/what-it-does/work-across-harnesses/)
 
+## Can I run a team without T3?
+
+Yes. Start with [native workers](/teams/). [T3 Code](/teams/t3/) adds an option for host-directed delegation. [Compare Persistent, scheduled work and saved initiative state](/why-railyard/#what-keeps-working-after-i-leave) if the goal is to keep working after you leave.
+
 ## Does this work on Windows and WSL?
 
-Treat every operating-system boundary as its own proof surface. The documented support includes macOS, Linux, Windows, and WSL, with native Windows evidence kept distinct from WSL. The [installation compatibility notes](/start/install/#compatibility-and-cost) state the CLI and tooling assumptions.
+It depends on the step. A native Windows check needs Windows evidence even if WSL launched it. Standalone Codex role sync and local Manage checkpoints need POSIX. Run them in a supported environment such as WSL and verify in the same client. The [installation compatibility notes](/start/install/#compatibility-and-cost) state the CLI and tooling assumptions.
 
 ## Is a GitHub remote required? What if there is no test suite?
 
-Match the receipt to the available delivery surface. A GitHub remote enables a published pull request; a local delivery can still run its checks and name the unavailable publish step. When no suite exists, the route chooses the smallest applicable command and records the verification boundary honestly.
+Ask for local-only work without a remote. If there’s no test suite, name a result you can inspect, such as the output of a sample command. The delivery owner reports which checks ran, which could not run and whether publication is still pending.
 
 ## What does it cost?
 

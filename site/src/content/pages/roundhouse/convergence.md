@@ -7,11 +7,13 @@ nav_order: 2
 
 # Pull, gate, apply, prove
 
-Treat convergence as an evidence pipeline. Move each store edit through signed history, host-local review, canary evidence, an owning manager, and a journal record before another machine adopts it. The loop is crash-resumable: the last applied value stays visible while a decision is held, and every rollout outcome stays explainable.
+Each host compares signed settings with what’s installed. Before changing anything, it checks the history, local approvals and any required canary result. If a check blocks a change, the previous applied value stays visible. Look in the host’s journal for the reason.
 
-Roundhouse runs that loop through one repeatable host-owned cycle.
+## Follow a change on one host
 
 ![Fleet convergence pipeline: poll, fetch, resume, promote, fold, review, apply, journal, and publish, with clean exits and named holds.](/diagrams/m1-convergence.svg)
+
+[Open the full-size diagram](/diagrams/m1-convergence.svg)
 
 ### Sequence
 

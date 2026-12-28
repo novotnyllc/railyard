@@ -13,9 +13,9 @@ An agent item with no state-alignment verb reached the canary gate, where the on
 
 ## The run
 
-The operator asks for agent state to converge beyond its canary without turning refusal into success. Roundhouse verifies the exact digest and signed store history, then looks for a canary outcome that proves the item is correct at that digest. The turn came from the real hold cause: this category had no state-alignment verb, so `applied` was impossible even when the desired state was already correct. The recovery introduced `satisfied` as a distinct positive outcome, kept exit 75 as `held`, and reran the two-host real-`jj` fixture. The run closed when the canary and downstream journaled `satisfied` for the same digest while a review hook refused by the trust gate still remained held.
+The repair distinguished `satisfied` from `applied`. In the two-host test, both journals reported `satisfied` for the same digest. A trust refusal still produced a hold. When diagnosing a delay, check the exact digest and the journal reason before deciding that a retry can help.
 
-```text
+```plaintext
 before  canary=held cause="no state-alignment verb; applied receipt impossible"
 before  downstream=waiting evidence="could never exist"
 recover canary=satisfied gate=accepted-for-same-digest

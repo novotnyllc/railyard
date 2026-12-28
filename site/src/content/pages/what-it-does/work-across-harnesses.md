@@ -11,7 +11,7 @@ Describe the outcome in your Codex or Claude Code chat:
 
 > Fix retries and show a useful CLI error when they run out.
 
-[Orchestrate](/skills/orchestrate/) assigns a worker even for a small change.
+Your usual agent can handle a small standalone edit. Use [Orchestrate](/skills/orchestrate/) when the work needs coordination or verified delivery. Inside [T3 Code](/teams/t3/) distinguish native subagents from T3-owned assignments.
 When you request it or the repository requires it, it can route implementation through CE Work. That workflow defaults to the
 current harness and reads external
 implementer preferences from `.compound-engineering/config.local.yaml` and

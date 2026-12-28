@@ -1,7 +1,9 @@
 # Charter and boundaries
 
-Railyard is the delivery system for agent work — the yard where "go do X"
-becomes a verified, delivered result, on any machine in the fleet.
+Railyard coordinates agents, follows authorized changes through delivery
+and helps a product manager carry decisions across milestones. One machine
+is enough. Start with [a read-only check](https://railyard.express/start/)
+or [compare a team with one assignment](https://railyard.express/teams/).
 
 ## Belongs here
 
@@ -23,7 +25,7 @@ Deciding and driving work —
 Keeping machines and infrastructure serviceable — readiness, inventory,
 parity, packages, dotfiles, auth, SSH transport and enrollment, privileged
 installs, network gear — lives in
-the [public fleet docs](https://novotnyllc.github.io/railyard/fleet/); the orchestrator
+the [public fleet docs](https://railyard.express/fleet/); the orchestrator
 consults `roundhouse:fleet-readiness` before dispatch and never administers
 hosts itself.
 

@@ -16,7 +16,7 @@ Its signed trust ratchet gives every adopted host a pull-based answer to “is t
 
 ## The run
 
-The operator asks whether a signed fleet action has enough authority and evidence to propagate. Roundhouse checks store custody and instruction-chain integrity, verifies the signer at the parent position, applies the path-class and canary gates, and leaves the owner manager in control of the final action. The turn is the named decision: `applied` advances the reviewed value, while `held` or `refused` preserves it and identifies the missing evidence. The run closes when the host journal separates that outcome from the residual risk the operator still owns.
+A signed request can still be held. Check who was authorized when the change was made, which paths they could change and whether the required canary result exists. Read the host journal to distinguish changes made (`applied`), settings already satisfied (`satisfied`) and work that stopped (`held` or `refused`).
 
 ## Security map
 
@@ -33,7 +33,7 @@ The outer boundary remains operator custody and instruction intent. Availability
 
 The [marketplace trust page](/roundhouse/security/marketplace-trust/) names the public catalog as a reviewable trust surface and discloses the dependencies included in the grouped install.
 
-```text
+```plaintext
 authority = store custody + instruction-chain integrity
 commit    = signed identity + parent roster + path class
 apply     = review + canary evidence + owner manager

@@ -17,7 +17,9 @@ Ask in chat about a host and project in your [configuration](/roundhouse/configu
 
 ```text
 Can host-a run the tests for web-app? Check the repository,
-runtime and credentials. Show what’s missing. Don’t change anything.
+runtime and credentials. Compare local and target commit SHAs,
+staged, unstaged and untracked changes. Return ready, not ready
+or unknown for this exact change. No edits, transfers or builds.
 ```
 
 [Fleet readiness](/skills/fleet-readiness/) starts with a CLI preflight, then checks the job’s requirements. For example, the host might be reachable but have the wrong checkout. Expect the reason and the next action before you send work there.

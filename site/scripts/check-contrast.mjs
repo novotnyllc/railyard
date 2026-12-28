@@ -14,6 +14,7 @@ const focusRingModels = [
   { selector: '.nav-group > summary:focus-visible', outlineBackgrounds: ['var(--ground)'], boxShadowBackgrounds: ['var(--ground)'] },
   { selector: '.prev-next a:focus-visible', component: '.prev-next a:hover', outlineBackgrounds: ['.prev-next a:hover'], boxShadowBackgrounds: ['var(--ground)'] },
   { selector: '.start-callout .button:focus-visible', component: '.start-callout .button', outlineBackgrounds: ['.start-callout .button'], boxShadowBackgrounds: ['.start-callout'] },
+  { selector: '.copy-controls button:focus-visible', outlineBackgrounds: ['.copy-controls'] },
   { selector: '.terminal a:focus-visible', outlineBackgrounds: ['.terminal'], boxShadowBackgrounds: ['.terminal'] },
   { selector: '.terminal:focus-visible', component: '.terminal', outlineBackgrounds: ['.terminal'], boxShadowBackgrounds: ['var(--ground)'] },
   { selector: '.prose pre:focus-visible', component: '.prose pre', outlineBackgrounds: ['.prose pre'], boxShadowBackgrounds: ['var(--ground)'] },

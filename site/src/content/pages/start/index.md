@@ -1,31 +1,46 @@
 ---
-layout: default
-title: Start here
-nav_order: 2
+title: Start on one machine
+description: Check a public repository’s pull request workflow with Railyard before you authorize a change.
 has_children: true
 ---
 
-# Start here
+# Start on one machine
 
-[Install Railyard, Roundhouse, or both](/start/install/) in Codex or Claude Code. Each works on its own. You can try either on one machine before connecting another host.
+[Install Railyard](/start/install/) in Codex or Claude Code. Open a checkout in a fresh chat. You can use your own repository, or try the public example below without granting write access to GitHub.
 
 ## Try Railyard in a repository
 
-Quick questions stay in chat. To try [Orchestrate](/skills/orchestrate/), ask it to assign a worker for this read-only check.
+In an empty directory, get a fixed version of this project. Skip this step if you already have a checkout you want to inspect.
 
-```text
-Ask Orchestrate to find out which checks run on a pull request here. Show me the files
-that define them and the commands I can run locally.
+```sh
+git clone https://github.com/novotnyllc/railyard.git
+cd railyard
+git switch --detach d33407dafd7cf218036d79af678179916f402e6e
 ```
 
-Expect file paths and commands, or a clear account of what the worker couldn’t verify. For a change, [try a first delivery](/start/first-delivery/). Say **local only** to keep it off the remote. An authorized fix or open-PR request otherwise includes merge and any required deployment and verification.
+Open that directory in your client. To enforce read-only access, use the client’s permission controls as well as the request.
+
+```text
+Use Railyard’s Orchestrate skill to assign a worker to find this repository’s pull request checks. Show the workflow files and the commands I can run locally. Flag anything that needs a service or another machine. Read only. Don’t edit files or run the checks.
+```
+
+Compare the answer with [validate.yml at this revision](https://github.com/novotnyllc/railyard/blob/d33407dafd7cf218036d79af678179916f402e6e/.github/workflows/validate.yml). Look for the Node 24 contract suite and offline routing replay, Python role validation against the integration base, manifest parsing and workflow linting. The workflow runs the contracts on Linux and macOS. For changes under `site/` or to [deploy-pages.yml](https://github.com/novotnyllc/railyard/blob/d33407dafd7cf218036d79af678179916f402e6e/.github/workflows/deploy-pages.yml), look for the site build and diagram, asset, link and contrast checks too. The PR builds the site without publishing it.
+
+Check [.mergify.yml](https://github.com/novotnyllc/railyard/blob/d33407dafd7cf218036d79af678179916f402e6e/.mergify.yml) for the actual queue conditions, including approvals and resolved threads. The answer should distinguish those conditions from local commands. Finding the commands is only an inventory. No check has run yet.
+
+If the answer misses a job, ask it to point to each workflow step and correct the list. If the skill is missing, check [installation](/start/install/#verify-the-install). When you're done, close this example checkout. Use a working branch in your own project for [a local change](/start/first-delivery/).
+
+## Decide what to hand over
+
+- **One question or a small edit.** Stay with your usual agent. [Compare the options](/why-railyard/) if you already use subagents.
+- **A change with several handoffs.** Ask [Orchestrate](/skills/orchestrate/) for an outcome and a stopping point. One [delivery owner](/delivery/) handles review, repairs and checks.
+- **An initiative.** Direct a [team](/teams/) and keep open decisions and assignments across sessions. [T3 Code](/teams/t3/) is optional.
+- **Advice only.** Ask [Recommend](/skills/recommend/) for a model, effort and prompt. It stops there.
 
 ## Try Roundhouse on one machine
 
-[Collect a local inventory](/start/first-machine/) to see what’s installed. You can compare tools and project checkouts before deciding whether to [create a private store](/start/fleet-bootstrap/) for shared settings and updates.
+[Collect a local inventory](/start/first-machine/) when a build depends on particular tools. Roundhouse works independently. You can compare machines before deciding whether to [create a private store](/start/fleet-bootstrap/).
 
 ## Use both for a remote build
 
-[Check which machine can run an iOS test](/what-it-does/run-work-on-another-machine/). Roundhouse checks the Mac, checkout, and tools. Railyard places the work only when the destination is authorized and the evidence supports it.
-
-If you get stuck, [troubleshoot installation, delivery, or fleet access](/troubleshooting/).
+[Check which machine can run an iOS test](/what-it-does/run-work-on-another-machine/). Roundhouse checks the Mac, checkout and tools. Railyard assigns work there only when the destination and work are authorized and ready.

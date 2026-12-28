@@ -7,33 +7,29 @@ nav_order: 2
 
 # Harden review
 
-An orchestrator change touches many mechanical call sites and one gnarly concurrency seam where a flush can race shutdown. Freeze the diff, review it through correctness and code-health lenses, settle every real finding, and carry that evidence to merge. The resulting receipt shows why the change deserves trust.
+A queue migration changes dozens of callers. The most important question is whether shutdown can interrupt the last write. Give the reviewers that specific failure to investigate.
 
-## Easy path
+## Try it
 
 ```text
-Use full review for this change, address the findings, and merge it.
+Use Railyard full review on this local change. Can shutdown race
+the flush and drop a queued item? Also check whether callers
+duplicate shutdown logic. Report findings with file locations
+and a way to reproduce each risk. Review only. No edits or push.
 ```
-
-[Orchestrate](/skills/orchestrate/) assigns the authorized review and delivery stages. One delivery owner handles review settlement and CI monitoring, and an active CE watcher is preserved. Before settlement, the delivery worker obtains the Thermos pair and an independent read-only Codex review in parallel; their findings go to the settlement owner.
-
-The [review bakeoff](/delivery/review-bakeoff/) compares Thermos, Codex review, and other reviewers on past Railyard and Roundhouse bugs.
 
 ## Illustrative workflow
 
-The operator asks whether a wide migration and its concurrency seam are ready to merge. The selected review receives a frozen diff and relevant source context. Thermos can contribute a deduplicated findings packet to the settlement owner; accepted findings return to implementation, and affected checks run after fixes. The delivery owner settles that evidence against the corrected head before the authorized merge proceeds.
+[Orchestrate](/skills/orchestrate/) assigns the review. For full review, the two [Thermos lenses](/skills/thermos/) and an independent read-only Codex reviewer examine the same change in parallel. One lens traces correctness and security. The other looks for avoidable complexity.
 
 ## What happens
 
-- The correctness lens traces breakage, security, developer experience, and feature-leak risks.
-- The code-quality lens looks for duplicate helpers, structural drift, and avoidable complexity.
-- Synthesis deduplicates findings, the implementation owner fixes accepted findings, and affected checks run again.
-- The existing settlement owner handles review settlement and CI monitoring without another Railyard watcher or mandatory review pass.
+If two reviewers identify the same race, keep one finding with the strongest evidence. Before authorizing a fix, look for a test that interrupts shutdown with a write in progress. A useful test waits for a known state instead of sleeping for a guessed interval.
 
-## Proof point
+## What to verify
 
-The review result identifies the diff, findings, dispositions, and affected checks. Use the current PR/CI result to continue the requested delivery; the [delivery gates](/delivery/gates/) describe that ownership boundary.
+After an authorized repair, check that the reproduction fails before and passes after the fix. Confirm the [review and checks](/delivery/gates/) still cover the complete change. Keep any active PR watcher with its existing owner.
 
 ## Next
 
-[Ship a change](/what-it-does/ship-a-change/) or [read the delivery gates](/delivery/gates/).
+[See the historical reviewer comparison](/delivery/review-bakeoff/) or [ship a change](/what-it-does/ship-a-change/).

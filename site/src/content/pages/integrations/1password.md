@@ -7,34 +7,28 @@ nav_order: 3
 
 # 1Password integration
 
-Keep authentication material in a custody system and let delivery consume only references and verified health. This gives operators a practical way to move work across machines while secret values remain governed, local strategy stays explicit, and readiness can still be proven.
+Use 1Password for credentials and [Fleet Auth](/skills/fleet-auth/) to check whether the target machine can use them. Keep values out of chat, logs and Git.
 
-The optional 1Password integration supplies controlled custody for auth-artifact references and verification commands; the core system remains fully operational on its own.
-
-## Easy path
-
-An operator preparing a remote delivery channel needs to know which configured artifacts are healthy before work starts while their values stay inside the custody system:
+## Try it
 
 ```text
-> Check the configured auth artifacts and show which ones need attention.
+Check the configured auth prerequisites for this build on the
+selected host. Return only presence, verification status and any
+needed sign-in. No credential values, installs or changes.
 ```
 
 ## The run
 
-The operator asks which authentication artifacts are ready for a placed delivery while their values remain in custody. 1Password owns the secret references and reauthentication path; Roundhouse records portability, mode, verification command, and health for the receiving machine. The turn is the readiness decision made from presence and verification rather than exposed values. The run closes when the fleet-auth receipt reports each configured artifact as healthy or names the bounded attention it needs.
+A file can be present after access expires. Confirm the configured check succeeded for the correct account. If interactive sign-in is required, use the approved client on the target, then repeat the check.
 
 ## What it adds
 
-Record exactly what the fleet needs to verify. The configuration surface can carry an `op://` reference, portability class, file mode, verification command, and reauthentication command. The fleet-auth flow reports presence and health while keeping secret values in the custody system.
+The [Roundhouse store](/roundhouse/store/) can describe a secret reference, portability, file permissions, verification and reauthentication. A reference alone grants no access. Some credentials must be established separately on each machine.
 
-## The seam
+## What to verify
 
-Keep custody and readiness as separate responsibilities. Auth-artifact records remain per machine or portable references according to their declared strategy. Delivery and fleet convergence consume the verified presence result while custody remains with the auth system.
-
-## Proof point
-
-The [Roundhouse store reference](/roundhouse/store/) documents the configuration fold that carries encrypted-install references, reauthentication flows, modes, size bounds, and verification commands.
+Match the machine, account and verification result to the requested build. Keep blocked credentials out of the build until the approved check succeeds.
 
 ## Next
 
-[Read the Roundhouse store](/roundhouse/store/) or [see integrations](/integrations/).
+[Check job readiness](/skills/fleet-readiness/) or [compare integrations](/integrations/).

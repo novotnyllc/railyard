@@ -15,7 +15,7 @@ The operator prepares a node identity, carries only the public request to the is
 
 ## Three bounded steps
 
-```text
+```plaintext
 prepare-ssh-identity prepare
 certify-ssh-node status
 certify-ssh-node sign
@@ -34,7 +34,7 @@ The certificate opens the named Roundhouse request lane. POSIX endpoints route t
 
 Certificates expire. Renewal prepares a replacement locally, canaries it against representative POSIX and Windows endpoints, and switches the overlay after those checks. Revocation publishes an owner-generated KRL whose generation is confirmed on every target; CA rotation uses a dual-trust window until the new public trust and renewed nodes are proven.
 
-```text
+```plaintext
 node=node-opaque private_key=local-only
 certificate_principal=roundhouse-posix validity=finite
 source_restriction=management-cidr ca_generation=4

@@ -7,7 +7,11 @@ const activeGroupKey = nav.find((group) => group.items.some((item) => item.id ==
 <aside class="docs-sidebar" aria-label="Documentation navigation">
   <details class="docs-menu" open>
     <summary>Browse documentation</summary>
-    {nav.map((group) => (
+    {nav.map((group) => group.items.length === 1 ? (
+      <div class="nav-group">
+        <a class:list={['nav-group-label', { active: active === group.items[0].id }]} aria-current={active === group.items[0].id ? 'page' : undefined} href={withBase(group.items[0].href)}>{group.label}</a>
+      </div>
+    ) : (
       <details class="nav-group" open={group.key === activeGroupKey}>
         <summary class="nav-group-label">{group.label}</summary>
         <ul>

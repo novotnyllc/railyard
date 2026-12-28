@@ -25,7 +25,7 @@ The separate certificate or SFTP route requires an explicit `privilege_broker.au
 
 Only `apt.update-metadata.v1` and `winget.inventory-machine.v1` are enabled by default in the shipped catalog. The full list of recognized actions follows.
 
-```text
+```plaintext
 apt.autoremove.v1
 apt.install-package-version.v1
 apt.update-metadata.v1

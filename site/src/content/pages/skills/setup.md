@@ -10,7 +10,7 @@ nav_order: 7
 Ask [Orchestrate](/skills/orchestrate/) to assign a setup worker. It checks the plugins, marketplaces, tools, and access needed for your request before proposing changes.
 
 ```text
-Check this repository for local delivery. Tell me whether
+Ask Orchestrate to have Setup check this repository for local delivery. Tell me whether
 the PR skills are enabled and what’s missing. Don’t install
 anything or enroll this machine in a fleet.
 ```

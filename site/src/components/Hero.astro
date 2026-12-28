@@ -1,10 +1,39 @@
-<section class="hero wrap" aria-labelledby="hero-title">
-  <h1 id="hero-title">The PR merged. <br /><em>Is the bug gone?</em></h1>
-  <div>
-    <p>Railyard keeps <strong>Codex and Claude Code</strong> working after the patch. The plugin’s Orchestrate skill assigns a worker to handle review feedback, fix failing checks and test the deployed change. You get the result in the same chat.</p>
-    <a class="button button-primary" href="#try">
-      Try a local fix
-      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 2v13m-6-6 6 6 6-6" /></svg>
-    </a>
+---
+import { withBase } from '../config/site.mjs';
+const repo = 'https://github.com/novotnyllc/railyard';
+const pull = repo + '/pull/64';
+---
+<section class="terminal" aria-labelledby="hero-title">
+  <div class="hero wrap">
+    <div class="intro">
+      <h1 id="hero-title">One owner for the <span>whole change.</span></h1>
+      <p>Railyard is a plugin for Codex and Claude Code. Its Orchestrate skill assigns one worker to coordinate independent review, fix failed checks and show you what shipped. For longer projects, an AI product manager tracks milestones and brings decisions back to you.</p>
+      <div class="actions">
+        <a href="#try">Try it on one machine</a>
+        <a href={withBase('/teams/')}>Direct a product team</a>
+      </div>
+    </div>
+
+    <figure class="dispatch">
+      <figcaption>How review changed <a href={pull}>Railyard #64</a></figcaption>
+      <ol role="list">
+        <li>
+          <strong>Restart a desktop app safely</strong>
+          <span>What if cleanup stops while the app is closed?</span>
+        </li>
+        <li>
+          <strong><a href={repo + '/commit/17d61eba8e1b71d726c0f7b842a9c8db9c26e546'}>Railyard’s Thermos review</a></strong>
+          <span>The fix added a separate process to relaunch the app.</span>
+        </li>
+        <li>
+          <strong><a href={pull + '#discussion_r4125415346'}>Copilot spotted a second risk</a></strong>
+          <span>A helper could look like the running app and prevent the restart.</span>
+        </li>
+        <li>
+          <strong><a href={repo + '/blob/be23b2014f83a8e28cb0202232247f020def34f0/plugins/railyard/skills/cleanup-codex/scripts/desktop.test.mjs#L875-L884'}>Regression test</a> &amp; <a href="https://github.com/novotnyllc/marketplace/pull/27">release 0.12.4</a></strong>
+          <span>The repair checks for the user’s main app process.</span>
+        </li>
+      </ol>
+    </figure>
   </div>
 </section>

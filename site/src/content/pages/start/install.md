@@ -7,7 +7,9 @@ nav_order: 1
 
 # Install
 
-Choose your harness and install only the plugins you need. **Railyard** coordinates work in a repository. **Roundhouse** inventories machines and checks readiness. You can install both from the same marketplace.
+Install **Railyard** for coordinated work, delivery and product teams. Choose **Roundhouse** for machine inventory and readiness. You can start with either on one machine. In T3 Code use the instructions for the client running your project, then [check the lead and worker path](/teams/t3/).
+
+Use a current CLI with marketplace support. Run each command in a terminal. Add the marketplace once per client, then pick the plugin you need.
 
 ## Codex
 
@@ -55,23 +57,48 @@ In Codex, run `codex plugin list --marketplace novotnyllc --json`. Find the plug
 
 For ongoing product work, [Manage](/skills/manage/) ships with Railyard.
 Claude Code bundles the specialist agents. To add standalone Codex roles,
-[run Setup after installation or upgrade](/skills/manage/#install-and-check-roles)
+[ask Orchestrate to assign Setup after installation or upgrade](/skills/manage/#install-and-check-roles)
 on POSIX with Python 3.11 or newer.
+
+## Antigravity
+
+Use a **local plugin directory**. For Railyard, copy the 40-character `source.sha` for its entry from the [marketplace catalog](https://github.com/novotnyllc/marketplace/blob/main/.claude-plugin/marketplace.json). In an empty directory, use Git and a POSIX shell to verify that revision before installing.
+
+```sh
+git clone https://github.com/novotnyllc/railyard.git
+cd railyard
+```
+
+Paste the catalog revision at the prompt. Check that the displayed commit is the one you selected.
+
+```sh
+printf 'Marketplace source SHA: '
+read -r revision
+git switch --detach "$revision" && git rev-parse HEAD
+```
+
+Install from that checkout after verification.
+
+```sh
+agy plugin install "$PWD/plugins/railyard"
+agy plugin list --json
+```
+
+With Antigravity 1.6.4 the Claude plugin conversion listed ten Railyard skills, six agents and no converted hooks. Check your session’s skill list and use the names it exposes. Startup instructions and agent activation need separate verification. A catalog URL or GitHub file page isn't an installation directory.
 
 ## First conversation
 
-With Railyard, ask [Orchestrate](/skills/orchestrate/) to check the prerequisites for [your first delivery](/start/first-delivery/).
+Open a checkout in a fresh chat. Set read-only permissions in your client to enforce the limit. You can use [the public example and answer key](/start/#try-railyard-in-a-repository).
 
 ```text
-Check whether this repository is ready for a pull request.
-List missing tools or permissions. Don’t install anything.
+Use Railyard’s Orchestrate skill to assign a worker to find this repository’s pull request checks. Show the workflow files and the commands I can run locally. Flag anything that needs a service or another machine. Read only. Don’t edit files or run the checks.
 ```
 
 With Roundhouse, [inspect this machine](/start/first-machine/). You can use the plugin’s bundled CLI even if `roundhouse` is missing from your shell’s `PATH`.
 
 ## Compatibility and cost
 
-Use a current Codex or Claude Code CLI with plugin marketplace support on macOS, Linux, Windows, or WSL. Railyard needs Node.js. Repository delivery uses Git and, for GitHub PRs, an authenticated GitHub CLI. [Check model and effort requirements](/skills/orchestrate/#when-to-use-persistent-effort) before planning or review.
+Check your client’s platform support. Use Node 24 for Railyard’s JavaScript helpers. Standalone Codex role sync needs Python 3.11+ on POSIX. The [local Manage checkpoint](/skills/manage/#what-survives-a-handoff) needs POSIX and an appropriate private filesystem. On native Windows use an eligible environment such as WSL for those steps, or use an agreed tracker for initiative state. Verify role discovery in the client that will use it. A Windows application and a WSL client may have different installations. Repository delivery uses Git and, for GitHub PRs, an authenticated GitHub CLI. [Check model and effort requirements](/skills/orchestrate/#when-to-use-persistent-effort) before planning or review.
 
 Authorize [Setup](/skills/setup/#ponytail) to install and check Ponytail in your selected harnesses. Session startup installs no dependencies. Setup checks for [Compound Engineering](https://github.com/EveryInc/compound-engineering-plugin) 3.38.2 or newer only when you request CE or the repository requires it.
 

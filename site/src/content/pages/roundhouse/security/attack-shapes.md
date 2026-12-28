@@ -19,6 +19,8 @@ Trace the underlying decisions through the [trust ratchet](/roundhouse/security/
 
 ![Trust boundaries: owner instruction reaches a signing key, signed history crosses the store boundary, and every other host verifies before applying after canary evidence or holding with an alert.](/diagrams/m4-trust-boundaries.svg)
 
+[Open the full-size diagram](/diagrams/m4-trust-boundaries.svg)
+
 ### Sequence
 
 1. **Instruction.** The owner chain defines the requested action and its scope.
@@ -65,7 +67,7 @@ If hub credentials are stolen, the hub remains an outer boundary, never the auth
 
 An operator retiring a stolen key needs a compact answer to five questions: what changed, how far it could reach, how quickly retirement propagated, what future history does, and whether the rest of the fleet continues. The receipt keeps those stakes together:
 
-```text
+```plaintext
 shape=stolen-machine-key
 retirement=commit-signed-and-published
 future_commits=held

@@ -22,7 +22,7 @@ async function loadCatalog() {
     const response = await fetch(MARKETPLACE_URL, { signal: AbortSignal.timeout(1500) });
     if (response.ok) return await response.json();
   } catch {
-    // Keep the release links available when the catalog cannot be read.
+    // Keep the marketplace link available when the catalog cannot be read.
   }
   return null;
 }

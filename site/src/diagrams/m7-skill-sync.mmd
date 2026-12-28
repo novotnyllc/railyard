@@ -1,11 +1,12 @@
-flowchart LR
-    accTitle: M7 skill sync sequence
-    accDescr: One host publishes a skill into signed history; every receiving host runs a fast pass, folds the item, looks up its definition, checks the delivery method and applicable hook trust, journals the result, and verifies skill visibility.
-    A["1 · Publish<br/>One host"] --> B["2 · Store<br/>Signed commit"]
-    B --> C["3 · Fast pass<br/>Every host"]
-    C --> D["4 · Fold<br/>Item identity"]
-    D --> E["5 · Lookup<br/>Definition"]
-    E --> F["6 · Manager<br/>Plugin or skills.sh"]
-    F --> G["7 · Hooks<br/>If applicable"]
-    G --> H["8 · Journal<br/>Applied / satisfied / held"]
-    H --> I["9 · Arrive<br/>Check visibility"]
+flowchart TD
+    accTitle: Follow a skill to its destination
+    accDescr: A host resolves a skill from signed history, checks the installation and records the result. Verify that the target client can see the skill.
+    A["1 · Publish<br/>Declare the skill in the selected layer."]
+    A --> B["2 · Store<br/>Share the signed commit."]
+    B --> C["3 · Fast pass<br/>Each scheduled host checks for changes."]
+    C --> D["4 · Fold<br/>Resolve the value for this host."]
+    D --> E["5 · Lookup<br/>Find the skill and its definition."]
+    E --> F["6 · Manager<br/>Use the plugin manager or skills.sh."]
+    F --> G["7 · Hooks<br/>Check hook trust where applicable."]
+    G --> H["8 · Journal<br/>Record applied, satisfied or held."]
+    H --> I["9 · Arrive<br/>Check visibility in the target client."]

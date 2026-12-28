@@ -19,6 +19,8 @@ Roundhouse gives each privileged host two monotonic high-water marks: `generatio
 
 ![Anti-rollback decision: ancestry and generation checks adopt and advance marks; a re-root requires a published archive and ordinary ratchet verification, otherwise the host holds and alerts.](/diagrams/m10-anti-rollback.svg)
 
+[Open the full-size diagram](/diagrams/m10-anti-rollback.svg)
+
 ### Sequence
 
 1. **Fetch.** The host receives a signed head that proposes the next state.
@@ -61,7 +63,7 @@ In the higher-stakes case, an anonymized host sees generation 17 after it has al
 
 Recovery does not lower either high-water mark. `fleet-checkpoint` publishes its ordinary signed commit as `refs/tags/rh-checkpoint-<epoch>` and `refs/roundhouse/archive/YYYYMMDD`. Before re-rooting, `fleet-reroot` refreshes origin and atomically republishes that archive ref; it refuses unless fetched `main@origin` and this host's resolvable `reviewed-ref` are covered by the checkpoint, or if local `main` has advanced beyond it. On reconnect, the host finds its reviewed reference in the archive, replays the ordinary ratchet through the checkpoint, checks that the checkpoint generation is at least 18, verifies the new root against the checkpoint roster, and only then advances root-owned `reviewed-ref` to the new root.
 
-```text
+```plaintext
 checkpoint_tag=refs/tags/rh-checkpoint-<epoch>
 archive_ref=refs/roundhouse/archive/YYYYMMDD
 recovery reviewed-ref=advanced-to-new-root generation>=18

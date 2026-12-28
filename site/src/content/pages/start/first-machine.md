@@ -22,7 +22,7 @@ Expect a host identity and observed tool versions. If configuration is missing, 
 
 This shell example uses a Mac with Bash, `jq`, and the `roundhouse` launcher on your `PATH`. On Linux, change `macos` to `linux`. If the launcher is missing, ask the agent to use the installed plugin’s `scripts/roundhouse` directly.
 
-Save this example as `local.json` in a new directory. The override below applies only inside the subshell, leaving your normal fleet settings in place.
+Save this example as `local.json` in a new empty directory. Collection writes a private snapshot to `host.jsonl` there. Use a fresh location each time to avoid overwriting it. The override below applies only inside the subshell, leaving your normal fleet settings in place.
 
 ```json
 {
@@ -43,7 +43,17 @@ Save this example as `local.json` in a new directory. The override below applies
 )
 ```
 
-Look for a row beginning with `local host local present` and your hostname. This example collects only the host section. To include installed agent tools, add `--section agents` to the collect command. Keep snapshots private because they can identify machines and projects.
+Validation succeeds silently. A host-only snapshot can include four rows. Here’s an example with the machine name omitted.
+
+```plaintext
+HOST   KIND              ID         STATUS       SUMMARY
+local  host              local      present      <your-hostname>
+local  operation         collect    present
+local  privilege_broker  readiness  unavailable
+local  snapshot          snapshot   present
+```
+
+Check your hostname. An unavailable privilege broker is normal on a machine without one. It doesn’t prevent inventory. To include installed agent tools, add `--section agents` after `--section host` in the collect command. This adds agent inventory rows to the snapshot. Keep snapshots private because they can identify machines and projects.
 
 ## Check readiness for work
 

@@ -20,7 +20,12 @@ Thermos gathers the diff and any needed context itself rather than asking a revi
 Illustrative review outline:
 
 ```text
-> Run the two Thermos lenses on this diff and return one deduplicated findings packet.
+Run the two Thermos lenses on this diff and return one deduplicated findings packet.
+```
+
+Illustrative result
+
+```plaintext
 packet=<diff and source context, gathered not guessed>
 lenses=correctness+failure-memory,maintainability
 output=deduplicated, weighted findings with evidence
@@ -41,6 +46,6 @@ Ask Orchestrate to assign `railyard:thermo-nuclear-review` when the bounded ques
 
 Ships in the `railyard` plugin.
 
-## Proof point
+## What to verify
 
 The findings packet identifies the reviewed diff, affected source, and actionable evidence. The existing owner records the disposition of accepted findings and the checks needed after fixes.

@@ -17,4 +17,4 @@ npm run check:contrast
 
 Run `npm run preview` to inspect the build. Check the homepage and guides at desktop and phone widths, with keyboard navigation and both color schemes. Leave generated `dist/` files uncommitted.
 
-The footer reads versions from the marketplace at build time. Set `RAILYARD_MARKETPLACE_JSON_PATH` to test a local catalog. When it is unavailable, the footer links to releases without guessing version numbers.
+The footer reads versions from the marketplace at build time. Set `RAILYARD_MARKETPLACE_JSON_PATH` to test a local catalog. When it is unavailable, the footer links to the marketplace catalog without guessing version numbers.

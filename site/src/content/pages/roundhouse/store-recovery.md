@@ -7,11 +7,11 @@ nav_order: 4
 
 # Recover relationships and history deliberately
 
-Use a small recovery verb for a small continuity event and a checkpointed protocol for a new history root. Expired leaves, orphaned relationships, and long-lived store history are different problems; keeping their mechanisms separate preserves the evidence each one needs.
+Choose a recovery path based on what changed. An expired membership, a missing sponsor and a store that needs a new history root require different actions.
 
 ## The run
 
-The operator sees aging history after routine leaf churn. Roundhouse first renews the leaf that still owns the same key, reparents orphaned leaves to a durable member, and takes a signed checkpoint at the reviewed head. The turn is deciding that history itself needs a new root. The run closes only after `fleet-reroot` publishes the mandatory archive reference and every returning host can distinguish the deliberate new root from rollback.
+First check whether the machine still holds the same key. Renew its membership if appropriate. If its sponsor is gone, arrange a new durable sponsor. Reserve a new root for an intentional history change. Verify the archive and signed checkpoint before returning hosts resume work.
 
 ## Renew identity continuity
 
@@ -42,7 +42,7 @@ roundhouse fleet-reroot
 
 The archive is protocol evidence. An offline host returning after the operation sees its previous reviewed reference outside the new root's ancestry; the archive proves that the break was deliberate and preserves the line it used to trust.
 
-```text
+```plaintext
 renew leaf=job-opaque key=unchanged window=8h
 reparent adopted=3 signer=durable-host-a
 checkpoint=change-2f4a tag=checkpoint-opaque
