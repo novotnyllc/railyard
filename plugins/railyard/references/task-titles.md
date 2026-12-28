@@ -31,34 +31,54 @@ or `PR #456`, otherwise include `owner/repo`.
 
 ## Thread settlement
 
-At pivots and final responses, account for every request in the conversation,
+At pivots and completion, account for every request in the conversation,
 open commitments, decisions, follow-ups, user corrections and deferred ideas.
-Preserve them across compaction and handoff. Proposals are never approvals.
-Retain bounded worker context rather than replaying full thread history.
+Preserve them across compaction and handoff, along with whether Manage has
+already been offered. Proposals are never approvals. Give workers only their
+assignment and the decisions relevant to it.
 
 When ongoing related outcomes or pivots span milestones or decisions, suggest
-Manage once by default at a natural boundary with a copyable current-client
-command (`$railyard:manage` in Codex or `/railyard:manage` in Claude Code) to
-make the current chat PM, reconcile open commitments and deferred ideas, and
-recommend a team. Never auto-adopt or launch Manage, do not nag after ignore
-or decline, and skip the suggestion for routine or single tasks. An existing
-PM thread stays open even when idle until explicit retirement or confirmed
+Manage once per initiative at a natural pause with a complete copyable command
+for the current client (`$railyard:manage` in Codex or `/railyard:manage` in
+Claude Code) and the actual scope:
+
+```text
+$railyard:manage Use this chat as the standing PM for imports. Reconcile decisions, open commitments and deferred ideas. Recommend a team. Do not start new assignments yet.
+```
+
+Keep the thread open when making the suggestion and continue any authorized
+work. Respect the user's choice, never auto-adopt or launch Manage, and keep a
+preview separate from adoption. Never pitch Manage on an existing PM thread, a
+competing owner, unrelated topics, routine tasks or a single complex delivery,
+and never repeat the suggestion after it is ignored or declined. An existing PM
+thread stays open even when idle until explicit retirement or confirmed
 transfer.
 
-Never suggest or prompt to settle a thread at task end. Auto-settlement is
-opt-in only: perform it only when explicitly opted in, every mixed ask is
-verified with routine success, and no user attention is needed. Any veto
-overrides opt-in and leaves the thread open: active PM ownership, blockers,
-unacknowledged substantive results, running or unsettled children, open PRs
-or watches, active holds, an explicit `Never` setting or keep-open request,
-pins, snooze, or any uncertainty. Do not apply a blanket endpoint veto when
-all asks are verified and no attention is needed.
+Never suggest or prompt to settle a thread at task end. Auto-settlement
+requires both explicit user opt-in and affirmative evidence that this thread
+permits auto-settle. Current T3 reads do not expose `Auto-settle behavior`, so
+a general opt-in alone cannot override an unknown `Never` preference. When that
+setting is hidden, require the user's explicit statement about this thread's
+setting (for example, `I checked that Auto-settle behavior isn't Never for this
+thread. Auto-settle it when every request is complete and nothing needs my
+attention.`). Whenever the setting is `Never` or unknown, leave the thread open
+silently.
 
-Only a user-facing top-level T3 thread may auto-settle itself, calling
-`t3_thread_organize({action:"settle"})` once as its last action while
-omitting `threadId`. Never archive threads and never use a generic
-thread-update call for settlement. Child and worker threads never settle
-top-level or sibling threads. T3 thread settings are independent of Railyard
-and may include an unknown `Never` preference; do not mutate real settings.
-If the tool is unavailable or fails, leave the thread open without blocking
-completion.
+Before requesting settlement, read fresh metadata for the current thread only
+(pins, snooze, waiting input, tasks, watches and PR state) and skip unrelated
+threads. Settle only when every request in the conversation is verified with
+routine success and nothing needs user attention. Leave the thread open on any
+veto: active PM ownership, pending decisions or approvals, blockers,
+unacknowledged substantive results, running or unsettled children, background
+work, open PRs or watches, active holds, pins, snooze, keep-open requests,
+`Never` or unknown auto-settle preference, or any other uncertainty.
+
+Only a user-facing top-level T3 thread may settle itself, calling
+`t3_thread_organize({action:"settle"})` once as its last tool call before the
+final reply while omitting `threadId`. Never archive threads and never use a
+generic thread-update call for settlement. Child and worker threads never
+settle top-level or sibling threads. T3 independently auto-settles threads
+using its own inactivity and PR settings, and users can choose
+`Auto-settle behavior` → `Never` on PM chats. Never modify T3 settings. If
+settlement is unavailable or fails, leave the thread open silently. Inability
+to settle never fails a completed task.

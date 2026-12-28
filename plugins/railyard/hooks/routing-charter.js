@@ -106,7 +106,7 @@ function startupText(config) {
     `Before each push (including CE/LFG), ${review}`,
     "Reassess model/effort at dispatch/resume (references/worker-surfaces.md#model-discovery). Astra 6.3 defaults for decisions/reviews unless user-specified (references/agent-coordination.md).",
     ...(overridePath ? [`User override: ${overridePath}.`] : []),
-    "Pivots/end: commitments/Manage/opt-in T3 settle (references/task-titles.md#thread-settlement).",
+    "At pivots/completion apply references/task-titles.md#thread-settlement.",
     "Suggest /compact at milestones per references/quota-aware-execution.md#compaction. Keep watchers. CE only if user-requested/repository-required.",
   ];
   return lines.join("\n") + "\n";
