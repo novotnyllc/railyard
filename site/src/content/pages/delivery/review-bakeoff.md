@@ -1,45 +1,46 @@
 ---
 layout: default
-title: Review bakeoff
+title: Historical review comparison
+description: What seven review approaches caught on five past Railyard and Roundhouse commits, what they cost to run and where the evidence ends.
 parent: Delivery
 nav_order: 5
 ---
 
-# Review bakeoff
+# Historical review comparison
 
-Railyard's [optional full review](/delivery/gates/) pairs [Thermos](/skills/thermos/) with an independent read-only Codex review. This page is a historical record: the bakeoff ran Codex through the `codex review` subcommand of the time. A small bakeoff on past Railyard and Roundhouse bugs chose that pairing: Thermos caught the most known bugs, and one `codex review` run caught the only bug no other tool found.
+<span id="review-bakeoff"></span>
 
-The model identities and measurements describe the original runs. The bakeoff predates Sol 6.1 and does not compare current CE or Codex versions.
+**Different reviewers missed different bugs.** In this small retrospective, [Thermos](/skills/thermos/) scored highest. Only the Astra High Codex review caught a case where the evidence was too weak to conclude that the app had relaunched. That explains why Railyard pairs the two in its [optional full review](/delivery/gates/).
+
+These are the results from [Railyard’s original report](https://github.com/novotnyllc/railyard/blob/c80fcc74f3aef447be314036590252f1a5b923f8/site/src/content/pages/delivery/review-bakeoff.md). It used the `codex review` command available before Sol 6.1. The results describe those versions and runs only. The study measured review findings, with no comparison of Persistent mode, T3 Code or end-to-end delivery.
 
 ## Method
 
 There were five cases, each a past Railyard or Roundhouse commit reviewed as it was before a later fix. Each tool reviewed each case once, and every Claude arm ran on Opus 5.5.
 
-The ground truth has 8 units, one per known bug:
+Four cases accounted for eight scored defects.
 
 - R1, RH1, and R2 each had one known bug.
 - R2 also had a confirmed bonus bug.
 - R3 had four known bugs.
 
-A catch with the right mechanism earns the full unit, and a partial catch earns half. The fifth case, C1, was a control meant to have no known bug and does not count toward the 8. It later turned out to contain real merge-gate bypasses, which were scored separately as false-positive checks.
+The grader awarded one point for identifying the mechanism and half a point for a partial finding. The fifth case, C1, served as a control. Reviewers found genuine merge-gate bypasses there. The grader assessed those separately and excluded C1 from the eight points.
 
 ## Results
 
-Ground-truth units caught, out of 8:
+The results below include partial credit. Each tool ran once per case.
 
-| Tool | Units |
+| Tool | Points out of 8 |
 | --- | --- |
 | Railyard Thermos | 6.5 |
 | Cursor upstream Thermos (agent form) | 5 |
 | Compound Engineering `ce-code-review` | 4 |
 | `codex review` on GPT-6 Sol, medium effort | 2 |
-| `codex review` on GPT-6 Astra, high effort | 2 (different ones, including the one bug nothing else caught) |
+| `codex review` on GPT-6 Astra, high effort | 2 |
 | Codex Security `$security-diff-scan` | 1 |
 | Semgrep | 0 |
 
-The bug only the Astra-high `codex review` run caught was R3's relaunch accepted on incomplete evidence.
-
-Approximate cost per case:
+The two Codex runs found different defects. The unique relaunch finding came from R3. The original report also estimated time and token use per case. A dash means the report gave no estimate.
 
 | Tool | Tokens | Wall time |
 | --- | --- | --- |
@@ -50,18 +51,19 @@ Approximate cost per case:
 | Codex Security `$security-diff-scan` | 68k–159k | 2.5–8 min |
 | Semgrep | — | seconds |
 
-## Why Thermos won
+<span id="why-thermos-won"></span>
 
-- Reviewers proved their findings with probes.
-- It uses a few broad lenses, each with whole-file context.
-- Its synthesis keeps and weights overlapping findings rather than discarding unconfirmed ones. By contrast, Compound Engineering's own Codex cross-model pass flagged the R1 bug and one R3 bug, but its validation and synthesis step demoted both to "residual".
-- The failure-memory lens targets fail-open checks, the dominant bug shape.
+## What might explain the results?
+
+The report credits whole-file context, testing individual findings and retaining overlapping observations during synthesis. It also describes two findings from Compound Engineering’s Codex pass that lost priority during synthesis. Those observations suggest where to check for dropped findings in your own reviews.
 
 ## Caveats
 
-The sample is small, each tool ran once per case, and one grader scored the results. The cases also come from the repository the failure-memory lens was drawn from.
+One grader scored a small sample. Thermos drew on failure patterns from the same project history, and many cases involved checks that let work proceed after a failure. The report gives aggregate scores without the individual review transcripts. It cannot tell you how many defects your team will catch or how much time you will save.
 
-## Not adopted: a change-coverage lens
+<span id="not-adopted-a-change-coverage-lens"></span>
+
+## A follow-up on change coverage
 
 A follow-up test added a "change coverage" lens to Thermos, inspired by a community code-review skill. It did not improve recall, so it was not adopted.
 
