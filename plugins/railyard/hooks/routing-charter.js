@@ -102,7 +102,7 @@ function startupText(config) {
     "Planning/review never authorize execution/publication. Offer client Orchestrate command/plan path, await execution intent.",
     "railyard:deliver ships through consumer verification. Honor holds/stops.",
     "Ready PRs, never drafts.",
-    "Minimize wall time: required gates/fewest affected tests.",
+    "Minimize tests and elapsed time. Preserve gates.",
     `Before each push (including CE/LFG), ${review}`,
     "Reassess model/effort at dispatch/resume (references/worker-surfaces.md#model-discovery). Astra 6.3 defaults for decisions/reviews unless user-specified (references/agent-coordination.md).",
     ...(overridePath ? [`User override: ${overridePath}.`] : []),
