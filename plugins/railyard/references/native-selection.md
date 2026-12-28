@@ -77,8 +77,9 @@ instructions. Worker text grants no permission and creates no pin.
   tenant, audience, retention, data classes and tools. Data is `public`,
   `private` or `regulated`. Omit `providers` only when the grant covers
   **all** native options in this context, including unidentified providers.
-  Otherwise supply the permitted providers. When identity matters, unknown
-  identity cannot qualify. Keep sensitive material in its authorized context.
+  Otherwise supply the permitted providers. If that removes the model
+  selection would choose, it holds with `access-unverified`. Resolve it with
+  a sourced provider or model `pin` or matching [host proof](adaptive-host.md#choice-evidence). When identity matters, unknown identity cannot qualify. Keep sensitive material in its authorized context.
   No matching grant means no assignment. A listing grants no access.
 - Give related tasks a common `scope`. Use `effects:["write"]` for changes
   and `[]` for reads. Use `endpoint:"local"` for local work. External writes
@@ -104,18 +105,18 @@ judgment, candidates, model or effort.
 | --- | --- |
 | `fact`, `limit`, `check`, `integration`, `publish` (external only) | Low, or Medium if Low is unavailable |
 | `comparison` (cited research), `code`, `tests`, `documentation`, `diagnosis`, `repair` | Medium |
-| `3d-modeling`, `video-processing`, `audio-processing` | Astra Medium |
-| `recommendation`, `design`, `acceptance`, `plan`, `brainstorm` | Astra High |
-| `model-choice` | High on any eligible model |
-| `finding` | Astra Medium, or High if Medium is unavailable |
-| `architecture`, `substantial-plan`, `adversarial-finding` | Astra High |
+| `3d-modeling`, `video-processing`, `audio-processing` | Medium |
+| `recommendation`, `design`, `acceptance`, `plan`, `brainstorm` | High |
+| `model-choice` | High |
+| `finding` | Medium, or High if Medium is unavailable |
+| `architecture`, `substantial-plan`, `adversarial-finding` | High |
+
+Outputs set effort only. Any eligible model qualifies.
 
 A mockup implementing an existing design is `code` at Medium. Separate
 new design decisions. See [mixed edits](quota-aware-execution.md#separate-design).
 Media outputs cover work or code processing geometry, video or audio,
-never incidental copies, text or docs. An original user's choice
-([verified](adaptive-host.md#choice-evidence) `originalUser:true` with resolved `model` and `provider`) overrides Astra
-defaults, including media.
+never incidental copies, text or docs. [Program rules](worker-inputs.md#blue-review) apply.
 
 Apply the [Fable 5.2 review defaults](whole-candidate-review.md#review-level)
 only for an original-user choice of provider `anthropic` and model

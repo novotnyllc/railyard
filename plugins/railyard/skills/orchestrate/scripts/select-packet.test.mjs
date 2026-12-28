@@ -703,20 +703,20 @@ test("compact native and bound selection accept catalog rows and hold unsupporte
   const opts = isolatedOptions();
   const mixed = await runPacket(packet, "select", opts);
   assert.deepEqual(mixed, await hostRoute(raw, "select", opts));
-  assert.deepEqual(mixed.decisions.map(d => d.qualified), [4, 1]);
+  assert.deepEqual(mixed.decisions.map(d => d.qualified), [4, 4]);
   assert.deepEqual(invoke(packet), mixed);
   const [first] = models;
   for (const bad of [{ enabled: false }, { spawn: false }, { levels: ["unknown"] }, { default: "unknown" },
     { provider: "another" }, { visibility: "unknown" }, { hidden: "false" }, { model: "other" }]) {
     const disputed = await runPacket({ ...packet, models: [...models, { ...first, ...bad }] }, "select", opts);
-    assert.deepEqual(disputed.decisions.map(d => d.qualified), [3, 0], JSON.stringify(bad));
+    assert.deepEqual(disputed.decisions.map(d => d.qualified), [3, 3], JSON.stringify(bad));
   }
   const projected = project();
   projected[0].default = "medium";
   projected[0].visibility = "hide";
   const hidden = { ...packet, models: projected };
   assert.deepEqual(expandSelect(hidden).models[0], { ...normalized[0], default: "medium", hidden: true });
-  assert.deepEqual((await runPacket(hidden, "select", opts)).decisions.map(d => d.qualified), [3, 0]);
+  assert.deepEqual((await runPacket(hidden, "select", opts)).decisions.map(d => d.qualified), [3, 3]);
 
   const spec = ({ outputs = ["code", "tests", "publish"], served = ["openai", "anthropic", "future"], ...rule } = {}) => ({
     client: "codex", batch: "b1",

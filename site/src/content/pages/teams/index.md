@@ -60,7 +60,7 @@ Preview only. Save nothing and start no work.
 | Product Designer and Security Engineer | On demand, Astra High | On demand, Astra High |
 | Reverse Engineer through investigation | On demand, Neon High | On demand, Neon High |
 
-These are starting preferences. The current PM stays in place. Small suits a single milestone with few decisions. Choose Product when architecture, experience and test strategy each need attention. The [nine specialists](/skills/manage/#choose-a-specialist) describe responsibilities. You can also request just one.
+These are starting preferences, and any eligible model can fill a role. If harder work needs High, the role keeps its model and raises the effort. The current PM stays in place. Small suits a single milestone with few decisions. Choose Product when architecture, experience and test strategy each need attention. The [nine specialists](/skills/manage/#choose-a-specialist) describe responsibilities. You can also request just one.
 
 Both templates suggest Opus Medium for implementation and follow-up repairs, Helium Medium for bounded research, regular Gemini Neon High for broad investigation and a fresh Astra High for independent review. The quality lead designs checks. A separate reviewer reports to the PM. [Check model fit](/skills/recommend/) for your task. A team is reusable policy, so previewing it doesn’t create a set of running workers.
 
@@ -84,7 +84,7 @@ $railyard:manage For this one plan review, require Astra High only.
 Hold if unavailable. Do not change future assignments.
 ```
 
-A task choice takes precedence over the initiative, then project and template. Within a scope a component like `engineer.webhook` overrides `engineer`. A **preference** allows another eligible choice. **Only** blocks a mismatch. An **ordered backup** lets the selector consider the named alternative when the primary is unavailable before launch and the backup meets the constraints. A failed or uncertain launch still needs reconciliation.
+A task choice takes precedence over the initiative, then project and template. Within a scope a component like `engineer.webhook` overrides `engineer`. A **preference** allows another eligible choice. **Only** blocks a mismatch. Changing a saved or template setting for an initiative or task needs evidence of your instruction. Without a host that can confirm it, the CLI previews the change and holds selection. For a one-task model your agent can use a sourced pin, or save the change if you want it to last. An **ordered backup** lets the selector consider the named alternative when the primary is unavailable before launch and the backup meets the constraints. A failed or uncertain launch still needs reconciliation.
 
 Check the source and effective choice in the next preview. A model change drops inherited effort and provider. Specify them if they matter. Saved choices don’t change active owners, resolve a mandatory conflict or grant permission. [Try changing and resetting a team in T3](/teams/t3/#edit-future-assignments) or use the same prompts in your client.
 

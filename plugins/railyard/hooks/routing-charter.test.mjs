@@ -103,7 +103,7 @@ test("startup preserves single ownership, delivery gates, and required model pol
   const out = flat(run(fixture(t)).out);
   assert.match(out, /One owner implements, checks, repairs through feedback\/CI.*Keep watchers\. CE only if user-requested\/repository-required/);
   assert.match(out, /railyard:deliver ships through consumer verification.*Honor holds\/stops/);
-  assert.match(out, /Astra 6\.3 defaults for decisions\/reviews unless user-specified.*references\/agent-coordination\.md/);
+  assert.match(out, /Any eligible model decides\/reviews\. Keep selected models.*references\/agent-coordination\.md/);
   const root = path.resolve(path.dirname(script), "..");
   const read = file => flat(readFileSync(path.join(root, file), "utf8"));
   const deliver = read("skills/deliver/SKILL.md");

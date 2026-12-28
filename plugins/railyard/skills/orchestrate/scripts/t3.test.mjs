@@ -938,6 +938,10 @@ test("an encoded continuing T3 owner losing its required launcher never blocks u
   assert.match(result[0].reason, /t3-required/);
 });
 
+// A trusted host that confirms the stated assignment.
+const confirmed = ({ assignments: [{ source, choice }] }) => ({ ...options, resolveChoice: facts => ({ ...facts,
+  assignment: { source, choice }, origin: "user", revoked: false, expiresAt: Number.MAX_SAFE_INTEGER }) });
+
 test("a disputed T3 primary is not an outage in preview or selection", async () => {
   const p = packet();
   delete p.host.t3.requests[0].providerInstanceId;
@@ -950,14 +954,14 @@ test("a disputed T3 primary is not an outage in preview or selection", async () 
   for (const command of ["preview", "select"]) {
     for (const duplicate of [{ ...primary, options: [] }, { ...primary, provider: "other" }]) {
       vendor.models = [primary, duplicate];
-      assert.equal(first(await runTeam(team, command, options)).action, "blocked");
+      assert.equal(first(await runTeam(team, command, confirmed(team))).action, "blocked");
       vendor.models.reverse();
-      assert.equal(first(await runTeam(team, command, options)).action, "blocked");
+      assert.equal(first(await runTeam(team, command, confirmed(team))).action, "blocked");
     }
     vendor.models = [{ ...primary, options: [...primary.options, { id: "effort", values: ["high"] }] }];
-    assert.equal(first(await runTeam(team, command, options)).action, "blocked");
+    assert.equal(first(await runTeam(team, command, confirmed(team))).action, "blocked");
     vendor.models = [];
-    assert.equal(first(await runTeam(team, command, options)).model, neon);
+    assert.equal(first(await runTeam(team, command, confirmed(team))).model, neon);
   }
 });
 
@@ -977,7 +981,7 @@ test("a second T3 deployment cannot turn a disputed primary into an effort fallb
     source: { id: "design-1", ref: "director" }, choice: pair }] };
   for (const command of ["preview", "select"]) {
     vendor.models = [primary, { ...primary, options: [] }];
-    const decide = async () => first(await runTeam(team, command, options));
+    const decide = async () => first(await runTeam(team, command, confirmed(team)));
     assert.equal((await decide()).action, "blocked");
     pair.effort = "high";
     choice(p, { model: neon });

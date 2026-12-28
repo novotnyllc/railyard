@@ -118,7 +118,7 @@ test("the selector never lets advice change protected work, unmatched checks, gr
     { standards: [{ ...input.standards[0], workload: "cad-repair" }] },
     { tasks: [{ ...input.tasks[0], checks: ["other-v1"] }] },
   ]) assert.equal(decide({ ...input, ...changed }).model, baseline);
-  assert.equal(decide({ ...input, tasks: [{ ...input.tasks[0], outputs: ["3d-modeling"] }] }).action, "blocked");
+  assert.equal(decide({ ...input, tasks: [{ ...input.tasks[0], outputs: ["3d-modeling"] }] }).model, baseline);
 });
 
 test("scoped saves retain other specialties, reject empty or partial input, and rollback is one revision", t => {

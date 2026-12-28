@@ -467,14 +467,19 @@ test("a fresh meter cannot erase a manual pause or an unresolved limit", t => {
   assert.equal(one(input, { dir, time: now + 1 }).action, "blocked");
 });
 
-test("role locks, independent review, engine constraints and safe owner switches survive every phase", () => {
+test("judgment floors on any model, independent review, engine constraints and safe owner switches survive every phase", () => {
   const input = request(["plan", "architecture", "finding", "adversarial-finding"].map(op => unit(op, op)));
   input.host.routes[0].independent = true;
   input.host.routes[0].costMicros = 10;
   for (const r of input.host.routes.slice(1)) r.costMicros = 0;
   for (const d of invoke(input).decisions) {
-    assert.deepEqual([d.model, d.effort], [astra, d.ids[0] === "finding" ? "medium" : "high"]);
+    // Only the first route is confirmed independent.
+    assert.equal(d.model === astra, d.ids[0].includes("finding"));
+    assert.equal(d.effort, d.ids[0] === "finding" ? "medium" : "high");
   }
+  // Astra only breaks an otherwise equal tie.
+  for (const r of input.host.routes) delete r.costMicros;
+  for (const d of invoke(input).decisions) assert.equal(d.model, astra);
   input.host.routes[0].independent = false;
   assert.equal(one(input).action, "blocked");
   input.tasks = [unit("one")];
@@ -993,11 +998,11 @@ test("a refill blocked after meter execution stays pending until durably saved",
   delete input.quota.readings;
   assert.equal(one(input, { dir, time: at }).action, "assign");
 });
-test("model choice can run without Astra while combined planning keeps its lock", () => {
+test("model choice and planning can run without Astra", () => {
   const input = request([unit("choose", "model-choice")], ["neon-high"]);
   assert.equal(one(input).model, "neon-high");
   input.tasks[0].outputs.push("plan");
-  assert.equal(one(input).reason, "role");
+  assert.deepEqual([one(input).model, one(input).effort], ["neon-high", "high"]);
 });
 
 test("Antigravity can route a rebase separately from planning, acceptance and review", () => {
@@ -1840,6 +1845,7 @@ test("a handoff never holds a writer slot and waits for real writers, inputs and
   assert.equal(seen(review).one, "handoff");
   const gated = batch(["native"], ["one"]);
   gated.tasks.push({ ...unit("check", "acceptance"), dependencies: ["one"] });
+  gated.constraints.push({ id: "check", source: { id: "check", ref: "policy" }, pin: { model: astra } });
   assert.deepEqual(seen(gated).one, "required-check-unavailable");
   // A real Blue write still launches and holds the scope as any writer does.
   assert.deepEqual(seen(batch(["native", "exec"])), { one: "codex", two: "writer-in-scope" });
@@ -2467,10 +2473,10 @@ test("native keeps active owners, exact pins and protected roles without a listi
     { id: "c", pin: { model: "new/model" } },
     { id: "d", pin: { model: "new/model", provider: "new", originalUser: true } },
   ];
-  const [active, explicit, conflict, exception] = selected(input);
+  const [active, explicit, judged, exception] = selected(input);
   assert.equal(active.action, "retain");
   assert.deepEqual([explicit.model, explicit.effort], [astra, "medium"]);
-  assert.equal(conflict.action, "blocked");
+  assert.deepEqual([judged.model, judged.effort], ["new/model", "high"]);
   assert.deepEqual([exception.model, exception.effort], ["new/model", "medium"]);
   input.models = undefined;
   input.results = [{ id: "b", check: "evidence", status: "passed" }];
@@ -2484,14 +2490,16 @@ test("native blocks unsafe disclosure, publication, unrelated engines, and role 
   }
   for (const constraint of [
     { engine: "claude" }, { pin: { effort: "low" } }, { history: { model: astra, effort: "medium" } },
-    { owner: { worker: "stale", model: "new/model", effort: "high" } },
+    { owner: { worker: "stale", model: "new/model", effort: "medium" } },
     { pin: { model: "new/model", provider: "new", originalUser: "true" } },
   ]) {
     const result = invoke({ ...input, constraints: [{ id: "a", ...constraint }] });
     assert.equal(result.decisions?.[0].action ?? result.action, "blocked");
   }
   input.access[0].providers = ["new"];
-  assert.equal(selected(input)[0].action, "blocked");
+  assert.equal(selected(input)[0].reason, "access-unverified");
+  input.constraints = [{ id: "a", pin: { provider: "new" } }];
+  assert.deepEqual([selected(input)[0].model, selected(input)[0].effort], ["new/model", "high"]);
   input.tasks = [fact("a")];
   assert.equal(selected(input)[0].model, "new/model");
 });
@@ -2891,7 +2899,8 @@ test("guarded native modes protect transitive prerequisites before combining rel
 test("guarded capacity failure preserves the current writer and unrelated assignments", () => {
   const input = native(fact("active", "code"), fact("edit", "code"), fact("free", "code"),
     { ...fact("check", "acceptance"), dependencies: ["edit", "active"] });
-  input.constraints = [{ id: "active", owner: { worker: "existing", model: "new/model", effort: "medium" } }];
+  input.constraints = [{ id: "active", owner: { worker: "existing", model: "new/model", effort: "medium" } },
+    { id: "check", source: { id: "check", ref: "policy" }, pin: { model: astra } }];
   input.quota = { associations: [{ model: astra, ...gateway }] };
   const snapshot = { mode: () => "balanced", windows: () => ({ weekly: { remaining: 1 } }) };
   const lookup = () => ({ demand: { weekly: 2 } });
@@ -3180,18 +3189,19 @@ test("a known native forecast shortfall ranks behind a healthy direct gateway po
 
 const mediaWork = ["3d-modeling", "video-processing", "audio-processing"];
 
-test("bound media processing outputs require Astra at the routine effort without fallback", () => {
+test("bound media processing outputs use any eligible model at the routine effort", () => {
   for (const operation of mediaWork) {
     const input = request([unit("one", operation)]);
     const routine = one(input);
-    assert.deepEqual([routine.action, routine.model, routine.effort], ["assign", astra, "medium"]);
+    assert.deepEqual([routine.action, routine.effort], ["assign", "medium"]);
+    assert.equal(routine.model, one(request()).model);
     input.results = [failed(input.tasks[0].id, "semantic")];
-    assert.deepEqual([one(input).model, one(input).effort], [astra, "high"]);
+    assert.equal(one(input).effort, "high");
     delete input.results;
     input.constraints = [{ id: "one", pin: { model: astra, effort: "xhigh" } }];
     assert.deepEqual([one(input).model, one(input).effort], [astra, "xhigh"]);
     input.constraints = [{ id: "one", pin: { model: "opus" } }];
-    assert.deepEqual([one(input).action, one(input).reason], ["blocked", "role-conflict"]);
+    assert.deepEqual([one(input).action, one(input).model, one(input).effort], ["assign", "opus", "medium"]);
     input.constraints = [{ id: "one", pin: { model: "opus", provider: "opus", originalUser: true } }];
     assert.equal(one(input).reason, "catalog-unconfirmed");
     // The original user can name any live confirmed model. The role floor still applies.
@@ -3208,74 +3218,49 @@ test("bound media processing outputs require Astra at the routine effort without
     named.constraints[0].pin.effort = "low";
     assert.equal(one(named).action, "blocked");
     delete named.constraints[0].pin.effort;
+    // Media is ordinary work, so a reserve reading holds it like code.
     named.quota.readings = [reading({ weekly: window(26, 96) }, "a1")];
-    assert.equal(one(named).action, "assign");
+    assert.match(one(named).reason, /reserve/);
     named.quota.readings = [reading({ weekly: window(0) }, "a1")];
     assert.equal(one(named).action, "blocked");
     delete named.constraints[0].pin.provider;
     assert.equal(one(named).reason, "invalid-pin");
-    delete input.constraints;
-    input.quota.readings = [reading({ weekly: window(0) })];
-    const held = one(input);
-    assert.equal(held.action, "blocked");
-    assert.ok(!held.model && !held.args);
-    // A reserve hold defers routine work while required media work proceeds.
-    input.quota.readings = [reading({ weekly: window(26, 96) })];
-    const reserved = one(input);
-    assert.deepEqual([reserved.action, reserved.model, reserved.effort], ["assign", astra, "medium"]);
-    const routineOnly = request([unit("one")], models.slice(0, 1));
-    routineOnly.quota.readings = input.quota.readings;
-    assert.match(one(routineOnly).reason, /reserve/);
-    const missing = one(request([unit("one", operation)], models.slice(1)));
-    assert.equal(missing.action, "blocked");
-    assert.ok(!missing.model && !missing.args);
-    const mixed = invoke(request([unit("media", operation), unit("plain"), unit("design", "design")])).decisions;
-    const setting = id => { const d = mixed.find(d => d.ids.includes(id)); return [d.model, d.effort]; };
-    assert.deepEqual([setting("media"), setting("design"), setting("plain")[1]],
-      [[astra, "medium"], [astra, "high"], "medium"]);
+    const other = request([unit("one", operation)]);
+    other.host.sources[0].models.shift();
+    other.host.routes.shift();
+    delete other.quota;
+    assert.deepEqual([one(other).action, one(other).effort], ["assign", "medium"]);
   }
   for (const operation of ["video", "media", "render.mp4", "3d"]) {
     assert.equal(invoke(request([unit("one", operation)])).reason, "invalid-request");
   }
 });
 
-test("native media outputs lock Astra independently of the role floor", async () => {
+test("native media outputs keep routine effort and leave the model open", async () => {
   const pick = input => { const [d] = selected(input); return [d.action, d.operation, d.model, d.effort]; };
+  const plain = pick(native(fact("one", "code")));
   for (const output of mediaWork) {
-    assert.deepEqual(pick(native(fact("one", output))), ["assign", "implementation", astra, "medium"]);
+    assert.deepEqual(pick(native(fact("one", output))), plain);
     for (const weaker of ["documentation", "integration", "fact", "tests", "code"]) {
-      assert.deepEqual(pick(native(fact("one", weaker, output))), ["assign", "implementation", astra, "medium"]);
+      assert.deepEqual(pick(native(fact("one", weaker, output))), plain);
     }
     assert.deepEqual(pick(native(fact("one", output, "design"))).slice(2), [astra, "high"]);
     assert.deepEqual(pick(native(fact("one", output, "architecture"))).slice(2), [astra, "high"]);
     const conflict = native(fact("one", output));
     conflict.results = [{ id: "one", check: "evidence", status: "failed", conflict: "reasoning" }];
-    assert.deepEqual(pick(conflict).slice(2), [astra, "high"]);
+    assert.equal(pick(conflict)[3], "high");
     const pinned = native(fact("one", output));
     pinned.constraints = [{ id: "one", pin: { effort: "xhigh" } }];
-    assert.deepEqual(pick(pinned).slice(2), [astra, "xhigh"]);
+    assert.equal(pick(pinned)[3], "xhigh");
     pinned.constraints = [{ id: "one", pin: { model: "new/model" } }];
-    assert.deepEqual(selected(pinned).map(d => [d.action, d.reason]), [["blocked", "role-conflict"]]);
+    assert.deepEqual(pick(pinned), ["assign", "implementation", "new/model", "medium"]);
     pinned.constraints = [{ id: "one", pin: { model: "new/model", provider: "new", originalUser: true } }];
     assert.deepEqual(pick(pinned), ["assign", "implementation", "new/model", "medium"]);
     pinned.constraints = [{ id: "one", pin: { model: "new/model", originalUser: true } }];
     assert.equal(one(pinned).reason, "invalid-pin");
     const missing = native(fact("one", output));
     missing.models.pop();
-    const unauthorized = native(fact("one", output));
-    unauthorized.access[0].providers = ["new"];
-    unauthorized.models[1].provider = "openai";
-    for (const input of [missing, unauthorized]) {
-      const [d] = selected(input);
-      assert.equal(d.action, "blocked");
-      assert.ok(!d.model && !d.args);
-    }
-    const grouped = native(fact("media", output), fact("plain", "code"), fact("other", "code"));
-    for (const policy of policies) {
-      const { decisions } = await hostSelect(grouped, { ...policy, jobs: jobHistory([]) });
-      const media = decisions.find(d => d.ids.includes("media"));
-      assert.deepEqual([media.ids, media.model, media.effort], [["media"], astra, "medium"]);
-    }
+    assert.deepEqual(pick(missing), ["assign", "implementation", "new/model", "medium"]);
     const task = { ...fact("one", output), checks: ["case-v1"] };
     const open = { settled: "open", reversible: true, independent: true, check: "detecting", consequence: "visible" };
     assert.deepEqual(guardDecision({ task, evidence: open }), { action: "defer", reason: "decision-required" });

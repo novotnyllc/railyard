@@ -29,26 +29,22 @@ Use [lead checks](lead-relaunch.md) for Recommend, adaptive work or mismatch.
 
 ## Model and effort
 
-Use Astra 6.3 (`gpt-6.3-astra`) **high** for complex coordination and
+Prefer Astra 6.3 (`gpt-6.3-astra`) **high** for complex coordination and
 decomposition ([Persistent](persistent.md#select-the-execution-owner) for sustained roles).
 Apply user and harness restrictions at every depth.
 
 Before every dispatch, follow-up, resume and phase change, even with the
 same worker, reassess model and effort. Recheck eligibility and authority
-against the original request. Apply both to retries, repairs, wrappers and helpers.
-For unchanged continuation reuse verified evidence while valid; recheck changed
-inputs, failures and expired readings. Use [handoffs](provider-handoffs.md#changing-settings)
+against the original request. Apply both to retries/helpers.
+For unchanged continuation reuse verified evidence while valid; recheck changed inputs, failures and expired readings. Use [handoffs](provider-handoffs.md#changing-settings)
 when inherited values differ.
 Before a fresh worker check checkpoint, running jobs and publisher authority.
 
-Any authorized lead can choose worker models and effort.
-Default to Astra 6.3 for brainstorming,
-planning, design, acceptance and review. Only an
-explicit model named by the original user for a specific assignment
-[overrides](worker-inputs.md#host-projection) that for that pass;
-preserve independence, effort, access and gates.
+Choose model and effort separately. No task type requires Astra,
+a tie-breaker for judgments. Any eligible model can plan, design, accept or review at the required effort. Settled designs are `code`. Honor models the user names; preserve independence, access and gates.
+Never swap selected models or narrow providers on resubmission without [evidence](adaptive-host.md#choice-evidence).
 
-Running `route.mjs`/`select-packet.mjs` (no JS REPL macros) and following its decision are routine coordination;
+Running `route.mjs`/`select-packet.mjs` (no JS REPL macros) and its decision are routine coordination;
 report the blocker for that unit and continue independent work.
 Use **medium** for routine independent review, **high** for decisions,
 architecture, substantial plans and complex or adversarial reviews,
@@ -57,7 +53,7 @@ architecture, substantial plans and complex or adversarial reviews,
 Named Fable 5.2 reviews use Medium/High defaults.
 Apply [review policy](whole-candidate-review.md) and verify nested CE workers. Never substitute a model or lower effort under quota pressure. Use [frontier roles](frontier-model-roles.md#model-roles) when open.
 
-When the model is open, honor explicit choices, native inheritance and
+When the model is open, honor native inheritance and
 any explicitly selected CE engine via [worker router](provider-task-routing.md#bounded-workers); integration and mechanical
 publication can use Low.
 For [outputs](native-selection.md#deliverables) set the lowest sufficient effort explicitly. Escalate reasoning gaps exposed by checks.

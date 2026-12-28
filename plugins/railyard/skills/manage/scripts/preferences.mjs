@@ -1,4 +1,5 @@
 // Role names and friendly choices stop here. The selector sees exact settings.
+import { isDeepStrictEqual } from "node:util";
 import { capabilityRows } from "../../orchestrate/scripts/t3.mjs";
 import { canonical, opaque } from "../../orchestrate/scripts/recovery.mjs";
 import { nativeModel } from "../../orchestrate/scripts/select-packet.mjs";
@@ -90,6 +91,11 @@ export function layered(role, ...layers) {
   }
   return { ...result, sources };
 }
+
+// Compare the choice itself. The layer that supplied it is irrelevant.
+const friendly = model => Object.keys(aliases).find(key => aliases[key].includes(model)) ?? model;
+export const sameSetting = (a, b) => isDeepStrictEqual(...[a, b].map(({ model, provider, effort, only, backup }) =>
+  [friendly(model), provider, effort, !!only, backup && [friendly(backup.model), backup.provider, backup.effort]]));
 
 const namesFor = model => Object.hasOwn(aliases, model) ? aliases[model] : [model];
 

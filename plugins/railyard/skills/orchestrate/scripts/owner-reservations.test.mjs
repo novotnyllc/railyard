@@ -121,6 +121,8 @@ test("a proposed successor reserves capacity through later previews and optional
     const { input, adaptive } = checkpoint(policy);
     input.tasks[0].resources = ["left"];
     input.tasks.push({ ...task("other"), resources: ["right"] }, task("extra", "tests"));
+    // The review draws on its own allowance.
+    input.constraints.push({ id: "review", source: { id: "review", ref: "policy" }, pin: { model: astra } });
     input.constraints.push({ id: "other", owner: { ...input.constraints[0].owner, worker: "second" } });
     adaptive.evidence.push({ ...adaptive.evidence[0], id: "other", job: "second" });
     adaptive.handoffs.push({ ...adaptive.handoffs[0], id: "other", worker: "second", job: "second",
@@ -143,10 +145,9 @@ test("replacement preview respects an unavailable or capacity-consuming dependen
   for (const policy of ["B", "C"]) {
     const { input, adaptive } = checkpoint(policy);
     input.quota.associations[0].provider = input.models[0].provider = input.constraints[0].owner.provider = "openai";
-    const usage = { implementation: 0, review: 5 };
     const choose = remaining => selectBatch(input, {
       adaptive, now: 100,
-      lookup: ({ workload, effort }) => ({ demand: { weekly: effort === "medium" ? 1 : usage[workload] } }),
+      lookup: ({ workload, effort }) => ({ demand: { weekly: workload === "review" ? 5 : effort === "medium" ? 1 : 0 } }),
       snapshot: { mode: () => "balanced", windows: () => ({ weekly: { remaining } }) },
     }).decisions;
     assert.equal(choose(5)[0].action, "retain");

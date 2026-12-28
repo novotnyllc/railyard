@@ -7,7 +7,7 @@ import { discover } from "../../orchestrate/scripts/bindings.mjs";
 import { opaque } from "../../orchestrate/scripts/recovery.mjs";
 import { bundledNeon, route } from "../../orchestrate/scripts/route.mjs";
 import { expandSelect } from "../../orchestrate/scripts/select-packet.mjs";
-import { fields, inventory, layered, primaryAllowed, resolveChoice, roles, settingFor, validRole, validateTeam } from "./preferences.mjs";
+import { fields, inventory, layered, primaryAllowed, resolveChoice, roles, sameSetting, settingFor, validRole, validateTeam } from "./preferences.mjs";
 
 // Security advises on requirements and evidence. Assessment is a separate fresh pass.
 const evidence = ["fact", "limit", "comparison", "diagnosis"];
@@ -146,6 +146,18 @@ export async function runTeam(input, command = "preview", options = {}) {
       if (rule.pin?.effort === "persistent") row.modes.hold ??= "persistent-preflight";
     }
     const mandatory = row.selection !== "preference" && Object.keys(choice).length > 0;
+    // Project and template settings stand until the host proves a change to them.
+    const standing = layered(role, team, { template: initiative.template });
+    const final = layered(role, ...scopes);
+    const strict = s => s.only || s.backup !== undefined;
+    const unused = rule.owner || ((rule.pin || rule.history) && !strict(standing) && !strict(final));
+    const known = s => ({ ...s, provider: s.provider ?? resolveChoice(s, eligible).effective?.provider });
+    const same = (a, b) => sameSetting(known(a), known(b));
+    const changed = !unused && !same(standing, final);
+    // A changed initiative role is part of the choice this task must prove.
+    const proven = same(standing, layered(role, ...layers)) ? choice :
+      Object.fromEntries(["model", "provider", "effort", "only", "backup"].filter(k => final[k] !== undefined).map(k => [k, final[k]]));
+    const claimed = mandatory || (changed && (command === "select" || strict(final) || assignment.source));
     const grant = t3 ? eligible[0]?.grant : packet.access?.find(a => a.scope === task.scope);
     const access = t3 && grant?.provider ? { providers: [grant.provider] } : grant;
     const setting = preference(row, rule, access, eligible, mandatory);
@@ -160,7 +172,9 @@ export async function runTeam(input, command = "preview", options = {}) {
     const nearEvidence = ["security", "investigation"].includes(role) ? evidenceOnly(task) : undefined;
     preferences.set(id, { setting, role, automatic, isolatedReview: assessment, nearEvidence,
       readOnlyAdvice: role === "security" && !assessment,
-      assignment: mandatory ? { source: assignment.source, choice } : undefined });
+      unproven: changed ? "choice-unverified" : undefined,
+      stated: !changed && assignment.source ? { source: assignment.source, choice: proven } : undefined,
+      assignment: claimed ? { source: assignment.source, choice: proven } : undefined });
     resolved.push(row);
   }
   const preview = command === "preview";

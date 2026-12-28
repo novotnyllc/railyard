@@ -245,7 +245,7 @@ export function matchAdvice(state, input, unit, standard, request, now) {
   if (!entry) return skip(state.status === "ok" ? "no-match" : state.status);
   if (entry.harness !== versions.harness) return skip("harness-changed");
   if (!entry.roles.includes(request ? request.role : unit.operation)) return skip("different-role");
-  if (request && !request.automatic || unit.locked || unit.conflict || unit.review ||
+  if (request && !request.automatic || unit.target === "persistent" || unit.conflict || unit.review ||
       constraint.pin || constraint.owner || constraint.history || constraint.engine || constraint.attempts?.length) return skip("protected");
   return peers => summarize(entry, now, r =>
     versions.models.some(m => same(m, r) && m.version === r.version) &&

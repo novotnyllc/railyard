@@ -343,12 +343,13 @@ function place(input) {
     }
   }
   if (required) {
-    const mode = status.get("openai");
-    if (!eligible.includes("openai") || mode === "empty" || mode === "unavailable") {
-      return stop("blocked", "required Astra unavailable");
-    }
+    const usable = eligible.filter(p => !["empty", "unavailable"].includes(status.get(p)));
+    if (!usable.length) return stop("blocked", "no model available for required role");
+    // Known headroom comes first. Astra breaks ties, including with no readings.
+    const pressure = p => modes.includes(status.get(p)) ? modes.indexOf(status.get(p)) : modes.length;
+    const [provider] = usable.toSorted((a, b) => pressure(a) - pressure(b) || Number(b === "openai") - Number(a === "openai"));
     const effort = task === "review" && input.complex !== true ? "medium" : "high";
-    return assign("openai", effort, "required role");
+    return assign(provider, effort, "required role");
   }
 
   for (const mode of ["balanced", "prefer-alternates"]) {

@@ -387,7 +387,7 @@ export function rankBy(peers, criteria, adaptive = false) {
       c.effort === advice.effort && (!c.expected || c.expected === c.effort));
     const tiedOn = ["basis", "count", "capability", "elapsed", "work", "demand", "costMicros", "pressure",
       "reported", "actual", "headroom", "verified", "poolLoad", "providerLoad", "modelLoad", "starts", "recent"];
-    const tiedRules = order.filter(([name]) => !["spread", "preference"].includes(name));
+    const tiedRules = order.filter(([name]) => !["spread", "preference", "judgment"].includes(name));
     if (candidate && candidate !== first && !candidate.binding?.cached &&
         tiedOn.every(k => isDeepStrictEqual(first[k], candidate[k])) &&
         !compare(first, candidate, false, tiedRules) &&
@@ -481,6 +481,7 @@ export function rankChoices(choices, context) {
     ["expiring", known && (c => -Number(c.forecast.expiring))],
     ["preference", peers.some(c => c.suggested) && (c => -Number(c.suggested))],
     ["effort", c => levels.indexOf(c.expected ?? c.effort)],
+    ["judgment", peers.some(c => c.judge) && (c => -Number(c.judge))],
     ["route", c => Number(c.route !== "native")],
     ["demand", demand],
     ["pool-load", groupLoad(peers)],

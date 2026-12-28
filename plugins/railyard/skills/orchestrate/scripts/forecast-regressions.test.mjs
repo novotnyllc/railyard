@@ -121,5 +121,20 @@ test("a current review is charged once whether its prerequisite is active or new
       assert.equal(result[active ? 1 : 0].action, "blocked");
     }
     assert.equal(run("review", 3, 2)[1].action, "blocked");
+    if (!active) continue;
+    // Extra work fits only while the review is already paid for. A reviewer on
+    // another allowance means the owner cannot have prepaid it.
+    const extra = models => {
+      const wider = { ...input, models: [...input.models, ...models],
+        tasks: [...input.tasks, { ...base, id: "extra", outputs: ["tests"], effects: [], dependencies: [] }],
+        quota: { associations: [...input.quota.associations, { ...secondary, model: "elsewhere" }] } };
+      return selectBatch(wider, { adaptive: { mode: "trial", policy, probability: 0.5, jobs,
+        evidence: [{ id: "edit", consequence: "visible" }, { id: "review", commitment: "review" }] },
+        lookup: ({ workload }) => ({ demand: { weekly: { review: 3, tests: 2 }[workload] } }),
+        snapshot: { mode: () => "balanced", windows: () => ({ weekly: { remaining: 9 } }) }, now: 1000,
+      }).decisions.find(d => d.ids.includes("extra")).action;
+    };
+    assert.equal(extra([]), "assign");
+    assert.equal(extra([{ model: "elsewhere", provider: secondary.provider, levels: ["high"] }]), "blocked");
   }
 });

@@ -98,7 +98,8 @@ Helium Medium for bounded `research`, regular Neon High for broad
 `investigation` and fresh Astra High for independent `review`. Keep a
 worker through related repairs, release after completion and keep evidence.
 The quality lead designs checks. A fresh independent reviewer reports the
-verdict directly to the PM. Preserve mandatory Astra judgments.
+verdict directly to the PM. These are preferences, so any eligible model can
+fill a role. A role's model stays preferred when harder work raises the effort.
 
 Use `template` (`small` or `product`), sparse `roles` and `modes`.
 Use `engineer.archive` for a component. Keep iOS, mobile, web, performance
@@ -114,7 +115,7 @@ runtime IDs or grants in Config.
 - “Prefer Opus” gives eligible options a preference after measured tradeoffs.
 - “Opus only” adds `only:true` and holds on mismatch. Preserve direct
   instructions in [sourced constraints](../../../references/adaptive-host.md#choice-evidence).
-  A saved restriction never grants a role exception or authorizes a switch.
+  A saved restriction never lowers an effort floor or authorizes a switch.
 - “Use Opus with Astra as backup” adds `backup:{"model":"astra"}`.
   Select one eligible setting before dispatch. Report any change and reason.
   An explicit clear (`backup:null`) means `no-backup`. Hold if the
@@ -160,26 +161,30 @@ restrictions. Assign implementation separately to engineering.
 
 Pass a [compact packet](../../../references/native-selection.md) with live
 models or bound host under `packet` and one entry per task under
-`assignments`. For a mandatory one-off (only, ordered pair or no backup),
-include a task-scoped `source` alongside `choice`. It covers that exact
-instruction, including backup terms. Never borrow a source from another
-task or a coexisting packet pin. A preference or an unchanged saved
-restriction needs no new attribution. Changing any part of an inherited
-ordered pair for one task, even just its effort or clearing its backup,
-requires an assignment source for that edit. A model-only requirement leaves
-effort open unless explicitly constrained.
+`assignments`. Omit `choice` to use the saved or template setting. Never
+replace it on resubmission because work looks harder. The selector raises effort.
+
+Any `initiative` role or `choice` that changes the setting, including a soft
+preference, `auto`, a backup or a lifted restriction, needs a task-scoped
+`source` and matching [host proof](../../../references/adaptive-host.md#choice-evidence).
+Preview shows the change with `selectionHold`. Selection holds with
+`missing-choice-source` or `choice-unverified`. Restating the current setting
+needs neither. Never borrow a source from another task or a packet pin.
+Without a configured host, carry a user's explicit one-task model as a sourced
+packet pin, or save a lasting change on request.
 
 Both examples ask an engineer to return proposed code in a reply for the
 lead to check. Neither grants tools, file edits or test execution. The
-first requires Astra High.
+first pins Astra High for one task and runs from the CLI.
 
 ```json
-{"packet":{"client":"codex","batch":"app","defaults":{"scope":"app","data":"public","effects":[],"tools":[],"checks":["logic"],"endpoint":"local"},"tasks":[{"id":"edit","outputs":["code"]}],"access":[{"scope":"app","data":["public"],"tools":[]}],"models":[{"model":"gpt-6.3-astra","provider":"openai","levels":["high"]}]},"assignments":[{"id":"edit","role":"engineer","source":{"id":"edit","ref":"user-edit"},"choice":{"model":"astra","effort":"high","only":true}}]}
+{"packet":{"client":"codex","batch":"app","defaults":{"scope":"app","data":"public","effects":[],"tools":[],"checks":["logic"],"endpoint":"local"},"tasks":[{"id":"edit","outputs":["code"]}],"access":[{"scope":"app","data":["public"],"tools":[]}],"models":[{"model":"gpt-6.3-astra","provider":"openai","levels":["high"]}],"constraints":[{"id":"edit","source":{"id":"edit","ref":"user-edit"},"pin":{"model":"gpt-6.3-astra","provider":"openai","effort":"high"}}]},"assignments":[{"id":"edit","role":"engineer"}]}
 ```
 
 In the second, an effort-only pin limits both members of a pair. Opus Medium
 qualifies. Neither Neon Medium nor the Astra High backup satisfies both
-instructions. Hold if Opus disappears.
+instructions. Hold if Opus disappears. The added backup changes the setting,
+so the CLI can preview it and only a host with proof can select it.
 
 ```json
 {"packet":{"client":"codex","batch":"app","defaults":{"scope":"app","data":"public","effects":[],"tools":[],"checks":["logic"],"endpoint":"local"},"tasks":[{"id":"edit","outputs":["code"]}],"access":[{"scope":"app","data":["public"],"tools":[]}],"models":[{"model":"anthropic/claude-opus-5-6","provider":"anthropic","levels":["medium"]},{"model":"gpt-6.3-astra","provider":"openai","levels":["high"]},{"model":"antigravity-acp/gemini-4-neon","provider":"antigravity-acp","levels":["medium"]}],"constraints":[{"id":"edit","source":{"id":"edit","ref":"limit"},"pin":{"effort":"medium"}}]},"assignments":[{"id":"edit","role":"engineer","source":{"id":"edit","ref":"user-edit"},"choice":{"model":"opus","effort":"medium","backup":{"model":"astra","effort":"high"}}}]}
