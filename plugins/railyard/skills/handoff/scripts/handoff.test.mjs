@@ -374,3 +374,20 @@ test("shared permissions and symlinks stop reads, claims and stores", async t =>
   symlinkSync(store, join(home, "alias"));
   await fails(/0700/, ["list", "--dir", join(home, "alias")]);
 });
+
+test("source_thread_title is optional, exposed in list metadata and validated", async t => {
+  const { cwd, ok, fails, store } = project(t);
+  const title = "⏳ Fix OAuth refresh (PR #42)";
+  await ok(["create", "titled"], { input: doc(cwd, { source_thread_title: title }) });
+  assert.equal((await ok(["list"])).handoffs[0].metadata.source_thread_title, title);
+  assert.match((await ok(["read", "titled"])).raw, /source_thread_title: "⏳ Fix OAuth refresh \(PR #42\)"/);
+  for (const bad of ["", "   ", ["a"], "line1\nline2", "bad\tcontrol"]) {
+    await fails(/source_thread_title/, ["create", "bad"], { input: doc(cwd, { source_thread_title: bad }) });
+  }
+  writeFileSync(join(store, "tampered.md"), doc(cwd, { source_thread_title: "   " }), { mode: 0o600 });
+  await fails(/source_thread_title/, ["read", "tampered"]);
+  await fails(/source_thread_title/, ["claim", "tampered", "a"]);
+  const listed = await ok(["list"]);
+  assert.deepEqual(listed.handoffs.map(h => h.slug), ["titled"]);
+  assert.deepEqual(listed.skipped, ["tampered.md"]);
+});

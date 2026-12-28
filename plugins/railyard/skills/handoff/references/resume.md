@@ -8,9 +8,10 @@ the [hazards](#stop-and-ask) below.
 
 - With a slug or path, use that handoff.
 - With keywords or nothing, run `handoff.mjs list`. It returns metadata only.
-  Match keywords against title, summary, keywords and branch. Proceed when
-  exactly one `available`, `quiesced` handoff matches this repository and
-  branch. A retained worktree on the recorded branch also counts as a match.
+  Match keywords against `title`, `source_thread_title`, `summary`,
+  `keywords` and `branch`. Proceed when exactly one `available`, `quiesced`
+  handoff matches this repository and branch. A retained worktree on the
+  recorded branch also counts as a match.
 - With several candidates, show a short list with slug, title, age and
   branch and ask the user to choose. With none, say so and mention any
   `skipped` files. Do not guess from chat history.
@@ -75,6 +76,15 @@ Print two or three lines with the resumed outcome, the current state and the
 next action, then continue immediately in the same turn. Stay within the
 recorded scope and endpoint.
 
+- In a user-facing top-level thread, if `source_thread_title` is recorded and
+  the user did not ask for a different title, rename the current thread to
+  `source_thread_title` once when the host supports it (for example,
+  `t3_thread_update` with `action: "rename"` and `title`, omitting `threadId`
+  in T3 Code, or the host's conversation-rename API). This explicit handoff
+  takeover is an exception to skipping routine resumes in
+  [task titles](../../../references/task-titles.md); never rename child or
+  worker threads. Skip if this thread already has that title, and do not
+  block resumption if the host cannot rename or the call fails.
 - Re-enter [Manage](../../manage/SKILL.md), [Orchestrate](../../orchestrate/SKILL.md)
   or [Deliver](../../deliver/SKILL.md) for the recorded role and any other
   body section. A plain `direct` thread needs none of them.
