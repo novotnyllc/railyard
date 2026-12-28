@@ -260,6 +260,51 @@ function checkpoint(t, limits = { parallel: 2, starts: 3 }) {
     other: { active: 0, starts: 0 }, ...extra }, opts);
   return { action, reserve, log, header, body };
 }
+test("T3 verifies specialist definitions and isolates security assessments", async t => {
+  for (const [role, name, output, expected] of [
+    ["designer", "product-designer", "design", "design"],
+    ["security", "security-engineer", "finding", "review"],
+    ...["reverse-engineer", "engineer", "product-researcher"].map(n => ["investigation", n, "comparison", "research"]),
+  ]) {
+    const { reserve, log } = checkpoint(t);
+    const p = packet("main"), [task] = p.tasks, [request] = p.host.t3.requests;
+    const team = { nonGit: true, packet: p, assignments: [{ id: task.id, role }] };
+    const definition = { name, version: "1.0.0", evidence: "checked-role" };
+    const opts = { authorizeT3: proof => proof.review === (expected === "review") };
+    task.outputs = [output];
+    request.purpose = "work";
+    if (expected === "review") {
+      await assert.rejects(reserve(p, opts, { team, definition }), /review-isolation/);
+      request.isolation = "worktree";
+    }
+    await assert.rejects(reserve(p, opts, { team, definition: { ...definition, name: "architect" } }), /check-role/);
+    const d = await reserve(p, opts, { team, definition });
+    assert.equal(d.args.role, expected);
+    assert.equal(log()[0].definition.name, name);
+  }
+});
+
+test("T3 keeps the reverse engineer out of implementation while preserving general investigations", async t => {
+  const { reserve, log } = checkpoint(t);
+  const p = packet("main"), [task] = p.tasks;
+  const team = { nonGit: true, packet: p, assignments: [{ id: task.id, role: "investigation" }] };
+  const definition = { name: "reverse-engineer", version: "1.0.0", evidence: "checked-role" };
+  p.host.t3.requests[0].purpose = "work";
+  const opts = { authorizeT3: () => true };
+  await assert.rejects(reserve(p, opts, { team, definition }), /analyst-scope/);
+  task.outputs = ["comparison", "repair"];
+  await assert.rejects(reserve(p, opts, { team, definition }), /analyst-scope/);
+  task.outputs = ["diagnosis"];
+  delete task.effects;
+  p.defaults = { effects: ["write"] };
+  await assert.rejects(reserve(p, opts, { team, definition }), /analyst-scope/);
+  task.outputs = ["code"];
+  task.effects = [];
+  definition.name = "engineer";
+  assert.equal((await reserve(p, opts, { team, definition })).args.role, "implementation");
+  assert.equal(log().length, 1);
+});
+
 function startOf(r, reused = false) {
   const { clientRequestId, worker, taskId, runId } = r;
   const response = reused ? { threadId: worker, runId, taskId, delivery: "started" } :

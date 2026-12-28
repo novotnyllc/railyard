@@ -41,7 +41,8 @@ function catalog(source) {
 export function discover(host) {
   // A mixed gateway may list the same slug on independent providers.
   const modelKey = (provider, slug) => JSON.stringify([provider, slug]);
-  const sources = new Map();
+  const sources = new Map(), disputed = new Map();
+  const dispute = (provider, model) => disputed.set(modelKey(provider, model), { provider, model, disputed: true });
   let gaps = 0;
   for (const s of host.sources ?? []) {
     const rows = s?.complete === true && s.revision === host.revision && catalog(s);
@@ -68,8 +69,10 @@ export function discover(host) {
       // and only a program every duplicate advertises counts.
       const prior = models.get(key);
       const conflict = models.has(key) && !isDeepStrictEqual({ ...prior, programs: m.programs }, m);
-      if (conflict) gaps++;
-      else if (prior) m.programs = agreed(prior.programs, m.programs);
+      if (conflict) {
+        gaps++;
+        dispute(m.provider, m.slug);
+      } else if (prior) m.programs = agreed(prior.programs, m.programs);
       models.set(key, conflict ? null : m);
     }
     sources.set(s.name, models);
@@ -132,11 +135,13 @@ export function discover(host) {
         (sandbox !== undefined && sandboxes.has(physical) && sandboxes.get(physical) !== sandbox) ||
         (runtime && observations.has(physical) && !isDeepStrictEqual(observations.get(physical), runtime))) {
       conflicts.add(physical);
+      dispute(r.provider, r.model);
       continue;
     }
     capabilities.set(physical, capability);
     if (sandbox !== undefined) sandboxes.set(physical, sandbox);
-    if (program !== undefined) isolations.set(physical, isolated === true && isolations.get(physical) !== false);
+    const isolationKey = physical + (program ?? "");
+    isolations.set(isolationKey, isolated === true && isolations.get(isolationKey) !== false);
     if (runtime) observations.set(physical, runtime);
     // Caller-specific evidence outranks a listing, which outranks a cache. Equals must agree.
     const rank = runtime ? 2 : cached ? 0 : 1, known = advice.get(physical);
@@ -151,15 +156,17 @@ export function discover(host) {
     routes.set(route.key, route);
   }
   const extra = host.t3 ? t3Inventory(host) : { gaps: 0, routes: [] };
-  return { gaps: gaps + unbound.size + conflicts.size + extra.gaps, routes: [...routes.values()].filter(r => !conflicts.has(r.physical))
+  // A disputed primary cannot establish an outage for ordered team preferences.
+  return { disputed: [...disputed.values()],
+    gaps: gaps + unbound.size + conflicts.size + extra.gaps, routes: [...routes.values()].filter(r => !conflicts.has(r.physical))
     // Every record of a launcher shares its known sandbox and counts as isolated only if all agree.
-    .map(r => ({ ...r, programs: advice.get(r.physical).programs, knownSandbox: sandboxes.get(r.physical), isolated: isolations.get(r.physical) }))
+    .map(r => ({ ...r, programs: advice.get(r.physical).programs, knownSandbox: sandboxes.get(r.physical), isolated: isolations.get(r.physical + (r.program ?? "")) }))
     .sort((a, b) => a.key.localeCompare(b.key)).concat(extra.routes) };
 }
 
 const agreed = (a, b) => a?.filter(program => b?.includes(program));
 
-function allowed(t, r, host, target) {
+function allowed({ task: t, target, isolatedReview }, r, host) {
   const grant = host.grants?.filter(g => g.permission === r.permission);
   const g = grant?.length === 1 && grant[0];
   // A grant may omit these, but it never covers a route that contradicts one.
@@ -169,6 +176,8 @@ function allowed(t, r, host, target) {
       (r.ocxPool ? g.provider !== r.provider || g.account !== undefined || g.tenant !== undefined : g.tenant !== r.tenant) ||
       !list(g.data) || !g.data.includes(t.data) || !list(g.endpoints) || !g.endpoints.includes(t.endpoint) ||
       !list(g.tools) || !t.tools.every(k => g.tools.includes(k) && r.tools.includes(k))) return "permission";
+  if (isolatedReview && (r.original || ((g.tools.length || r.tools.length || r.sandbox === "workspace-write") &&
+      r.sandbox !== "read-only" && !r.isolated))) return "review-isolation";
   if (!["shared", "plaintext", "near"].includes(r.trust) ||
       (r.trust !== "shared" && (r.original || ["inherit", "preserved"].includes(r.mode) || g.crossProvider !== true || r.transportVerified !== true)) ||
       ((r.trust === "near" || r.provider === "near") && (r.trust !== "near" || r.tee !== true || g.near !== true))) return "transport";
@@ -219,7 +228,7 @@ export function forUnit(r, unit, host) {
   const { constraint: { pin }, task } = unit;
   const native = r.transport === "native";
   const program = daybreak.includes(pin?.program) && (!native || r.program) ? pin.program : null;
-  const stated = r.sandbox ?? (program ? r.knownSandbox : undefined);
+  const stated = r.sandbox ?? (program || unit.isolatedReview || unit.readOnlyAdvice ? r.knownSandbox : undefined);
   const sandbox = !native && stated === "workspace-write" && !task.effects.length ? "read-only" : stated;
   if (!program && !r.runtime && !sandbox) return r;
   return { ...r, sandbox, key: hash(...r.identity, ...(program || r.runtime ? [program, r.runtime?.session] : []),
@@ -264,7 +273,7 @@ export function routeKey(r) {
 }
 
 export function bindingFailure(unit, r, host) {
-  const { task, constraint, target, review } = unit;
+  const { task, constraint, review } = unit;
   if (r.transport === "t3") {
     const failure = t3Failure(unit, r, host);
     if (failure) return failure;
@@ -290,6 +299,7 @@ export function bindingFailure(unit, r, host) {
   if (r.transport === "native" && program && !(blue && r.tool === "spawn_agent" && (r.program || !owner))) return "unsupported-native-program";
   if (r.sandbox === undefined ? r.transport === "cli" && host.client === "codex" && program : !sandboxModes.includes(r.sandbox)) return "sandbox";
   if (task.effects.length && (r.sandbox ?? r.knownSandbox) === "read-only") return "sandbox";
+  if (unit.readOnlyAdvice && r.sandbox === "workspace-write") return "review-isolation";
   // A child inherits the session's access, so a Blue reviewer needs a read-only session or its own copy.
   if (r.transport === "native" && r.program && review && r.sandbox !== "read-only" && !r.isolated) return "review-isolation";
   if (named && r.proof !== "guarantee") return "unsupported-launch";
@@ -314,7 +324,7 @@ export function bindingFailure(unit, r, host) {
   if (attempts.some(a => a.route === r.key)) return "attempted";
   if ((engine !== undefined && engine !== r.engine) || (pin.route !== undefined && pin.route !== r.key)) return "role-or-pin";
   const same = owner?.route === r.key;
-  const denial = allowed(task, r, host, target);
+  const denial = allowed(unit, r, host);
   if (denial) return denial;
   if (owner && !same) return "release-owner";
   if (review && (owner || ["inherit", "preserved"].includes(r.mode) || r.independent !== true)) return "independent-review";

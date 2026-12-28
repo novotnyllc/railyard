@@ -142,7 +142,7 @@ export function t3ForUnit(r, { task }, host) {
   return { ...r, request, binding, key: t3Key(binding) };
 }
 
-export function t3Failure({ task, constraint, review, target }, r, host) {
+export function t3Failure({ task, constraint, review, target, isolatedReview }, r, host) {
   const { pin = {}, owner, engine, attempts } = constraint;
   const { request: q, grant: g } = r;
   if (!q) return "t3-not-requested";
@@ -158,6 +158,7 @@ export function t3Failure({ task, constraint, review, target }, r, host) {
   if (q.providerInstanceId !== undefined && q.providerInstanceId !== r.providerInstanceId) return "t3-instance";
   if (pin.program !== undefined || pin.account !== undefined || pin.tenant !== undefined || (pin.transport && pin.transport !== "t3") ||
       (engine && engine !== r.engine) || (pin.route && pin.route !== r.key)) return "role-or-pin";
+  if (isolatedReview && q.isolation !== "worktree") return "review-isolation";
   if (target === "persistent") return "persistent-preflight";
   if (owner && (owner.route !== r.key || review)) return "release-owner";
   if (attempts?.some(a => a.route === r.key)) return "attempted";

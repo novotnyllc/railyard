@@ -1512,6 +1512,24 @@ function blueRequest(rows, output = "finding", change = {}) {
   return input;
 }
 
+test("latest Astra Blue checks the exact live version before launch eligibility or program advertising", () => {
+  const old = "gpt-6.9-astra", model = "gpt-6.10-astra";
+  const rows = [[old, ["proven"]], [model, ["proven"], { programs: [] }]];
+  const latest = { model, latestAstra: true };
+  assert.equal(one(blueRequest(rows)).model, old);
+  assert.equal(one(blueRequest(rows, "finding", { model: old })).model, old);
+  const d = one(blueRequest(rows, "finding", latest));
+  assert.deepEqual([d.args.model, d.program], [model, "daybreak_blue"]);
+  const stale = { ...latest, model: old };
+  assert.equal(one(blueRequest(rows, "finding", stale)).reason, "latest-astra-unconfirmed");
+  assert.equal(one(blueRequest(rows.slice(0, 1), "finding", latest)).reason, "latest-astra-unconfirmed");
+  assert.equal(one(blueRequest(rows, "finding", { ...latest, program: undefined })).reason, "invalid-pin");
+  rows[1][1] = ["native"];
+  const held = one(blueRequest(rows, "finding", latest));
+  assert.equal(held.args, undefined);
+  assert.deepEqual(held.handoff, { model, effort: "high", program: "daybreak_blue" });
+});
+
 test("Codex runs Blue on a proven subagent, then its own CLI, and never on OCX by default", () => {
   const model = "gpt-6-sol", program = "daybreak_blue";
   const launch = (...names) => one(blueRequest([[model, names]]));
@@ -1827,18 +1845,18 @@ test("a handoff never holds a writer slot and waits for real writers, inputs and
   assert.deepEqual(seen(batch(["native", "exec"])), { one: "codex", two: "writer-in-scope" });
 });
 
-test("the packet helper stays closed for sandboxed launches that route.mjs verifies", () => {
+test("the packet helper preserves the observed sandbox on Blue launches", () => {
   const input = blueRequest([["gpt-6-sol", ["exec"]]]);
   const decision = one(input), [route] = input.host.routes;
   const { provider, account, host, tenant, audience, transport, tool, mode, tools, permission } = route;
   const observed = { origin: "runtime", id: "one", worker: "w", model: "gpt-6-sol", effort: "high", program: "daybreak_blue",
     provider, account, host, tenant, audience, transport, tool, mode, tools, permission };
   const packet = change => expandVerify({ decision, revision: "r1", worker: "w", observed: { ...observed, ...change } });
-  assert.equal(packet({ sandbox: "read-only" }).reason, "invalid-receipt");
-  const receipt = { ...packet({}).receipt };
-  assert.equal(invoke({ decision, revision: "r1", worker: "w", receipt }, "verify").reason, "reconnect-by-id");
-  Object.assign(receipt, { sandbox: "read-only", route: routeKey({ ...observed, sandbox: "read-only" }) });
-  assert.equal(invoke({ decision, revision: "r1", worker: "w", receipt }, "verify").reason, "runtime-unverified");
+  for (const sandbox of [undefined, "workspace-write"]) {
+    assert.equal(invoke(packet({ sandbox }), "verify").reason, "reconnect-by-id");
+  }
+  assert.deepEqual(invoke(packet({ sandbox: "read-only" }), "verify"),
+    { action: "hold", reason: "runtime-unverified", consistent: true });
 });
 
 test("a Blue owner is kept only while its task needs the same sandbox", () => {

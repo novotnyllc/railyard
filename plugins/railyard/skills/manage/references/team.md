@@ -90,6 +90,8 @@ Use [specialists](../../../references/specialists.md) and current
 | `engineering-lead` | Astra High | Astra High |
 | `architect`, `experience` | PM covers | Astra High |
 | `quality` | On demand | Astra High |
+| `designer`, `security` | On demand, Astra High | On demand, Astra High |
+| `investigation` | On demand, Neon High | On demand, Neon High |
 
 Temporary workers default to Opus Medium for `engineer` including repairs,
 Helium Medium for bounded `research`, regular Neon High for broad
@@ -99,7 +101,8 @@ The quality lead designs checks. A fresh independent reviewer reports the
 verdict directly to the PM. Preserve mandatory Astra judgments.
 
 Use `template` (`small` or `product`), sparse `roles` and `modes`.
-Use `engineer.archive` for a component. A role can name a model
+Use `engineer.archive` for a component. Keep iOS, mobile, web, performance
+optimization and debugging under `engineer.<component>` with applicable skills. A role can name a model
 (`astra`, `opus`, `helium`, `neon`, `auto` or exact ID), optional provider,
 optional effort and one backup with its own settings. Use friendly names
 only if unambiguous. Resolve a one-off assignment over initiative, then
@@ -136,6 +139,24 @@ material choices to the Director.
 For host-directed T3 assignments, [bind the actual launcher](../../../references/t3.md).
 Keep provider instance, driver and model provider distinct. Never assume
 a T3 child can call tools from its parent's session.
+
+Choose `designer` for interaction and visual decisions, `experience` for
+research. Assign the Reverse Engineer via `investigation` for authorized
+behavior analysis. T3 accepts only read-only evidence outputs (`fact`,
+`limit`, `comparison`, `diagnosis`) for this definition. Product Researcher
+and Engineer remain available for
+general investigations. For [security and REA](../../../references/frontier-model-roles.md#security-and-reverse-engineering)
+keep evidence separate from judgments.
+
+Use `security` for read-only requirements (`design`, `architecture`, plans or
+`recommendation`) and evidence (`fact`, `limit`, `comparison`, `diagnosis`).
+For assessment request only `finding` or `adversarial-finding`. Exclude all
+contributors. The selector requires a new independent pass with no owner,
+history or writes. Supply authorized evidence with no tools in either task or grant, or bind a
+fresh `independent:true` route with `sandbox:"read-only"` or an isolated
+copy (`isolated:true`) without publication credentials. For T3 use
+`purpose:"work"`, `isolation:"worktree"` and host authorization of these
+restrictions. Assign implementation separately to engineering.
 
 Pass a [compact packet](../../../references/native-selection.md) with live
 models or bound host under `packet` and one entry per task under

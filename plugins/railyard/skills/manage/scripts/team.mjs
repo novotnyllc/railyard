@@ -9,6 +9,15 @@ import { bundledNeon, route } from "../../orchestrate/scripts/route.mjs";
 import { expandSelect } from "../../orchestrate/scripts/select-packet.mjs";
 import { fields, inventory, layered, primaryAllowed, resolveChoice, roles, settingFor, validRole, validateTeam } from "./preferences.mjs";
 
+// Security advises on requirements and evidence. Assessment is a separate fresh pass.
+const evidence = ["fact", "limit", "comparison", "diagnosis"];
+const advice = ["design", "architecture", "plan", "substantial-plan", "recommendation", ...evidence];
+
+export function evidenceOnly(task, defaults) {
+  const effects = task?.effects ?? defaults?.effects;
+  return effects?.length === 0 && Array.isArray(task?.outputs) && task.outputs.every(o => evidence.includes(o));
+}
+
 function describe(role, rows, layers, owner) {
   const choice = layered(role, ...layers);
   const primary = resolveChoice(choice, rows);
@@ -71,7 +80,8 @@ export async function runTeam(input, command = "preview", options = {}) {
   const packet = input.packet && expandSelect(input.packet);
   if (packet?.action) return packet;
   if (packet && input.models) throw Error("duplicate-catalog");
-  const rows = packet?.host ? discover({ ...packet.host, client: packet.client }).routes.filter(r => !r.hidden && !bundledNeon(r.model))
+  const bound = packet?.host && discover({ ...packet.host, client: packet.client });
+  const rows = bound ? bound.routes.concat(bound.disputed).filter(r => !r.hidden && !bundledNeon(r.model))
     : inventory(packet?.models ?? input.models);
   const leadRows = input.leadModels ? inventory(input.leadModels) : rows;
   const names = new Set([...roles, ...Object.keys(team.roles ?? {}), ...Object.keys(initiative.roles ?? {})]);
@@ -111,7 +121,9 @@ export async function runTeam(input, command = "preview", options = {}) {
     const once = { roles: { [role]: choice }, modes: policy };
     validateTeam(once);
     const rule = packet.constraints?.find(c => c.id === id) ?? { id };
-    if (role === "review" && !rule.review) {
+    const assessment = role === "security" && (!!rule.review || task.effects?.length > 0 ||
+      !Array.isArray(task.outputs) || task.outputs.some(output => !advice.includes(output)));
+    if ((role === "review" || assessment) && !rule.review) {
       if (!packet.constraints?.includes(rule)) (packet.constraints ??= []).push(rule);
       rule.review = "independent";
     }
@@ -145,7 +157,10 @@ export async function runTeam(input, command = "preview", options = {}) {
       }
     }
     const automatic = Object.values(row.sources).every(scope => scope === "template");
-    preferences.set(id, { setting, role, automatic, assignment: mandatory ? { source: assignment.source, choice } : undefined });
+    const nearEvidence = ["security", "investigation"].includes(role) ? evidenceOnly(task) : undefined;
+    preferences.set(id, { setting, role, automatic, isolatedReview: assessment, nearEvidence,
+      readOnlyAdvice: role === "security" && !assessment,
+      assignment: mandatory ? { source: assignment.source, choice } : undefined });
     resolved.push(row);
   }
   const preview = command === "preview";

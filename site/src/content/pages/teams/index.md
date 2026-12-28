@@ -55,10 +55,12 @@ Preview only. Save nothing and start no work.
 | --- | --- | --- |
 | Product manager | Astra Medium | Astra High |
 | Engineering lead | Astra High | Astra High |
-| Architecture and user experience | PM covers both | Separate roles, Astra High |
+| Architecture and user research | PM covers both | Separate roles, Astra High |
 | Quality lead | On demand | Astra High |
+| Product Designer and Security Engineer | On demand, Astra High | On demand, Astra High |
+| Reverse Engineer through investigation | On demand, Neon High | On demand, Neon High |
 
-These are starting preferences. The current PM stays in place. Small suits a single milestone with few decisions. Choose Product when architecture, experience and test strategy each need attention. The [six specialists](/skills/manage/#choose-a-specialist) describe responsibilities. You can also request just one.
+These are starting preferences. The current PM stays in place. Small suits a single milestone with few decisions. Choose Product when architecture, experience and test strategy each need attention. The [nine specialists](/skills/manage/#choose-a-specialist) describe responsibilities. You can also request just one.
 
 Both templates suggest Opus Medium for implementation and follow-up repairs, Helium Medium for bounded research, regular Gemini Neon High for broad investigation and a fresh Astra High for independent review. The quality lead designs checks. A separate reviewer reports to the PM. [Check model fit](/skills/recommend/) for your task. A team is reusable policy, so previewing it doesn’t create a set of running workers.
 

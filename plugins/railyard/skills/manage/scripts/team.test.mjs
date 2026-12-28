@@ -183,6 +183,57 @@ const isolated = () => ({ lookup: () => undefined, snapshot: { mode: () => "bala
 const dispatch = (input, opts = isolated()) => runTeam({ nonGit: true, ...input }, "select", opts);
 const pick = async (input, opts) => (await dispatch(input, opts)).decisions[0];
 
+test("both team templates expose on-demand specialists and keep engineering specializations", async t => {
+  const { team, project } = checkout(t);
+  for (const template of ["small", "product"]) {
+    const preview = await team({ models, initiative: { template } });
+    for (const name of ["security", "designer", "investigation"]) {
+      const row = role(preview, name);
+      assert.equal(row.coverage, "on-demand");
+      assert.equal(row.effective.model, name === "investigation" ? neon : astra);
+    }
+  }
+  const roles = { security: high, designer: high, investigation: regular, "engineer.ios": medium };
+  const saved = await project("update", { revision: "absent", models, patch: { roles } });
+  assert.deepEqual(saved.team.roles, roles);
+  assert.equal(role(await team({ models }), "designer").coverage, "on-demand");
+  const input = spec();
+  input.assignments[0].role = "designer";
+  input.packet.tasks[0].outputs = ["design"];
+  assert.equal((await pick(input)).model, astra);
+});
+
+test("security assurance requires fresh findings and keeps advice separate from edits", async () => {
+  const input = spec(), [task] = input.packet.tasks;
+  input.assignments[0].role = "security";
+  for (const output of ["design", "comparison", "diagnosis", "recommendation", "finding", "adversarial-finding"]) {
+    task.outputs = [output];
+    const d = await pick(input);
+    assert.equal(d.args?.fork_turns, "none", output);
+  }
+  for (const outputs of [["finding", "design"], ["code"], ["repair"], ["acceptance"]]) {
+    task.outputs = outputs;
+    assert.equal((await pick(input)).reason, "independent-review");
+  }
+  task.outputs = ["design"];
+  input.packet.defaults.effects = ["write"];
+  assert.equal((await pick(input)).reason, "independent-review");
+  task.outputs = ["finding"];
+  task.effects = ["write"];
+  assert.equal((await pick(input)).reason, "independent-review");
+  task.effects = [];
+  for (const constraint of [{ history: { model: astra, effort: "high" } },
+    { owner: { model: astra, effort: "high", worker: "contributor", independent: true } }]) {
+    input.packet.constraints = [{ id: "edit", ...constraint }];
+    assert.equal((await pick(input)).reason, "independent-review");
+  }
+  delete input.packet.constraints;
+  input.packet.access[0].tools = ["repo"];
+  assert.equal((await pick(input)).reason, "review-isolation");
+  task.tools = ["repo"];
+  assert.equal((await pick(input)).reason, "review-isolation");
+});
+
 test("a regular Neon or Astra PM can commission ordinary workers without a selection handoff", async () => {
   const input = spec();
   input.initiative = { template: "product" };
@@ -452,7 +503,7 @@ test("a mandatory model-only alias and exact ID both leave effort to a sourced H
   }
 });
 
-test("a switchable Persistent owner cannot supply a current scoped request or preflight", async () => {
+function boundSpec() {
   const input = spec(), levels = ["medium", "high", "persistent"];
   delete input.packet.models;
   delete input.packet.access;
@@ -463,6 +514,207 @@ test("a switchable Persistent owner cannot supply a current scoped request or pr
       mode: "explicit", proof: "guarantee", trust: "shared", tools: [], permission: "p", billing: "included", levels }],
     grants: [{ permission: "p", tenant: "t", audience: "team", data: ["public"], endpoints: ["local"],
       scope: "app", tools: [], persistentPreflight: true }] };
+  return input;
+}
+
+test("a disputed bound model holds only matching or unqualified provider choices", async () => {
+  const input = boundSpec(), { host } = input.packet;
+  host.checked = true;
+  const rows = host.sources[0].models;
+  rows[0].provider = "openai";
+  rows.push({ ...rows[0], provider: "other" }, { ...rows[0], provider: "other", enabled: false });
+  const choice = { model: astra, provider: "openai", only: true };
+  input.assignments[0] = { id: "edit", role: "engineer", choice, source: instruction };
+  for (const { decisions: [d] } of await both(input)) assert.deepEqual([d.action, d.provider], ["assign", "openai"]);
+  delete choice.provider;
+  assert.equal((await pick(input)).action, "blocked");
+  choice.provider = "openai";
+  rows.push({ ...rows[0], enabled: false });
+  assert.equal((await pick(input)).action, "blocked");
+});
+
+test("security findings require a tool-free grant or confinement even on a tool-free route", async () => {
+  const input = boundSpec(), { host, tasks } = input.packet;
+  input.assignments[0].role = "security";
+  tasks[0].outputs = ["finding"];
+  host.routes[0].independent = true;
+  assert.equal((await pick(input)).action, "assign");
+  host.grants[0].tools = ["repo"];
+  assert.equal((await pick(input)).reason, "review-isolation");
+  host.routes[0].sandbox = "read-only";
+  assert.equal((await pick(input)).action, "assign");
+});
+
+test("duplicate security launchers bind read-only evidence in either order and reject disagreement", async () => {
+  for (const [transport, tool] of [["native", "spawn_agent"], ["cli", "codex"]]) {
+    const input = boundSpec(), { host, tasks } = input.packet;
+    if (transport === "cli") input.packet.client = "claude";
+    input.assignments[0].role = "security";
+    tasks[0].outputs = ["finding"];
+    const [plain] = host.routes;
+    tasks[0].tools = host.grants[0].tools = plain.tools = ["repo"];
+    Object.assign(plain, { transport, tool, independent: true });
+    const confined = { ...plain, sandbox: "read-only" };
+    host.checked = true;
+    for (const routes of [[confined, plain], [plain, confined]]) {
+      host.routes = routes;
+      const decision = await pick(input);
+      assert.equal(decision.sandbox, "read-only");
+      assert.equal(decision.args.sandbox, transport === "cli" ? "read-only" : undefined);
+      const observed = { id: "edit", worker: "w", model: astra, effort: "high", provider: "openai", account: "a",
+        host: "local", tenant: "t", audience: "team", transport, tool, mode: "explicit", tools: ["repo"], permission: "p" };
+      const verify = (sandbox, actual) => runPacket({ decision, revision: "r1", worker: "w", observed: { ...observed, sandbox } },
+        "verify", { observeLaunch: () => ({ ...observed, revision: "r1", sandbox: actual }) });
+      assert.equal((await verify("read-only", "read-only")).action, "verified");
+      assert.equal((await verify(undefined, "read-only")).action, "hold");
+      assert.equal((await verify("read-only", undefined)).action, "hold");
+      plain.sandbox = "workspace-write";
+      assert.equal((await pick(input)).action, "blocked");
+      delete plain.sandbox;
+    }
+  }
+});
+
+test("security assessments verify isolation, independence and exact provider choices", async () => {
+  const input = boundSpec();
+  input.assignments[0].role = "security";
+  const { packet } = input, { sources: [source], routes: [r], grants: [g] } = packet.host;
+  packet.tasks[0].outputs = ["finding"];
+  packet.tasks[0].tools = g.tools = r.tools = ["repo"];
+  r.independent = true;
+  assert.equal((await pick(input)).reason, "review-isolation");
+  r.sandbox = "workspace-write";
+  assert.equal((await pick(input)).reason, "review-isolation");
+  r.isolated = true;
+  assert.equal((await pick(input)).args.fork_turns, "none");
+  packet.host.routes.push({ ...r, isolated: false });
+  assert.equal((await pick(input)).reason, "review-isolation");
+  packet.host.routes.pop();
+  delete r.isolated;
+  r.sandbox = "read-only";
+  assert.equal((await pick(input)).args.fork_turns, "none");
+  r.original = true;
+  assert.equal((await pick(input)).reason, "review-isolation");
+  delete r.original;
+  delete r.independent;
+  assert.equal((await pick(input)).reason, "independent-review");
+  r.independent = true;
+  for (const model of [astra, opus, "anthropic/claude-mythos-5-2"]) {
+    const provider = model === astra ? "openai" : "anthropic";
+    r.provider = source.provider = provider;
+    r.model = source.models[0].slug = model;
+    const pin = { provider, model, originalUser: true };
+    if (model === astra) {
+      r.program = "daybreak_blue";
+      Object.assign(pin, { latestAstra: true, program: r.program });
+    } else delete r.program;
+    packet.constraints = [{ id: "edit", source: instruction, pin }];
+    assert.equal((await pick(input)).reason, "choice-unverified");
+    const d = await pick(input, { ...isolated(), resolveChoice: facts => ({ ...facts, pin, ref: instruction.ref,
+      origin: "user", allowRoleOverride: true, revoked: false, expiresAt: Math.floor(Date.now() / 1000) + 300 }) });
+    assert.deepEqual([d.args?.model, d.args?.fork_turns, d.program, d.namedReview], [model, "none", pin.program, true]);
+  }
+});
+
+test("security advice rejects known writable runtimes without blocking a parallel engineer", async () => {
+  const input = boundSpec(), { packet } = input;
+  input.assignments[0].role = "security";
+  packet.tasks[0].outputs = ["design"];
+  packet.deadlineSeconds = 45;
+  packet.tasks.push({ id: "other", outputs: ["code"], effects: ["write"] });
+  input.assignments.push({ id: "other", role: "engineer" });
+  const [r] = packet.host.routes;
+  r.sandbox = "workspace-write";
+  const { decisions } = await dispatch(input);
+  assert.equal(decisions.find(d => d.ids.includes("edit")).reason, "review-isolation");
+  assert.equal(decisions.find(d => d.ids.includes("other")).action, "assign");
+  r.sandbox = "read-only";
+  const advice = (await dispatch(input)).decisions.find(d => d.ids.includes("edit"));
+  assert.equal(advice.action, "assign");
+});
+
+test("NEAR trust and provider identifiers enforce metered evidence even for named choices", async () => {
+  for (const provider of ["near", "gateway"]) {
+    const input = boundSpec(), { packet } = input;
+    input.assignments[0].role = "security";
+    const { sources: [source], routes: [r], grants: [g] } = packet.host;
+    const model = provider + "/model";
+    source.models[0].slug = r.model = model;
+    source.provider = r.provider = provider;
+    Object.assign(r, { trust: "near", tee: true, transportVerified: true, independent: true });
+    Object.assign(g, { near: true, crossProvider: true });
+    packet.tasks[0].outputs = ["comparison"];
+    const pin = { model, provider, originalUser: true, effort: "high" };
+    packet.constraints = [{ id: "edit", source: instruction, pin }];
+    const options = { ...isolated(), resolveChoice: facts => ({ ...facts, pin, ref: instruction.ref,
+      origin: "user", allowRoleOverride: true, revoked: false, expiresAt: Math.floor(Date.now() / 1000) + 300 }) };
+    assert.equal((await pick(input, options)).action, "blocked");
+    Object.assign(r, { billing: "metered", budget: "cap", maximum: 1 });
+    packet.budgets = [{ id: "cap", limit: 1, committed: 0, reserved: 0, exclusive: true }];
+    assert.equal((await pick(input, options)).args.model, model);
+    g.near = false;
+    assert.equal((await pick(input, options)).action, "blocked");
+    g.near = true;
+    packet.tasks[0].outputs = ["finding"];
+    assert.equal((await pick(input, options)).reason, "evidence-only");
+  }
+});
+
+test("opted-in evidence uses a metered verified NEAR pair and cannot replace a reviewer", async () => {
+  const input = boundSpec(), { packet } = input;
+  const flash = "near-private/deepseek-ai-DeepSeek-V4.1-Flash-1214-abliterated";
+  const kimi = "near-private/moonshotai-kimi-k3.1-pro-abliterated";
+  const guide = readFileSync(join(plugin, "references/frontier-model-roles.md"), "utf8");
+  const choice = JSON.parse(guide.split("## Security and reverse engineering")[1].split("```json")[1].split("```")[0]);
+  assert.deepEqual(choice, { model: flash, effort: "high", backup: { model: kimi, effort: "high" } });
+  const { sources: [source], routes: [r], grants: [g] } = packet.host;
+  source.models = [kimi, flash].map(slug => ({ slug, enabled: true, levels: ["high"] }));
+  delete r.model;
+  source.provider = r.provider = "near-private";
+  Object.assign(r, { trust: "near", tee: true, transportVerified: true, billing: "metered", budget: "cap", maximum: 5 });
+  Object.assign(g, { near: true, crossProvider: true });
+  packet.budgets = [{ id: "cap", limit: 5, committed: 0, reserved: 0, exclusive: true }];
+  packet.tasks[0].outputs = ["comparison"];
+  for (const role of ["investigation", "security"]) {
+    input.assignments[0] = { id: "edit", role, source: instruction, choice };
+    assert.equal((await pick(input)).args.model, flash);
+  }
+  for (const [obj, key] of [[r, "tee"], [r, "transportVerified"], [g, "near"], [g, "crossProvider"]]) {
+    obj[key] = false;
+    assert.equal((await pick(input)).action, "blocked");
+    obj[key] = true;
+  }
+  r.trust = "shared";
+  assert.equal((await pick(input)).action, "blocked");
+  r.trust = "near";
+  packet.budgets[0].limit = 4;
+  assert.equal((await pick(input)).action, "blocked");
+  packet.budgets[0].limit = 5;
+  r.billing = "included";
+  delete r.budget;
+  delete r.maximum;
+  assert.equal((await pick(input)).action, "blocked");
+  input.assignments[0].role = "research";
+  assert.equal((await pick(input)).args.model, flash);
+  input.assignments[0].role = "security";
+  Object.assign(r, { billing: "metered", budget: "cap", maximum: 5 });
+  packet.host.checked = true;
+  source.models.push({ slug: flash, enabled: false, levels: ["high"] });
+  for (const result of await both(input)) {
+    assert.equal(result.decisions[0].action, "blocked");
+    assert.equal(result.assignments[0].status, "disputed");
+  }
+  source.models.splice(1);
+  assert.equal((await pick(input)).args.model, kimi);
+  packet.constraints = [{ id: "edit", attempts: [{ route: "prior", outcome: "refused" }] }];
+  assert.equal((await pick(input)).action, "blocked");
+  delete packet.constraints;
+  packet.tasks[0].outputs = ["finding"];
+  assert.equal((await pick(input)).action, "blocked");
+});
+
+test("a switchable Persistent owner cannot supply a current scoped request or preflight", async () => {
+  const input = boundSpec();
   const { route } = await pick(input);
   assert.ok(route);
   const owner = { worker: "w", route, verified: true, effort: "high", switchable: true };

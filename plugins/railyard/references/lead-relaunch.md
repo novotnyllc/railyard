@@ -25,7 +25,7 @@ outcome that applies.
    even a whole repository. Return findings only. Ask for no confirmation and
    add no child or second reviewer. Named model, provider, effort and program must
    match exactly. [Role defaults](agent-coordination.md#model-and-effort) fill only
-   what the request left open. For Blue, `program` must be `daybreak_blue`. Any active
+   what the request left open. For Blue, `program` must be `daybreak_blue`. Verify [latest Astra](frontier-model-roles.md#security-and-reverse-engineering) when requested. Any active
    OpenAI Blue model matches an open model, and an open effort needs High. Never
    rank a matching lead against other workers.
 5. **Settings unknown.** Report what is missing and stop. If only the program

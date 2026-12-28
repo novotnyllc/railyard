@@ -11,7 +11,8 @@ const aliases = {
   neon: ["antigravity-acp/gemini-4-neon", "gemini-4-neon"],
 };
 const leads = ["pm", "engineering-lead", "architect", "experience", "quality"];
-const workers = { engineer: "opus", research: "helium", investigation: "neon", review: "astra" };
+const onDemand = ["designer", "security", "investigation"];
+const workers = { designer: "astra", security: "astra", engineer: "opus", research: "helium", investigation: "neon", review: "astra" };
 export const roles = [...leads, ...Object.keys(workers)];
 export const validRole = key => typeof key === "string" &&
   (roles.includes(key) || /^engineer\.[a-z0-9][a-z0-9-]{0,47}$/.test(key));
@@ -63,7 +64,7 @@ function setting(template, role) {
   const model = workers[base] ?? "astra";
   const effort = ["engineer", "research"].includes(base) || (base === "pm" && !product) ? "medium" : "high";
   const cover = !product && ["architect", "experience"].includes(base) ? "pm" :
-    !product && base === "quality" ? "on-demand" : undefined;
+    (!product && base === "quality") || onDemand.includes(base) ? "on-demand" : undefined;
   return { model, effort, cover };
 }
 
@@ -78,7 +79,7 @@ export function layered(role, ...layers) {
       result = overlay(result, edit);
       for (const field of Object.keys(edit)) sources[field] = ["project", "initiative", "assignment"][index];
       for (const field of Object.keys(sources)) if (result[field] === undefined) delete sources[field];
-      if (Object.hasOwn(edit, "model")) delete result.cover;
+      if (Object.hasOwn(edit, "model") && !onDemand.includes(role)) delete result.cover;
     }
   }
   // A model-only requirement leaves effort to the task and its own constraints.
@@ -124,7 +125,8 @@ export function resolveChoice({ model, effort, provider }, rows) {
   const names = namesFor(model);
   const listed = auto ? rows : rows.filter(row => names.includes(row.model));
   const candidates = listed.filter(row => !row.disputed && (!provider || provider === row.provider));
-  if (!auto && (listed.some(row => row.disputed) || (listed.length && !candidates.length))) {
+  const disputed = listed.some(row => row.disputed && (!provider || !row.provider || row.provider === provider));
+  if (!auto && (disputed || (listed.length && !candidates.length))) {
     return { requested: { model, provider, effort }, status: "disputed" };
   }
   const available = candidates.filter(row => !row.hidden && row.spawn !== false);
