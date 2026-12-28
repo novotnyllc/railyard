@@ -77,7 +77,7 @@ For unsupported modes keep the selected engine with ordinary effort with explici
 
 ## Worker briefs and evidence
 
-Brief the authorized endpoint, stage, goal, owned paths, constraints, [checks](smallest-system.md#verification), prior results, stops and [Ponytail guidance](smallest-system.md) once per fresh context or changed instruction.
+Brief the authorized endpoint, assigned stage, current goal, owned paths, constraints, [checks](smallest-system.md#verification), prior results, stops and [Ponytail guidance](smallest-system.md) once per fresh context or changed instruction.
 Name tasks at dispatch; leave child [titles](task-titles.md) alone. Apply [readiness](../skills/orchestrate/references/readiness.md) and [Persistent](persistent.md) as needed. Workers never re-enter Orchestrate or redispatch.
 
 Use hub-and-spoke messaging: workers message only the coordinator (forbid peer `send_message` unless brief-authorized for one checkpoint/unblock payload) and return results in their final message; coordinators batch follow-ups and skip acks. On fan-out, optionally share one revision-specific orientation artifact (entry points, contracts, check or code-graph MCP) within the same scope/data boundary.
