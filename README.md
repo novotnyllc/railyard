@@ -288,19 +288,19 @@ $railyard:manage Use this chat as the standing PM for imports. Reconcile decisio
 
 T3 independently auto-settles threads using its own inactivity and PR settings,
 and users can choose `Auto-settle behavior` → `Never` on PM chats. Railyard
-never modifies T3 settings. Auto-settlement requires both explicit user opt-in
-and affirmative evidence that the thread permits auto-settle. Because current
-T3 reads do not expose `Auto-settle behavior`, a general opt-in alone leaves
-the thread open silently. Example opt-in prompt:
+never modifies T3 settings. By default, a user-facing top-level T3 thread
+auto-settles when every request is verified with routine success, nothing needs
+user attention, and the trusted installed plugin's `scripts/t3-settle-check.mjs` (a read-only
+single-row lookup for `T3CODE_THREAD_ID` in `statev2.sqlite`) outputs `clear`.
+Whenever the check outputs `hold`, fails, or is unavailable — or any veto such
+as active PM ownership, open PRs, pins, snooze, background work, unresolved
+commitments, results needing attention, pending decisions, or
+`Auto-settle behavior` → `Never` applies — the thread stays open silently.
 
-```text
-I checked that Auto-settle behavior isn't Never for this thread. Fix the typo in README.md, verify checks pass, and auto-settle it when every request is complete and nothing needs my attention.
-```
-
-When every request is verified with routine success and no veto applies, a
-top-level T3 thread calls `t3_thread_organize({action:"settle"})` once as its
-last tool call before the final reply. Inability to settle leaves the thread
-open silently and never fails a completed task.
+When cleared with no veto, the top-level T3 thread calls
+`t3_thread_organize({action:"settle"})` once as its last tool call before the
+final reply. Inability to settle leaves the thread open silently and never fails
+a completed task.
 
 ## The family
 
