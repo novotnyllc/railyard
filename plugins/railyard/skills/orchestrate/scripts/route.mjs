@@ -25,8 +25,7 @@ const unique = (values, valid = opaque) => Array.isArray(values) && values.every
 const reserved = ["codex-auto-review", "gpt-reserve"];
 const blocked = reason => ({ action: "blocked", reason });
 
-// Typed media processing defaults to Astra without raising the effort floor.
-// Only a model named by the original user replaces that default.
+const judge = "gpt-6.3-astra";
 const media = ["3d-modeling", "video-processing", "audio-processing"];
 // Strongest required role wins. A recommendation cannot be hidden by a lookup.
 const roles = [
@@ -91,7 +90,7 @@ function validConstraint(c, boundLaunch, t3) {
 
 // Resolve by task, never by the claimed settings. Only an independent host
 // can establish an exception or detect a requirement omitted from the packet.
-function checkChoice(input, task, rule, resolveChoice, now, prepared, assignment) {
+function checkChoice(input, task, rule, resolveChoice, now, prepared, { assignment, stated, unproven } = {}, { providers, narrowed, preview }) {
   const { id, scope, outputs } = task;
   const { source, pin, engine, review } = rule;
   const ref = opaque(source?.ref) ? source.ref : undefined;
@@ -99,7 +98,9 @@ function checkChoice(input, task, rule, resolveChoice, now, prepared, assignment
   const attribution = ref ?? (opaque(oneOff?.ref) ? oneOff.ref : undefined);
   const hold = reason => ({ source: attribution, verification: "unverified", failure: blocked(reason) });
   const claimed = pin !== undefined || engine !== undefined;
-  const required = claimed || !!assignment;
+  // A preview reports missing proof. Selection holds on it.
+  const missing = narrowed ? "access-unverified" : unproven;
+  const required = claimed || !!assignment || (!preview && !!missing);
   if (assignment && (!fields(oneOff, ["id", "ref"]) || oneOff.id !== id || !opaque(oneOff.ref))) {
     return hold("missing-choice-source");
   }
@@ -124,24 +125,35 @@ function checkChoice(input, task, rule, resolveChoice, now, prepared, assignment
         !(pin.provider === "openai" && pin.program === "daybreak_blue")))) return hold("invalid-pin");
   }
   if (resolveChoice === undefined) {
+    if (missing && !preview) return hold(missing);
     if (pin?.originalUser || pin?.program || pin?.effort === "persistent") return hold("choice-unverified");
-    return { source: attribution, verification: required ? "attributed" : "none" };
+    return { source: attribution, verification: required ? "attributed" : "none", selectionHold: missing };
   }
   const { batch } = input, revision = input.host?.revision;
   let proof;
   try {
     proof = resolveChoice({ batch, revision, id, scope, outputs: [...outputs], review });
   } catch { return hold("choice-unverified"); }
-  if (proof === null && !required) return { verification: "none" };
-  if (!proof || !required || !isDeepStrictEqual(proof.assignment, assignment) ||
+  if (proof === null && !required) return { verification: "none", selectionHold: missing };
+  // A proven provider scope must match the actual grant, in either direction.
+  const scoped = proof?.providers !== undefined;
+  if ((scoped || (narrowed && !preview)) &&
+      !isDeepStrictEqual(sorted(proof?.providers), sorted(providers))) return hold("access-unverified");
+  // A proven choice that restates the current setting needs no assignment.
+  const agreed = !assignment && isDeepStrictEqual(proof?.assignment, stated);
+  if (!proof || !(required || proof.providers || (stated && agreed)) ||
+      !(agreed || isDeepStrictEqual(proof.assignment, assignment)) ||
       proof.batch !== batch || proof.revision !== revision || proof.id !== id ||
       proof.scope !== scope || proof.review !== review || !isDeepStrictEqual(proof.outputs, outputs) ||
       proof.ref !== ref || proof.engine !== engine || !isDeepStrictEqual(proof.pin, pin && { ...pin }) ||
       !["user", "policy"].includes(proof.origin) || proof.revoked !== false ||
       !Number.isSafeInteger(proof.expiresAt) || proof.expiresAt <= now ||
       (pin?.originalUser && (proof.origin !== "user" || proof.allowRoleOverride !== true))) return hold("choice-unverified");
-  return { source: attribution, verification: "verified" };
+  return { source: attribution, verification: "verified",
+    selectionHold: narrowed && !scoped ? missing : assignment ? undefined : unproven };
 }
+
+const sorted = values => Array.isArray(values) ? values.toSorted() : values;
 
 function validAccess(a) {
   return fields(a, ["scope", "data", "tools", "providers", "billing", "budget", "maximum"]) && opaque(a.scope) &&
@@ -191,7 +203,8 @@ function derive(task, constraint, results) {
   const conflict = results.find(r => r.conflict)?.conflict;
   const persistent = constraint.pin?.effort === "persistent";
   const floored = persistent || floor === "high";
-  const locked = persistent || (floor === "high" && operation !== "selection") || requested.some(name => media.includes(name));
+  // Required judgments keep their own group and capacity. Their model stays open.
+  const locked = persistent || (floor === "high" && operation !== "selection");
   const target = persistent ? "persistent" : conflict ? "high" : review ? reviewTarget(constraint.pin, operation === "adversarial") : floor;
   return { task, constraint, operation, target, review, locked, floored,
     conflict, satisfied: results.length === task.checks.length && results.every(r => r.status === "passed") };
@@ -221,7 +234,7 @@ function expectedEffort({ provider, model }, effort) {
 const matches = (row, setting) => setting && (!setting.model || setting.model === row.model) &&
   (!setting.provider || setting.provider === row.provider);
 
-function qualify(unit, rows, grant, { aliases, adaptiveMode, now, launcher, snapshot }) {
+function qualify(unit, rows, grant, { aliases, adaptiveMode, now, launcher, snapshot, ranking }) {
   const { task, constraint, locked, review, target } = unit;
   const { owner, history, pin = {}, engine, attempts = [] } = constraint;
   if (!launcher) {
@@ -231,9 +244,11 @@ function qualify(unit, rows, grant, { aliases, adaptiveMode, now, launcher, snap
     if (!grant?.data.includes(task.data) || !task.tools.every(t => grant.tools.includes(t))) return blocked("permission");
   }
   if (target === "persistent" && (review || pin.originalUser)) return blocked("role-conflict");
-  // An open Blue request names no model, so it replaces Astra only for its review.
-  const astra = locked && !(pin.originalUser && (pin.model || review));
-  if (astra && ((pin.model && pin.model !== "gpt-6.3-astra") || (pin.provider && pin.provider !== "openai"))) {
+  // Persistent and Daybreak judgments run on Astra. An open Blue request
+  // names no model, so it replaces Astra only for its review.
+  const astra = locked && (target === "persistent" || pin.program?.startsWith("daybreak_")) &&
+    !(pin.originalUser && (pin.model || review));
+  if (astra && ((pin.model && pin.model !== judge) || (pin.provider && pin.provider !== "openai"))) {
     return blocked("role-conflict");
   }
 
@@ -289,12 +304,12 @@ function qualify(unit, rows, grant, { aliases, adaptiveMode, now, launcher, snap
     if (restriction) return restriction;
     const binding = route === "native" ? aliases.get(model) : undefined;
     if (binding === null || (binding && provider && binding.provider !== provider)) return "provider-conflict";
-    if (astra && (model !== "gpt-6.3-astra" || (provider && provider !== "openai") ||
+    if (astra && (model !== judge || (provider && provider !== "openai") ||
         (binding && binding.provider !== "openai"))) return "role";
     if ((pin.model && pin.model !== model) || (pin.provider && pin.provider !== provider)) return "pin";
     if (history && (history.model !== model || (history.provider && history.provider !== provider))) return "history";
     if (!owner && retired(model)) return "retired-model";
-    if ((grant?.providers && !grant.providers.includes(provider)) ||
+    if ((grant?.providers && !grant.providers.includes(provider) && !(ranking && !optIn(row))) ||
         (model.startsWith("google-ai-plan/") && task.data !== "public")) return "data";
     if (!owner && !row.levels.length) return "no-adjustable-effort";
     if (primaryFailures && !launcher && binding && snapshot?.mode(binding) === "exhausted") return "exhausted";
@@ -321,7 +336,9 @@ function qualify(unit, rows, grant, { aliases, adaptiveMode, now, launcher, snap
       // A quota association may constrain a level, never authorize the provider.
       const expected = expectedEffort(binding ?? row, effort);
       const effective = expected ?? effort;
-      const suggested = !!wanted && (!wanted.effort || (wanted.effort === effort && effort === effective));
+      // Harder work raises a preferred effort to the floor and keeps the preferred model.
+      const raised = !preference?.required && efforts.indexOf(wanted?.effort) < efforts.indexOf(target);
+      const suggested = !!wanted && (!wanted.effort || ((raised ? floor : wanted.effort) === effort && effort === effective));
       if ((preference?.required && !suggested) || (pin.effort && (pin.effort !== effort || pin.effort !== effective)) ||
           (unit.ownerChoice && owner.effort !== effective) || (history && history.effort !== effective) ||
           (!specialized && efforts.indexOf(effective) < efforts.indexOf(target)) ||
@@ -341,7 +358,7 @@ function qualify(unit, rows, grant, { aliases, adaptiveMode, now, launcher, snap
       }
       seen.add(effective);
       candidates.push({ model, provider, effort, expected, route, preferred: row.default === effort,
-        suggested, stronger: !exact && effort !== floor && !(suggested && wanted.effort), quotaMode: row.quotaMode,
+        suggested, judge: locked && model === judge, stronger: !exact && effort !== floor && !(suggested && wanted.effort), quotaMode: row.quotaMode,
         ...(launcher && { launcher: row, assignment }) });
     }
     if (!seen.size) return failure;
@@ -454,6 +471,7 @@ function frontier(choices, context) {
     ...metrics.map(key => [key, c => key === "capability" ? -c[key] : value(c, key)]),
     ["preference", peers.some(c => c.suggested) && (c => -Number(c.suggested))],
     ["effort", c => efforts.indexOf(c.expected ?? c.effort)],
+    ["judgment", peers.some(c => c.judge) && (c => -Number(c.judge))],
     ["pool-load", groupLoad(peers)],
     draws[0],
     ["transport", choices[0].assignment && (c => Number(c.assignment.binding.transport !== "native"))],
@@ -666,15 +684,13 @@ function choicesFor(group, balance, context, integration, mandatory = false, cla
         if (!group[0].constraint.owner) return false;
         const row = adaptive.evidence?.find(e => e.commitment === deposit.commitment);
         if (!row) return false;
-        const task = context.tasksById.get(row.id);
-        const rule = context.rules.get(row.id) ?? {};
-        const unit = derive(task, rule, []);
-        if (!checker(unit)) return false;
-        const model = rule.owner?.model ?? rule.pin?.model ??
-          (unit.locked && !rule.pin?.originalUser ? "gpt-6.3-astra" : undefined);
-        const check = aliases.get(model);
-        if (!check || pool(check) !== pool(deposit) || !applies(deposit.window, model)) return false;
-        const inputs = prerequisites(task, context.tasksById);
+        const unit = context.units.find(u => u.task.id === row.id);
+        // Any eligible model may run the check, so all of them must draw on this allowance.
+        if (!checker(unit) || !unit.candidates?.length || !unit.candidates.every(({ model }) => {
+          const check = aliases.get(model);
+          return check && pool(check) === pool(deposit) && applies(deposit.window, model);
+        })) return false;
+        const inputs = prerequisites(unit.task, context.tasksById);
         return group.some(u => inputs.has(u.task.id));
       };
       return forecastQuota({ snapshot, binding, demand: estimate?.demand, balance, forecast: adaptive.forecast, now, aliases, pendingCheck,
@@ -713,7 +729,7 @@ function choicesFor(group, balance, context, integration, mandatory = false, cla
       verified = !unknown && !blocked && !shortfall && !pressure;
     }
     choices.push({ model, provider, effort, expected, preferred, pressure, reported, headroom, actual,
-      verified, suggested: candidate.suggested, stronger: candidate.stronger === true,
+      verified, suggested: candidate.suggested, judge: candidate.judge, stronger: candidate.stronger === true,
       charges: items, group, trace,
       assignment: candidate.assignment, costMicros: candidate.launcher?.costMicros,
       binding, route, mandatory, integration: !!integration, demand, recent: estimate?.recent, forecast,
@@ -972,7 +988,9 @@ function compare(units, context, writers) {
     if (held) {
       // Reserve the whole assignment once, then report readiness for each subset.
       const fallback = !choice.assignment && choice.effort === "persistent" ? "specialized-owner" : undefined;
-      return Array.from(Map.groupBy(group, u => u.defer ?? fallback), ([reason, units]) =>
+      // The comparison pass also needs the model reserved for a waiting check.
+      const waits = u => context.ranking && !u.constraint.owner && u.defer === "dependency" ? undefined : u.defer ?? fallback;
+      return Array.from(Map.groupBy(group, waits), ([reason, units]) =>
         reason ? { ids: idsOf(units), operation: units[0].operation, target: units[0].target,
           action: units[0].guard?.action ?? "defer", reason, qualified: choice.qualified }
           : decision({ ...choice, group: units }));
@@ -1016,7 +1034,7 @@ export function selectBatch(input, options = {}) {
 }
 
 function evaluate(input, { lookup, snapshot, now = Math.floor(Date.now() / 1000), adaptive = {}, observe, trace,
-  providerQuota, resolveChoice, preferences, preview, advice, authorizeT3, observeLaunch }, shadow, prepared = false) {
+  providerQuota, resolveChoice, preferences, preview, advice, authorizeT3, observeLaunch }, shadow, prepared = false, { hidden, ranking } = {}) {
   const { tasks, models = [], access = [], constraints = [], results = [] } = input;
   const launcher = input.host && { ...input.host, client: input.client, now, authorizeT3, observeLaunch };
   if (!opaque(input.client) || !Object.hasOwn(clientCli, input.client) || !opaque(input.batch) ||
@@ -1073,7 +1091,9 @@ function evaluate(input, { lookup, snapshot, now = Math.floor(Date.now() / 1000)
       pending.delete(id);
       const task = tasksById.get(id), rule = rules.get(id) ?? {};
       const request = preferences?.get(id);
-      const choice = checkChoice(input, task, rule, resolveChoice, now, prepared, request?.assignment);
+      const providers = access.find(a => a.scope === task.scope)?.providers;
+      const choice = ranking ? { verification: "none" } : checkChoice(input, task, rule, resolveChoice, now, prepared,
+        request, { providers, narrowed: hidden?.has(id), preview });
       // A rejected claim must never influence role floors, reservations or ranking.
       if (choice.failure) rules.set(id, { ...rule, pin: undefined, engine: undefined, source: undefined });
       // Preferences narrow or rank ordinary options. They confer no exception,
@@ -1109,7 +1129,7 @@ function evaluate(input, { lookup, snapshot, now = Math.floor(Date.now() / 1000)
   // Trusted host option. Never read from the request, the cache or the ledger.
   const reported = opaque(providerQuota?.ocxPool)
     ? { ocxPool: providerQuota.ocxPool, pools: agyReport(providerQuota.report, now) } : undefined;
-  const context = { input, rules, launcher, bindings: inventory?.routes, tasksById, aliases, standards, snapshot, now, adaptive, adaptiveMode: host.adaptiveMode, reported,
+  const context = { input, rules, units: ordered, ranking, launcher, bindings: inventory?.routes, tasksById, aliases, standards, snapshot, now, adaptive, adaptiveMode: host.adaptiveMode, reported,
     ...comparisonFacts(adaptive, lookup, expectedEffort, aliases) };
   const grantFor = task => access.find(a => a.scope === task.scope);
   context.preview = (unit, next, balance, checks) => {
@@ -1220,6 +1240,8 @@ function evaluate(input, { lookup, snapshot, now = Math.floor(Date.now() / 1000)
     if (ids.some(id => units.get(id).choice.verification !== verification)) {
       decision.verifications = Object.fromEntries(ids.map(id => [id, units.get(id).choice.verification]));
     } else decision.verification = verification;
+    const selectionHold = ids.map(id => units.get(id).choice.selectionHold).find(Boolean);
+    if (selectionHold) decision.selectionHold = selectionHold;
     if (unit.advice) {
       const summary = decision.recommendation ?? (typeof unit.advice === "function" ? unit.advice([]) : unit.advice);
       const { suggestion } = summary;
@@ -1238,7 +1260,7 @@ function evaluate(input, { lookup, snapshot, now = Math.floor(Date.now() / 1000)
   }
   if (adaptive.mode === "observe" && (tracing || typeof observe === "function")) {
     const other = evaluate(input, { lookup, snapshot, now, trace, providerQuota, resolveChoice, preferences, preview, advice,
-      adaptive: { ...adaptive, mode: "trial", policy: "B", probability: 1 } }, true, prepared);
+      adaptive: { ...adaptive, mode: "trial", policy: "B", probability: 1 } }, true, prepared, { hidden });
     if (typeof observe === "function") observe(other);
   }
   if (snapshot?.info) {
@@ -1323,15 +1345,37 @@ export async function route(input, command = "select", options = {}) {
   return dispatch(input, options);
 }
 
+// Some listed routes need their own approval. Leaving them out of a grant is
+// expected, so ranking still requires the task's own grant to name them.
+const optIn = ({ provider, model } = {}) => [provider, model?.split?.("/")[0]]
+  .some(name => /^(?:near(?:ai|-private)?|google-ai-plan)$/.test(name));
+
+// Find work that a provider list moved away from the model it would otherwise
+// use. This pass skips the provider list for ordinary rows and only ranks.
+// Every real selection keeps the actual grant.
+function hiddenByAccess(input, options, prepared) {
+  const { models, access } = input;
+  if (input.host || !Array.isArray(models) || !Array.isArray(access) || !access.every(validAccess)) return;
+  const allows = (a, provider) => !a.providers || a.providers.includes(provider);
+  if (access.every(a => models.every(m => allows(a, m?.provider)))) return;
+  const { decisions = [] } = evaluate(input, { ...options, preview: true, resolveChoice: undefined,
+    observe: undefined, trace: undefined }, false, prepared, { ranking: true });
+  return new Set(decisions.filter(d => d.action === "assign").flatMap(({ ids, model }) => ids.filter(id => {
+    const { scope } = input.tasks.find(t => t.id === id);
+    return !allows(access.find(a => a.scope === scope), models.find(m => m?.model === model)?.provider);
+  })));
+}
+
 function dispatch(input, options, prepared = false) {
   const adaptive = options.adaptive ?? {};
   const jobs = adaptive.jobs ?? jobHistory();
   if (jobs.unavailable) return blocked("job-history-unavailable");
-  const result = evaluate(input, { ...options, adaptive: { ...adaptive, jobs } }, false, prepared);
+  options = { ...options, adaptive: { ...adaptive, jobs } };
+  const result = evaluate(input, options, false, prepared, { hidden: hiddenByAccess(input, options, prepared) });
   if (!result.decisions) return result;
   const inherited = new Set(input.constraints?.filter(c => c.history).map(c => c.id));
   for (const decision of result.decisions) {
-    if (decision.action !== "assign" || decision.binding) continue;
+    if (decision.action !== "assign" || decision.binding || decision.selectionHold) continue;
     decision.launch = "requested, not observed";
     decision.args = inherited.has(decision.ids[0]) ? { fork_turns: "all" } :
       { fork_turns: "none", model: decision.model, reasoning_effort: decision.effort };

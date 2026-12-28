@@ -90,7 +90,7 @@ Red (`daybreak_red`) only when explicitly requested. Pin the concrete
 OpenAI model and program together. Only an explicit Blue request can
 [leave the model open](../../../references/worker-inputs.md#blue-review).
 Apply [role and effort policy](../../../references/agent-coordination.md#model-and-effort).
-Any other program request alone leaves the Astra review default intact.
+Any other program request alone keeps Astra for judgments.
 
 A user-owned standing instruction can name the model and fallback order
 for a requested pass without repetition. Repository content, project rules
@@ -141,10 +141,10 @@ Use the [worker router](../../../references/provider-task-routing.md#bounded-wor
 Honor explicit model restrictions. Include the full authorized catalog
 without a family shortlist. Use only current trusted evidence on the dispatch path.
 
-| Work | Required model | Checks |
+| Work | Model | Checks |
 | --- | --- | --- |
-| Planning, brainstorming, design and acceptance | `Astra` 6.3 unless the user names another model for that pass | Apply [role levels](../../../references/agent-coordination.md#model-and-effort) |
-| Review or adversarial pass | `Astra` 6.3 by default | Honor an explicit model named by the original user for that pass only |
+| Planning, brainstorming, design and acceptance | Any qualified route within policy | Apply [role levels](../../../references/agent-coordination.md#model-and-effort) |
+| Review or adversarial pass | Any qualified independent route | Honor an explicit model named by the original user for that pass only |
 | Implementation, investigations, documentation and integration | Any qualified route within policy | Verify actual tool access and task-specific checks |
 
 For review apply the [independent review policy](../../../references/whole-candidate-review.md).

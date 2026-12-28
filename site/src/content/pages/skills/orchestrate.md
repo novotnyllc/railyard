@@ -55,7 +55,7 @@ cancellation need an enforced cutoff, because a prompt alone cannot stop a run.
 
 Start at any effort. A suitable lead can apply the worker routing rules and
 coordinate delivery. For example, Antigravity can keep Gemini 4 Neon High
-in charge of a routine rebase while an independent Astra worker reviews it.
+in charge of a routine rebase while an independent worker reviews it.
 Effort labels alone tell you little about cost across providers.
 
 If Orchestrate verifies that changing the lead would materially improve the
@@ -126,9 +126,11 @@ capacity and total cost including retries and review. Count shared allowances
 once. Use Low for mechanical work and Medium for routine implementation.
 Justify higher effort against the next lower setting.
 
-Any authorized lead can choose worker models and effort. Brainstorming,
-planning, design, acceptance and reviews default to Astra 6.3. If you explicitly name another model, that
-choice applies only to that work or review pass. Independent
+Model and effort are separate choices. Any eligible model can plan, design,
+accept or review at the effort the work needs. Astra 6.3 is a tie-breaker for
+judgments. If you name a model for one task, that choice applies only there.
+Railyard won't swap a selected model or drop a provider on a resubmission
+without evidence that you or your policy asked for it. Independent
 review, access and verification requirements still apply. Use Medium for
 routine independent reviews and High for decisions, architecture, substantial
 plans and complex or adversarial reviews. Reserve XHigh for an explicit request

@@ -17,8 +17,8 @@ every suite. Reuse valid results on the candidate, including on repair pushes.
 
 For light and full first check each proposed component against the original
 request using [smallest system](smallest-system.md).
-Require an independent reviewer even for Astra builds. Default to
-Astra 6.3 unless the original user explicitly names a model for that pass.
+Require an independent reviewer whichever model built the change. Any eligible
+model can review. Honor a model the original user names for that pass.
 Apply [model and effort](agent-coordination.md#model-and-effort) to CE,
 Thermos and read-only reviewers. Enforce the [harness boundary](worker-surfaces.md#harness-boundary)
 for all passes, including cross-model reviews. For a requested or required CE stage, override incompatible defaults and

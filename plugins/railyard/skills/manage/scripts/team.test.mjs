@@ -7,7 +7,8 @@ import test from "node:test";
 import { promisify } from "node:util";
 import { editTeam, layered } from "./preferences.mjs";
 import { runTeam } from "./team.mjs";
-import { runPacket } from "../../orchestrate/scripts/select-packet.mjs";
+import { expandSelect, runPacket } from "../../orchestrate/scripts/select-packet.mjs";
+import { route, selectBatch } from "../../orchestrate/scripts/route.mjs";
 
 const astra = "gpt-6.3-astra", opus = "anthropic/claude-opus-5-6";
 const neon = "antigravity-acp/gemini-4-neon", helium = "antigravity-acp/gemini-helium";
@@ -180,7 +181,16 @@ test("sparse component changes, backup clearing and reset preserve siblings and 
 // No host permissions, outcomes or live quota readings from the test runner.
 const isolated = () => ({ lookup: () => undefined, snapshot: { mode: () => "balanced", windows: () => ({}) },
   adaptive: { jobs: { held: () => false, estimate: () => undefined, jobs: [] } } });
-const dispatch = (input, opts = isolated()) => runTeam({ nonGit: true, ...input }, "select", opts);
+// Stands in for a trusted host that confirms exactly what the request states.
+const authority = input => facts => {
+  const { role: name, source, choice } = input.assignments.find(a => a.id === facts.id);
+  const { pin, engine, source: rule } = input.packet.constraints?.find(c => c.id === facts.id) ?? {};
+  if (!pin && !engine && !source) return null;
+  return { ...facts, pin, engine, ref: rule?.ref, origin: "user", revoked: false, expiresAt: Number.MAX_SAFE_INTEGER,
+    assignment: source && { source, choice: { ...input.initiative?.roles?.[name], ...choice } } };
+};
+const trusted = input => ({ ...isolated(), resolveChoice: authority(input) });
+const dispatch = (input, opts = trusted(input)) => runTeam({ nonGit: true, ...input }, "select", opts);
 const pick = async (input, opts) => (await dispatch(input, opts)).decisions[0];
 
 test("both team templates expose on-demand specialists and keep engineering specializations", async t => {
@@ -262,6 +272,7 @@ test("a regular Neon or Astra PM can commission ordinary workers without a selec
 test("one assignment expires, role choices never appoint a lead or unlock an exception, and the current writer stays", async () => {
   const input = spec();
   input.initiative = { roles: { engineer: regular } };
+  input.assignments[0].source = instruction;
   input.assignments[0].choice = high;
   assert.equal((await pick(input)).model, astra);
   delete input.assignments[0].choice;
@@ -273,10 +284,10 @@ test("one assignment expires, role choices never appoint a lead or unlock an exc
   input.packet.constraints = [];
   input.assignments[0].source = instruction;
   input.assignments[0].choice = { ...regular, only: true };
-  assert.equal((await pick(input)).action, "blocked");
+  assert.deepEqual([(await pick(input)).model, (await pick(input)).effort], [neon, "high"]);
   input.packet.constraints = [{ id: "edit", pin: { model: neon, provider: "antigravity-acp", originalUser: true },
     source: { id: "edit", ref: "user" } }];
-  assert.equal((await pick(input)).reason, "choice-unverified");
+  assert.equal((await pick(input, isolated())).reason, "choice-unverified");
   input.assignments[0].role = "pm";
   await assert.rejects(dispatch(input), /invalid-assignment/);
 });
@@ -299,6 +310,7 @@ test("a preference steers ties in both policies and yields to measured quality a
   assert.equal((await pick(input, options)).model, astra);
   input.assignments[0].source = instruction;
   input.assignments[0].choice = pair;
+  options.resolveChoice = authority(input);
   assert.equal((await pick(input, options)).model, astra);
 });
 
@@ -319,7 +331,7 @@ test("only, preference and ordered backup stay distinct across drift, refusal, h
   assign.choice = medium;
   assert.equal((await pick(input)).model, astra);
   assign.choice = pair;
-  const options = isolated();
+  const options = trusted(input);
   options.adaptive.routes = [{ id: "edit", refused: true }];
   assert.equal((await pick(input, options)).reason, "refusal");
   input.packet.access[0].providers = ["openai"];
@@ -428,13 +440,13 @@ test("an absent friendly primary uses its provider family for access checks only
   input.packet.access[0].providers = ["anthropic", "openai"];
   input.assignments[0].source = instruction;
   input.assignments[0].choice = pair;
-  const run = command => runTeam(input, command, isolated());
+  const run = command => runTeam(input, command, trusted(input));
   const results = await Promise.all(["preview", "select"].map(run));
   assert.deepEqual(results.map(r => [r.decisions[0].model, r.decisions[0].effort, r.assignments[0].fallback]),
     [[astra, "high", "unavailable"], [astra, "high", "unavailable"]]);
   assert.equal(results[0].decisions[0].args, undefined);
   assert.equal(results[1].decisions[0].args.model, astra);
-  const refused = isolated();
+  const refused = trusted(input);
   refused.adaptive.routes = [{ id: "edit", refused: true }];
   assert.equal((await pick(input, refused)).reason, "refusal");
   for (const choice of [{ ...pair, model: "unknown" }, { ...pair, provider: "another" }]) {
@@ -455,7 +467,7 @@ test("an absent friendly primary uses its provider family for access checks only
   assert.equal((await pick(input)).action, "blocked");
 });
 
-const both = (input, options = isolated()) => Promise.all(["preview", "select"].map(command =>
+const both = (input, options = trusted(input)) => Promise.all(["preview", "select"].map(command =>
   runTeam({ ...input, nonGit: true }, command, options)));
 
 test("one-off restrictions require scoped evidence before grouping, even with an empty host policy", async () => {
@@ -473,7 +485,8 @@ test("one-off restrictions require scoped evidence before grouping, even with an
 });
 
 test("a sourced partial pin intersects the ordered pair before comparing unrelated workers", async () => {
-  const input = spec(), options = isolated();
+  const input = spec(), options = trusted(input);
+  input.assignments[0].source = instruction;
   input.initiative = { roles: { engineer: pair } };
   input.packet.constraints = [{ id: "edit", source: { id: "edit", ref: "scope" }, pin: { effort: "medium" } }];
   options.lookup = ({ model }) => ({ basis: "local-v1", capability: model === neon ? 1 : 0.5, count: 100 });
@@ -486,6 +499,7 @@ test("a sourced partial pin intersects the ordered pair before comparing unrelat
 test("a required model cannot be discarded when a different setting would be inherited", async () => {
   const input = spec();
   input.initiative = { roles: { engineer: { model: "opus", only: true } } };
+  input.assignments[0].source = instruction;
   input.packet.constraints = [{ id: "edit", history: { model: neon, effort: "high" } }];
   for (const result of await both(input)) assert.equal(result.decisions[0].action, "blocked");
 });
@@ -743,7 +757,7 @@ test("a switchable Persistent owner cannot supply a current scoped request or pr
     brief: { longOptimization: true, authorized: true, unblocked: true, metric: "cost", direction: "decrease",
       target: 5, baseline: 10, scope: "app", quality: "contracts", measure: "fixture", deadline: now + 300,
       maxAttempts: 4, maxStalled: 2, trials: [], next: "measure" } };
-  assert.equal((await pick(input)).reason, "choice-unverified");
+  assert.equal((await pick(input, isolated())).reason, "choice-unverified");
   const options = { ...isolated(), resolveChoice: identity => ({ ...identity, ref: "current", pin,
     origin: "policy", expiresAt: now + 300, revoked: false }) };
   for (const { decisions: [d] } of await both(input, options)) {
@@ -762,8 +776,12 @@ test("one-off and standing restrictions need distinct exact evidence from a conf
   const proof = { batch: "work", id: "edit", outputs: ["code"], scope: "app", origin: "user",
     revoked: false, expiresAt: 501, pin: { effort: "medium" }, ref: "scope", assignment };
   const options = { ...isolated(), now: 500 };
-  for (const verification of ["attributed", "verified"]) {
-    if (verification === "verified") options.resolveChoice = () => proof;
+  // A reference alone previews the change. Only host proof launches it.
+  const [shown, unproven] = (await both(input, options)).map(r => r.decisions[0]);
+  assert.deepEqual([shown.model, shown.verification, shown.selectionHold], [opus, "attributed", "choice-unverified"]);
+  assert.deepEqual([unproven.action, unproven.reason, unproven.args], ["blocked", "choice-unverified", undefined]);
+  for (const verification of ["verified"]) {
+    options.resolveChoice = () => proof;
     for (const { decisions: [d], assignments: [row] } of await both(input, options)) {
       assert.deepEqual([d.model, d.effort, d.source, d.verification, row.source, row.verification],
         [opus, "medium", "scope", verification, "user-edit", verification]);
@@ -784,9 +802,12 @@ test("one-off and standing restrictions need distinct exact evidence from a conf
   delete input.packet.constraints;
   options.resolveChoice = () => null;
   input.initiative = { roles: { engineer: pair } };
-  assert.equal((await pick(input, options)).model, opus);
+  assert.equal((await pick(input, options)).reason, "missing-choice-source");
+  input.assignments[0].source = instruction;
+  assert.equal((await pick(input, options)).reason, "choice-unverified");
+  assert.equal((await pick(input)).model, opus);
   input.packet.tasks[0].outputs = ["architecture"];
-  assert.equal((await pick(input, options)).action, "blocked");
+  assert.equal((await pick(input)).action, "blocked");
 });
 
 test("only an attributable, compatible one-off can inherit a required model", async () => {
@@ -805,21 +826,22 @@ test("only an attributable, compatible one-off can inherit a required model", as
   for (const { decisions: [d] } of await both(input)) assert.deepEqual([d.action, d.reason], ["blocked", "checkpoint-owner"]);
 });
 
-test("documented one-off and mixed constraints run through the same attributed CLI", async t => {
+test("the documented pin runs from the CLI and a changed pair only previews there", async t => {
   const { team } = checkout(t);
   const guide = readFileSync(join(plugin, "skills/manage/references/team.md"), "utf8");
   const examples = [...guide.matchAll(/```json\n([\s\S]*?)\n```/g)].map(match => JSON.parse(match[1]));
   assert.equal(examples.length, 2);
+  const [pinned, changed] = examples;
   for (const command of ["preview", "select"]) {
-    for (const [index, input] of examples.entries()) {
-      const { decisions: [d], assignments: [a] } = await team(input, command);
-      assert.deepEqual([d.model, d.source, d.verification, a.source, a.verification, !!d.args],
-        [index ? opus : astra, index ? "limit" : "user-edit", "attributed", "user-edit", "attributed", command === "select"]);
-    }
+    const { decisions: [d] } = await team(pinned, command);
+    assert.deepEqual([d.model, d.effort, d.source, d.verification, !!d.args], [astra, "high", "user-edit", "attributed", command === "select"]);
     const unavailable = structuredClone(examples[1]);
     unavailable.packet.models.shift();
     assert.equal((await team(unavailable, command)).decisions[0].action, "blocked");
   }
+  const { decisions: [shown], assignments: [row] } = await team(changed, "preview");
+  assert.deepEqual([shown.model, shown.selectionHold, row.source], [opus, "choice-unverified", "user-edit"]);
+  assert.equal((await team(changed, "select")).decisions[0].reason, "choice-unverified");
 });
 
 test("disputed primary identities hold an ordered pair before any grant or backup decision", async () => {
@@ -893,12 +915,11 @@ test("partial or ambiguous live rows cannot borrow an absent primary's grant ide
 test("a task editing an inherited pair needs a source for that edit", async () => {
   const input = spec();
   input.initiative = { roles: { engineer: pair } };
-  assert.equal((await pick(input)).model, opus);
   input.assignments[0].choice = { effort: "high" };
   assert.equal((await pick(input)).reason, "missing-choice-source");
   input.assignments[0].source = instruction;
   const { model, effort, verification } = await pick(input);
-  assert.deepEqual([model, effort, verification], [opus, "high", "attributed"]);
+  assert.deepEqual([model, effort, verification], [opus, "high", "verified"]);
 });
 
 test("verified one-off conflicts preserve the active writer and its reservation without authorizing continuation", async () => {
@@ -957,8 +978,7 @@ test("a contradictory qualified listing survives native alias suppression for ow
   }
 });
 
-test("consistently disabled native deployments allow one eligible backup but cannot start, including duplicates", async t => {
-  const { team } = checkout(t);
+test("consistently disabled native deployments allow one eligible backup but cannot start, including duplicates", async () => {
   const input = spec();
   const disabled = listing(opus, { multi_agent_version: "disabled" });
   const active = listing(opus);
@@ -967,8 +987,7 @@ test("consistently disabled native deployments allow one eligible backup but can
     [{ ...disabled, supported_reasoning_levels: undefined }]]) {
     input.packet.models = codexCatalog(listing(astra), ...rows);
     input.assignments[0] = { id: "edit", role: "engineer", source: instruction, choice: pair };
-    for (const command of ["preview", "select"]) {
-      const { decisions: [d], assignments: [a] } = await team(input, command);
+    for (const { decisions: [d], assignments: [a] } of await both(input)) {
       assert.deepEqual([d.model, d.effort, a.fallback], [astra, "high", "unavailable"]);
     }
     input.assignments[0].choice = { ...medium, only: true };
@@ -1034,4 +1053,252 @@ test("a model-only one-off does not require an unstated provider on the running 
   assignment.choice = { model: opus, only: true };
   owner.provider = "other";
   await check("blocked");
+});
+
+const other = "other/unpinned";
+const wide = () => {
+  const input = spec();
+  input.packet.models = [...models, { slug: other, provider: "other", enabled: true, levels: ["medium", "high"] }];
+  input.packet.access[0].providers = ["openai", "anthropic", "antigravity-acp", "other"];
+  return input;
+};
+
+test("resubmitting the same task cannot replace a saved or template setting", async t => {
+  const { team, project } = checkout(t);
+  const cli = spec();
+  assert.deepEqual([(await team(cli, "select")).decisions[0].model], [opus]);
+  // The same tests-only task came back with an unrequested stronger engineer.
+  cli.packet.tasks[0].outputs = ["tests"];
+  cli.initiative = { roles: { engineer: high } };
+  assert.equal((await team(cli, "select")).decisions[0].reason, "missing-choice-source");
+  const shown = (await team(cli)).decisions[0];
+  assert.deepEqual([shown.model, shown.selectionHold, shown.args], [astra, "choice-unverified", undefined]);
+  cli.assignments[0].source = instruction;
+  for (const change of [{}, { only: true }, { backup: medium }, { backup: null }]) {
+    cli.initiative.roles.engineer = { ...high, ...change };
+    assert.equal((await team(cli, "select")).decisions[0].reason, "choice-unverified", JSON.stringify(change));
+  }
+  delete cli.initiative;
+  await project("update", { revision: "absent", models, patch: { roles: { engineer: { model: "auto" } } } });
+  cli.assignments[0].choice = high;
+  const { decisions: [held] } = await team(cli, "select");
+  assert.deepEqual([held.reason, held.args], ["choice-unverified", undefined]);
+  delete cli.assignments[0].choice;
+  delete cli.assignments[0].source;
+  assert.equal((await team(cli, "select")).decisions[0].action, "assign");
+  // A saved model from any provider survives a grant that drops only that provider.
+  const zai = [...models, { slug: "zai/glm-5.4", provider: "zai", enabled: true, levels: ["medium", "high"] }];
+  let { revision } = await project("show");
+  ({ revision } = await project("update", { revision, models: zai, patch: { roles: { engineer: { model: "zai/glm-5.4", effort: "high" } } } }));
+  cli.packet.models = zai;
+  assert.equal((await team(cli, "select")).decisions[0].model, "zai/glm-5.4");
+  cli.packet.access[0].providers = ["openai", "anthropic", "antigravity-acp"];
+  assert.equal((await team(cli, "select")).decisions[0].reason, "access-unverified");
+  delete cli.packet.access[0].providers;
+  // A saved requirement cannot be loosened for one task either.
+  await project("update", { revision, models, patch: { roles: { engineer: { ...medium, only: true } } } });
+  cli.assignments[0].source = instruction;
+  for (const choice of [{ only: false }, { model: "auto" }, high]) {
+    cli.assignments[0].choice = choice;
+    assert.equal((await team(cli, "select")).decisions[0].reason, "choice-unverified");
+  }
+});
+
+test("restating the current setting needs no proof, with or without a host", async () => {
+  const input = spec();
+  for (const choice of [medium, { model: "opus" }, { ...medium, provider: "anthropic" }]) {
+    input.assignments[0] = { id: "edit", role: "engineer", choice };
+    assert.equal((await pick(input, isolated())).model, opus);
+    input.initiative = { roles: { engineer: choice } };
+    assert.equal((await pick(input, isolated())).model, opus);
+    input.assignments[0].source = instruction;
+    delete input.initiative;
+    for (const options of [isolated(), trusted(input)]) assert.equal((await pick(input, options)).model, opus);
+  }
+});
+
+test("a narrowed provider list cannot quietly replace the model the task would get", async () => {
+  // Saved Opus, template Opus and a saved model from an unlisted family all count.
+  const input = wide();
+  assert.equal((await pick(input)).model, opus);
+  input.packet.access[0].providers = ["openai"];
+  let [shown, held] = (await both(input)).map(r => r.decisions[0]);
+  assert.deepEqual([shown.model, shown.selectionHold, shown.args], [astra, "access-unverified", undefined]);
+  assert.deepEqual([held.reason, held.args], ["access-unverified", undefined]);
+  // An open choice is held whenever its winner was removed, whichever provider that is.
+  input.initiative = { roles: { engineer: { model: "auto" } } };
+  input.assignments[0].source = instruction;
+  const all = wide().packet.access[0].providers;
+  const winners = new Set();
+  for (let i = 0; i < 24; i++) {
+    input.packet.batch = "b" + i;
+    input.packet.access[0].providers = all;
+    const { model } = await pick(input);
+    const { provider } = input.packet.models.find(m => m.slug === model);
+    winners.add(provider);
+    input.packet.access[0].providers = all.filter(p => p !== provider);
+    const calls = [], base = authority(input);
+    const options = { ...isolated(), resolveChoice: facts => { calls.push(facts.id); return base(facts); } };
+    assert.equal((await pick(input, options)).reason, "access-unverified");
+    assert.deepEqual(calls, ["edit"]);
+    // Removing a provider that would not have won leaves the choice alone.
+    input.packet.access[0].providers = [provider];
+    assert.equal((await pick(input)).model, model);
+  }
+  assert.ok(winners.has("other") && winners.size > 1);
+});
+
+test("separately approved routes outside the grant never hold ordinary work", async () => {
+  const input = spec();
+  const routes = [["near-private/deepseek", "near-private"], ["near-private/deepseek-flash", "nearai"], ["nearai/kimi", "nearai"],
+    ["near/qwen", "near"], ["google-ai-plan/gemini", "google-ai-plan"]];
+  const separate = routes.map(([model, provider]) => ({ model, provider, levels: ["low", "medium", "high"] }));
+  input.packet.models = [...models.map(({ slug, provider, levels }) => ({ model: slug, provider, levels })), ...separate];
+  input.packet.access[0].providers = ["openai", "anthropic", "antigravity-acp"];
+  input.initiative = { roles: { engineer: { model: "auto" } } };
+  input.assignments[0].source = instruction;
+  for (let i = 0; i < 24; i++) {
+    input.packet.batch = "b" + i;
+    const { action, model } = await pick(input);
+    assert.equal(action, "assign");
+    assert.ok(models.some(m => m.slug === model), model);
+    // Another scope's approval of these routes says nothing about this task.
+    input.packet.access.push({ scope: "different", data: ["public"], tools: [], providers: [...new Set(routes.map(([, provider]) => provider))] });
+    assert.equal((await pick(input)).model, model);
+    // Ordinary providers dropped from this scope still hold it.
+    const { providers } = input.packet.access[0];
+    const chosen = models.find(m => m.slug === model).provider;
+    input.packet.access[0].providers = providers.filter(p => p !== chosen);
+    assert.equal((await pick(input)).reason, "access-unverified");
+    input.packet.access[0].providers = providers;
+    input.packet.access.pop();
+  }
+});
+
+test("host proof of a provider list must match the actual grant and never widens it", async () => {
+  const input = wide();
+  input.packet.access[0].providers = ["openai"];
+  const proof = providers => ({ ...isolated(), resolveChoice: facts => ({ ...facts, providers, origin: "policy",
+    revoked: false, expiresAt: Number.MAX_SAFE_INTEGER }) });
+  const allowed = await pick(input, proof(["openai"]));
+  assert.deepEqual([allowed.model, allowed.verification], [astra, "verified"]);
+  for (const providers of [["anthropic"], ["openai", "anthropic"], undefined]) {
+    assert.equal((await pick(input, proof(providers))).action, "blocked");
+  }
+  // A proven restriction missing from a wider request is a real rule that was dropped.
+  for (const actual of [["anthropic"], ["openai", "anthropic"], undefined]) {
+    input.packet.access[0].providers = actual;
+    assert.equal((await pick(input, proof(["openai"]))).reason, "access-unverified");
+  }
+  // A sourced pin already names the provider, so the narrower grant changes nothing.
+  input.packet.access[0].providers = ["openai"];
+  input.packet.constraints = [{ id: "edit", source: { id: "edit", ref: "user" }, pin: { provider: "openai" } }];
+  assert.equal((await pick(input, isolated())).model, astra);
+});
+
+test("no caller option can turn the comparison pass into a dispatch beyond the grant", async () => {
+  const input = spec();
+  input.packet.models = models.slice(0, 2);
+  for (const providers of [["openai"], ["antigravity-acp"]]) {
+    input.packet.access[0].providers = providers;
+    const packet = () => expandSelect(structuredClone(input.packet));
+    for (let i = 0; i < 12; i++) {
+      input.packet.batch = "b" + i;
+      for (const flags of [{ ranking: true }, { hidden: new Set() }, { ranking: true, hidden: new Set(), preview: true }]) {
+        const options = { ...isolated(), ...flags };
+        for (const { decisions: [d] } of [selectBatch(packet(), options), await route(packet(), "select", options),
+          await dispatch(input, options)]) {
+          assert.ok(!d.args || providers.includes(models.find(m => m.slug === d.args.model).provider), JSON.stringify(d));
+          if (d.model && !d.selectionHold) assert.ok(providers.includes(models.find(m => m.slug === d.model).provider));
+        }
+        assert.equal((await dispatch(input, options)).decisions[0].reason,
+          "access-unverified");
+      }
+    }
+  }
+});
+
+test("a role keeps its model at the effort harder work needs", async () => {
+  const input = spec();
+  input.packet.tasks[0].outputs = ["architecture", "code", "tests"];
+  const result = await pick(input, isolated());
+  assert.deepEqual([result.model, result.effort], [opus, "high"]);
+  for (const outputs of [["finding"], ["acceptance"], ["recommendation"], ["plan"], ["video-processing"]]) {
+    input.packet.tasks[0].outputs = outputs;
+    input.packet.models = models.slice(1, 2);
+    const only = await pick(input, isolated());
+    assert.deepEqual([only.action, only.model], ["assign", opus], outputs[0]);
+  }
+});
+
+test("a narrowed review holds its unfinished input before that work starts", async () => {
+  const input = spec(), { packet } = input;
+  packet.models = models.slice(0, 2);
+  packet.access[0].providers = ["anthropic"];
+  packet.tasks.push({ id: "check", outputs: ["finding"], dependencies: ["edit"] });
+  input.assignments.push({ id: "check", role: "review" });
+  const reasons = async () => (await dispatch(input, isolated())).decisions
+    .map(d => [d.ids[0], d.action, d.reason]).sort();
+  assert.deepEqual(await reasons(), [["check", "blocked", "access-unverified"], ["edit", "blocked", "required-check-unavailable"]]);
+  packet.results = [{ id: "edit", check: "suite", status: "passed" }];
+  assert.deepEqual(await reasons(), [["check", "blocked", "access-unverified"], ["edit", "reuse", "checks-passed"]]);
+  // With its own provider allowed, the waiting review leaves the edit alone.
+  delete packet.results;
+  packet.access[0].providers = ["anthropic", "openai"];
+  assert.deepEqual(await reasons(), [["check", "defer", "dependency"], ["edit", "assign", "implementation"]]);
+});
+
+test("a role keeps its model when only the harder effort is listed", async () => {
+  const input = spec();
+  input.packet.tasks[0].outputs = ["architecture"];
+  for (const levels of [["high"], ["medium", "high"]]) {
+    input.packet.models = [models[0], { ...models[1], levels }];
+    const d = await pick(input, isolated());
+    assert.deepEqual([d.model, d.effort], [opus, "high"], levels.join());
+  }
+  // An exact Medium requirement still cannot be raised.
+  input.packet.models = [models[0], { ...models[1], levels: ["high"] }];
+  input.assignments[0] = { id: "edit", role: "engineer", source: instruction, choice: { ...medium, only: true } };
+  assert.equal((await pick(input)).action, "blocked");
+});
+
+test("a preview reports provider proof separately from assignment proof", async () => {
+  const input = spec();
+  input.packet.models = models.slice(0, 2);
+  input.packet.access[0].providers = ["anthropic"];
+  input.assignments[0] = { id: "edit", role: "engineer", source: instruction, choice: high };
+  const [shown, held] = (await both(input)).map(r => r.decisions[0]);
+  assert.deepEqual([shown.model, shown.selectionHold, held.reason], [opus, "access-unverified", "access-unverified"]);
+  const base = authority(input);
+  const options = { ...isolated(), resolveChoice: facts => ({ ...base(facts), providers: ["anthropic"] }) };
+  for (const { decisions: [d] } of await both(input, options)) {
+    assert.deepEqual([d.model, d.verification, d.selectionHold], [opus, "verified", undefined]);
+  }
+});
+
+test("saved exact choices compare by deployment, and repeating one needs no proof", async t => {
+  const { team, project } = checkout(t);
+  const short = "claude-opus-5-6";
+  const listed = [...models, { ...models[1], slug: short }].map(({ slug, ...row }) => ({ model: slug, provider: row.provider, levels: row.levels }));
+  const input = spec();
+  input.packet.models = listed;
+  const save = async engineer => project("update", { revision: (await project("show")).revision, models: listed, patch: { roles: { engineer } } });
+  const run = async () => (await team(input, "select")).decisions[0];
+  await save({ model: opus, only: true });
+  assert.equal((await run()).model, opus);
+  input.initiative = { roles: { engineer: { model: short } } };
+  assert.equal((await run()).reason, "missing-choice-source");
+  delete input.initiative;
+  input.assignments[0].choice = { model: opus, only: true };
+  assert.equal((await run()).model, opus);
+  // Backups are compared by deployment too.
+  await save({ ...high, only: false, backup: { model: opus, effort: "medium" } });
+  input.assignments[0].choice = { backup: { model: opus, effort: "medium" } };
+  assert.equal((await run()).model, astra);
+  input.assignments[0].choice = { backup: { model: short, effort: "medium" } };
+  assert.equal((await run()).reason, "missing-choice-source");
+  // A friendly name restates the exact ID only when the listing has one match.
+  input.packet.models = models;
+  input.assignments[0].choice = { backup: { model: "opus", effort: "medium" } };
+  assert.equal((await run()).model, astra);
 });

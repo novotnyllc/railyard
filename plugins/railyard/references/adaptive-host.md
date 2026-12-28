@@ -26,7 +26,7 @@ Offline replay never consults this file.
 
 For compact native batches put the `models` array from
 [`catalog.mjs codex`](worker-surfaces.md#full-codex-catalog) directly into
-`select-packet.mjs --run`. Keep all rows. This mixed batch illustrates the wire format.
+`select-packet.mjs --run`. Keep all rows.
 
 ```json
 {
@@ -45,7 +45,6 @@ Use a task-scoped `source` with opaque `ref` covering the entire required
 ordinary restrictions as `attributed`. It cannot detect an omitted rule,
 verify a claim or attest listing completeness. Missing sources, unverified
 `originalUser`, programs and Persistent choices hold affected tasks.
-Never remove a restriction to proceed.
 
 For independent verification use `route` or `runPacket` with a synchronous
 `options.resolveChoice({batch,revision,id,scope,outputs,review})` controlled
@@ -59,13 +58,17 @@ Unavailable evidence or any mismatch holds the task. No such authority
 ships here. Caller-generated callbacks, turn settings, prose overrides and
 T3 message roles alone cannot authenticate worker choices.
 
-A mandatory [Manage assignment](../skills/manage/references/team.md#assign)
-also requires `proof.assignment` with its exact `{source,choice}`, including
-the task ID, opaque reference and any ordered backup. Keep top-level
+A [Manage assignment](../skills/manage/references/team.md#assign) that changes
+the saved or template setting also requires `proof.assignment` with its
+exact `{source,choice}`, including any ordered backup. For a changed
+initiative role, `choice` is the full resulting setting. Keep top-level
 `ref` for a separate packet pin or engine only. Verify both against the
-same current task, scope, outputs, review and revision. Omit `assignment`
-for a soft preference or unchanged saved restriction. None of these
-settings grants a role exception. A bound Persistent owner needs a current
+same current task. Omit `assignment` for an unchanged setting.
+
+Return `proof.providers` when policy limits providers. It must match the
+task's `access.providers`, in any order. It clears an `access-unverified`
+hold and never widens access. A mismatch or missing limit holds the task.
+The CLI has no resolver, so use a sourced pin there. A bound Persistent owner needs a current
 scoped Persistent pin and preflight even if switching is supported.
 
 For bound verification supply synchronous `options.observeLaunch(worker)`

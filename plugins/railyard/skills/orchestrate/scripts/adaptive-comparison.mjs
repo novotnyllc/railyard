@@ -197,8 +197,9 @@ export function qualityRows(choices) {
 }
 
 const sample = c => c.standard && Number.isSafeInteger(c.count) && c.count > 0 && quality(c.capability);
-const fixed = c => c.integration || c.mandatory || c.group.some(({ locked, constraint }) =>
-  locked || constraint.pin?.model || constraint.history || constraint.owner);
+const required = c => c.integration || c.mandatory || c.group.some(({ constraint }) =>
+  constraint.pin?.model || constraint.history || constraint.owner);
+const fixed = c => required(c) || c.group.some(u => u.locked);
 const canLearn = c => c.group.every(({ evidence: e }) => e?.reversible === true &&
   e.independent === true && e.check === "detecting" && e.consequence === "visible");
 
@@ -382,12 +383,12 @@ export function rankBy(peers, criteria, adaptive = false) {
   const resolve = first.group.length === 1 && first.group[0].advice;
   if (typeof resolve === "function") first.recommendation = resolve(ranked);
   const advice = first.recommendation?.suggestion;
-  if (advice && !fixed(first) && !first.group[0].handoff && first.route === "native") {
+  if (advice && !required(first) && !first.group[0].handoff && first.route === "native") {
     const candidate = ranked.find(c => c.route === "native" && c.model === advice.model && c.provider === advice.provider &&
       c.effort === advice.effort && (!c.expected || c.expected === c.effort));
     const tiedOn = ["basis", "count", "capability", "elapsed", "work", "demand", "costMicros", "pressure",
       "reported", "actual", "headroom", "verified", "poolLoad", "providerLoad", "modelLoad", "starts", "recent"];
-    const tiedRules = order.filter(([name]) => !["spread", "preference"].includes(name));
+    const tiedRules = order.filter(([name]) => !["spread", "preference", "judgment"].includes(name));
     if (candidate && candidate !== first && !candidate.binding?.cached &&
         tiedOn.every(k => isDeepStrictEqual(first[k], candidate[k])) &&
         !compare(first, candidate, false, tiedRules) &&
@@ -481,6 +482,7 @@ export function rankChoices(choices, context) {
     ["expiring", known && (c => -Number(c.forecast.expiring))],
     ["preference", peers.some(c => c.suggested) && (c => -Number(c.suggested))],
     ["effort", c => levels.indexOf(c.expected ?? c.effort)],
+    ["judgment", peers.some(c => c.judge) && (c => -Number(c.judge))],
     ["route", c => Number(c.route !== "native")],
     ["demand", demand],
     ["pool-load", groupLoad(peers)],

@@ -1,4 +1,5 @@
 // Role names and friendly choices stop here. The selector sees exact settings.
+import { isDeepStrictEqual } from "node:util";
 import { capabilityRows } from "../../orchestrate/scripts/t3.mjs";
 import { canonical, opaque } from "../../orchestrate/scripts/recovery.mjs";
 import { nativeModel } from "../../orchestrate/scripts/select-packet.mjs";
@@ -89,6 +90,16 @@ export function layered(role, ...layers) {
     delete sources.effort;
   }
   return { ...result, sources };
+}
+
+// Compare the choice itself. The layer that supplied it is irrelevant. A name
+// counts as an exact deployment only when this listing resolves it to one.
+export function sameSetting(a, b, rows) {
+  const identity = s => {
+    const { effective } = resolveChoice({ model: s.model, provider: s.provider }, rows);
+    return [effective?.model ?? s.model, effective?.provider ?? s.provider, s.effort];
+  };
+  return isDeepStrictEqual(...[a, b].map(s => [identity(s), !!s.only, s.backup && identity(s.backup)]));
 }
 
 const namesFor = model => Object.hasOwn(aliases, model) ? aliases[model] : [model];

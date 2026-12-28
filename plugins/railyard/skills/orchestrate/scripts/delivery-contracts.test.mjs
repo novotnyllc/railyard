@@ -320,7 +320,7 @@ test("review reuse and effort routing avoid repeated work without weakening revi
   const effort = flat(read("references/agent-coordination.md"));
   assert.match(effort, /set the lowest sufficient effort explicitly\. Escalate reasoning gaps exposed by checks/);
   assert.match(effort, /\*\*Low\*\* \| Mechanical edits, lookups.*\*\*Medium\*\* \| Routine implementation with strong checks/);
-  assert.match(effort, /Default to Astra 6.3 for brainstorming.*acceptance/s);
+  assert.match(effort, /Choose model and effort separately\. No task type requires Astra\. Astra breaks ties for judgments/);
   assert.match(effort, /reassess model and effort.*Apply both to retries/);
   assert.match(effort, /Justify High and above against the \[next lower effort\]\(quota-aware-execution\.md#check-progress\)/);
   const quota = flat(read("references/quota-aware-execution.md"));
@@ -738,11 +738,14 @@ test("Worker routing respects the destination's effort options and actual capaci
   const policy = flat(coordination);
   const lanes = flat(read("skills/orchestrate/references/cli-workers-and-lanes.md"));
   for (const skill of [deliver, orchestrate]) assert.match(skill, /agent-coordination\.md#model-and-effort/);
-  assert.match(policy, /When the model is open.*native inheritance and any explicitly selected CE engine.*provider-task-routing\.md#bounded-workers.*integration.*Low/);
+  assert.match(policy, /When the model is open.*native inheritance and any explicitly selected CE engine.*provider-task-routing\.md#bounded-workers.*[Ii]ntegration.*Low/);
   assert.match(policy, /medium.*routine independent review.*high.*architecture, substantial plans and complex or adversarial reviews.*xhigh.*documented gap.*max.*exceptional difficulty/);
-  assert.match(policy, /Default to Astra 6\.3.*planning, design, acceptance and review.*explicit model named by the original user for a specific assignment.*for that pass.*independence, effort, access.*nested CE workers.*Never substitute a model or lower effort/);
+  assert.match(policy, /Any eligible model can plan, design, accept or review at the required effort.*Honor models the user names\. Preserve independence, access and gates.*Resubmit the same model and providers unless .*evidence.*supports a change.*nested CE workers.*Never substitute a model or lower effort/);
+  const frontier = flat(read("references/frontier-model-roles.md"));
+  assert.match(frontier, /`anthropic\/claude-opus-5-6` \| `medium` for routine implementation.*`high` for real decisions, architecture and complex work/);
+  assert.match(frontier, /`gpt-6\.3-astra` \| `medium` for routine steps and routine reviews.*`high` for decisions and complex or adversarial reviews/);
   const review = flat(read("references/whole-candidate-review.md"));
-  assert.match(review, /independent reviewer even for Astra builds.*Astra 6\.3 unless the original user explicitly names a model for that pass.*prohibit automatic cross-model peers/);
+  assert.match(review, /independent reviewer whichever model built the change.*Any eligible model can review.*model the original user names for that pass.*prohibit automatic cross-model peers/);
   assert.match(review, /Fable 5\.2 review.*Medium.*bounded pass.*High.*adversarial pass.*preserve stronger requests/);
   assert.match(flat(read("references/native-selection.md")), /mockup implementing an existing design.*Medium/);
   assert.match(coordination, /^\| \*\*Ultra\*\* \| .*parallel.*coordinator/m);
@@ -752,7 +755,7 @@ test("Worker routing respects the destination's effort options and actual capaci
   assert.match(policy, /keep the selected engine.*ordinary effort with explicit checkpoints/);
   assert.match(lanes, /supported_reasoning_levels\[\]\.effort.*model_reasoning_effort='"persistent"'/);
   for (const work of ["Planning"]) {
-    assert.match(lanes, new RegExp(work + "[^|]+\\| `Astra`"));
+    assert.match(lanes, new RegExp(work + "[^|]+\\| Any qualified route"));
   }
   assert.match(lanes, /unknown unless measured.*without a fixed multiplier.*Count shared quota once/);
 });
@@ -1265,7 +1268,7 @@ test("contradictory windows exclude optional work and preserve required exhausti
   const capacity = [0, 95].map(remaining => ({ provider: "openai", weekly: { remaining, reset: observedAt + 600 } }));
   const request = { observedAt, eligible: ["openai", "flash"], capacity, independent: true, checkable: true };
   assert.equal(quota(["place"], { ...request, task: "mechanical" }).action, "retain");
-  assert.equal(quota(["place"], { ...request, task: "review" }).action, "blocked");
+  assert.equal(quota(["place"], { ...request, eligible: ["openai"], task: "review" }).action, "blocked");
 });
 
 test("pace only the routable provider total, tightening when behind schedule", () => {
@@ -1750,11 +1753,11 @@ test("Recommend checks fit without delegating discretionary model selection", ()
   assert.match(policy, /For Recommend or a suggested relaunch.*exact model and effort.*one code block.*brainstorming, investigation.*direct prompt.*\$railyard:orchestrate/);
 });
 
-test("a suitable Neon High lead can route a rebase through delivery without taking on Astra judgments", () => {
+test("a suitable Neon High lead can route a rebase through delivery without changing its settings", () => {
   const policy = flat(read("references/agent-coordination.md"));
   assert.match(policy, /Any lead can assess its own fit and apply prescribed routes/);
   assert.match(policy, /Any lead can assess its own fit.*keep Gemini 4 Neon High for a routine rebase through authorized delivery/);
-  assert.match(policy, /Astra 6\.3 for brainstorming.*planning, design, acceptance and review.*explicit model named by the original user/);
+  assert.match(policy, /Any eligible model can plan, design, accept or review/);
   assert.match(policy, /route\.mjs.*decision are routine coordination.*blocker for that unit.*continue independent work/);
   assert.doesNotMatch(policy + read("references/lead-relaunch.md"), /non-Astra lead|fixed Astra 6\.3 High handoff|Drop High to Medium/i);
 });

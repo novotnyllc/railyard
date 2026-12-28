@@ -259,7 +259,7 @@ test("native preserves committed demand when checkers run short and reports exha
   input.quota.associations[1].allowance = "other";
   const separate = route(input, lookup, quota(() => "balanced", 10));
   assert.equal(separate[1].model, alternate);
-  const held = route(input, lookup, quota(b => b.model === astra ? "exhausted" : "balanced"));
+  const held = route(input, lookup, quota(() => "exhausted"));
   assert.equal(held[2].reason, "capacity");
 });
 
@@ -292,12 +292,13 @@ test("native compares unknown pressure neutrally and keeps member demand when gr
   assert.equal(route(input, unreliable)[0].model, alternate);
 });
 
-test("native rejects contradictory protected providers even when the listing omits provider", () => {
+test("native rejects contradictory provider identities for judgments", () => {
   const input = batch(task("architecture", "architecture"));
+  input.models = [{ ...input.models[0], provider: "openai" }];
   input.quota = pooled(input.models);
   input.quota.associations[0].provider = "other";
   assert.equal(route(input, undefined, quota(() => "balanced"))[0].action, "blocked");
-  input.constraints = [{ id: "architecture", owner: { model: astra, effort: "xhigh", worker: "a" } }];
+  input.constraints = [{ id: "architecture", owner: { model: astra, provider: "openai", effort: "xhigh", worker: "a" } }];
   input.results = [{ id: "architecture", check: "suite-v1", status: "passed" }];
   assert.equal(route(input, undefined, quota(() => "balanced"))[0].action, "blocked");
 });
@@ -353,7 +354,7 @@ test("native effort translation uses only exact provider and model pairs and com
   assert.equal(route(input, lookup)[0].model, direct.model);
 });
 
-test("native mapped effort must meet actual pins and protected role floors", () => {
+test("native mapped effort must meet actual pins and role floors on any model", () => {
   const input = batch(task("edit"));
   for (const [provider, model] of [["deepseek", "deepseek-v4-pro"],
     ["Abliterator", "Abliterator/deepseek-v4.1-flash-abliterated"]]) {
@@ -371,7 +372,8 @@ test("native mapped effort must meet actual pins and protected role floors", () 
         pin: { model, provider, originalUser: true }, origin: "user", revoked: false, expiresAt: 200, allowRoleOverride: true }) }).decisions[0];
     assert.equal(named("adversarial-finding").effort, "high");
     assert.equal(named("finding").action, "assign");
-    assert.equal(route({ ...input, tasks: [task("edit", "architecture")], constraints: [] })[0].action, "blocked");
+    const [open] = route({ ...input, tasks: [task("edit", "architecture")], constraints: [] });
+    assert.deepEqual([open.model, open.effort], [model, "high"]);
   }
 });
 
@@ -684,7 +686,7 @@ test("a base effort that misses the deadline with its check tail cannot remove a
   }
 });
 
-test("typed media keeps Astra and still qualifies a measured stronger effort", () => {
+test("typed media still qualifies a measured stronger effort", () => {
   const readings = { medium: metric(10, 15), high: metric(12, 5) };
   for (const policy of ["B", "C"]) {
     for (const tasks of [[task("clip", "video-processing")], [task("edit"), task("clip", "video-processing")]]) {
@@ -692,7 +694,7 @@ test("typed media keeps Astra and still qualifies a measured stronger effort", (
       const measured = q => q.model === astra ? readings[q.effort] : undefined;
       const timely = pick(measured, { deadlineSeconds: 10 });
       assert.deepEqual([timely.action, timely.model, timely.effort], ["assign", astra, "high"]);
-      // A lone stronger reading shows no gain and the model lock holds.
+      // A lone stronger reading shows no gain.
       const lone = pick(q => q.model === astra && q.effort === "high" ? readings.high : undefined, { deadlineSeconds: 10 });
       assert.deepEqual([lone.action, lone.model, lone.effort], ["assign", astra, "medium"]);
     }

@@ -70,22 +70,23 @@ test("without OCX, native evidence still selects effort and ambiguous or stale e
   assert.deepEqual(place({ eligible: [] }), retain);
 });
 
-test("required roles keep their model and minimum effort even under reserve pressure", () => {
+test("required roles keep their minimum effort on any available model and prefer Astra on a tie", () => {
   for (const task of ["integration", "review", "adversarial"]) {
-    assert.deepEqual(place({ task, independent: false }), [
-      "assign", "openai", "astra", task === "review" ? "medium" : "high",
-    ]);
-    assert.deepEqual(place({ task, eligible: ["gemini", "anthropic"] }), blocked);
-    assert.deepEqual(place({ task, capacity: [{ ...openai, weekly: window(0) }] }), blocked);
+    const effort = task === "review" ? "medium" : "high";
+    const roomy = [{ ...openai, weekly: window(95) }, anthropic, gemini];
+    assert.deepEqual(place({ task, independent: false, capacity: roomy }), ["assign", "openai", "astra", effort]);
+    assert.deepEqual(place({ task }), neon.with(3, effort));
+    assert.deepEqual(place({ task, eligible: ["anthropic"] }), opus.with(3, effort));
+    assert.deepEqual(place({ task, eligible: ["openai"], capacity: [{ ...openai, weekly: window(0) }] }), blocked);
   }
 });
 
 test("a verified Astra review can proceed without telemetry but respects explicit unavailability", () => {
   const request = { task: "review", capacity: undefined };
   assert.deepEqual(place(request), ["assign", "openai", "astra", "medium"]);
-  assert.deepEqual(place({ ...request, eligible: ["gemini"] }), blocked);
+  assert.deepEqual(place({ ...request, eligible: ["gemini"] }), neon);
   for (const status of [{ paused: true }, { unavailable: true }, { "5h": window(0) }, { monthly: window(0) }]) {
-    assert.deepEqual(place({ ...request, capacity: [{ ...openai, ...status }, gemini] }), blocked);
+    assert.deepEqual(place({ ...request, eligible: ["openai"], capacity: [{ ...openai, ...status }, gemini] }), blocked);
   }
 });
 
@@ -104,7 +105,7 @@ test("verified accounts support the same independent tasks with or without windo
     assert.deepEqual(place({ ...bid, eligible: ["anthropic"], complex: true }), opus.with(3, "high"));
     assert.deepEqual(place({ ...bid, eligible: ["anthropic"] }), fit(opus));
   }
-  assert.deepEqual(place({ task: "review", eligible: ["flash"], capacity: [flash] }), blocked);
+  assert.deepEqual(place({ task: "review", eligible: ["flash"], capacity: [flash] }), flashChoice);
 });
 
 test("a budget cannot replace route checks, freshness or applicable limits", () => {
