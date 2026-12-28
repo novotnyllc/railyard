@@ -123,9 +123,23 @@ python3 -I "$PLUGIN_ROOT/scripts/agents.py" remove --project --role railyard-arc
 Review the removal preview before dropping `--dry-run` to uninstall.
 The installer preserves local modifications, newer definitions and name
 collisions. Project sync also avoids masking a newer or customized
-inherited role. Unresolved configuration references block changes. If
-removal reports an interrupted role, preview recovery with `sync --dry-run`,
-run the approved sync and preview removal again.
+inherited role. Unresolved configuration references block changes.
+
+If removal reports an interrupted role, keep **both** the project and role
+on the recovery preview. Omitting them would target all user-wide roles.
+
+```sh
+python3 -I "$PLUGIN_ROOT/scripts/agents.py" sync --project --role railyard-architect --dry-run
+```
+
+Stop if the preview fails or proposes anything unexpected. For a known
+original, approve recovery and any listed update before running the sync.
+
+```sh
+python3 -I "$PLUGIN_ROOT/scripts/agents.py" sync --project --role railyard-architect
+```
+
+Once the sync succeeds, repeat the project removal preview above.
 
 Start a fresh session or use the client's supported reload. Check which
 definition the client discovered, then confirm the role actually ran on an
