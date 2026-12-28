@@ -42,7 +42,7 @@ Before a fresh worker check checkpoint, running jobs and publisher authority.
 
 Choose model and effort separately. No task type requires Astra,
 a tie-breaker for judgments. Any eligible model can plan, design, accept or review at the required effort. Settled designs are `code`. Honor models the user names; preserve independence, access and gates.
-Never swap selected models or narrow providers on resubmission without [evidence](adaptive-host.md#choice-evidence).
+Resubmit the same model and providers unless [evidence](adaptive-host.md#choice-evidence) supports a change.
 
 Running `route.mjs`/`select-packet.mjs` (no JS REPL macros) and its decision are routine coordination;
 report the blocker for that unit and continue independent work.

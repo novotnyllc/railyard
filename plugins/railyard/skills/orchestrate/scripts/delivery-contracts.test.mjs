@@ -740,7 +740,7 @@ test("Worker routing respects the destination's effort options and actual capaci
   for (const skill of [deliver, orchestrate]) assert.match(skill, /agent-coordination\.md#model-and-effort/);
   assert.match(policy, /When the model is open.*native inheritance and any explicitly selected CE engine.*provider-task-routing\.md#bounded-workers.*integration.*Low/);
   assert.match(policy, /medium.*routine independent review.*high.*architecture, substantial plans and complex or adversarial reviews.*xhigh.*documented gap.*max.*exceptional difficulty/);
-  assert.match(policy, /Any eligible model can plan, design, accept or review at the required effort.*Honor models the user names; preserve independence, access and gates.*Never swap selected models or narrow providers on resubmission.*nested CE workers.*Never substitute a model or lower effort/);
+  assert.match(policy, /Any eligible model can plan, design, accept or review at the required effort.*Honor models the user names; preserve independence, access and gates.*Resubmit the same model and providers unless .*evidence.*supports a change.*nested CE workers.*Never substitute a model or lower effort/);
   const review = flat(read("references/whole-candidate-review.md"));
   assert.match(review, /independent reviewer whichever model built the change.*Any eligible model can review.*model the original user names for that pass.*prohibit automatic cross-model peers/);
   assert.match(review, /Fable 5\.2 review.*Medium.*bounded pass.*High.*adversarial pass.*preserve stronger requests/);

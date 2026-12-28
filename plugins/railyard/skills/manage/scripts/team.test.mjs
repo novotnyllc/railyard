@@ -7,7 +7,8 @@ import test from "node:test";
 import { promisify } from "node:util";
 import { editTeam, layered } from "./preferences.mjs";
 import { runTeam } from "./team.mjs";
-import { runPacket } from "../../orchestrate/scripts/select-packet.mjs";
+import { expandSelect, runPacket } from "../../orchestrate/scripts/select-packet.mjs";
+import { route, selectBatch } from "../../orchestrate/scripts/route.mjs";
 
 const astra = "gpt-6.3-astra", opus = "anthropic/claude-opus-5-6";
 const neon = "antigravity-acp/gemini-4-neon", helium = "antigravity-acp/gemini-helium";
@@ -1161,6 +1162,16 @@ test("separately approved routes outside the grant never hold ordinary work", as
     const { action, model } = await pick(input);
     assert.equal(action, "assign");
     assert.ok(models.some(m => m.slug === model), model);
+    // Another scope's approval of these routes says nothing about this task.
+    input.packet.access.push({ scope: "different", data: ["public"], tools: [], providers: [...new Set(routes.map(([, provider]) => provider))] });
+    assert.equal((await pick(input)).model, model);
+    // Ordinary providers dropped from this scope still hold it.
+    const { providers } = input.packet.access[0];
+    const chosen = models.find(m => m.slug === model).provider;
+    input.packet.access[0].providers = providers.filter(p => p !== chosen);
+    assert.equal((await pick(input)).reason, "access-unverified");
+    input.packet.access[0].providers = providers;
+    input.packet.access.pop();
   }
 });
 
@@ -1183,6 +1194,28 @@ test("host proof of a provider list must match the actual grant and never widens
   input.packet.access[0].providers = ["openai"];
   input.packet.constraints = [{ id: "edit", source: { id: "edit", ref: "user" }, pin: { provider: "openai" } }];
   assert.equal((await pick(input, isolated())).model, astra);
+});
+
+test("no caller option can turn the comparison pass into a dispatch beyond the grant", async () => {
+  const input = spec();
+  input.packet.models = models.slice(0, 2);
+  for (const providers of [["openai"], ["antigravity-acp"]]) {
+    input.packet.access[0].providers = providers;
+    const packet = () => expandSelect(structuredClone(input.packet));
+    for (let i = 0; i < 12; i++) {
+      input.packet.batch = "b" + i;
+      for (const flags of [{ ranking: true }, { hidden: new Set() }, { ranking: true, hidden: new Set(), preview: true }]) {
+        const options = { ...isolated(), ...flags };
+        for (const { decisions: [d] } of [selectBatch(packet(), options), await route(packet(), "select", options),
+          await dispatch(input, options)]) {
+          assert.ok(!d.args || providers.includes(models.find(m => m.slug === d.args.model).provider), JSON.stringify(d));
+          if (d.model && !d.selectionHold) assert.ok(providers.includes(models.find(m => m.slug === d.model).provider));
+        }
+        assert.equal((await dispatch(input, options)).decisions[0].reason,
+          "access-unverified");
+      }
+    }
+  }
 });
 
 test("a role keeps its model at the effort harder work needs", async () => {

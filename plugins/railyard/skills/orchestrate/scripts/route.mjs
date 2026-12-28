@@ -230,7 +230,7 @@ function expectedEffort({ provider, model }, effort) {
 const matches = (row, setting) => setting && (!setting.model || setting.model === row.model) &&
   (!setting.provider || setting.provider === row.provider);
 
-function qualify(unit, rows, grant, { aliases, adaptiveMode, now, launcher, snapshot }) {
+function qualify(unit, rows, grant, { aliases, adaptiveMode, now, launcher, snapshot, ranking }) {
   const { task, constraint, locked, review, target } = unit;
   const { owner, history, pin = {}, engine, attempts = [] } = constraint;
   if (!launcher) {
@@ -305,7 +305,7 @@ function qualify(unit, rows, grant, { aliases, adaptiveMode, now, launcher, snap
     if ((pin.model && pin.model !== model) || (pin.provider && pin.provider !== provider)) return "pin";
     if (history && (history.model !== model || (history.provider && history.provider !== provider))) return "history";
     if (!owner && retired(model)) return "retired-model";
-    if ((grant?.providers && !grant.providers.includes(provider)) ||
+    if ((grant?.providers && !grant.providers.includes(provider) && !(ranking && !optIn(row))) ||
         (model.startsWith("google-ai-plan/") && task.data !== "public")) return "data";
     if (!owner && !row.levels.length) return "no-adjustable-effort";
     if (primaryFailures && !launcher && binding && snapshot?.mode(binding) === "exhausted") return "exhausted";
@@ -1028,7 +1028,7 @@ export function selectBatch(input, options = {}) {
 }
 
 function evaluate(input, { lookup, snapshot, now = Math.floor(Date.now() / 1000), adaptive = {}, observe, trace,
-  providerQuota, resolveChoice, preferences, preview, advice, authorizeT3, observeLaunch, hidden, ranking }, shadow, prepared = false) {
+  providerQuota, resolveChoice, preferences, preview, advice, authorizeT3, observeLaunch }, shadow, prepared = false, { hidden, ranking } = {}) {
   const { tasks, models = [], access = [], constraints = [], results = [] } = input;
   const launcher = input.host && { ...input.host, client: input.client, now, authorizeT3, observeLaunch };
   if (!opaque(input.client) || !Object.hasOwn(clientCli, input.client) || !opaque(input.batch) ||
@@ -1125,7 +1125,7 @@ function evaluate(input, { lookup, snapshot, now = Math.floor(Date.now() / 1000)
   // Trusted host option. Never read from the request, the cache or the ledger.
   const reported = opaque(providerQuota?.ocxPool)
     ? { ocxPool: providerQuota.ocxPool, pools: agyReport(providerQuota.report, now) } : undefined;
-  const context = { input, rules, units: ordered, launcher, bindings: inventory?.routes, tasksById, aliases, standards, snapshot, now, adaptive, adaptiveMode: host.adaptiveMode, reported,
+  const context = { input, rules, units: ordered, ranking, launcher, bindings: inventory?.routes, tasksById, aliases, standards, snapshot, now, adaptive, adaptiveMode: host.adaptiveMode, reported,
     ...comparisonFacts(adaptive, lookup, expectedEffort, aliases) };
   const grantFor = task => access.find(a => a.scope === task.scope);
   context.preview = (unit, next, balance, checks) => {
@@ -1255,8 +1255,8 @@ function evaluate(input, { lookup, snapshot, now = Math.floor(Date.now() / 1000)
     }
   }
   if (adaptive.mode === "observe" && (tracing || typeof observe === "function")) {
-    const other = evaluate(input, { lookup, snapshot, now, trace, providerQuota, resolveChoice, preferences, preview, advice, hidden,
-      adaptive: { ...adaptive, mode: "trial", policy: "B", probability: 1 } }, true, prepared);
+    const other = evaluate(input, { lookup, snapshot, now, trace, providerQuota, resolveChoice, preferences, preview, advice,
+      adaptive: { ...adaptive, mode: "trial", policy: "B", probability: 1 } }, true, prepared, { hidden });
     if (typeof observe === "function") observe(other);
   }
   if (snapshot?.info) {
@@ -1342,20 +1342,20 @@ export async function route(input, command = "select", options = {}) {
 }
 
 // Some listed routes need their own approval. Leaving them out of a grant is
-// expected, so they never count as the model a task would otherwise get.
+// expected, so ranking still requires the task's own grant to name them.
 const optIn = ({ provider, model } = {}) => [provider, model?.split?.("/")[0]]
   .some(name => /^(?:near(?:ai|-private)?|google-ai-plan)$/.test(name));
 
 // Find work that a provider list moved away from the model it would otherwise
-// use. This pass only ranks. Every real selection keeps the actual grant.
+// use. This pass skips the provider list for ordinary rows and only ranks.
+// Every real selection keeps the actual grant.
 function hiddenByAccess(input, options, prepared) {
   const { models, access } = input;
   if (input.host || !Array.isArray(models) || !Array.isArray(access) || !access.every(validAccess)) return;
   const allows = (a, provider) => !a.providers || a.providers.includes(provider);
   if (access.every(a => models.every(m => allows(a, m?.provider)))) return;
-  const ordinary = models.filter(m => !optIn(m) || access.some(a => a.providers?.includes(m.provider)));
-  const { decisions = [] } = evaluate({ ...input, models: ordinary, access: access.map(({ providers, ...a }) => a) },
-    { ...options, preview: true, ranking: true, resolveChoice: undefined, advice: undefined, observe: undefined, trace: undefined }, false, prepared);
+  const { decisions = [] } = evaluate(input, { ...options, preview: true, resolveChoice: undefined,
+    advice: undefined, observe: undefined, trace: undefined }, false, prepared, { ranking: true });
   return new Set(decisions.filter(d => d.action === "assign").flatMap(({ ids, model }) => ids.filter(id => {
     const { scope } = input.tasks.find(t => t.id === id);
     return !allows(access.find(a => a.scope === scope), models.find(m => m.model === model)?.provider);
@@ -1367,11 +1367,11 @@ function dispatch(input, options, prepared = false) {
   const jobs = adaptive.jobs ?? jobHistory();
   if (jobs.unavailable) return blocked("job-history-unavailable");
   options = { ...options, adaptive: { ...adaptive, jobs } };
-  const result = evaluate(input, { ...options, hidden: hiddenByAccess(input, options, prepared) }, false, prepared);
+  const result = evaluate(input, options, false, prepared, { hidden: hiddenByAccess(input, options, prepared) });
   if (!result.decisions) return result;
   const inherited = new Set(input.constraints?.filter(c => c.history).map(c => c.id));
   for (const decision of result.decisions) {
-    if (decision.action !== "assign" || decision.binding) continue;
+    if (decision.action !== "assign" || decision.binding || decision.selectionHold) continue;
     decision.launch = "requested, not observed";
     decision.args = inherited.has(decision.ids[0]) ? { fork_turns: "all" } :
       { fork_turns: "none", model: decision.model, reasoning_effort: decision.effort };
