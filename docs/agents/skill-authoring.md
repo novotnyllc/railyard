@@ -14,7 +14,7 @@
   notes, provenance, and dated verification snapshots live under `docs/`.
 - Preserve upstream attribution when copying or refreshing skills; the
   thermos-family names track their upstream source and are not renamed.
-- Validate JSON manifests and skill frontmatter before committing.
+- Validate JSON manifests and skill frontmatter before committing plugin changes.
   `skills/orchestrate/scripts/delivery-contracts.test.mjs` checks frontmatter,
   relative links, retired-contract references, word budgets, and the
   load-bearing delivery policy.

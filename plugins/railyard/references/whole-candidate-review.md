@@ -11,6 +11,10 @@ Use the user's explicit choice for this push or the repository's
 `railyard.review` setting (`railyard:config`). `light` is the default.
 `checks` runs the repository's checks only.
 
+At every level [scope verification](smallest-system.md#verification) to required
+checks and affected behavior. Reviewing the whole diff does not require running
+every suite. Reuse valid results on the candidate, including on repair pushes.
+
 For light and full first check each proposed component against the original
 request using [smallest system](smallest-system.md).
 Require an independent reviewer even for Astra builds. Default to
@@ -41,7 +45,7 @@ and review against the preserved candidate before accepting the result.
 ## Light review
 
 Before every push identify the target repository, branch, integration base
-and candidate. Run the repository's checks on that candidate.
+and candidate. Run the repository's checks that apply to that candidate.
 
 - **First publication.** Run one coordinated local review round of the
   complete cumulative change-set against the integration base. Reuse a completed

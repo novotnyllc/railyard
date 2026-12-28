@@ -28,8 +28,21 @@ source lives under `plugins/railyard/`; everything else is documentation.
 
 ## Verify
 
-Use Node 24 and Python 3.11+ (standard library) on POSIX. Fetch the current
-base and use its exact commit for the independent role version check.
+Run [focused checks](plugins/railyard/references/smallest-system.md#verification)
+locally. CI runs the full matrix on Linux and macOS. Preserve required CI gates.
+
+- For repository prose, verify changed links, examples and claims.
+- For plugin changes, parse both manifests and check skill frontmatter.
+  For shipped guidance, select the affected contracts, links and word budgets
+  with Node's `--test-name-pattern`. For hooks, run the affected hook tests.
+- For specialist definitions or version tooling, fetch the current base and
+  validate against its exact commit. For routing changes include applicable
+  replay cases. Broaden coverage when shared behavior or uncertain impact
+  warrants it.
+
+These commands reproduce CI locally on POSIX with Node 24 and Python 3.11+.
+The contract suite already imports the specialist, Manage and routing tests.
+Skip duplicate runs and obsolete feature flag combinations.
 
 ```sh
 python3 -I plugins/railyard/scripts/agents.py validate --base "$(git rev-parse origin/main)"
@@ -39,9 +52,6 @@ node --test \
   plugins/railyard/hooks/routing-charter.test.mjs
 node --test tools/routing-pilot/adaptive-replay.test.mjs
 ```
-
-These are exactly the suites `.github/workflows/validate.yml` runs on Linux
-and macOS, alongside a `JSON.parse` of both plugin manifests.
 
 ## Deeper
 

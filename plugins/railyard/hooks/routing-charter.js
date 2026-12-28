@@ -24,7 +24,7 @@ function routingOverride() {
 
 const review = {
   full: "load the references/whole-candidate-review.md gate (full).",
-  light: "apply light per references/whole-candidate-review.md. Run checks. Independently review the whole change before first push and affected behavior for routine repairs.",
+  light: "apply light per references/whole-candidate-review.md. Independently review the whole change before first push and affected behavior for routine repairs.",
   checks: "run the repository's checks; no review passes.",
 }[config.review];
 const overridePath = routingOverride();
@@ -38,7 +38,8 @@ const lines = [
   "One owner implements, checks, repairs through feedback/CI. Batch reads. Report decisions/failures/completion/evidence once. Workers never re-enter. Preserve scope, approvals, data boundaries.",
   "Planning/review never authorize execution/publication. Offer client Orchestrate command/plan path, await execution intent.",
   "railyard:deliver ships through consumer verification. Honor holds/stops.",
-  "Open new PRs ready for review, never as drafts.",
+  "Ready PRs only, never drafts.",
+  "Run required and affected checks only.",
   `Before each push (including CE/LFG), ${review}`,
   "Reassess model/effort at dispatch/resume (references/worker-surfaces.md#model-discovery). Astra 6.3 defaults for decisions/reviews unless user-specified (references/agent-coordination.md).",
   ...(overridePath ? [`User override: ${overridePath}.`] : []),

@@ -17,3 +17,23 @@ tests and shipping. Honor explicit levels and opt-outs. Relay changes to
 active workers. Skip loading when off or already active. Leave shared settings
 alone. If unavailable, keep the principle above and report the
 [setup gap](../skills/doctor/references/plugins.md#ponytail) once.
+
+## Verification
+
+Start with the smallest check that can expose the failure. Trace changed
+behavior through callers and shared contracts. Add a regression test for a
+specific risk only when existing coverage leaves a gap. For prose, check
+affected links, examples and claims. Treat shipped instructions as behavior.
+
+Keep explicit user and repository requirements. Distinguish mandatory local
+checks from available commands and CI jobs. Check current code and CI before
+copying old test matrices. Broaden only for a concrete risk, uncertain impact
+or a required gate. Reuse passing evidence across edits and workers unless
+relevant inputs changed, evidence conflicts or an independent run is required.
+Stop when the agreed outcome is demonstrated and required checks pass.
+
+Aim for a few minutes. Five minutes or more for a single job or the cumulative
+verification pass, including retries across workers, is a code smell. Before a
+known slow run, explain why a smaller check cannot answer the question. At
+that threshold diagnose unexpected delays and cut redundant work. Preserve
+required coverage and report unavoidable costs. Never cancel a required check solely for elapsed time.
