@@ -1014,8 +1014,13 @@ test("deliver verifies settings by reading the effective value back", () => {
   assert.match(landing, /inference canaries, and testing third-party tools' internals are out of scope unless the user asks/);
 });
 
-test("deliver caps test suites at ten minutes", () => {
-  assert.match(deliver, /Tests never take more than 10 minutes: the full local suite and every CI test job/);
+test("workers and publishers share focused verification and a five-minute diagnostic threshold", () => {
+  for (const file of ["references/agent-coordination.md", "references/whole-candidate-review.md", "skills/deliver/SKILL.md"]) {
+    assert.match(read(file), /smallest-system\.md#verification/, file);
+  }
+  const policy = flat(read("references/smallest-system.md"));
+  assert.match(policy, /Reuse passing evidence.*relevant inputs changed/);
+  assert.match(policy, /Five minutes or more.*cumulative verification pass.*retries.*diagnose.*required coverage/);
 });
 
 

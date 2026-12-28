@@ -89,8 +89,9 @@ complete required releases and verify consumers in order. Keep the same eligible
 
 Aim for one concern per PR and at most 500 changed lines when practical.
 
-Tests never take more than 10 minutes: the full local suite and every CI
-test job. Within scope parallelize, shard or trim fixtures to meet the limit without losing coverage. Report out-of-scope delays.
+Apply [focused verification](../../references/smallest-system.md#verification)
+throughout delivery. Investigate any job or cumulative verification pass
+reaching five minutes. Keep mandatory gates and reuse unaffected results.
 
 ## Verification and reporting
 

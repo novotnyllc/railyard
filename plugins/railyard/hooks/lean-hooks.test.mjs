@@ -22,7 +22,7 @@ for (const relative of ["hooks/claude-hooks.json", "codex/hooks.json"]) {
   });
 }
 
-test("local and CI required suites agree and cover hook retirement", () => {
+test("documented suites match CI and cover hook retirement", () => {
   const files = ["AGENTS.md", ".github/workflows/validate.yml"];
   const suites = files.map(relative => {
     const source = readFileSync(path.join(repositoryDirectory, relative), "utf8");
@@ -108,7 +108,8 @@ test("review level changes the publishing requirement", (t) => {
   const full = charter(main, home);
   assert.match(full, /whole-candidate-review\.md gate/);
   for (const guide of [light, checks, full]) {
-    assert.match(guide, /Open new PRs ready for review, never as drafts/);
+    assert.match(guide, /Ready PRs only, never drafts/);
+    assert.match(guide, /Run required and affected checks only/);
   }
   assert.match(configure(main, home, "review", "light").stdout, /review: light/);
   assert.equal(charter(main, home), light);
