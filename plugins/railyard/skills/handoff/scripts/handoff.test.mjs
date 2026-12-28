@@ -65,7 +65,9 @@ test("create rejects incomplete, nested or oversized frontmatter and unsafe slug
     await fails(new RegExp(key), ["create", "bad"], { input: doc(cwd, { [key]: undefined }) });
   }
   for (const [pattern, extra] of [[/contract/, { contract: "ce-handoff/v1" }], [/role/, { role: "boss" }],
-    [/transfer_state/, { transfer_state: "done" }], [/created_at/, { created_at: "yesterday" }], [/cwd/, { cwd: "app" }],
+    [/transfer_state/, { transfer_state: "done" }], [/created_at/, { created_at: "yesterday" }],
+    [/created_at/, { created_at: "2026-02-31T03:04:05Z" }], [/created_at/, { created_at: "2026-01-02T24:00:00Z" }],
+    [/created_at/, { created_at: "2026-01-02T03:04:05+01:00" }], [/cwd/, { cwd: "app" }],
     [/flat/, { team_runtime: { a: 1 } }], [/64 lines/, { summary: "x".repeat(17000) }]]) {
     await fails(pattern, ["create", "bad"], { input: doc(cwd, extra) });
   }
@@ -136,6 +138,7 @@ test("one resumer wins a race and the others see its claim", async t => {
   assert.equal(claim.harness, "codex");
   assert.equal(claim.threadId, "thread:" + claim.resumer);
   assert.ok(claim.claimedAt && claim.pid);
+  assert.match(claim.generation, /^[a-f0-9-]{36}$/);
   for (const loser of race.filter(r => r !== winner)) {
     assert.equal(loser.code, 1);
     assert.equal(loser.out.action, "in-use");
@@ -145,22 +148,34 @@ test("one resumer wins a race and the others see its claim", async t => {
   assert.deepEqual((await ok(["read", "imports"])).claim, claim);
 });
 
-test("recover needs an existing claim, keeps the previous one and respects a lock", async t => {
-  const { cwd, ok, fails, store } = project(t);
+test("recover needs the expected claim, keeps the previous one and respects a lock", async t => {
+  const { cwd, ok, run, fails, store } = project(t);
   await ok(["create", "imports"], { input: doc(cwd) });
-  await fails(/Use claim/, ["recover", "imports", "b"]);
+  const recover = (id, generation) => ["recover", "imports", id, "--expect-generation", generation];
+  await fails(/expect-generation/, ["recover", "imports", "b"]);
+  await fails(/Use claim/, recover("b", "unknown"));
   const { claim } = await ok(["claim", "imports", "a"]);
-  const lock = join(store, "imports.md.claim.lock");
+  const lock = join(store, "imports.md.lock");
   writeFileSync(lock, "");
-  await fails(/EEXIST/, ["recover", "imports", "b"]);
+  await fails(/imports\.md\.lock/, recover("b", claim.generation));
   assert.ok(existsSync(lock));
   assert.deepEqual((await ok(["read", "imports"])).claim, claim);
   rmSync(lock);
-  const recovered = await ok(["recover", "imports", "b"]);
+  const recovered = await ok(recover("b", claim.generation));
   assert.equal(recovered.claim.resumer, "b");
   assert.deepEqual(recovered.claim.recoveredFrom, claim);
   assert.deepEqual((await ok(["read", "imports"])).claim, recovered.claim);
   assert.equal(existsSync(lock), false);
+  // C also verified A dead, but B already took over.
+  const stale = await run(recover("c", claim.generation));
+  assert.equal(stale.code, 1);
+  assert.equal(stale.out.action, "stale");
+  assert.deepEqual(stale.out.claim, recovered.claim);
+  assert.deepEqual((await ok(["read", "imports"])).claim, recovered.claim);
+  const race = await Promise.all(["d", "e", "f"].map(id => run(recover(id, recovered.claim.generation))));
+  const winners = race.filter(r => r.code === 0);
+  assert.equal(winners.length, 1);
+  assert.deepEqual((await ok(["read", "imports"])).claim, winners[0].out.claim);
 });
 
 test("a superseded handoff points to its successor and cannot be claimed", async t => {
@@ -176,6 +191,66 @@ test("a superseded handoff points to its successor and cannot be claimed", async
   assert.equal(refused.code, 1);
   assert.equal(refused.out.action, "superseded");
   await fails(/Already superseded/, ["create", "third", "--supersedes", "imports"], { input: doc(cwd) });
+});
+
+test("racing successors publish one claimable handoff and leave no debris", async t => {
+  const { cwd, ok, run, store } = project(t);
+  await ok(["create", "imports"], { input: doc(cwd) });
+  const race = await Promise.all(["a", "b", "c"].map(slug =>
+    run(["create", slug, "--supersedes", "imports"], { input: doc(cwd) })));
+  const winners = race.filter(r => r.code === 0);
+  assert.equal(winners.length, 1);
+  const { slug } = winners[0].out;
+  assert.deepEqual(readdirSync(store).sort(), [slug + ".md", "imports.md", "imports.md.superseded"].sort());
+  assert.equal((await ok(["read", "imports"])).supersededBy, slug);
+});
+
+test("a claim and a successor cannot both win the same handoff", async t => {
+  const { cwd, ok, run, fails, store } = project(t);
+  for (let round = 0; round < 6; round++) {
+    const slug = "work-" + "abcdef"[round];
+    await ok(["create", slug], { input: doc(cwd) });
+    const [claimed, replaced] = await Promise.all([run(["claim", slug, "a"]),
+      run(["create", "next-" + slug, "--supersedes", slug], { input: doc(cwd) })]);
+    assert.equal([claimed, replaced].filter(r => r.code === 0).length, 1);
+    assert.equal(existsSync(join(store, slug + ".md.claim")), claimed.code === 0);
+    assert.equal(existsSync(join(store, "next-" + slug + ".md")), replaced.code === 0);
+    assert.equal((await ok(["read", slug])).status, claimed.code === 0 ? "claimed" : "superseded");
+  }
+  await ok(["create", "mine"], { input: doc(cwd) });
+  const { claim } = await ok(["claim", "mine", "a"]);
+  const replace = generation => ["create", "later", "--supersedes", "mine", "--expect-generation", generation];
+  await fails(/generation conflict/, ["create", "later", "--supersedes", "mine"], { input: doc(cwd) });
+  await fails(/generation conflict/, replace("other"), { input: doc(cwd) });
+  assert.equal(existsSync(join(store, "later.md")), false);
+  assert.equal((await ok(replace(claim.generation), { input: doc(cwd) })).slug, "later");
+});
+
+test("an export cannot land inside the active store", async t => {
+  const { home, cwd, ok, fails, store } = project(t);
+  await ok(["create", "imports"], { input: doc(cwd) });
+  mkdirSync(join(store, "nested"), { mode: 0o700 });
+  symlinkSync(store, join(home, "alias"));
+  for (const dir of [store, join(store, "nested"), join(home, "alias")]) {
+    await fails(/outside the handoff store/, ["create", "copy", "--out", join(dir, "copy.md")], { input: doc(cwd) });
+    assert.equal(existsSync(join(dir, "copy.md")), false);
+  }
+});
+
+test("CRLF documents work and stored files need a body before use", async t => {
+  const { cwd, ok, fails, store } = project(t);
+  const crlf = doc(cwd).replaceAll("\n", "\r\n");
+  const { path } = await ok(["create", "windows"], { input: crlf });
+  assert.equal(readFileSync(path, "utf8"), crlf);
+  assert.equal((await ok(["read", "windows"])).raw, crlf);
+  assert.equal((await ok(["list"])).handoffs[0].metadata.title, "Imports");
+  await ok(["claim", "windows", "a"]);
+  for (const [slug, text] of [["header", doc(cwd, {}, "")], ["blank", doc(cwd, {}, "\n \n").replaceAll("\n", "\r\n")]]) {
+    writeFileSync(join(store, slug + ".md"), text, { mode: 0o600 });
+    await fails(/body/, ["read", slug]);
+    await fails(/body/, ["claim", slug, "a"]);
+    assert.equal(existsSync(join(store, slug + ".md.claim")), false);
+  }
 });
 
 test("list ranks available work here first and never returns a body or follows links", async t => {

@@ -1942,7 +1942,7 @@ test("handoff settles every kind of worker before releasing ownership", () => {
   assert.match(create, /spawn_agent.*interrupt_agent.*provider-handoffs\.md/);
   assert.match(create, /create_thread.*threadId.*afterCursor.*adoptable-by-id/);
   assert.match(create, /antigravity-swarm\.md.*Never run `swarm\(action="kill"\)`.*waiting/);
-  assert.match(create, /task_cancel.*t3_thread_read.*t3-attempt\.mjs.*observe.*release.*childThreadId.*unquiesced-held/);
+  assert.match(create, /current `t3_thread_read`.*`t3-attempt\.mjs cancel`, passing that read.*latest run.*`task_cancel` once.*Read the thread again.*`t3-attempt\.mjs observe`.*`t3-attempt\.mjs release`.*childThreadId.*unquiesced-held/);
   assert.match(create, /heartbeat.*\/loop.*schedule.*[Cc]ancel/);
   assert.match(create, /checkpoint\.mjs release.*snapshot/);
   assert.match(create, /t3_thread_handoff.*continuationPrompt/);
@@ -1952,7 +1952,11 @@ test("handoff settles every kind of worker before releasing ownership", () => {
 test("handoff resumes automatically after one claim and stops only on hazards", () => {
   const resume = flat(read("skills/handoff/references/resume.md"));
   assert.match(resume, /read-only.*handoff\.mjs claim.*checkpoint\.mjs claim.*rebind-parent.*continue immediately/);
-  assert.match(resume, /in-use.*recover.*genuinely dead/);
+  assert.match(resume, /in-use.*recover.*genuinely dead.*handoff\.mjs recover <slug> <id> --expect-generation <uuid>.*stale.*Stop/);
+  // The body holds limits that list never shows, so every route reads it first.
+  assert.match(resume, /handoff\.mjs list.*always run `handoff\.mjs read <ref>` on the final selection.*before checking live state or claiming.*## Check live state.*## Claim.*handoff\.mjs claim/);
+  assert.match(resume, /management record applies.*whatever the `role`.*recorded authoritative location and claim method.*checkpoint\.mjs claim.*tracker use its own conditional claim/);
+  assert.match(flat(read("skills/handoff/SKILL.md")), /holds an initiative claim.*whatever the role.*external tracker/);
   assert.match(resume, /unquiesced-held.*snapshot-only/);
   assert.match(resume, /untrusted.*never.*expand consent.*authorize publication.*waive.*review.*AGENTS\.md/i);
   assert.match(resume, /plan-only.*review-only/);

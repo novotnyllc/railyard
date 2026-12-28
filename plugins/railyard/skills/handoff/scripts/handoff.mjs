@@ -3,7 +3,7 @@
 import { execFileSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import { closeSync, constants, fstatSync, fsyncSync, linkSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, readSync,
-  realpathSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
+  realpathSync as realpathJs, renameSync, unlinkSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { parseArgs } from "node:util";
@@ -15,6 +15,9 @@ const slugPattern = /^[a-z0-9][a-z0-9-]*$/;
 const idPattern = /^[a-zA-Z0-9][\w.-]*$/;
 const headerBytes = 16 * 1024;
 const headerLines = 64;
+const lockWait = 5000;
+// The native call also canonicalizes case on case-insensitive filesystems.
+const realpathSync = realpathJs.native;
 const requireThat = (condition, reason) => { if (!condition) throw Error(reason); };
 const exists = file => lstatSync(file, { throwIfNoEntry: false }) !== undefined;
 const git = (args, cwd) => execFileSync("git", args,
@@ -72,8 +75,16 @@ function sidecar(file) {
   catch (error) { if (error.code === "ENOENT") return null; throw error; }
 }
 
+function utc(text) {
+  const [, seconds] = /^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)(?:\.\d+)?Z$/.exec(text) ?? [];
+  const date = new Date(text);
+  // Date rolls 2026-02-31 into March, so require a round trip.
+  return seconds !== undefined && !Number.isNaN(date.getTime()) && date.toISOString().startsWith(seconds);
+}
+
 function metadata(text) {
-  const lines = Buffer.from(text).subarray(0, headerBytes).toString("utf8").split("\n").slice(0, headerLines);
+  const head = Buffer.from(text).subarray(0, headerBytes).toString("utf8").replaceAll("\r\n", "\n");
+  const lines = head.split("\n").slice(0, headerLines);
   const end = lines.indexOf("---", 1);
   requireThat(lines[0] === "---" && end > 0, "Expected frontmatter within 64 lines and 16 KiB");
   const fields = Object.create(null);
@@ -90,11 +101,17 @@ function metadata(text) {
       "Missing or invalid " + key);
   }
   requireThat(fields.contract === contract, "Expected contract " + contract);
-  requireThat(/^\d{4}-\d\d-\d\dT/.test(fields.created_at) && !Number.isNaN(Date.parse(fields.created_at)), "Invalid created_at");
+  requireThat(utc(fields.created_at), "Invalid created_at");
   requireThat(["manage", "orchestrate", "deliver", "direct"].includes(fields.role), "Invalid role");
   requireThat(["quiesced", "unquiesced-held", "snapshot-only"].includes(fields.transfer_state), "Invalid transfer_state");
   requireThat(isAbsolute(fields.cwd), "Expected absolute cwd");
-  return { fields, body: text.split("\n").slice(end + 1).join("\n") };
+  return { fields, end };
+}
+
+function validate(text) {
+  const { end } = metadata(text);
+  requireThat(text.split("\n").slice(end + 1).join("\n").trim(), "Expected a Markdown body");
+  return text;
 }
 
 function stage(file, text) {
@@ -104,23 +121,49 @@ function stage(file, text) {
   finally { closeSync(fd); }
 }
 
-// Link a finished file into place. It is exclusive like a direct "wx" create,
-// and a losing reader never sees a partial claim.
-function publish(targets, text) {
-  const temporary = join(dirname(targets(1)), "." + randomUUID() + ".tmp");
+// Move a finished file into place so readers never see a partial one.
+// Linking is exclusive. Renaming replaces a claim its lock holder has checked.
+function publish(file, text, place = linkSync) {
+  const temporary = join(dirname(file), "." + randomUUID() + ".tmp");
   stage(temporary, text);
-  try {
-    for (let n = 1; ; n++) {
-      const file = targets(n);
-      if (!file) throw Object.assign(Error("Already exists"), { code: "EEXIST" });
-      // A leftover claim or marker would misreport a new handoff's state.
-      if (exists(file + ".claim") || exists(file + ".superseded")) continue;
-      try { linkSync(temporary, file); return file; }
-      catch (error) { if (error.code !== "EEXIST") throw error; }
-    }
-  } finally { unlinkSync(temporary); }
+  try { place(temporary, file); }
+  finally { if (exists(temporary)) unlinkSync(temporary); }
 }
-const publishOne = (file, text) => publish(n => n === 1 ? file : undefined, text);
+const publishJson = (file, value, place) => publish(file, JSON.stringify(value) + "\n", place);
+
+function tryLock(path) {
+  try { closeSync(openSync(path + ".lock", "wx", 0o600)); return true; }
+  catch (error) { if (error.code === "EEXIST") return false; throw error; }
+}
+
+// One lock orders claim, recovery and supersession of a handoff.
+// Wait briefly for a live holder. Never break an abandoned lock.
+function withLock(path, action) {
+  const deadline = Date.now() + lockWait;
+  while (!tryLock(path)) {
+    requireThat(Date.now() < deadline, "Locked by " + basename(path) + ".lock. Verify no live holder before moving it aside.");
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);
+  }
+  try { return action(); }
+  finally { unlinkSync(path + ".lock"); }
+}
+
+// Hold the new name's lock while publishing, so its successor marker can be
+// written first and nobody can take the name in between.
+function publishNew(dir, slug, text, before = () => () => {}) {
+  for (let n = 1; ; n++) {
+    const path = join(dir, slug + (n === 1 ? "" : "-" + n) + ".md");
+    if (!tryLock(path)) continue;
+    try {
+      // A leftover claim or marker would misreport a new handoff's state.
+      if ([path, path + ".claim", path + ".superseded"].some(exists)) continue;
+      const undo = before(basename(path, ".md"));
+      try { publish(path, text); }
+      catch (error) { undo(); throw error; }
+      return path;
+    } finally { unlinkSync(path + ".lock"); }
+  }
+}
 
 function locate(ref, explicit) {
   if (slugPattern.test(ref)) {
@@ -144,26 +187,42 @@ function state(path) {
   return { status: supersededBy ? "superseded" : claim ? "claimed" : "available", claim, supersededBy };
 }
 
-function create(slug, { dir: explicit, out, supersedes }) {
+function outside(out) {
+  const store = join(...defaultStore());
+  const parent = realpathSync(dirname(out));
+  const path = exists(store) ? relative(realpathSync(store), parent) : "..";
+  requireThat(path === ".." || path.startsWith("../"), "Expected --out outside the handoff store");
+  return join(parent, basename(out));
+}
+
+function create(slug, { dir: explicit, out, supersedes, "expect-generation": expected }) {
   requireThat(slugPattern.test(slug), "Expected a lowercase slug");
   requireThat(out === undefined || (isAbsolute(out) && explicit === undefined && supersedes === undefined),
     "Expected an absolute --out without --dir or --supersedes");
-  const text = readFileSync(0, "utf8");
-  requireThat(metadata(text).body.trim(), "Expected a Markdown body on stdin");
-  if (out !== undefined) return { action: "created", slug, path: publishOne(out, text), managed: false };
-  const dir = directory(explicit, true);
-  let previous;
-  if (supersedes !== undefined) {
-    requireThat(slugPattern.test(supersedes), "Expected a lowercase slug to supersede");
-    previous = join(dir, supersedes + ".md");
-    readPrivate(previous, { limit: 1 });
-    requireThat(!exists(previous + ".superseded"), "Already superseded");
+  requireThat(supersedes === undefined ? expected === undefined : slugPattern.test(supersedes),
+    "Expected --supersedes with a lowercase slug");
+  const text = validate(readFileSync(0, "utf8"));
+  if (out !== undefined) {
+    const path = outside(out);
+    publish(path, text);
+    return { action: "created", slug, path, managed: false };
   }
-  const path = publish(n => join(dir, slug + (n === 1 ? "" : "-" + n) + ".md"), text);
-  const created = basename(path, ".md");
-  if (previous) publishOne(previous + ".superseded",
-    JSON.stringify({ supersededBy: created, supersededAt: new Date().toISOString() }) + "\n");
-  return { action: "created", slug: created, path, managed: true, ...(previous && { supersedes }) };
+  const dir = directory(explicit, true);
+  const done = path => ({ action: "created", slug: basename(path, ".md"), path, managed: true, ...(supersedes && { supersedes }) });
+  if (supersedes === undefined) return done(publishNew(dir, slug, text));
+  const previous = join(dir, supersedes + ".md");
+  readPrivate(previous, { limit: 1 });
+  return withLock(previous, () => {
+    const { claim, supersededBy } = state(previous);
+    requireThat(!supersededBy, "Already superseded");
+    // Replacing someone else's claimed handoff would create a second owner.
+    requireThat(claim ? expected && claim.generation === expected : expected === undefined, "Claim generation conflict");
+    return done(publishNew(dir, slug, text, created => {
+      const marker = previous + ".superseded";
+      publishJson(marker, { supersededBy: created, supersededAt: new Date().toISOString() });
+      return () => unlinkSync(marker);
+    }));
+  });
 }
 
 function list({ dir: explicit, repo = process.cwd() }) {
@@ -203,52 +262,36 @@ function read(ref, { dir }) {
   const { slug, path, managed } = locate(ref, dir);
   const raw = readPrivate(path, { managed });
   if (!managed) return { slug, path, managed, status: "external", claim: null, supersededBy: null, raw };
-  metadata(raw);
+  validate(raw);
   return { slug, path, managed, ...state(path), raw };
 }
 
-function claim(ref, resumer, { dir, harness = null, thread = null }, recover = false) {
+function claim(ref, resumer, { dir, harness = null, thread = null, "expect-generation": expected }, recover = false) {
   requireThat(idPattern.test(resumer) && (harness === null || idPattern.test(harness)), "Invalid resumer or harness ID");
   requireThat(thread === null || /^[^\s\p{Cc}]{1,1024}$/u.test(thread), "Invalid thread ID");
+  requireThat(!recover || expected, "Expected --expect-generation from the claim you verified");
   const { slug, path, managed } = locate(ref, dir);
   requireThat(managed, "Only a stored handoff can be claimed");
-  metadata(readPrivate(path));
-  const { supersededBy } = state(path);
-  if (supersededBy) return { action: "superseded", slug, supersededBy };
-  const file = path + ".claim";
-  const record = { resumer, harness, threadId: thread, claimedAt: new Date().toISOString(), pid: process.pid };
-  if (!recover) {
-    try { publishOne(file, JSON.stringify(record) + "\n"); }
-    catch (error) {
-      if (error.code !== "EEXIST") throw error;
-      return { action: "in-use", slug, claim: sidecar(file) };
-    }
-    return { action: "claimed", slug, path, claim: record };
-  }
-  requireThat(exists(file), "Nothing to recover. Use claim.");
-  // Never break an abandoned lock on a timer.
-  const lock = file + ".lock";
-  const fd = openSync(lock, "wx", 0o600);
-  let renamed = false;
-  try {
-    record.recoveredFrom = sidecar(file);
-    writeFileSync(fd, JSON.stringify(record) + "\n");
-    fsyncSync(fd);
-    renameSync(lock, file);
-    renamed = true;
-  } finally {
-    closeSync(fd);
-    if (!renamed) unlinkSync(lock);
-  }
-  return { action: "recovered", slug, path, claim: record };
+  validate(readPrivate(path));
+  return withLock(path, () => {
+    const { claim: current, supersededBy } = state(path);
+    if (supersededBy) return { action: "superseded", slug, supersededBy };
+    if (!recover && current) return { action: "in-use", slug, claim: current };
+    requireThat(!recover || current, "Nothing to recover. Use claim.");
+    if (recover && current.generation !== expected) return { action: "stale", slug, claim: current };
+    const record = { resumer, harness, threadId: thread, claimedAt: new Date().toISOString(), pid: process.pid,
+      generation: randomUUID(), ...(recover && { recoveredFrom: current }) };
+    publishJson(path + ".claim", record, recover ? renameSync : linkSync);
+    return { action: recover ? "recovered" : "claimed", slug, path, claim: record };
+  });
 }
 
 const commands = {
-  create: { count: 1, options: ["dir", "out", "supersedes"], run: ([slug], o) => create(slug, o) },
+  create: { count: 1, options: ["dir", "out", "supersedes", "expect-generation"], run: ([slug], o) => create(slug, o) },
   list: { count: 0, options: ["dir", "repo"], run: (_, o) => list(o) },
   read: { count: 1, options: ["dir"], run: ([ref], o) => read(ref, o) },
   claim: { count: 2, options: ["dir", "harness", "thread"], run: ([ref, id], o) => claim(ref, id, o) },
-  recover: { count: 2, options: ["dir", "harness", "thread"], run: ([ref, id], o) => claim(ref, id, o, true) },
+  recover: { count: 2, options: ["dir", "harness", "thread", "expect-generation"], run: ([ref, id], o) => claim(ref, id, o, true) },
 };
 
 function main([name, ...args]) {
@@ -265,7 +308,7 @@ function main([name, ...args]) {
 try {
   const result = main(process.argv.slice(2));
   console.log(JSON.stringify(result));
-  if (["in-use", "superseded"].includes(result.action)) process.exitCode = 1;
+  if (["in-use", "stale", "superseded"].includes(result.action)) process.exitCode = 1;
 } catch (error) {
   console.error("Handoff failed. Reconcile before retrying.", error.code ? error.code + " " + error.message : error.message);
   process.exitCode = 1;

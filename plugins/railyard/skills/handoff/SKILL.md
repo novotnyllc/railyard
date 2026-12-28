@@ -30,7 +30,9 @@ holds or unsettled effects.
 ## Profiles
 
 Set `role` to what this thread mainly does. Add the body sections for every
-profile that applies, since one thread can manage, coordinate and ship.
+profile that applies, since one thread can manage, coordinate and ship. If
+this thread holds an initiative claim, record and transfer it whatever the
+role. That covers a local checkpoint or an external tracker.
 
 | Role | Adds to the core |
 | --- | --- |
@@ -67,7 +69,7 @@ node "$handoff" list
 node "$handoff" read imports
 node "$handoff" claim imports lead-2 --harness codex --thread "$thread_id"
 # Only for a verified dead owner
-node "$handoff" recover imports lead-3
+node "$handoff" recover imports lead-3 --expect-generation "$dead_claim_generation"
 ```
 
 Files go in `railyard/handoffs/` inside the Git common directory, shared by

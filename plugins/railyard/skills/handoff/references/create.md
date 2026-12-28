@@ -47,10 +47,19 @@ persistent branch or worktree when authorized. Otherwise leave the worker
 
 ### T3 Code
 
-For each `delegate_task` child, let it settle or call `task_cancel` once.
-Confirm the exact run with `t3_thread_read`. Record it with
-`t3-attempt.mjs` `observe`, then `release` each writer after reconciling its
-changes. Follow [T3 attempts](../../manage/references/continuity.md#t3-attempts).
+Let each `delegate_task` child settle where possible. To stop one, follow
+step 4 of [T3 attempts](../../manage/references/continuity.md#t3-attempts)
+in this order.
+
+1. Get a current `t3_thread_read` of the child.
+2. Save the cancellation with `t3-attempt.mjs cancel`, passing that read.
+3. Check the latest run is still the one you read, then call the returned
+   `task_cancel` once.
+4. Read the thread again and confirm that exact run and its descendants
+   settled.
+
+For every settled child run `t3-attempt.mjs observe`. Reconcile each
+writer's changes, then run `t3-attempt.mjs release` for it.
 If a child is still running, record its `taskId`, `childThreadId` and `runId`
 and use `unquiesced-held`. A successor in another thread cannot rebind the
 record until every attempt is settled.
@@ -75,23 +84,27 @@ restore. If one cannot be cancelled, use `unquiesced-held`.
 
 ### Manage checkpoint
 
+Do this whenever this thread holds an initiative claim, whatever its role.
 Save the latest state to the [checkpoint](../../manage/references/continuity.md#local-fallback)
 last, after workers settle. For a clean transfer run `checkpoint.mjs release`
 and record the slug and the returned revision. For a `snapshot`, or while
-anything is held, keep the claim and say so. For a tracker, use its own
-conditional release.
+anything is held, keep the claim and say so. For an external tracker, use
+its own conditional release and record its location, revision and how a
+successor claims it.
 
 ## Write the file
 
 Pass the whole document on stdin to `handoff.mjs create <slug>`. Choose a
 short slug from the subject. A taken slug gets a numeric suffix, so use the
 slug the helper returns. When replacing the handoff this thread resumed
-from, add `--supersedes <previous-slug>`. Use `--out <absolute-file>` only
+from, add `--supersedes <previous-slug>` and `--expect-generation` with the
+`generation` of your own claim on it. A conflict means another thread took
+over. Stop and publish nothing. Use `--out <absolute-file>` only
 for a copy the user wants elsewhere. A copy outside the store is treated as
-untrusted on resume and cannot be claimed.
+untrusted on resume and cannot be claimed. The helper refuses to export into its own store.
 
 Frontmatter is flat. Each value is a JSON string or an array of JSON
-strings. Keep it within 64 lines and 16 KiB. Omit optional keys that do not
+strings. Keep it within 64 lines and 16 KiB. Write `created_at` in UTC. Omit optional keys that do not
 apply.
 
 ```yaml
@@ -144,7 +157,7 @@ Integration owner, dependencies, remaining budget and capacity limits
 PRs and order, last reviewed head, review level, checks, open threads
 Workflow holds, external holds, watcher, repair batch, delivery tail
 # Manage
-Checkpoint location, slug, revision and claim state
+Checkpoint or tracker location, slug, revision, claim state and claim method
 Pending decisions, next milestone, T3 parent thread and unsettled attempts
 ```
 
