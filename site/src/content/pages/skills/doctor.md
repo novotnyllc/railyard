@@ -38,7 +38,12 @@ A quick local pass covers both harnesses on this host: declared marketplaces mis
 Each row names the observed condition, evidence source, and owning fix surface. A follow-up fix travels through the skill that owns the affected surface, followed by a fresh check of the row.
 
 ```text
-> Run the read-only doctor pass and group each finding by its owning fix surface.
+Ask Orchestrate to assign Doctor a read-only check. Tell me which tool can fix each finding.
+```
+
+Illustrative result
+
+```plaintext
 row=plugin-bytes         state=warn      owner=fleet-agents
 row=github-auth          state=pass      owner=delivery-tail
 row=fleet-readiness      state=unknown (roundhouse CLI missing)   owner=fleet-readiness
@@ -53,9 +58,9 @@ Doctor starts with diagnosis. When the request authorizes a fix, it uses the res
 
 Ships in the `railyard` plugin.
 
-## Proof point
+## What to verify
 
-```text
+```plaintext
 finding=fleet-readiness before=unknown after=pass
 mutation=performed-by-owner
 recheck=complete

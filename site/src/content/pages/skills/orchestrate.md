@@ -7,7 +7,7 @@ nav_order: 1
 
 # Orchestrate
 
-Give Orchestrate your goal or an approved plan path. Every client uses
+For a quick question or small standalone task, stay in chat. For coordinated work, give Orchestrate your goal or an approved plan path. Every client uses
 one coordinator to assign workers, order dependencies and verify results.
 Use the command for your client and include limits such as “local only.”
 
@@ -23,12 +23,14 @@ on its own. Native workers can run without OpenCodex.
 
 ## Get a prompt before starting
 
-Try `$railyard:recommend Plan a migration from polling to webhooks. Plan only.`
+Use [Recommend](/skills/recommend/) for advice. Try `$railyard:recommend Plan a migration from polling to webhooks. Plan only.`
 or use `/railyard:recommend` in Claude Code. Recommend runs the same launch
 check as Orchestrate and returns a model, effort, short reason and a prompt
 you can paste. It stops there even if your current settings fit.
 
 ## When to use Persistent effort
+
+A Persistent lead can coordinate ordinary workers. [Compare effort, saved preferences, checkpoints and host wakeups](/why-railyard/#what-keeps-working-after-i-leave) before deciding which you need.
 
 | Work | Suggested settings when choosing Astra |
 | --- | --- |
@@ -124,8 +126,8 @@ capacity and total cost including retries and review. Count shared allowances
 once. Use Low for mechanical work and Medium for routine implementation.
 Justify higher effort against the next lower setting.
 
-Discretionary model selection, brainstorming, planning, design decisions and
-reviews default to Astra 6.3. If you explicitly name another model, that
+Any authorized lead can choose worker models and effort. Brainstorming,
+planning, design, acceptance and reviews default to Astra 6.3. If you explicitly name another model, that
 choice applies only to that work or review pass. Independent
 review, access and verification requirements still apply. Use Medium for
 routine independent reviews and High for decisions, architecture, substantial

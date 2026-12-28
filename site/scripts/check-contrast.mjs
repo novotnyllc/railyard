@@ -13,7 +13,9 @@ const focusRingModels = [
   { selector: '.docs-menu > summary:focus-visible', outlineBackgrounds: ['var(--ground)'], boxShadowBackgrounds: ['var(--ground)'] },
   { selector: '.nav-group > summary:focus-visible', outlineBackgrounds: ['var(--ground)'], boxShadowBackgrounds: ['var(--ground)'] },
   { selector: '.prev-next a:focus-visible', component: '.prev-next a:hover', outlineBackgrounds: ['.prev-next a:hover'], boxShadowBackgrounds: ['var(--ground)'] },
+  { selector: '.start-callout a:focus-visible', outlineBackgrounds: ['.start-callout'] },
   { selector: '.start-callout .button:focus-visible', component: '.start-callout .button', outlineBackgrounds: ['.start-callout .button'], boxShadowBackgrounds: ['.start-callout'] },
+  { selector: '.copy-controls button:focus-visible', outlineBackgrounds: ['.copy-controls'] },
   { selector: '.terminal a:focus-visible', outlineBackgrounds: ['.terminal'], boxShadowBackgrounds: ['.terminal'] },
   { selector: '.terminal:focus-visible', component: '.terminal', outlineBackgrounds: ['.terminal'], boxShadowBackgrounds: ['var(--ground)'] },
   { selector: '.prose pre:focus-visible', component: '.prose pre', outlineBackgrounds: ['.prose pre'], boxShadowBackgrounds: ['var(--ground)'] },
@@ -374,7 +376,7 @@ const pairs = [
   ['hover: previous/next heading', (name, scheme) => color(scheme, firstDeclaration(rules, ['.prev-next a:hover', '.prev-next a'], 'color', name)), (name, scheme) => color(scheme, backgroundDeclaration(rules, ['.prev-next a:hover'], name)), (name, scheme) => scheme['--ground']],
   ['hover: previous/next label', (name, scheme) => color(scheme, declaration(rules, '.prev-next span', 'color', name)), (name, scheme) => color(scheme, backgroundDeclaration(rules, ['.prev-next a:hover'], name)), (name, scheme) => scheme['--ground']],
   ['focus: skip link text', (name, scheme) => color(scheme, firstDeclaration(rules, ['.skip-link:focus', '.skip-link'], 'color', name)), (name, scheme) => color(scheme, backgroundDeclaration(rules, ['.skip-link:focus', '.skip-link'], name)), (name, scheme) => scheme['--ground']],
-  ['focus: start callout link text', (name, scheme) => color(scheme, firstDeclaration(rules, ['.start-callout a:focus-visible', '.start-callout .button'], 'color', name)), (name, scheme) => color(scheme, backgroundDeclaration(rules, ['.start-callout a:focus-visible', '.start-callout .button'], name)), (name, scheme) => color(scheme, backgroundDeclaration(rules, ['.start-callout'], name))],
+  ['focus: start callout link text', (name, scheme) => color(scheme, firstDeclaration(rules, ['.start-callout a:focus-visible', '.start-callout'], 'color', name)), (name, scheme) => color(scheme, backgroundDeclaration(rules, ['.start-callout a:focus-visible', '.start-callout'], name)), (name, scheme) => color(scheme, backgroundDeclaration(rules, ['.start-callout'], name))],
   ['focus: start callout button text', (name, scheme) => color(scheme, firstDeclaration(rules, ['.start-callout button:focus-visible', '.start-callout .button'], 'color', name)), (name, scheme) => color(scheme, backgroundDeclaration(rules, ['.start-callout button:focus-visible', '.start-callout .button'], name)), (name, scheme) => color(scheme, backgroundDeclaration(rules, ['.start-callout'], name))],
   ['focus: terminal link text', (name, scheme) => color(scheme, terminalForeground(rules, name)), (name, scheme) => color(scheme, backgroundDeclaration(rules, ['.terminal a:focus-visible', '.terminal a', '.terminal'], name)), (name, scheme) => scheme['--ground']],
 ];

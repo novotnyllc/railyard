@@ -30,6 +30,8 @@ The last condition closes the silenced-canary case. A canary that stops publishi
 
 ![Canary evidence sequence: a canary applies a digest, waits for the configured canary_wait_hours with a 24-hour default and fallback, publishes liveness, and either authorizes application or causes a hold.](/diagrams/m8-canary-evidence.svg)
 
+[Open the full-size diagram](/diagrams/m8-canary-evidence.svg)
+
 ### Sequence
 
 1. **Apply.** The canary records the exact item digest at `t0`.
@@ -46,13 +48,13 @@ The wait plus the per-run removal cap bounds blast radius. An operator sees a na
 
 In the successful story, `canary-1` applies the review skill, stays healthy through the configured 24-hour default window, and publishes again; only then does `host-a` apply the same digest:
 
-```text
+```plaintext
 canary-1 item=skills.my-review digest=sha256:7c1a... result=applied at=t0
 gate wait=24h(default/fallback) later_hold=none later_revert=none liveness=published
 host-a item=skills.my-review digest=sha256:7c1a... result=applied
 ```
 
-```text
+```plaintext
 canary-1 item=hooks.review-gate digest=sha256:12af... result=applied at=t0
 gate wait=24h(default/fallback) later_hold=none later_revert=none liveness=silent
 host-a item=hooks.review-gate digest=sha256:12af... result=held reason=canary-silent

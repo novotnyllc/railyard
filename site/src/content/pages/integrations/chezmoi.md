@@ -1,44 +1,35 @@
 ---
-layout: default
 title: Chezmoi
-parent: Integrations
 nav_order: 1
 ---
-
 # Chezmoi integration
 
-Treat personal configuration as maintained source with explicit rendering, history, and per-path intent. Reconcile only the files in scope, compare semantic content before choosing a direction, and prove both preconditions and postconditions. The result is portable configuration that can converge across machines while preserving the operator's authorship trail.
+Use [Fleet Chezmoi in Agent Utilities](https://github.com/novotnyllc/agent-utilities/tree/main/plugins/agent-utilities/skills/fleet-chezmoi) when a dotfile changed on one machine and you need to decide whether to keep it. Chezmoi renders files from your source repository. Roundhouse can coordinate an authorized change across selected hosts.
 
-The optional Chezmoi integration connects a source repository to live files on configured machines through deliberate, path-scoped dotfile reconciliation; the core system remains fully operational on its own.
-
-## Easy path
-
-An operator sees the same selected dotfile drifting across several machines and needs a plan that respects both source history and host-specific rendering:
+## Try it
 
 ```text
-> Compare the selected dotfiles on every machine and prepare the right reconciliation plan.
+Compare my shell configuration on the two selected machines.
+Show what changed in source and what differs after rendering.
+Use --no-fetch. No pull, capture, installation or apply.
 ```
+
+The probe normally fetches Git remote references. With `--no-fetch`, upstream information may be stale. Ask for a fresh comparison before authorizing a change based on remote history.
 
 ## The run
 
-The operator asks for selected dotfiles to converge without losing maintained-source intent or host-specific rendering. Chezmoi owns source and rendering; Roundhouse contributes host evidence and keeps the target list bounded. The turn is the semantic reconciliation decision: history, rendered content, and per-path intent determine direction before any apply. The run closes when immediate preconditions and postconditions agree for every selected path and the verification result returns to the fleet record.
+Check the source path, rendered target and history on each machine. A difference may be intentional in a machine-specific template. A local edit might belong in source. If the two machines disagree and the origin is uncertain, resolve that before propagation.
 
 ## What it adds
 
-Build the decision from native evidence. The integration gathers status and diff evidence, maps rendered files to source paths, compares semantic content and history, and produces a scoped plan. Approved applies use sealed arguments, immediate preconditions, and postconditions for the selected paths.
+Approved scripted pulls and applies require the Roundhouse CLI even for a local target. Review the exact paths and actions before approving a plan. A source capture may commit and publish changes. Treat that as a separate decision from applying a reviewed render.
 
-## The seam
+## Where settings live
 
-Keep ownership crisp. The Roundhouse store owns machine desired state. Chezmoi remains the source and renderer for personal dotfiles. The integration connects the two surfaces through an explicit plan, target list, and verification result.
+Keep dotfile history in Chezmoi. The [Roundhouse store](/roundhouse/store/) records machine configuration and status.
 
-## Public reference
+## What to verify
 
-Use this page as the single public reference for the integration. The source and renderer remain owned by Chezmoi; the fleet surface records only the selected paths and their verification result.
+Check each selected path again after the change. If the source or target changed since the plan, compare again and keep unresolved paths untouched.
 
-## Proof point
-
-The source skill describes per-target evidence, semantic reconciliation, sealed apply plans, and pre/post status checks.
-
-## Next
-
-[Read the Roundhouse store](/roundhouse/store/) or [see the other integrations](/integrations/).
+[See other integrations](/integrations/).

@@ -38,6 +38,8 @@ An ephemeral leaf whose window lapses keeps its previous signed history. `roundh
 
 ![Sponsor enrollment sequence: one owner instruction reaches an enrolled sponsor, which contacts the new host over a trusted channel, verifies key possession, and publishes the roster edit.](/diagrams/m9-enrollment.svg)
 
+[Open the full-size diagram](/diagrams/m9-enrollment.svg)
+
 ### Sequence
 
 1. **Ask.** The owner sends one `fleet-add` instruction to an enrolled sponsor.
@@ -55,7 +57,7 @@ The diagram covers the sponsor-initiated flow; newcomer requests remain inert un
 
 An operator adding an anonymized durable host over already-trusted SSH needs proof that the key was generated on the target, possession was verified, and shared authority entered its soak. The receipt keeps that chain intact:
 
-```text
+```plaintext
 fleet-add host-a --job fleet-agent
 channel=already-trusted-ssh
 key=generated-on-target
@@ -67,7 +69,7 @@ evidence_paths=available-now
 result=ready-for-soak
 ```
 
-```text
+```plaintext
 fleet-join request=join-opaque-01
 verification=out-of-band-required
 apply=not-authorized

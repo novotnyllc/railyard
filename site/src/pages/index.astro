@@ -4,41 +4,37 @@ import Hero from '../components/Hero.astro';
 import WebhookExample from '../components/WebhookExample.astro';
 import { withBase } from '../config/site.mjs';
 ---
-<SiteLayout
-  title="Follow a fix from pull request to production"
-  description="Railyard helps Codex and Claude Code deliver a fix. Orchestrate assigns a worker to handle review, CI and deployment checks. Try it locally before pushing."
->
+<SiteLayout title="Coordinate agents and verify what ships">
   <main id="main" class="home">
     <Hero />
 
-    <WebhookExample />
-
-    <aside class="wrap" aria-labelledby="roundhouse-title">
-      <a class="scenario-card" href={withBase('/skills/fleet-readiness/')}>
-        <img src={withBase('/assets/scenarios/machine.svg')} alt="" width="46" height="46" />
-        <h2 id="roundhouse-title">What if the test only runs on Linux?</h2>
-        <p>The optional Roundhouse plugin checks which Linux machine has the right checkout, tools and access. With your permission, Railyard can run the test there.</p>
-      </a>
-    </aside>
+    <div class="comparison wrap">
+      <strong>Already have agents?</strong>
+      <span>For quick tasks, use them directly. Handing off follow-ups costs time and tokens.</span>
+      <a class="text-link" href={withBase('/why-railyard/')}>Compare your options</a>
+    </div>
 
     <section id="try" tabindex="-1" class="start-callout wrap" aria-labelledby="start-title">
       <div>
-        <h2 id="start-title">Try a fix <em>without pushing.</em></h2>
-        <p>Install Railyard, open a fresh chat in your repository and swap in a bug of your own.</p>
-        <a class="button button-primary" href={withBase('/start/install/')}>Install Railyard</a>
+        <h2 id="start-title">Try it without edits</h2>
+        <p><a href={withBase('/start/install/')}>Install the Railyard plugin</a> and open a fresh chat in a repository. Use your client’s read-only permissions to enforce the limit. No team setup needed.</p>
+        <a href={withBase('/start/')}>Check the answer in a public example</a>
       </div>
       <div>
-        <blockquote id="local-prompt">Fix the webhook worker so it retries a 503 response. Add a regression test and show it failing before the fix and passing after. Local only.</blockquote>
+        <blockquote id="local-prompt">Use Railyard’s Orchestrate skill to assign a worker to find this repository’s pull request checks. Show the workflow files and the commands I can run locally. Flag anything that needs a service or another machine. Read only. Don’t edit files or run the checks.</blockquote>
         <button class="button" type="button" id="copy-prompt" hidden>Copy prompt</button>
         <span role="status" id="copy-status"></span>
-        <p>“Local only” keeps edits in your checkout. Without that limit, an authorized fix can go through merge and deployment.</p>
       </div>
     </section>
+
+    <WebhookExample />
+
+    <aside class="wrap">
+      <a class="scenario-card" href={withBase('/start/first-machine/')}>
+        <img src={withBase('/assets/scenarios/machine.svg')} alt="" width="46" height="46" />
+        <h2>Need another machine?</h2>
+        <p>Start with a local inventory. The optional Roundhouse plugin can also check whether a remote machine has the checkout, access and tools a job needs.</p>
+      </a>
+    </aside>
   </main>
 </SiteLayout>
-
-<script>
-  import { enablePromptCopy } from '../lib/copy-prompt.mjs';
-
-  enablePromptCopy(document, navigator.clipboard);
-</script>

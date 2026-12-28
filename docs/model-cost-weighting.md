@@ -1,5 +1,9 @@
 # Model cost weighting
 
+Historical reference. The dated tables below do not predict current prices,
+subscription usage or end-to-end savings. For a live task, [inspect current
+model options and evidence](https://railyard.express/skills/recommend/).
+
 This historical estimate records the rate assumptions used in September 2026.
 It preserves the arithmetic behind the model cost comparisons from that period.
 

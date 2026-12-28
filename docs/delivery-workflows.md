@@ -1,6 +1,11 @@
 # Intake, worker assignment, and delivery
 
-Handle short standalone requests and questions directly.
+Handle short standalone requests and questions directly. For advice alone,
+[Recommend](https://railyard.express/skills/recommend/) suggests a model,
+effort and a prompt. For ongoing product work,
+[Manage](https://railyard.express/teams/) keeps the PM, checkpoints and
+decisions across assignments. A user can request one specialist without
+starting an initiative.
 Use Orchestrate for coordinated, long or complex work, authorized repository
 delivery, or explicit Railyard requests. Within that workflow, assign
 substantive work to workers and report any delegation blocker.
@@ -14,11 +19,12 @@ spending and publication at the action they govern.
 
 | Situation | Assigned stage | Completion boundary |
 | --- | --- | --- |
-| Question or routine investigation | Native worker using the relevant tools | Answer and evidence |
+| Everyday question | Current conversation | Answer |
+| Assigned investigation | Worker using the relevant tools | Answer and evidence |
 | Planning, debugging, or review | Native worker, or the matching CE or specialist skill when requested | Requested artifact or findings |
 | Implementation or fix | Deliver worker using native tools (CE when requested or required) | Authorized endpoint and verification |
-| Create a PR or push user-requested commits to an existing PR | Native Git and forge CLI within Deliver; PRs open ready for review, never as drafts | Deliver continues to the authorized endpoint |
-| Address PR feedback or watch CI | The delivery owner using native tools, or an active CE watcher | One owner for review settlement, CI, and the watch loop |
+| Create a PR or push user-requested commits to an existing PR | Git and the forge CLI by default. Open PRs ready for review, never as drafts | Deliver continues to the authorized endpoint |
+| Address PR feedback or watch CI | The delivery owner or an active CE watcher. The [T3 PM](https://railyard.express/teams/t3/#know-who-launches-a-worker) owns host-only actions such as PR watches. | One owner for review settlement, CI, and the watch loop |
 | Authorized fleet placement | Worker on a verified route | Acceptance evidence from the assigned host and carrier |
 
 Assign `deliver` for implementation, fixes, and open-PR intent. The worker
@@ -70,12 +76,13 @@ the actual route. [Work across harnesses](../site/src/content/pages/what-it-does
 One delivery owner follows review feedback, CI, and the watch loop with native tools. Keep any active watcher. Start a CE watcher only for requested or required CE settlement on an unwatched PR. Railyard carries the user's
 requested endpoint and verifies the returned evidence.
 
-Before first publication, run repository checks and one independent local
-review of the cumulative change. When feedback requires a repair push, review
+With the default light level, run repository checks and one independent local
+review of the cumulative change before first publication. When feedback requires a repair push, review
 the repair and its affected behavior. Repeat the broad review when the design
 or risk changes materially or the original coverage is uncertain. Batch fixes
-and push once per batch. After one shared automated repair batch,
-newly raised minor findings default to follow-up issues. Resolve real blockers
+and push once per batch. After one substantive bot repair batch shared across reviewers,
+link safe independent P2 bot findings to issues. Human feedback follows
+the usual dispositions. CI-only and human-only repairs leave the batch available. Resolve real blockers
 in the PR. Thermos and deeper review remain available for higher-risk work.
 
 Use `gh-stack` for related dependent PRs when useful; keep independent PRs
@@ -84,7 +91,14 @@ supported manager.
 
 ## Native children and visible tasks
 
-Use native subagents within the current harness. Apply the
+Use native subagents within the current harness. In [T3 Code](https://railyard.express/teams/t3/),
+use the native catalog for native launches. Host-directed T3 delegation
+uses the current capability snapshot and checks the exact permission,
+provider instance, base and workspace. Return to the original parent to
+reconcile reservations before retrying. An authorized PM handoff never
+transfers that T3 binding.
+
+Apply the
 [harness rules](../plugins/railyard/references/worker-surfaces.md#harness-boundary)
 at every depth, including CE scripts, retries and remote work. Each assigned
 worker returns evidence to Orchestrate without re-entering intake. Give each

@@ -15,7 +15,7 @@ The Roundhouse store realizes that model as one jj repository with one bookmark 
 
 Express policy at the broadest useful scope and override it only where the fleet genuinely differs. Every category can be a file or directory at every layer:
 
-```text
+```plaintext
 fleet.yaml                 every machine
 os/<platform>.yaml         every platform member
 groups/<group>.yaml        ordered group membership

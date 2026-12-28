@@ -13,7 +13,9 @@ Use [Roundhouse](/roundhouse/) to distribute a skill across machines. Start with
 
 A scheduled host checks for changes on a [schedule](/roundhouse/operating/). Review, [canary evidence](/roundhouse/security/canary-evidence/), or a missing installer can delay rollout beyond a single pass. [What converges](/sync/state-alignment/) explains why standalone skills and plugins follow different paths.
 
-![An enrolled host reads signed settings, resolves a skill, checks its manager and any plugin hooks, and records the outcome.](/diagrams/m7-skill-sync.svg)
+![A host resolves a skill from signed history, checks the installation and records the result. Verify that the target client can see the skill.](/diagrams/m7-skill-sync.svg)
+
+[Open the full-size diagram](/diagrams/m7-skill-sync.svg)
 
 ### Sequence
 

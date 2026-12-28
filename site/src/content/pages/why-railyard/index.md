@@ -1,47 +1,66 @@
 ---
-layout: default
-title: Why Railyard
-nav_order: 6
+title: Do I need Railyard?
+description: Compare native agents, Persistent mode, T3 Code, Agentastic and Railyard. See repairs and releases you can inspect.
 ---
+# Do I need Railyard?
 
-# Five machines, one converged agent surface
+**Skip it when your agent already gets you to the finish you want.** A question, a small change or even a long task with one capable owner may need nothing else. Splitting work costs context, coordination, model usage and time to check the results.
 
-Five configured hosts—three macOS, one WSL, and one native Windows—had to expose the same Claude and Codex surface before work could land anywhere with confidence. The operator treated every harness and operating-system boundary as its own receipt, routed each correction to the manager that owned it, and kept WSL evidence distinct from native Windows proof. This historical bring-up is separate from the four enrolled reference hosts used elsewhere in this guide.
+Consider Railyard if **you** keep having to collect findings, remind someone to fix CI, find out what reached users or reconstruct which decisions are still open. It gives the agents a shared process for those handoffs. You can do those steps yourself with the tools you have.
 
-## The run
+## What changed in real work?
 
-The operator asks for one dependable agent surface across the five configured hosts. Roundhouse inventories plugins, skills, hooks, agents, MCP servers, configuration, projects, and authentication presence, then routes each difference to its source owner or native manager. The turn is evidence staying native to its boundary: each harness is checked independently, and WSL never stands in for native Windows. The run closes when every host/provider pair proves its installed version and source identity through the manager that owns it.
+### A restart that could leave the app closed
 
-## What the bring-up surfaced
+[Railyard #64](https://github.com/novotnyllc/railyard/pull/64) used its own review process. If cleanup died after quitting the desktop app, the app could stay closed. The [merge record](https://github.com/novotnyllc/railyard/commit/17d61eba8e1b71d726c0f7b842a9c8db9c26e546) credits Thermos findings 5–7 for the repair, including a separate process to reopen the app.
 
-The useful evidence came from concrete breaks in the path:
+[Copilot then flagged](https://github.com/novotnyllc/railyard/pull/64#discussion_r4125415346) that a helper could be mistaken for the app. Follow the [reply](https://github.com/novotnyllc/railyard/pull/64#discussion_r4125800821), [test for helpers and other users’ processes](https://github.com/novotnyllc/railyard/blob/be23b2014f83a8e28cb0202232247f020def34f0/plugins/railyard/skills/cleanup-codex/scripts/desktop.test.mjs#L875-L884) and [marketplace update to 0.12.4](https://github.com/novotnyllc/marketplace/pull/27). The record shows two distinct reviews and what shipped. It doesn’t measure a reliability improvement. Cleanup now lives in [Agent Utilities](https://github.com/novotnyllc/agent-utilities/tree/main/plugins/agent-utilities/skills/cleanup-codex).
 
-- Raw non-login SSH hid user-local `codex`, `claude`, and `gh`; the fleet path moved execution through the target's configured login shell.
-- One plugin root failed its writable-path integrity check; a restrictive reinstall and executor verification restored the boundary.
-- Version metadata advanced while Codex still pointed at an older marketplace source SHA; the source pin joined the release ledger and installed-state verification.
-- Four POSIX results initially looked like five-host completion; native Windows remained open until its own PowerShell and harness evidence arrived.
+### A passing check that protected the wrong rule
 
-Illustrative summary of the reported closing ledger, keeping installed version, pinned source, operating-system boundary, and provider result distinct:
+While updating these guides, we compared [Railyard’s auto-archive claim](https://github.com/novotnyllc/railyard/blob/0d294eff02b8ca1f1b7d215f36dce8ec7b795744/plugins/railyard/references/worker-surfaces.md#L195-L197) and [the test requiring it](https://github.com/novotnyllc/railyard/blob/0d294eff02b8ca1f1b7d215f36dce8ec7b795744/plugins/railyard/skills/orchestrate/scripts/delivery-contracts.test.mjs#L433) with [Roundhouse’s actual instructions](https://github.com/novotnyllc/roundhouse/blob/8fd2c72c9263de9e09f68568b7b2bca9e5156ad0/plugins/roundhouse/references/codex-remote-control.md#L141-L151). The task should stay resumable. [Railyard #162](https://github.com/novotnyllc/railyard/pull/162) corrected the guide and assertion together. Runtime behavior stayed the same.
+
+The merge left another job open. Railyard needed a manual marketplace update. [Agent Utilities expected an automatic one](https://github.com/novotnyllc/agent-utilities/blob/8b9759d522583800be11ee9621f2b3c79a651a8c/docs/agents/release-coupling.md#L19-L25), but the catalog still pointed to 0.24.3 after its merge. [Marketplace #139](https://github.com/novotnyllc/marketplace/pull/139) published Railyard 0.49.1 and Agent Utilities 0.24.4. Fresh installs in Codex and Claude Code matched the pinned source files. [Check your installation](/start/install/#verify-the-install) separately.
+
+### Five merges, one hold still open
+
+During this documentation release, we tested [Manage’s 0.49.1 checkpoint helper](https://github.com/novotnyllc/railyard/blob/d33407dafd7cf218036d79af678179916f402e6e/plugins/railyard/skills/manage/references/continuity.md#local-fallback) in a temporary private directory using the actual release status. Five PRs had merged and we’d verified the plugin installs. The website still needed browser and Git checks and independent review.
+
+The helper rejected a stale write after the status changed. Releasing and reclaiming the checkpoint preserved its contents. Given only that record and the helper guide, a fresh agent recommended waiting for those checks before publishing.
+
+This was a [handoff exercise](/teams/#pause-and-resume), without a live PM takeover or automatic wake-up. Someone still has to record the right facts and recheck the current state.
+
+**What this shows.** The public record documents specific repairs and the work needed to publish them. These cases don’t compare the same task with and without Railyard, show Manage leading a product through multiple milestones, or establish savings in time or cost.
+
+In your project, try asking for a similar check before authorizing a fix.
 
 ```text
-os=macOS          count=3 claude=enabled codex=enabled version=verified executor=verified result=ready
-os=WSL            count=1 claude=enabled codex=enabled version=verified executor=verified result=ready
-os=Windows-native count=1 claude=enabled codex=enabled version=verified executor=verified result=ready
-fleet=5 providers=2 source-pin=verified outcome=converged
+Use Railyard to compare our integration guide with the current
+upstream contract and our tests. Link the exact revisions.
+Which claim could be wrong even if every test passes?
+Read only. Stop after reporting findings and uncertainty.
 ```
 
-This summary omits machine identities. Current readiness still requires actual evidence from each manager and harness.
+## Pick the tool for the job
 
-## The mechanism in one screen
+| When you want… | Start with… |
+| --- | --- |
+| Parallel investigations and one summary | [Codex subagents](https://developers.openai.com/codex/subagents/). Save a specialist definition to reuse instructions. Each launch still needs the relevant project context. |
+| Teammates sharing tasks and messaging one another | [Claude Code agent teams](https://code.claude.com/docs/en/agent-teams). For a recurring prompt in the current session, see [scheduled tasks](https://code.claude.com/docs/en/scheduled-tasks). |
+| A workspace for agents across providers | [T3 Code](https://github.com/pingdotgg/t3code/blob/main/docs/user/subagents.md). It hosts clients such as Codex and can delegate in worktrees. [Railyard inside T3](/teams/t3/) adds assignment and verification rules. |
+| A standing manager with a charter, triggers, crew, wiki and dashboard | [Agentastic managers](https://www.agentastic.dev/docs/features/manager-agents). A remote host can keep working when the Mac disconnects. [Bots](https://www.agentastic.dev/docs/features/bots) keep conversations and can wake for routines. |
+| A reviewed change taken through your merge process and checked where people use it | [Railyard delivery](/delivery/lifecycle/). You specify the stop and one owner brings back evidence or a precise blocker. |
+| Priorities, decisions and active owners that survive a handoff | [Railyard Manage](/teams/) with a private checkpoint. You direct milestones and decide whether to accept the result. |
 
-For an orchestrated delivery, the useful evidence can follow this sequence:
+If you already have [Compound Engineering](https://github.com/EveryInc/compound-engineering-plugin) workflows, keep the stages that work for you. Railyard can use them when requested or required. If you're choosing the environment that coordinates work, also consider [Gas City](https://github.com/gastownhall/gascity). You don’t need to adopt another runtime to try Railyard.
 
-```text
-requested outcome → Orchestrate assigns worker → delivery owner settlement and CI → result evidence
-```
+## What keeps working after I leave?
 
-Assigned workers use native tools for routine work. One delivery owner handles one review settlement and CI loop, preserving any active CE watcher, and the result includes completion evidence. The [delivery lifecycle](/delivery/lifecycle/) explains that evidence. [Sync](/sync/) and [Roundhouse](/roundhouse/) cover fleet management.
+Four independent choices matter.
 
-## Start with a real change
+1. **How far one active agent goes.** [Codex Persistent](https://learn.chatgpt.com/docs/long-running-work) can work through stages and wait for input on supported models. It can consume more tokens. If that solves the problem, start there. A Persistent lead can also work with an ordinary worker. For an iterative assignment, Railyard checks the owner, baseline, feedback, quality target, budget and stopping rule. A long wait alone doesn’t justify Persistent.
+2. **Who you would choose next time.** [Team preferences](/teams/#change-a-team) save roles and model choices. They don’t keep an agent running or retain a conversation.
+3. **What the next session knows.** A [Manage checkpoint](/skills/manage/#what-survives-a-handoff) records the outcome, holds, owners, results and remaining work. A successor needs access and a safe transfer. T3 assignments stay tied to their original parent.
+4. **What can actually wake up.** Your host must provide and authorize that capability. For example, [T3 Workflows in Labs](https://github.com/pingdotgg/t3code/blob/main/docs/user/workflows.md) can save completed script steps across a server restart. An ordinary T3 conversation doesn’t become a workflow just by using Railyard. Railyard installs no always-on scheduler.
 
-Use the [Start guide](/start/) to install the surface and carry one useful delivery through its first receipt.
+Ask for the next trigger before you close the app. If the host can’t wake the work, get a [resume prompt](/teams/#pause-and-resume) and use it explicitly.

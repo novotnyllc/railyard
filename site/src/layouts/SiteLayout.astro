@@ -16,7 +16,7 @@ const ogImage = `${SITE_ORIGIN}${withBase('/og/railyard-og.png')}`;
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#171716" />
+    <meta name="theme-color" content="#132630" />
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
     <link rel="sitemap" type="application/xml" href={withBase('/sitemap.xml')} />
@@ -40,11 +40,30 @@ const ogImage = `${SITE_ORIGIN}${withBase('/og/railyard-og.png')}`;
     <SiteHeader />
     <slot />
     <footer class="site-footer">
-      <div class="footer-brand"><span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></span><strong>railyard</strong></div>
-      <p>Tools for Codex and Claude Code.</p>
-      <nav aria-label="Footer navigation"><a href={withBase('/start/')}>Start</a><a href={withBase('/what-it-does/')}>Examples</a><a href={withBase('/delivery/')}>Delivery</a><a href={withBase('/roundhouse/')}>Roundhouse</a></nav>
-      <nav aria-label="GitHub project links"><a href="https://github.com/novotnyllc/railyard">Railyard on GitHub <span aria-hidden="true">↗</span></a><a href="https://github.com/novotnyllc/railyard/releases">Railyard releases <span aria-hidden="true">↗</span></a><a href="https://github.com/novotnyllc/railyard/pulls">Railyard PRs <span aria-hidden="true">↗</span></a><a href="https://github.com/novotnyllc/roundhouse">Roundhouse on GitHub <span aria-hidden="true">↗</span></a><a href="https://github.com/novotnyllc/roundhouse/releases">Roundhouse releases <span aria-hidden="true">↗</span></a><a href="https://github.com/novotnyllc/roundhouse/pulls">Roundhouse PRs <span aria-hidden="true">↗</span></a><a href="https://github.com/novotnyllc/marketplace">Marketplace source <span aria-hidden="true">↗</span></a></nav>
+      <a class="footer-brand" href={withBase('/')}>Railyard</a>
+      <nav aria-label="Guides">
+        <a href={withBase('/what-it-does/')}>Examples</a>
+        <a href={withBase('/skills/')}>Skill reference</a>
+        <a href={withBase('/teams/t3/')}>Teams in T3 Code</a>
+        <a href={withBase('/integrations/')}>Integrations</a>
+      </nav>
+      <nav aria-label="Help">
+        <a href={withBase('/faq/')}>FAQ</a>
+        <a href={withBase('/security/')}>Security</a>
+        <a href={withBase('/troubleshooting/')}>Troubleshooting</a>
+        <a href={withBase('/credits/')}>Credits</a>
+      </nav>
+      <nav aria-label="Source on GitHub">
+        <a href="https://github.com/novotnyllc/railyard">Railyard on GitHub</a>
+        <a href="https://github.com/novotnyllc/roundhouse">Roundhouse on GitHub</a>
+        <a href="https://github.com/novotnyllc/agent-utilities">Agent Utilities on GitHub</a>
+        <a href="https://github.com/novotnyllc/marketplace">Marketplace</a>
+      </nav>
       <small><MarketplaceVersions /></small>
     </footer>
   </body>
 </html>
+<script>
+  import { enablePromptCopy } from '../lib/copy-prompt.mjs';
+  enablePromptCopy(document, navigator.clipboard);
+</script>

@@ -7,31 +7,29 @@ nav_order: 1
 
 # Ship a change
 
-A webhook worker drops retries under load, and the fix matters only when it reaches the base branch and survives its focused check. State the outcome, run the change as one bounded delivery, and stay with it through review, merge, ancestry proof, and post-merge validation. Report the merged change and the checks that verified it.
+A webhook receiver returns `503`. Sometimes it has already saved the order. Fixing the dropped retry could create a second order. Ask for evidence of the final **order count**, along with test results.
 
-## Easy path
+## Try it
 
 ```text
-Fix the webhook worker so it retries a 503 response.
-Add a regression test and verify the deployed worker.
+Use Railyard to reproduce our webhook retry failure locally.
+Test a 503 before saving and after saving with the same order ID.
+Fix the retry path and show exactly one stored order per case.
+Use only a local test double. No external calls, push or deployment.
 ```
-
-[Orchestrate](/skills/orchestrate/) assigns a Deliver worker. The worker handles routine implementation with native tools and uses Compound Engineering (CE) only when requested or required.
 
 ## Illustrative workflow
 
-The operator asks for webhook retries to survive load and land on the base branch. Native tools implement the bounded fix, and one delivery owner handles review settlement and CI monitoring; findings and failing checks return to that same owner for repair. After merge, run the regression test on the base branch. Once deployed, confirm that a test event receiving a 503 is retried successfully.
+One engineer owns the edits. A read-only investigator can check what the real receiver guarantees when an order ID repeats. Ask a fresh reviewer to challenge both assumptions. If the receiver can’t recognize duplicates, keep this local and decide how to reconcile uncertain orders.
 
 ## What happens
 
-Orchestrate can assign independent work in parallel. Use CE to select an implementation engine only when the request names one.
+Choose how far to go. You can [publish a protected PR only](/start/first-delivery/#publish-for-review) or [authorize delivery through deployment](/delivery/lifecycle/#authorize-shipping-separately). The same delivery owner can handle outstanding feedback and CI, return findings for repair, follow the queue and verify the resulting revision.
 
-Run repository checks and one independent [local review](/delivery/gates/) of the cumulative change before publishing with native Git and the forge CLI. PRs open ready for review and never as drafts. The delivery owner watches feedback and CI, batches repairs, and links follow-up issues for separable work. Review each repair and its affected behavior before pushing. Follow the repository’s queue where configured and verify merge ancestry and the smallest applicable post-merge check.
+## What to verify
 
-## Proof point
-
-Check the [delivery result](/delivery/lifecycle/) for the PR, merge commit, regression test and evidence from the deployed worker.
+Match the merged revision to the deployment. Compare logs and receiver records for each synthetic test order. Two attempts and a success response can still hide duplicate writes. If only local tests ran, the deployment remains unverified.
 
 ## Next
 
-[Harden the review path](/what-it-does/harden-review/) or [read delivery lifecycle details](/delivery/lifecycle/).
+[Harden the review path](/what-it-does/harden-review/) or [plan recovery for missed orders](/teams/).

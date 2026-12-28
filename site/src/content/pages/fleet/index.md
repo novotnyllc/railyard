@@ -19,7 +19,7 @@ Keep interactive profile work, unattended profile convergence, and machine privi
 
 Build a managed profile payload with the native CLI:
 
-```text
+```plaintext
 roundhouse profile-bundle SPEC.json SOURCE-ROOT OUTPUT.bundle
 ```
 
@@ -29,7 +29,7 @@ Machine actions use `privilege-broker-windows.ps1` as LocalSystem and the fixed 
 
 The `windows-sftp` lane carries signed requests through `ForceCommand internal-sftp`; it is the protected broker transport, while [Codex remote control](/integrations/codex-remote-control/) remains the native interactive-user lane. Native canaries prove the broker, profile task, transport, and protected generation on Windows itself.
 
-```text
+```plaintext
 profile_task=RoundhouseProfileV1 identity=ordinary-user-s4u elevation=none
 profile_bundle=verified managed_entries=4
 broker=windows-system-v1 transport=windows-sftp

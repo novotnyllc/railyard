@@ -9,7 +9,7 @@ nav_order: 4
 
 You’ve tested a review skill on one machine. Before sharing it, check whether a plugin supplies it or a standalone source owns it.
 
-## Easy path
+## Try it
 
 ```text
 Check which development machines can use this skill in Codex

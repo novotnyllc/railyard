@@ -13,6 +13,8 @@ Principal Product Manager maintains priorities and acceptance criteria, assigns
 work through [Orchestrate](/skills/orchestrate/) and follows authorized
 [delivery](/skills/deliver/) through verification.
 
+For [a team walkthrough](/teams/), start with an outcome, preview the roles and choose which settings should persist. [In T3 Code](/teams/t3/), check which client launches each worker.
+
 ## Start or resume
 
 Use `$railyard:manage` in Codex or `/railyard:manage` in Claude Code.
@@ -34,7 +36,9 @@ change and recovering both versions. Keep any untested cases visible.
 
 In the same conversation you can pause, stop, change priorities or record
 a decision. To move the work, ask for a handoff, then open a fresh conversation
-with access to the same project and checkpoint.
+with access to the same project and checkpoint. Have the previous PM stop its
+wakes and release its claim first. For T3-owned work, return to the
+[original parent](/teams/t3/#recover-an-interruption).
 
 ```text
 /railyard:manage Resume offline editing from the private handoff.
@@ -69,29 +73,73 @@ install. Check for the raw agent name in the installed client. OpenCode
 workers can receive the same role instructions in an authorized brief.
 
 For Codex, install Railyard through the [marketplace](/start/install/),
-then use `$railyard:setup` to sync the standalone agents after installation
-and upgrades. The installer requires POSIX and Python 3.11+. Use `$railyard:doctor` to inspect versions
-and `$railyard:doctor --fix` for safe repairs. Add `--project` to target
-the current project's `.codex/agents/`. The default is the `agents/`
+then ask Orchestrate for Setup after installation and upgrades. Request
+Doctor for version checks or authorized repairs. Standalone agent sync
+requires Python 3.11+ on POSIX.
+
+```text
+$railyard:orchestrate Have Setup preview the six standalone Codex
+roles for this project. Show existing overrides and any conflicts.
+Do not install anything yet.
+```
+
+```text
+$railyard:orchestrate Have Setup sync the reviewed Codex roles for
+this project only. Have Doctor check the installed versions.
+```
+
+Project installs use `.codex/agents/`. The default is the `agents/`
 directory in `CODEX_HOME`, normally `~/.codex/agents/`.
 
 For direct use, set `PLUGIN_ROOT` to the currently installed Railyard
-plugin directory. Run these from the target project.
+plugin directory. Use canonical paths without symlinks for the checkout and
+Codex home. You can check a directory’s physical path with `pwd -P`.
+From the target Git checkout, preview the **project-only** changes first.
 
 ```sh
-python3 -I "$PLUGIN_ROOT/scripts/agents.py" check
-python3 -I "$PLUGIN_ROOT/scripts/agents.py" sync --dry-run
-python3 -I "$PLUGIN_ROOT/scripts/agents.py" sync
-python3 -I "$PLUGIN_ROOT/scripts/agents.py" check --role railyard-architect
-python3 -I "$PLUGIN_ROOT/scripts/agents.py" remove --role railyard-architect --dry-run
+python3 -I "$PLUGIN_ROOT/scripts/agents.py" sync --project --dry-run
+```
+
+Review the paths, overrides and conflicts. Only if you approve this project installation, run the sync.
+
+```sh
+python3 -I "$PLUGIN_ROOT/scripts/agents.py" sync --project
+```
+
+Stop on failure. Check the installed versions separately.
+
+```sh
+python3 -I "$PLUGIN_ROOT/scripts/agents.py" check --project
+```
+
+For a **user-wide** install, omit `--project` from the preview, sync and check. Review that wider preview before authorizing any write.
+
+To inspect removal of just one project role, use a separate preview.
+
+```sh
+python3 -I "$PLUGIN_ROOT/scripts/agents.py" remove --project --role railyard-architect --dry-run
 ```
 
 Review the removal preview before dropping `--dry-run` to uninstall.
 The installer preserves local modifications, newer definitions and name
 collisions. Project sync also avoids masking a newer or customized
-inherited role. Unresolved configuration references block changes. If
-removal reports an interrupted role, preview recovery with `sync --dry-run`,
-run the approved sync and preview removal again.
+inherited role. Unresolved configuration references block changes.
+
+If removal reports an interrupted role, keep **both** the project and role
+on the recovery preview. Omitting them would target all user-wide roles.
+
+```sh
+python3 -I "$PLUGIN_ROOT/scripts/agents.py" sync --project --role railyard-architect --dry-run
+```
+
+Stop if the preview fails or proposes anything unexpected. For a known
+original, approve recovery and any listed update before running the sync.
+
+```sh
+python3 -I "$PLUGIN_ROOT/scripts/agents.py" sync --project --role railyard-architect
+```
+
+Once the sync succeeds, repeat the project removal preview above.
 
 Start a fresh session or use the client's supported reload. Check which
 definition the client discovered, then confirm the role actually ran on an

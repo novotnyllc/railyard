@@ -37,13 +37,13 @@ Use `roundhouse fleet-apply ITEM` only for an explicitly authorized local applic
 
 ## Cadence and schedulers
 
-Enrollment leaves scheduling to the operator. To opt in on an approved host, run `roundhouse fleet-schedule install`. Check both jobs with `roundhouse fleet-schedule status`. To stop and remove them, use `roundhouse fleet-schedule uninstall`.
+Enrollment leaves scheduling to the operator. To opt in on an approved host, run `roundhouse fleet-schedule install`. Check both jobs with `roundhouse fleet-schedule status`. `roundhouse fleet-schedule uninstall` removes only Roundhouse’s own scheduled jobs. Previously applied changes remain in place.
 
 By default, the fast pass runs about every 20 minutes with up to five minutes of jitter. The full pass runs about every 12 hours with up to 90 minutes of jitter.
 
-Hosts normally use their platform scheduler. A local machine configured with `"scheduler": "external"` relies on an outside scheduler to start fast and full passes.
+Hosts normally use their platform scheduler. A local machine configured with `"scheduler": "external"` relies on an outside scheduler to start fast and full passes. Stop that external routine or supervisor separately and verify that no new runs start.
 
-```text
+```plaintext
 macOS   launchd user agent
 Linux   systemd user timer
 WSL     systemd user timer in the WSL environment
@@ -65,7 +65,7 @@ Choose the command that matches your task. These operations change signed histor
 
 [Retire a host](/skills/fleet-hosts/) only after authorized cleanup and access revocation. `fleet-remove` changes the local roster and host files. The next run publishes the retirement and peers enforce it on their next fetch. It leaves the machine, grants and credentials in place.
 
-Rollback creates a signed revert of the settings and preserves the evidence. It normally follows review and canary gates. The exceptional `--now` option bypasses the canary only after additional history checks and records an alert. A project rollback stops management of the project without restoring a previous checkout.
+Rollback changes desired settings through a signed revert and preserves the evidence. It cannot undo previous machine changes on its own. Check the next run and actual machine state. It normally follows review and canary gates. The exceptional `--now` option bypasses the canary only after additional history checks and records an alert. A project rollback stops management of the project without restoring a previous checkout.
 
 For renewal, reparenting and checkpoints, see [store recovery](/roundhouse/store-recovery/).
 

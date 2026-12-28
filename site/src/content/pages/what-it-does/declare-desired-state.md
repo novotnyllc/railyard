@@ -7,11 +7,11 @@ nav_order: 5
 
 # Declare desired state
 
-A development group needs one tool version while a particular machine needs a local exception. Express both as readable maps, resolve one value per item, and let each host converge through a canary and evidence trail. Operators can understand the final state before apply and prove what each host received afterward.
+Your development group needs one tool version. One machine needs an exception. Check which value each would receive before applying either.
 
-## Easy path
+## Try it
 
-```text
+```plaintext
 fleet.yaml
 os/macos.yaml
 groups/development.yaml
@@ -19,18 +19,19 @@ hosts/<machine>.yaml
 ```
 
 ```text
-> Apply the approved desired state and show the item-level journal.
+Use Roundhouse to compare the group default and host exception.
+Show both resolved values and where each came from. Plan only.
 ```
 
 ## The run
 
-The operator asks for a group default and one machine exception to resolve without hiding either intent. Roundhouse folds fleet, platform, group, and machine maps into one effective item value, then gives the receiving host the resolved digest to review. The turn is the fold: a more specific value replaces or removes only the addressed item while the readable source remains intact. The run closes when the host journal shows the effective digest and its `applied`, `satisfied`, or held outcome.
+If the exception masks the group default, check that it applies only to the selected host. Verify a second host still inherits the group value before approving a rollout.
 
 ## What happens
 
 The four-layer fold resolves one value per item. Maps merge by key, scalar values replace as a unit, and an explicit `absent` value removes an item from the effective set. Before applying it, each host reviews the resolved digest.
 
-## Proof point
+## What to verify
 
 The [Roundhouse convergence guide](/roundhouse/convergence/) names the canary-to-downstream evidence flow and the `journal/<machine>/` plus `applied/<machine>.yaml` records that prove what each host did.
 

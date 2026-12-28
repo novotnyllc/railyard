@@ -7,34 +7,28 @@ nav_order: 5
 
 # Tailscale SSH integration
 
-Choose transport as an explicit part of the delivery route, then verify machine identity and readiness independently. This keeps remote work fast, fleet trust authoritative, and the route record clear enough to explain later.
+A machine may be reachable over Tailscale while the account, checkout or build tools are wrong. Check each separately before assigning work.
 
-The optional Tailscale SSH integration supplies an authenticated transport path for reaching an enrolled machine; the core system remains fully operational on its own.
-
-## Easy path
-
-An operator is about to open a remote channel and wants proof that the selected address reaches the enrolled machine through the intended transport:
+## Try it
 
 ```text
-> Check the selected transport, confirm the machine identity, and start the remote channel.
+Check the approved SSH route over Tailscale. Verify the target
+machine, login account and shell. Stop before starting a job or
+changing the network. Report mismatches.
 ```
 
 ## The run
 
-The operator asks for a fast remote channel to the enrolled machine named by the delivery. Tailscale supplies the authenticated transport address; Roundhouse still proves machine identity and readiness, and Railyard keeps the delivery contract. The turn is treating transport as a recorded route field rather than as authority. The run closes when the verified channel starts against the intended host and its transport evidence remains attached to the remote operation.
+Use the configured destination and compare its identity with the enrolled machine. If the address or identity differs from the one expected, stop and [diagnose the connection](/skills/ssh-doctor/).
 
 ## What it adds
 
-Use the advertised address while preserving the full readiness check. The fleet registry can use a Tailscale address when the machine advertises one. Remote administration still runs its identity, shell, tmux, and evidence checks through the named channel.
+Tailscale provides a network path. [Fleet readiness](/skills/fleet-readiness/) still checks the actual job requirements. An established SSH session carries no additional authority to deploy or sync.
 
-## The seam
+## What to verify
 
-Keep the seam narrow: Tailscale supplies transport. Fleet trust, readiness, and delivery remain owned by their respective systems, so the transport choice stays visible in the route record.
-
-## Proof point
-
-The [Remote Mac reference](/skills/remote-mac/) describes named transport, host identity checks, and the transport field carried by machine configuration.
+Record the target and transport alongside the job. If a connection drops, reconnect to the existing [remote session](/skills/remote-mac/) before considering another run.
 
 ## Next
 
-[Administer remotely](/what-it-does/administer-remotely/) or [read the Roundhouse store](/roundhouse/store/).
+[Administer remotely](/what-it-does/administer-remotely/) or [return to integrations](/integrations/).

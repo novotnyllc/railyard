@@ -1,34 +1,37 @@
 ---
-layout: default
 title: Keep machines current
-parent: Practices
 nav_order: 3
 ---
-
 # Keep machines current
 
-A four-host macOS/Linux reference fleet has accumulated one stale skill, two package updates, and a project checkout that needs attention. Inventory the fleet, route each item to its owner, and apply approved updates through native managers. The agent surface stays aligned, with digests and per-machine evidence an operator can act on.
+One developer can use a new skill and another still gets the old instructions. Check which installation each client actually reads before updating anything.
 
-## Easy path
+## Try it
 
 ```text
-> Inventory the fleet, show drift, and apply the approved update path.
+Use Roundhouse to compare the selected machines. Show plugin versions,
+source revisions, skill locations and the manager for each difference.
+Plan only. Don't install, remove or sync anything.
 ```
-
-`roundhouse:fleet-inventory` reports the current surface; `roundhouse:fleet-update` plans and applies owned updates through the native manager for each platform.
 
 ## The run
 
-The operator asks which parts of the enrolled fleet have drifted and who owns each correction. Roundhouse inventories every host, compares desired and observed item identities, and routes approved changes through the native manager that already owns them. The turn is item-level ownership: a stale skill, package, project, or harness remains a distinct decision instead of becoming one opaque “update.” The run closes when each machine reports `in_sync`, `ready`, `applied`, `satisfied`, or an actionable held result. [Read the historical five-host bring-up](/why-railyard/).
+Start with [fleet inventory](/skills/fleet-inventory/). A newer version label can coexist with an older source revision. Check the installed files and manager before approving an update.
 
 ## What happens
 
-The run validates configuration, collects per-machine evidence, compares desired and observed values, and routes each change through its owner. Plugins, skills, packages, hooks, agents, MCP settings, and projects remain distinct items with their own evidence.
+Ask [Fleet Update](/skills/fleet-update/) for the exact changes, target machines, approvals and a way to verify the result. Apply only the approved plan. Reopen each affected client and verify the skill or plugin is available in a fresh conversation.
 
-## Proof point
+## What to verify
 
-The [fleet inventory reference](/skills/fleet-inventory/) records per-machine evidence and an `in_sync` result. The public guide uses anonymized labels for the four enrolled reference hosts.
+A historical cross-platform setup exposed three sources of false confidence. Non-login SSH sessions missed user-installed tools. A newer version still pointed to an older marketplace revision. A successful WSL check left native Windows unverified. Compare the login environment, source revision and actual client separately. Record unresolved machines and why each is held.
+
+## An update that looked successful
+
+[Roundhouse #46](https://github.com/novotnyllc/roundhouse/pull/46) fixed a problem where package managers added after initial setup were ignored. The initial tests passed. The PR credits Railyard’s Thermos review with catching how to handle missing settings and when to announce a refresh. [The resulting code](https://github.com/novotnyllc/roundhouse/blob/828a169fa905d02505c399d1ad92c1af3a5eb75d/plugins/roundhouse/scripts/lib/fleet-run.sh#L4365-L4392) checks for a successful write first.
+
+[The marketplace picked up the change](https://github.com/novotnyllc/marketplace/commit/f0f8a152f938cba0c60099ec837c14713420da1e). You’d still need to check the installed version and resulting settings on each machine before calling an update complete.
 
 ## Next
 
-[Distribute a skill](/what-it-does/distribute-a-skill/) or [read the Roundhouse store](/roundhouse/store/).
+[Distribute a skill](/what-it-does/distribute-a-skill/), [compare client settings](/sync/state-alignment/) or [read about the Roundhouse store](/roundhouse/store/).

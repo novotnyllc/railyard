@@ -11,13 +11,28 @@ Use verification that can reveal a meaningful failure in the change. Repository 
 
 ## One review and CI owner
 
-One delivery owner handles review settlement, feedback resolution, CI, and the watch loop with native tools. Keep any active watcher. Start a CE watcher only for requested or required CE settlement on an unwatched PR. By default, native Git and the forge CLI create PRs and push user-requested commits. Railyard preserves the requested completion boundary and checks the returned evidence without adding a second watcher.
+One delivery owner handles review settlement, feedback resolution, CI, and the watch loop with native tools. Keep any active watcher. Start a CE watcher only for requested or required CE settlement on an unwatched PR. Git and the forge CLI are the defaults for publication. In [T3](/teams/t3/#know-who-launches-a-worker), the PM owns host-only operations such as PR watches. Railyard preserves the requested completion boundary and checks the returned evidence without adding a second watcher.
 
 Unresolved feedback and stale checks must be handled before an authorized merge. A local check passing does not settle a PR, and a green PR does not establish post-merge or deployment success.
 
 ### Settling review feedback
 
-Deliver passes the delivery owner the [review feedback settlement policy](https://github.com/novotnyllc/railyard/blob/main/plugins/railyard/references/review-feedback-settlement.md) as a settlement requirement. Batch comments into one repair push when practical. Reply to each thread with the fix, a brief reason to decline, or a link to an issue for actionable work that can ship separately, then resolve it. After one shared automated repair batch, newly raised minor findings default to follow-up issues. A real blocker still needs resolution. A finding that needs a decision beyond the agent’s authority stays open until the user answers.
+Deliver passes the delivery owner the [review feedback settlement policy](https://github.com/novotnyllc/railyard/blob/main/plugins/railyard/references/review-feedback-settlement.md) as a settlement requirement. Batch comments into one repair push when practical. Reply to each thread with the fix, a brief reason to decline, or a link to an issue for actionable work that can ship separately, then resolve it. Verify the reply is visible before resolving. Keep the thread open if the issue or reply cannot be verified.
+
+One routine repair batch covers substantive automated feedback across bots. CI-only and human-only repairs do not spend it. After that batch, link safe, independently useful P2 bot findings to follow-up issues even when small. Fix blockers on every revision. Assess human feedback on its own merits throughout. A finding that needs a decision beyond the agent’s authority stays open until the user answers.
+
+### Investigate a disputed finding locally
+
+A reviewer thinks a retry can create two orders. If you haven’t authorized a response, keep the investigation local. Supply the finding and relevant code in the checkout.
+
+```text
+Check the claim that a 503 after saving creates a second order.
+Use only local evidence and a synthetic test. Trace the ID and
+draft a reply here with the result and any uncertainty. No edits,
+remote calls, posted replies, thread resolution, push or merge.
+```
+
+If the test covers only failures before saving, the claim remains open. [Check both cases](/delivery/lifecycle/#the-second-failure) before proposing a disposition.
 
 ## Local review before publication
 
@@ -38,14 +53,16 @@ Reuse their completed evidence at settlement only while candidate identity, inpu
 
 This sequence shows the optional `full` level. The delivery owner uses the completed whole-candidate receipt before each push and checks current evidence before merging.
 
-![A selected Thermos review feeds findings into one settlement loop before an authorized merge and post-merge proof.](/diagrams/m6-review-gates.svg)
+![Thermos and independent Codex review the same candidate. Resolve findings before publication. One owner follows the PR through CI, merge and verification.](/diagrams/m6-review-gates.svg)
+
+[Open the full-size diagram](/diagrams/m6-review-gates.svg)
 
 ### Sequence
 
 1. **Ready.** Freeze the complete cumulative candidate and its relevant lifecycle evidence.
 2. **Gates.** Keep required and relevant checks tied to the current implementation.
 3. **Thermos.** Run both correctness/security and quality lenses alongside Codex review against the same complete candidate.
-4. **Return.** Synthesize actionable findings and send fixes to the implementation owner.
+4. **Return.** Send findings to the implementation owner. After repairs return to step 1 and repeat the full review on the updated change.
 5. **Settle.** Bind the review receipt before publishing; let one delivery owner handle feedback resolution, review settlement and CI. Revalidate the complete candidate before each repair push.
 6. **Review.** Confirm the current evidence satisfies the repository's requirements.
 7. **Merge.** Follow the repository's merge process and confirm the PR lands when merge is in scope.
@@ -75,9 +92,9 @@ Railyard's startup hook provides delivery guidance.
 
 ## Post-merge proof
 
-When merge is authorized, verify the reported merge commit is reachable from the fetched base branch and run or verify the focused check for the merged result. If the user requested a live deployment, verify the live surface as well.
+When merge is authorized, verify the reported merge commit is reachable from the fetched base branch and run or verify the focused check for the merged result. If delivery requires a release or deployment, verify the version in use and the behavior requested. State exactly what remains unverified when access or evidence is missing.
 
-```text
+```plaintext
 merge=<reported-merge-commit> ancestry=verified
 post_merge_check=<repository-check> exit=0
 ```

@@ -1,11 +1,16 @@
 # Using Railyard
 
-[Install the plugins](https://railyard.express/start/install/) for Codex or Claude Code.
-You can start with either tool on one machine.
+Start on one machine. You can keep working in your current client and pick the smallest handoff that helps.
 
-- [Railyard](https://railyard.express/start/first-delivery/) assigns a worker through Orchestrate. Try a local change or follow it through review, merge, and verification.
-- [Roundhouse](https://railyard.express/start/first-machine/) inventories a machine. Add a [private fleet store](https://railyard.express/start/fleet-bootstrap/) when you want to keep tools in sync.
-- [Use both](https://railyard.express/what-it-does/run-work-on-another-machine/) to check which machine can run a build before assigning it.
+| I want to… | Try | Check |
+| --- | --- | --- |
+| See whether this adds anything to my agent | [Compare tools and inspect actual repairs](https://railyard.express/why-railyard/) | Decide whether coordinating the work costs less effort than doing it yourself. |
+| Try the plugin safely | [Install](https://railyard.express/start/install/) and [inspect a public checkout](https://railyard.express/start/) | Match the returned commands to the validation workflow. |
+| Get a model and prompt | [Recommend](https://railyard.express/skills/recommend/) | Review the suggested settings and gaps before starting. |
+| Fix a bug | [Work locally](https://railyard.express/start/first-delivery/) or [authorize delivery](https://railyard.express/delivery/lifecycle/) | Follow a failing test through review and check the live result. |
+| Direct a product | [Preview a team](https://railyard.express/teams/) or [use T3 Code](https://railyard.express/teams/t3/) | Confirm ownership, remaining decisions and how to resume. |
+| Find a machine for a build | [Inventory one machine](https://railyard.express/start/first-machine/) with Roundhouse or [check a remote host](https://railyard.express/what-it-does/run-work-on-another-machine/) | Verify the checkout, tools and permissions before assigning work. |
 
-The [public guide](https://railyard.express/) includes examples, [skills](https://railyard.express/skills/), and [troubleshooting](https://railyard.express/troubleshooting/).
-For implementation details see [AGENTS.md](../AGENTS.md), the [skill sources](../plugins/railyard/skills/), and [delivery workflows](delivery-workflows.md).
+[Examples](https://railyard.express/what-it-does/) · [Skill reference](https://railyard.express/skills/) · [Troubleshooting](https://railyard.express/troubleshooting/)
+
+See [AGENTS.md](../AGENTS.md), [delivery workflows](delivery-workflows.md) and the [skill sources](../plugins/railyard/skills/) for repository details.

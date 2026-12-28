@@ -31,11 +31,11 @@ Add later levers when their pressure becomes visible. Around 75 machines, roster
 - Keep the canary window intact during compaction.
 - Keep shard boundaries compatible with history-preserving projections.
 
-## Proof point
+## What to verify
 
 This operating model identifies evidence retention as the first breakpoint, gives journal compaction as the next build, and names sharding, aggregation, and batched enrollment as later levers. The sequence keeps each investment tied to observed fleet pressure.
 
-```text
+```plaintext
 machines=30 pressure=shared-history next=journal-compaction retention_floor=canary-wait
 machines=75 pressure=roster-replay-and-aggregate-reads next=derived-index
 machines=100 pressure=shared-bookmark-contention next=group-sharding

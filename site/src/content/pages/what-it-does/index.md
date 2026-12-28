@@ -7,6 +7,12 @@ has_children: true
 
 # Examples by task
 
+## Decide how much to delegate
+
+- [Compare your existing agents with Railyard](/why-railyard/) using published review evidence.
+- [Preview a team](/teams/) to plan order recovery, or [run it in T3 Code](/teams/t3/).
+- [Ask for a model recommendation](/skills/recommend/) without launching the work.
+
 ## Work in a repository
 
 - [Ship a change](/what-it-does/ship-a-change/) and check the merged code.
