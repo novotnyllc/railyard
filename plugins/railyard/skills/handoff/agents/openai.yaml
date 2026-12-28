@@ -1,0 +1,4 @@
+interface:
+  display_name: "Handoff"
+  short_description: "Move live work to a new thread, or resume it there."
+  default_prompt: "$railyard:handoff create"

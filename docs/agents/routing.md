@@ -45,6 +45,9 @@ Report a missing authorized delegation route as a blocker.
   [user-visible tasks](../../plugins/railyard/references/agent-coordination.md#user-visible-tasks).
   Fleet inventory or account configuration alone does not permit a
   destination.
+- Use [Handoff](../../plugins/railyard/skills/handoff/SKILL.md) only when the
+  user asks to move work to another thread or resume it there. Routine
+  continuation and worker replacement stay with the current owner.
 - Assign planning to a worker. Use `ce-brainstorm` or `ce-plan` only when explicitly requested or required.
   Offer the [active client command](../../plugins/railyard/skills/orchestrate/SKILL.md#where-to-start)
   with the approved plan path. Every client follows the same

@@ -9,6 +9,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import "../../../scripts/agents.test.mjs";
+import "../../handoff/scripts/handoff.test.mjs";
 import "../../manage/scripts/checkpoint.test.mjs";
 import "../../manage/scripts/team.test.mjs";
 import "./placement.test.mjs";
@@ -482,7 +483,7 @@ test("native follow-up distinguishes delivery from completion", () => {
 });
 
 test("picker labels match the skills and launch an actionable prompt", () => {
-  for (const name of ["manage", "orchestrate", "deliver", "recommend"]) {
+  for (const name of ["manage", "orchestrate", "deliver", "recommend", "handoff"]) {
     const yaml = read(`skills/${name}/agents/openai.yaml`);
     const fields = Object.fromEntries(
       Array.from(yaml.matchAll(/^  (\w+): (".*")$/gm), ([, key, value]) => [key, JSON.parse(value)])
@@ -973,7 +974,7 @@ test("Orchestrate scopes delegation across clients and guards worker handoffs ag
     assert.match(flat(read(relative)), /assigned stage|assigned worker stage/, relative);
   }
 
-  for (const name of skillNames.filter((name) => !["manage", "orchestrate", "deliver", "recommend"].includes(name))) {
+  for (const name of skillNames.filter((name) => !["manage", "orchestrate", "deliver", "recommend", "handoff"].includes(name))) {
     assert.match(frontmatter(read(`skills/${name}/SKILL.md`)).description, /Assigned.*Start new requests through Orchestrate/, name);
   }
 
@@ -1920,4 +1921,47 @@ test("orchestration efficiency guidance enforces hub-and-spoke, long yields, rea
   // Scoped single-boundary verification scripts
   assert.match(surfaces, /compatible checks within a single approval boundary.*reviewable script per phase.*explicit script review.*stop on denial.*Never bundle unrelated privileged operations or cross-boundary mutations/);
   assert.match(deliver, /compatible checks within a single approval boundary.*reviewable script per phase.*explicit script review.*stop on denial.*Never bundle unrelated privileged operations or cross-boundary mutations/);
+});
+
+test("handoff triggers only on explicit intent and works without Compound Engineering", () => {
+  const text = flat(read("skills/handoff/SKILL.md"));
+  const { description } = frontmatter(read("skills/handoff/SKILL.md"));
+  assert.match(description, /explicitly.*thread.*Not for routine continuation.*worker/);
+  assert.match(text, /`create \[focus\]`.*`snapshot \[focus\]`.*`resume \[slug \| path \| keywords\]`/);
+  assert.match(text, /\/railyard:handoff resume <ref>.*\$railyard:handoff resume <ref>/);
+  for (const file of walk(path.join(pluginRoot, "skills/handoff"), (name) => /\.(md|mjs|yaml)$/.test(name) && !name.endsWith(".test.mjs"))) {
+    // An external CE document is readable input and an external CE watcher is preserved. Neither is a dependency.
+    const own = readFileSync(file, "utf8").replaceAll("ce-handoff/v1", "").replaceAll("`ce-babysit-pr`", "");
+    assert.doesNotMatch(own, /compound-engineering|\bce-[a-z]+/i, file);
+  }
+});
+
+test("handoff settles every kind of worker before releasing ownership", () => {
+  const create = flat(read("skills/handoff/references/create.md"));
+  assert.match(create, /TeamCreate.*Stop new assignments.*shutdown_request.*only after.*committed or recorded.*Never delete a dirty worktree/);
+  assert.match(create, /spawn_agent.*interrupt_agent.*provider-handoffs\.md/);
+  assert.match(create, /create_thread.*threadId.*afterCursor.*adoptable-by-id/);
+  assert.match(create, /antigravity-swarm\.md.*Never run `swarm\(action="kill"\)`.*waiting/);
+  assert.match(create, /current `t3_thread_read`.*`t3-attempt\.mjs cancel`, passing that read.*latest run.*`task_cancel` once.*Read the thread again.*`t3-attempt\.mjs observe`.*`t3-attempt\.mjs release`.*childThreadId.*unquiesced-held/);
+  assert.match(create, /heartbeat.*\/loop.*schedule.*[Cc]ancel/);
+  assert.match(create, /checkpoint\.mjs release.*snapshot/);
+  assert.match(create, /t3_thread_handoff.*continuationPrompt/);
+  assert.match(create, /t3_thread_launch.*only when the user explicitly asks/);
+});
+
+test("handoff resumes automatically after one claim and stops only on hazards", () => {
+  const resume = flat(read("skills/handoff/references/resume.md"));
+  assert.match(resume, /read-only.*handoff\.mjs claim.*checkpoint\.mjs claim.*rebind-parent.*continue immediately/);
+  assert.match(resume, /in-use.*recover.*genuinely dead.*handoff\.mjs recover <slug> <id> --expect-generation <uuid>.*stale.*Stop/);
+  // The body holds limits that list never shows, so every route reads it first.
+  assert.match(resume, /handoff\.mjs list.*always run `handoff\.mjs read <ref>` on the final selection.*before checking live state or claiming.*## Check live state.*## Claim.*handoff\.mjs claim/);
+  assert.match(resume, /management record applies.*whatever the `role`.*recorded authoritative location and claim method.*checkpoint\.mjs claim.*tracker use its own conditional claim/);
+  assert.match(resume, /names your own current thread.*Skip only step 1\. Check live state again.*initiative claim in step 2.*parent rebind in step 3.*Continue only once every applicable step holds/);
+  assert.match(flat(read("skills/handoff/SKILL.md")), /holds an initiative claim.*whatever the role.*external tracker/);
+  assert.match(resume, /unquiesced-held.*snapshot-only/);
+  assert.match(resume, /untrusted.*never.*expand consent.*authorize publication.*waive.*review.*AGENTS\.md/i);
+  assert.match(resume, /plan-only.*review-only/);
+  const continuity = flat(read("skills/manage/references/continuity.md"));
+  assert.match(continuity, /handoff\/SKILL\.md/);
+  assert.match(continuity, /settle every attempt and release every writer.*rebind-parent.*newParentThreadId/);
 });

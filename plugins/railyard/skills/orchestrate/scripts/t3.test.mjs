@@ -381,6 +381,61 @@ test("cancel only current task and hold all writers through approvals, descendan
   assert.equal(log().length, 2);
 });
 
+test("a successor thread takes over the record only after every attempt and writer is settled", async t => {
+  const { reserve, action, log, header, body } = checkpoint(t);
+  const rebind = (extra, opts) => action("rebind-parent", { newParentThreadId: "successor", ...extra }, opts);
+  await assert.rejects(rebind(), /reconcile-checkpoint/);
+  const p = packet();
+  p.host.t3.requests[0].purpose = "work";
+  p.tasks[0].effects = p.host.grants[0].effects = ["write"];
+  const opts = { authorizeT3: () => true };
+  const r = receipt(decide(p, opts));
+  await reserve(p, opts);
+  await assert.rejects(rebind(), /reconcile-attempt/);
+  await action("start", startOf(r));
+  await assert.rejects(rebind(), /reconcile-attempt/);
+  const o = observation(r);
+  await action("observe", { clientRequestId: r.clientRequestId, observation: o });
+  await assert.rejects(rebind(), /reconcile-writer/);
+  await action("release", { clientRequestId: r.clientRequestId, evidence: "released" });
+  const settled = body();
+  await assert.rejects(rebind({ parentThreadId: "other" }), /wrong-parent/);
+  await assert.rejects(rebind({ newParentThreadId: "parent" }), /wrong-parent/);
+  await assert.rejects(rebind({ newParentThreadId: "not valid" }), /wrong-parent/);
+  await assert.rejects(rebind({ owner: "stranger@" + "0".repeat(36) }), /claim-conflict/);
+  await assert.rejects(rebind({ revision: "0".repeat(36) }), /claim-conflict/);
+  assert.equal(body(), settled);
+  const records = log();
+  const result = await rebind({}, { cli: true });
+  assert.deepEqual(result, { action: "rebound", parentThreadId: "successor", revision: header.revision });
+  const state = JSON.parse(body().split("\n## T3 assignments\n")[1]);
+  assert.deepEqual(state, { parentThreadId: "successor", limits: { parallel: 2, starts: 3 }, records, otherStarts: 0 });
+  assert.match(body(), /Keep me/);
+
+  await assert.rejects(reserve(packet("direct", "next")), /wrong-parent/);
+  header.parentThreadId = "successor";
+  const fresh = packet("direct", "fresh");
+  fresh.host.session = fresh.host.t3.capabilities.parentThreadId = "successor";
+  assert.equal((await reserve(fresh)).action, "reserved");
+  assert.equal(log().at(-1).binding.parentThreadId, "successor");
+});
+
+test("a rebound lead starts fresh because T3 keeps a child under its first parent", async t => {
+  const { reserve, action, header } = checkpoint(t);
+  const p = packet(), d = decide(p), r = receipt(d);
+  const o = { ...observation(r), contextSuitable: true };
+  const opts = { observeLaunch: () => o };
+  await reserve(p);
+  await action("start", startOf(r));
+  await action("observe", { clientRequestId: r.clientRequestId, observation: o }, opts);
+  await action("rebind-parent", { newParentThreadId: "successor" });
+  header.parentThreadId = "successor";
+  const b = packet("direct", "repair");
+  b.host.session = b.host.t3.capabilities.parentThreadId = "successor";
+  b.constraints = [{ id: "repair", owner: { worker: r.worker, verified: true, route: d.route, effort: d.effort } }];
+  await assert.rejects(reserve(b, opts), /release-owner/);
+});
+
 function setup(t) {
   const dir = mkdtempSync(join(tmpdir(), "setup-t3-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));

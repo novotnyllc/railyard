@@ -17,6 +17,8 @@ Deciding and driving work —
   projects, hosts, and dependencies, and choosing where each child runs
   (`orchestrate`, including the Codex saved-project and Claude SSH
   worker lanes).
+- *Thread handoff* — moving live work, its owners and its limits to another
+  thread or harness and resuming it there (`handoff`).
 - *Targeted reviews* — optional deep reviews (`thermos` and the two
   thermo-nuclear reviewers).
 
