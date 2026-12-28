@@ -126,7 +126,9 @@ function checkChoice(input, task, rule, resolveChoice, now, prepared, { assignme
   }
   if (resolveChoice === undefined) {
     if (missing && !preview) return hold(missing);
-    if (pin?.originalUser || pin?.program || pin?.effort === "persistent") return hold("choice-unverified");
+    // Engine and transport locks alone need no worker override.
+    if (pin?.originalUser || pin?.program || pin?.effort === "persistent" ||
+        (!preview && (assignment || (pin && !fields(pin, ["transport"]))))) return hold("choice-unverified");
     return { source: attribution, verification: required ? "attributed" : "none", selectionHold: missing };
   }
   const { batch } = input, revision = input.host?.revision;
@@ -1030,7 +1032,7 @@ function conflicts(writers, { task }, key) {
 
 // Offline replay only. Live callers use route() for preflight, repository and history checks.
 export function selectBatch(input, options = {}) {
-  return evaluate(input, options, false);
+  return evaluate(withoutClaimedModels(input, options), options, false);
 }
 
 function evaluate(input, { lookup, snapshot, now = Math.floor(Date.now() / 1000), adaptive = {}, observe, trace,
@@ -1242,6 +1244,11 @@ function evaluate(input, { lookup, snapshot, now = Math.floor(Date.now() / 1000)
     } else decision.verification = verification;
     const selectionHold = ids.map(id => units.get(id).choice.selectionHold).find(Boolean);
     if (selectionHold) decision.selectionHold = selectionHold;
+    if (preview) {
+      delete decision.args;
+      delete decision.launch;
+      delete decision.handoff;
+    }
     if (unit.advice) {
       const summary = decision.recommendation ?? (typeof unit.advice === "function" ? unit.advice([]) : unit.advice);
       const { suggestion } = summary;
@@ -1366,13 +1373,30 @@ function hiddenByAccess(input, options, prepared) {
   })));
 }
 
+// A reference in a packet can't establish who chose the worker. Keep the
+// proposed settings for preview and preserve unrelated locks in selection.
+export function withoutClaimedModels(input, { resolveChoice, preview }) {
+  if (resolveChoice !== undefined || preview || !Array.isArray(input?.constraints)) return input;
+  const constraints = input.constraints.map(rule => {
+    if (!rule?.pin || !fields(rule.source, ["id", "ref"]) || rule.source.id !== rule.id || !opaque(rule.source.ref) ||
+        !validConstraint(rule, !!input.host, input.host && requiresT3(input.host, rule)) ||
+        !fields(rule.pin, ["model", "provider", "effort", "transport"]) || rule.pin.effort === "persistent" ||
+        !["model", "provider", "effort"].some(k => rule.pin[k] !== undefined)) return rule;
+    const { pin, source, ...rest } = rule;
+    if (pin.transport) return { ...rest, source, pin: { transport: pin.transport } };
+    return rest.engine ? { ...rest, source } : rest;
+  });
+  return { ...input, constraints };
+}
+
 function dispatch(input, options, prepared = false) {
+  input = withoutClaimedModels(input, options);
   const adaptive = options.adaptive ?? {};
   const jobs = adaptive.jobs ?? jobHistory();
   if (jobs.unavailable) return blocked("job-history-unavailable");
   options = { ...options, adaptive: { ...adaptive, jobs } };
   const result = evaluate(input, options, false, prepared, { hidden: hiddenByAccess(input, options, prepared) });
-  if (!result.decisions) return result;
+  if (!result.decisions || options.preview) return result;
   const inherited = new Set(input.constraints?.filter(c => c.history).map(c => c.id));
   for (const decision of result.decisions) {
     if (decision.action !== "assign" || decision.binding || decision.selectionHold) continue;

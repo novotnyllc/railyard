@@ -40,11 +40,14 @@ For compact native batches put the `models` array from
 }
 ```
 
-Use a task-scoped `source` with opaque `ref` covering the entire required
-`pin` and/or `engine`. Leave unspecified fields open. The CLI accepts
-ordinary restrictions as `attributed`. It cannot detect an omitted rule,
-verify a claim or attest listing completeness. Missing sources, unverified
-`originalUser`, programs and Persistent choices hold affected tasks.
+Each `pin` or `engine` needs a task-scoped `source` with opaque `ref`.
+Without `options.resolveChoice`, automatic selection ignores ordinary
+model, provider and effort claims. Other restrictions still apply.
+
+When the user explicitly names a worker model in chat, check eligibility with
+[Manage preview](../skills/manage/references/team.md#assign). Honor that choice
+once without asking again. A reference alone grants nothing. Keep access,
+isolation, binding and approval checks. Never set `originalUser` for this.
 
 For independent verification use `route` or `runPacket` with a synchronous
 `options.resolveChoice({batch,revision,id,scope,outputs,review})` controlled
@@ -68,13 +71,12 @@ same current task. Omit `assignment` for an unchanged setting.
 Return `proof.providers` when policy limits providers. It must match the
 task's `access.providers`, in any order. It clears an `access-unverified`
 hold and never widens access. A mismatch or missing limit holds the task.
-The CLI has no resolver, so use a sourced pin there. A bound Persistent owner needs a current
-scoped Persistent pin and preflight even if switching is supported.
+A bound Persistent owner needs a current scoped Persistent pin and preflight even if switching is supported.
 
 For bound verification supply synchronous `options.observeLaunch(worker)`
 from independent runtime telemetry. Return current `revision`, assignment
 `id`, `worker`, effective settings and observed [route fields](worker-inputs.md#verification).
-The CLI can report `consistent:true` but holds without this observation.
+The CLI may report `consistent:true` but holds without it.
 Keep the saved decision outside caller control. Recheck restrictions before
 any effect.
 
@@ -195,11 +197,9 @@ Google, Anthropic or an OCX pool.
 
 ## Private observation example
 
-In a trusted host module next to the router, use a single authorized
-implementation task called `edit` with one check `suite-v1` and known
-providers. The caller supplies stable opaque job and event IDs. Keep
-the result and callback local. This example captures intended settings
-only and never starts a worker.
+This host module beside the router takes one authorized implementation task
+`edit` with check `suite-v1`, known providers and stable opaque job and event
+IDs. It records intended settings locally and never starts a worker.
 
 The optional host callback `options.trace` receives one row per decision,
 keyed by `ids`, `policy` and a boolean `shadow`. It reports eligible and

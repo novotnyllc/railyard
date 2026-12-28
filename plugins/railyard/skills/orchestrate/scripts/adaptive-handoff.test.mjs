@@ -7,6 +7,7 @@ import { test } from "node:test";
 import { promisify } from "node:util";
 import { selectBatch } from "./route.mjs";
 import { retentionReason } from "./adaptive-handoff.mjs";
+import { approve } from "./test/host-record.mjs";
 
 const model = "example/owner";
 const alternate = "example/peer";
@@ -81,7 +82,7 @@ test("a focused correction retains context, a contradiction requires judgment, r
 });
 
 test("only a new material change and a feasible net gain justify a voluntary checkpoint", () => {
-  const { h, run, constraint } = checkpoint();
+  const { h, run, constraint, options } = checkpoint();
   for (const event of ["difficulty", "queue", "pressure", "scope"]) {
     h.event = event;
     assert.equal(run().reason, "checkpoint-release");
@@ -98,6 +99,7 @@ test("only a new material change and a feasible net gain justify a voluntary che
   h.comparison.handoff.demand = 1;
   constraint.source = { id: "edit", ref: "policy" };
   constraint.pin = { model, effort: "high" };
+  options.resolveChoice = approve({ id: "edit", pin: { model, effort: "high" } });
   assert.equal(run().worker, "first");
 });
 
@@ -134,7 +136,7 @@ test("uncertain stops, refusals and stale proof keep the writer claim across lan
 });
 
 test("a release cannot replay, relax an exclusion, or restore spent budget", () => {
-  const { input, h, run, constraint, release, adaptive } = checkpoint();
+  const { input, h, run, constraint, release, adaptive, options } = checkpoint();
   const stop = release();
   constraint.attempts.push({ ...stop, worker: "second", checkpoint: "later" });
   held(run());
@@ -144,7 +146,9 @@ test("a release cannot replay, relax an exclusion, or restore spent budget", () 
   adaptive.handoffs = [h];
   constraint.source = { id: "edit", ref: "policy" };
   constraint.pin = { effort: "high" };
+  options.resolveChoice = approve({ id: "edit", pin: { effort: "high" } });
   held(run());
+  delete options.resolveChoice;
   delete constraint.pin;
   delete constraint.source;
   constraint.attempts.unshift({ model, outcome: "not-started" });

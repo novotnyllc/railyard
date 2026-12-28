@@ -135,7 +135,8 @@ one gate with no durable host state file). Bound continuations already return
   `model`, `provider`, `effort`, `program` or `route` hash.
   Match the route's `engine` to the CE lock.
   For ordinary workers, reviewers or adversarial reviewers explicitly named by the original user,
-  set `originalUser:true` with exact canonical `model` and `provider`.
+  set `originalUser:true` with exact canonical `model` and `provider` given host proof.
+  Otherwise follow [choice evidence](adaptive-host.md#choice-evidence).
   Apply [user-owned standing instructions](../skills/orchestrate/references/cli-workers-and-lanes.md#access-programs). Resolve both against a live, provider-specific listing. Require
   `proof:"guarantee"` and the required effort. Reviews need a fresh independent reviewer.
   Separate design and acceptance decisions.

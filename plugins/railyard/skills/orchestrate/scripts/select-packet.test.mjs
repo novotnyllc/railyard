@@ -6,6 +6,7 @@ import { join } from "node:path";
 import test from "node:test";
 import { expandSelect, expandVerify, routeKey, runPacket } from "./select-packet.mjs";
 import { route as hostRoute } from "./route.mjs";
+import { approve } from "./test/host-record.mjs";
 
 const helper = join(import.meta.dirname, "select-packet.mjs");
 const now = 1800000000;
@@ -743,14 +744,14 @@ test("compact native and bound selection accept catalog rows and hold unsupporte
   const copied = pick({ pin: lead });
   assert.deepEqual([copied.action, copied.args, copied.qualified], ["blocked", undefined, 0]);
   const opus = { model: "anthropic/claude-opus-5-6", provider: "anthropic", effort: "medium" };
-  for (const [options, model] of [[{ pin: opus }, opus.model], [{ pin: { model: astra } }, astra],
-    [{ pin: { provider: "future" } }, "future/model"], [{ outputs: ["design"], pin: lead }, astra]]) {
-    const decision = pick({ ...options, source });
-    assert.deepEqual([decision.action, decision.model, decision.verification], ["assign", model, "attributed"]);
+  // A sourced claim selects exactly what an unclaimed request selects.
+  for (const claim of [{ pin: opus }, { pin: { model: astra } }, { pin: { provider: "future" } }, { pin: { effort: "high" } }]) {
+    assert.deepEqual(pick({ ...claim, source }), open, JSON.stringify(claim));
   }
+  assert.deepEqual(pick({ outputs: ["design"], pin: lead, source }), pick({ outputs: ["design"] }));
   const missing = spec({ pin: opus, source, served: ["openai"] });
   missing.host.checked = true;
-  assert.equal(invoke(missing).decisions[0].action, "blocked");
+  assert.equal(invoke(missing).decisions[0].provider, "openai");
   const owner = { worker: "w1", route: open.route, effort: open.effort, verified: true };
   assert.deepEqual([pick({ owner }).action, pick({ owner }).model], ["retain", open.model]);
 
@@ -863,13 +864,22 @@ test("origin, complete requirements and applicability are verified before role s
 test("partial restrictions keep other dimensions open and a held owner or required review protects its lane", async () => {
   const spec = ordinary(["a", "b"]);
   const pick = async rule => (await runPacket({ ...spec, constraints: [{ id: "a", ...rule }] }, "select", isolatedOptions())).decisions[0];
-  for (const [rule, count] of [[{ pin: { model: opus } }, 1], [{ pin: { provider: "openai" } }, 1],
-    [{ pin: { effort: "high" } }, 2], [{ engine: "codex" }, 2], [{ engine: "codex", pin: { model: astra } }, 1]]) {
-    assert.equal((await pick(rule)).reason, "missing-choice-source");
-    const d = await pick({ ...rule, source: source("a") });
-    assert.deepEqual([d.action, d.qualified, d.effort], ["assign", count, rule.pin?.effort ?? "medium"]);
+  const [open] = (await runPacket(spec, "select", isolatedOptions())).decisions;
+  for (const pin of [{ model: opus }, { provider: "openai" }, { effort: "high" }]) {
+    assert.equal((await pick({ pin })).reason, "missing-choice-source");
+    assert.deepEqual(await pick({ pin, source: source("a") }), open);
+    const host = { ...isolatedOptions(), resolveChoice: approve({ id: "a", ref: "instruction", pin }) };
+    const [d] = (await runPacket({ ...spec, constraints: [{ id: "a", pin, source: source("a") }] }, "select", host)).decisions;
+    assert.deepEqual([d.action, d.qualified, d.effort, d.verification], ["assign", pin.effort ? 2 : 1, pin.effort ?? "medium", "verified"]);
   }
-  assert.equal((await pick({ source: source("a"), pin: { model: "missing" } })).action, "blocked");
+  const locked = await pick({ engine: "codex", source: source("a") });
+  assert.deepEqual([locked.action, locked.qualified], ["assign", 2]);
+  for (const rule of [{ engine: "codex" }, { engine: "codex", pin: { model: astra } }]) {
+    assert.equal((await pick(rule)).reason, "missing-choice-source");
+    assert.deepEqual(await pick({ ...rule, source: source("a") }), locked);
+  }
+  assert.equal((await pick({ engine: "other", source: source("a") })).reason, "engine-lock");
+  assert.deepEqual(await pick({ source: source("a"), pin: { model: "missing" } }), open);
   assert.equal((await pick({ source: source("a"), pin: { program: "daybreak_blue" } })).reason, "missing-binding");
   const history = await pick({ history: { model: opus, effort: "medium" } });
   assert.deepEqual([history.reason, history.args], ["history", { fork_turns: "all" }]);

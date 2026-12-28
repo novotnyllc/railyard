@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { selectBatch } from "./route.mjs";
 import { jobHistory } from "./selection-data.mjs";
+import { approve } from "./test/host-record.mjs";
 
 const model = "worker", provider = "example";
 const owner = { worker: "current", model, provider, effort: "medium" };
@@ -128,7 +129,7 @@ test("a proposed successor reserves capacity through later previews and optional
     adaptive.handoffs.push({ ...adaptive.handoffs[0], id: "other", worker: "second", job: "second",
       worktree: "other", branch: "other" });
     const choose = remaining => selectBatch(input, {
-      adaptive, now: 100,
+      adaptive, now: 100, resolveChoice: approve({ id: "review", pin: { model: astra } }),
       lookup: ({ effort }) => ({ demand: { weekly: effort === "high" ? 1 : 3 } }),
       snapshot: { mode: () => "balanced", windows: () => ({ weekly: { remaining } }) },
     }).decisions;
@@ -175,13 +176,14 @@ test("a confirmed successor precedes new starts and voluntary previews but still
     const { input, adaptive } = fixture;
     input.tasks[1] = task("a", "tests");
     input.constraints.push({ id: "a", source: { id: "a", ref: "policy" }, pin: { model, effort: "medium" } });
-    const run = () => selectBatch(input, { adaptive, now: 100,
+    const run = resolveChoice => selectBatch(input, { adaptive, now: 100, resolveChoice,
       lookup: ({ effort }) => ({ demand: { weekly: effort === "high" ? 1 : 3 } }),
       snapshot: { mode: () => "balanced", windows: () => ({ weekly: { remaining: 5 } }) },
     }).decisions;
-    assert.deepEqual(run().map(d => d.reason), ["capacity", "checkpoint-release"]);
+    const host = approve({ id: "a", pin: { model, effort: "medium" } });
+    assert.deepEqual(run(host).map(d => d.reason), ["capacity", "checkpoint-release"]);
     confirmRelease(fixture);
-    assert.deepEqual(run().map(d => d.action), ["blocked", "assign"]);
+    assert.deepEqual(run(host).map(d => d.action), ["blocked", "assign"]);
     input.tasks[0].resources = ["left"];
     input.tasks[1] = { ...task("a"), resources: ["right"] };
     input.constraints[1] = { id: "a", owner: { ...owner, worker: "second", effort: "high" } };
@@ -227,6 +229,7 @@ test("an active or finished owner on a retired model completes without becoming 
     input.constraints[0].pin = { provider: "anthropic" };
     const view = { mode: "balanced", incomplete: false, balances: { weekly: { remaining: 90 } } };
     const [choice] = selectBatch({ ...input, deadlineSeconds: 10 }, { adaptive, now: 100,
+      resolveChoice: approve({ id: "edit", pin: { provider: "anthropic" } }),
       lookup: ({ workload, model }) => workload === "review" ? { elapsed: 5 } : rows[model],
       snapshot: { mode: () => "balanced", inspect: () => view, windows: () => view.balances } }).decisions;
     assert.deepEqual([choice.action, choice.model], ["assign", opus]);
