@@ -18,7 +18,7 @@ For coordinated work or delivery, start with [Orchestrate](/skills/orchestrate/)
 - [Thermos](/skills/thermos/) combines a [correctness and security review](https://github.com/novotnyllc/railyard/blob/main/plugins/railyard/skills/thermo-nuclear-review/SKILL.md) with a [maintainability review](https://github.com/novotnyllc/railyard/blob/main/plugins/railyard/skills/thermo-nuclear-code-quality-review/SKILL.md). [Request one lens](/skills/thermos/#use-one-lens-deliberately) when that fits the question.
 - [Setup](/skills/setup/) checks for missing prerequisites.
 - [Doctor](/skills/doctor/) diagnoses failures and verifies authorized fixes.
-- [Config](/skills/config/) manages local team defaults and the [review level](/delivery/gates/#local-review-before-publication) across the repository’s worktrees.
+- [Config](/skills/config/) manages local team defaults, the [review level](/delivery/gates/#local-review-before-publication), and the [PR merge policy](/delivery/gates/#merge-settlement) across the repository’s worktrees.
 
 ## Roundhouse
 

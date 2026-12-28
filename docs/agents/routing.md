@@ -28,9 +28,7 @@ Report a missing authorized delegation route as a blocker.
   by the [review feedback settlement policy](../../plugins/railyard/references/review-feedback-settlement.md).
   Batch feedback and preserve an active CE watcher instead of starting another. After one shared automated repair batch, newly raised minor findings default to follow-up
   issues. Real blockers still need resolution.
-- Assign Deliver to a worker for authorized implementation, fixes, and open-PR intent. For authorized
-  repository work, follow the normal PR process through confirmed merge and
-  any required release or deployment and consumer verification. For PR-only or push-only work, apply the
+- Assign Deliver to a worker for authorized implementation, fixes, and open-PR intent. Merge authority follows effective `railyard.merge` (`manual` by default, or `auto` via global/local Git config) unless explicitly narrowed or widened: `manual` opens a ready PR, settles required checks and automated reviews, prevents automatic landing, and hands back for merge approval; `auto` (or an explicit merge request) follows the normal PR process through confirmed merge and any required release or deployment and consumer verification. For PR-only, push-only, or `manual` work without explicit landing authority, apply the
   [merge authorization at publication](../../plugins/railyard/references/merge-queues.md#holds) rules before a new head can land automatically. Honor explicit
   narrower requests, including PR-only or no merge, and repository protections.
 - Apply the [model and effort policy](../../plugins/railyard/references/agent-coordination.md#model-and-effort)

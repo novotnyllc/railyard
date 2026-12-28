@@ -1,15 +1,16 @@
 #!/usr/bin/env node
 // Show or change this repository's Railyard settings in its git config.
-//   config.mjs [show]                       print the effective settings
-//   config.mjs off | on                     stand Railyard down here (and in every worktree) or back up
-//   config.mjs review full|light|checks     pre-push review level
+//   config.mjs [show]                          print the effective settings
+//   config.mjs off | on                        stand Railyard down here (and in every worktree) or back up
+//   config.mjs review full|light|checks|reset  pre-push review level (reset removes local override)
+//   config.mjs merge manual|auto|reset         PR merge policy (reset removes local override)
 // Run it from inside the repository, or pass --repo <dir>.
 import { execFileSync } from "node:child_process";
 import { readFileSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
-const { repoConfig, REVIEW_LEVELS } = require("../../../hooks/repo-config.js");
+const { repoConfig, REVIEW_LEVELS, MERGE_MODES } = require("../../../hooks/repo-config.js");
 
 const args = process.argv.slice(2);
 const at = args.indexOf("--repo");
@@ -21,6 +22,7 @@ const git = (...gitArgs) => execFileSync("git", gitArgs, { cwd, encoding: "utf8"
 // `git config --unset` exits 5 when the key is absent; anything else is a real failure.
 const unset = (key) => { try { git("config", "--unset-all", key); } catch (error) { if (error.status !== 5) throw error; } };
 const fail = (message) => { console.error(message); process.exit(2); };
+const usage = "usage: config.mjs [show | off | on | review full|light|checks|reset | merge manual|auto|reset | team [show|update|reset]] [--repo <dir>]";
 
 try { git("rev-parse", "--git-dir"); } catch { fail(`not a git repository: ${cwd}`); }
 
@@ -34,16 +36,25 @@ if (action === "team") {
   } catch (error) { fail(/^[a-z-]+$/.test(error.message) ? error.message : "invalid-team-config"); }
 }
 
-if (action === "off") git("config", "railyard.off", git("rev-parse", "--path-format=absolute", "--git-common-dir"));
-else if (action === "on") {
+if (action === "off") {
+  if (args.length > 1) fail(usage);
+  git("config", "railyard.off", git("rev-parse", "--path-format=absolute", "--git-common-dir"));
+} else if (action === "on") {
+  if (args.length > 1) fail(usage);
   unset("railyard.off");
   // Railyard 0.13 used a marker file instead.
   rmSync(`${git("rev-parse", "--path-format=absolute", "--git-common-dir")}/railyard-off`, { force: true });
-}
-else if (action === "review") {
-  if (!REVIEW_LEVELS.includes(value)) fail(`review must be one of: ${REVIEW_LEVELS.join(", ")}`);
-  git("config", "railyard.review", value);
-} else if (action !== "show") fail("usage: config.mjs [show | off | on | review full|light|checks | team [show|update|reset]] [--repo <dir>]");
+} else if (action === "review") {
+  if (args.length !== 2) fail(`review must be one of: ${REVIEW_LEVELS.join(", ")}, reset`);
+  if (value === "reset") unset("railyard.review");
+  else if (REVIEW_LEVELS.includes(value)) git("config", "railyard.review", value);
+  else fail(`review must be one of: ${REVIEW_LEVELS.join(", ")}, reset`);
+} else if (action === "merge") {
+  if (args.length !== 2) fail(`merge must be one of: ${MERGE_MODES.join(", ")}, reset`);
+  if (value === "reset") unset("railyard.merge");
+  else if (MERGE_MODES.includes(value)) git("config", "railyard.merge", value);
+  else fail(`merge must be one of: ${MERGE_MODES.join(", ")}, reset`);
+} else if (action !== "show" || args.length > 1) fail(usage);
 
-const { off, review } = repoConfig(cwd);
-console.log(`railyard: ${off ? "off" : "on"}  review: ${review}`);
+const { off, review, merge } = repoConfig(cwd);
+console.log(`railyard: ${off ? "off" : "on"}  review: ${review}  merge: ${merge}`);

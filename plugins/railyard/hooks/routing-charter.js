@@ -90,19 +90,24 @@ function startupText(config) {
     light: "apply light per references/whole-candidate-review.md. Independently review the whole change before first push and affected behavior for routine repairs.",
     checks: "run the repository's checks; no review passes.",
   }[config.review];
+  const merge = {
+    manual: "PR merge (manual): for direct and delivered PRs, prevent auto-merge before publication, wait for required checks/automated reviews, resolve valid findings and await merge approval unless merge was explicitly requested.",
+    auto: "PR merge (auto): for direct and delivered PRs, wait for required checks/automated reviews, resolve valid findings, then merge via repo process; honor holds/stops, branch protection and required human approvals.",
+  }[config.merge];
   const overridePath = routingOverride();
   const lines = [
     "Railyard routing and publishing:",
-    "Expand aliases: mapped files/roots/<skill>/SKILL.md. Links source-relative, references/ Railyard-relative.",
+    "Expand aliases via mapped files/roots/<skill>/SKILL.md. Links source-relative, references/ Railyard-relative.",
     "Handle questions/short tasks directly. railyard:recommend advises. railyard:orchestrate handles explicit Railyard requests, coordination, long/complex work and authorized delivery.",
     "Ponytail Ultra for planning/design/scope review (references/smallest-system.md), Full otherwise. Honor overrides/off.",
-    "First prompt/follow-up/resume: human-selected Persistent, repair (references/persistent.md, cumulative limits).",
-    "references/lead-relaunch.md#direct-review (Codex active-turn.mjs) before confirmation/delegation. Coordinators delegate natively in-harness, resume eligible owners, verify without duplication. Never self-launch outside references/worker-surfaces.md#harness-boundary. Ask only about user-dependent blockers.",
+    "First prompt/follow-up/resume: human-selected Persistent, repair briefs (references/persistent.md, cumulative limits).",
+    "Apply references/lead-relaunch.md#direct-review (Codex active-turn.mjs) before confirmation/delegation. Coordinators delegate natively in-harness, resume eligible owners, verify without duplication. Never self-launch outside references/worker-surfaces.md#harness-boundary. Ask only about user-dependent blockers.",
     "One owner implements, checks, repairs through feedback/CI. Batch reads. Report decisions/failures/completion/evidence once. Workers never re-enter. Preserve scope, approvals, data boundaries.",
     "Planning/review never authorize execution/publication. Offer client Orchestrate command/plan path, await execution intent.",
     "railyard:deliver ships through consumer verification. Honor holds/stops.",
     "Ready PRs, never drafts.",
-    "Minimize tests/elapsed time. Preserve gates.",
+    merge,
+    "Minimize tests and elapsed time. Preserve gates.",
     `Before each push (including CE/LFG), ${review}`,
     "Reassess model/effort at dispatch/resume (references/worker-surfaces.md#model-discovery). Astra 6.3 defaults for decisions/reviews unless user-specified (references/agent-coordination.md).",
     ...(overridePath ? [`User override: ${overridePath}.`] : []),

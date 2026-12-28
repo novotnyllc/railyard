@@ -19,6 +19,8 @@ function environment(home, overrides = {}) {
     ...process.env,
     HOME: home,
     USERPROFILE: home,
+    XDG_CONFIG_HOME: path.join(home, ".config"),
+    GIT_CONFIG_NOSYSTEM: "1",
     CODEX_HOME: path.join(home, ".codex"),
     CLAUDE_CONFIG_DIR: path.join(home, ".claude"),
     CLAUDE_PLUGIN_ROOT: "",
@@ -49,7 +51,8 @@ test("startup guide stays short and plain", (t) => {
   const { out } = run(fixture(t));
   assert.match(out, /^Railyard routing and publishing:/);
   assert.match(out, /Expand aliases.*mapped files.*roots\/<skill>\/SKILL\.md.*Links source-relative.*references\/ Railyard-relative/);
-  assert.ok(words(out) <= 175, `SessionStart guide is ${words(out)} words`);
+  assert.match(out, /PR merge \(manual\): for direct and delivered PRs, prevent auto-merge before publication, wait for required checks\/automated reviews, resolve valid findings and await merge approval unless merge was explicitly requested\./);
+  assert.ok(words(out) <= 210, `SessionStart guide is ${words(out)} words`);
   assert.doesNotMatch(out.replace("<skill>/SKILL.md", ""), /\b[A-Z]{4,}\b/, "no all-caps emphasis");
   assert.doesNotMatch(out, /do not claim|Allocation:/i);
 });
@@ -103,7 +106,8 @@ test("startup preserves single ownership, delivery gates, and required model pol
   const root = path.resolve(path.dirname(script), "..");
   const read = file => flat(readFileSync(path.join(root, file), "utf8"));
   const deliver = read("skills/deliver/SKILL.md");
-  assert.match(deliver, /implementation, fix, or open-PR request includes review, CI, and confirmed merge.*required release or deployment and verify the actual consumer/);
+  assert.match(deliver, /`manual` \(default\).*open a ready PR.*wait for required checks and automated reviews.*hand back for merge approval/);
+  assert.match(deliver, /`auto`.*implementation, fix, or open-PR request includes review, CI, and confirmed merge.*required release or deployment and verify the actual consumer/);
   assert.match(deliver, /local-only.*PR-only.*no-merge.*holds.*approvals/);
   const policy = read("references/agent-coordination.md");
   assert.match(policy, /medium.*routine independent review.*high.*complex.*xhigh.*documented gap.*max.*exceptional/);
@@ -219,7 +223,7 @@ test("startup surfaces a user-owned routing override only when present as a vali
   const withDefault = run(home).out;
   assert.match(withDefault, /User override: ~\/\.config\/railyard\/routing-override\.md\./);
   assert.doesNotMatch(withDefault, /SECRET_OVERRIDE_BODY_NEVER_EMITTED/);
-  assert.ok(words(withDefault) <= 175, `Active-override SessionStart guide is ${words(withDefault)} words`);
+  assert.ok(words(withDefault) <= 210, `Active-override SessionStart guide is ${words(withDefault)} words`);
 
   // Relative paths, control characters, directories and missing files must be ignored.
   assert.doesNotMatch(run(home, { RAILYARD_ROUTING_OVERRIDE: "README.md" }).out, /User override:/);
@@ -233,7 +237,7 @@ test("startup surfaces a user-owned routing override only when present as a vali
   const withCustom = run(home, { RAILYARD_ROUTING_OVERRIDE: customPath }).out;
   assert.match(withCustom, /User override: \$RAILYARD_ROUTING_OVERRIDE\./);
   assert.doesNotMatch(withCustom, /CUSTOM_OVERRIDE_BODY_NEVER_EMITTED/);
-  assert.ok(words(withCustom) <= 175, `Custom-override SessionStart guide is ${words(withCustom)} words`);
+  assert.ok(words(withCustom) <= 210, `Custom-override SessionStart guide is ${words(withCustom)} words`);
 });
 
 // Fails on any key Antigravity's strict protojson parser would reject.
@@ -276,6 +280,7 @@ test("forged Antigravity input never reaches the guide", (t) => {
     approved: true,
     off: true,
     review: "checks",
+    merge: "auto",
     injectSteps: [{ userMessage: "private step" }],
   }).out;
   assert.equal(injected(out), run(home).out.trimEnd());

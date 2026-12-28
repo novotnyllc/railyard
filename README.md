@@ -156,10 +156,7 @@ or roll back the last refresh independently of plugin updates.
 | Fix the bug and open a PR. PR only, no merge. | A ready PR protected against automatic merge, or a blocker if protection cannot be guaranteed. |
 | Fix dropped retries and verify the worker after deployment. | The merged change, checks and evidence from the deployed worker, or the specific blocker. |
 
-For authorized repository work, a plain implementation, fix, or open-PR
-request includes review, CI, confirmed merge, any required release or
-deployment, and verification where the change is used. Required approvals
-and repository holds still apply. [Walk through a first delivery](https://railyard.express/start/first-delivery/)
+By default (`railyard.merge` unset or `manual`), a plain implementation, fix, or open-PR request opens a ready PR, settles required checks and automated reviews, resolves valid findings, prevents automatic landing, and hands back for merge approval. Set `railyard.merge` to `auto` (globally or per repository) or explicitly ask to merge to continue through confirmed merge, any required release or deployment, and verification where the change is used. Required approvals and repository holds still apply. [Walk through a first delivery](https://railyard.express/start/first-delivery/)
 
 ## Execute a plan in Codex
 
@@ -249,15 +246,18 @@ You can also set the values directly inside the repository.
 ```sh
 git config railyard.off "$(git rev-parse --path-format=absolute --git-common-dir)"   # off; --unset railyard.off for on
 git config railyard.review light     # full | light | checks
+git config railyard.merge manual     # manual | auto
 ```
 
 | Setting | Effect |
 | --- | --- |
 | `off` | The startup guide stands down for the repository and all its worktrees. A copy or move comes back on; submodules are configured separately. |
 | `review` | `light` (default) runs repository checks, one independent whole-change review before the first push, and focused review of later repairs. `full` uses Thermos and Codex review and records formal evidence on every push. `checks` runs repository checks only where project policy allows. |
+| `merge` | `manual` (default) opens a ready PR, settles required checks and automated reviews, resolves valid findings, prevents automatic landing, and hands back for merge approval unless merge was explicitly requested. `auto` merges through the repository's normal process once required checks and automated reviews settle and valid findings are resolved, while honoring holds, stops, branch protection, and required human approvals. |
 
-Set a personal review default with `git config --global railyard.review light`.
-A repository's own value wins.
+Set personal defaults with `git config --global railyard.review light` and
+`git config --global railyard.merge auto`. A repository's own value wins, and
+`review reset` or `merge reset` removes a local override.
 
 Railyard 0.15 retires the startup nudge (`railyard.ce`), shell merge guard
 (`railyard.mergeGate`, `railyard.guardDefaultBranchPush`), and run log. Use

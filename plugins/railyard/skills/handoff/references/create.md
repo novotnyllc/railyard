@@ -76,8 +76,9 @@ restore. If one cannot be cancelled, use `unquiesced-held`.
 - Stop an in-turn native watch cleanly. Preserve an external `ce-babysit-pr`
   watcher and record it. The successor must not start a second one.
 - Record which holds this workflow applied and which are external, the
-  `railyard.review` level, the last reviewed head SHA, whether the automated
-  repair batch is spent, `gh-stack` order and the remaining delivery tail.
+  `railyard.review` level and `railyard.merge` mode, the last reviewed head
+  SHA, whether the automated repair batch is spent, `gh-stack` order and the
+  remaining delivery tail.
 - When the next thread stays on this host, record the 1Password tmux socket
   and agreed cutoff, never session values. When work ends or leaves the
   host, stop the `op-refresh.mjs` job through its shell.

@@ -92,6 +92,7 @@ test("one shared Git revision protects linked worktrees, preserving unrelated va
   git("worktree", "add", "--detach", other);
   git("clone", "-q", cwd, clone);
   git("config", "railyard.review", "full");
+  git("config", "railyard.merge", "auto");
   const include = join(cwd, "other-config");
   writeFileSync(include, '[railyard]\n\tteam = ignored\n');
   git("config", "include.path", include);
@@ -117,6 +118,7 @@ test("one shared Git revision protects linked worktrees, preserving unrelated va
   assert.equal(statSync(file).mode & 0o777, 0o640);
   assert.ok(readFileSync(file, "utf8").startsWith(prefix.replace(/\[railyard\][\s\S]*/, "")));
   assert.equal(git("config", "railyard.review").trim(), "full");
+  assert.equal(git("config", "railyard.merge").trim(), "auto");
   const { revision } = await project("show");
   assert.equal((await project("reset", { revision }, other)).revision, "absent");
   assert.equal(git("config", "--get-all", "railyard.team").trim(), "ignored");

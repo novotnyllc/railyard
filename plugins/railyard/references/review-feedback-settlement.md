@@ -74,7 +74,9 @@ decisions requiring the user, and repository-required reviews and checks
 still govern readiness.
 
 Once the owner settles the current head and GitHub or the repository's merge queue
-can proceed, continue promptly to the authorized merge or enqueue. A new
+can proceed, hand back for merge approval when effective `railyard.merge` is
+`manual` without explicit landing authority; otherwise continue promptly to the
+authorized merge or enqueue. A new
 optional review round is never a prerequisite for that handoff. Keep the same settlement owner while applying [hold release checks](merge-queues.md#holds).
 Honor open
 blocking feedback and required review or CI at the head being landed. In

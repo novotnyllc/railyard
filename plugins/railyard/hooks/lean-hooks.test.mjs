@@ -114,6 +114,28 @@ test("review level changes the publishing requirement", (t) => {
   assert.equal(charter(main, home), light);
 });
 
+test("merge policy defaults to manual, shares across worktrees, and changes startup guidance", (t) => {
+  const { root, main, home } = realRepo(t);
+  assert.match(configure(main, home).stdout, /merge: manual/);
+  const manual = charter(main, home);
+  assert.match(manual, /PR merge \(manual\): for direct and delivered PRs, prevent auto-merge before publication, wait for required checks\/automated reviews, resolve valid findings and await merge approval unless merge was explicitly requested\./);
+
+  git(main, "worktree", "add", "-q", path.join(root, "feature"), "-b", "feature");
+  git(root, "clone", "-q", "main", "cloned");
+
+  assert.match(configure(main, home, "merge", "auto").stdout, /merge: auto/);
+  const auto = charter(main, home);
+  assert.match(auto, /PR merge \(auto\): for direct and delivered PRs, wait for required checks\/automated reviews, resolve valid findings, then merge via repo process; honor holds\/stops, branch protection and required human approvals\./);
+  assert.ok(auto.split(/\s+/).filter(Boolean).length <= 210, `auto SessionStart guide is ${auto.split(/\s+/).filter(Boolean).length} words`);
+  assert.equal(charter(path.join(root, "feature"), home), auto);
+  assert.match(charter(path.join(root, "cloned"), home), /PR merge \(manual\):/);
+
+  assert.match(configure(main, home, "merge", "manual").stdout, /merge: manual/);
+  assert.equal(charter(main, home), manual);
+  assert.match(configure(main, home, "merge", "reset").stdout, /merge: manual/);
+  assert.equal(charter(main, home), manual);
+});
+
 test("Antigravity settings come from the workspace in the payload, not the hook's directory", (t) => {
   const { root, main, home } = realRepo(t);
   const pluginRoot = path.join(root, "plugin");
@@ -130,6 +152,14 @@ test("Antigravity settings come from the workspace in the payload, not the hook'
     // The hook's own directory gets a different level so a wrong lookup fails.
     configure(pluginRoot, home, "review", level === "checks" ? "full" : "checks");
     configure(main, home, "review", level);
+    for (const target of targets) assert.match(message(target), expected);
+  }
+  for (const [mode, expected] of [
+    ["auto", /PR merge \(auto\):/],
+    ["manual", /PR merge \(manual\):/],
+  ]) {
+    configure(pluginRoot, home, "merge", mode === "auto" ? "manual" : "auto");
+    configure(main, home, "merge", mode);
     for (const target of targets) assert.match(message(target), expected);
   }
 
@@ -158,29 +188,64 @@ test("Claude Code and Codex settings ignore a different directory in the payload
 
 test("the config script rejects unknown values and non-repositories", (t) => {
   const { root, main, home } = realRepo(t);
-  assert.equal(configure(main, home, "review", "fast").status, 2);
-  assert.equal(configure(main, home, "unknown").status, 2);
+  for (const bad of [
+    ["review"],
+    ["review", "fast"],
+    ["review", "light", "extra"],
+    ["merge"],
+    ["merge", "fast"],
+    ["merge", "auto", "extra"],
+    ["show", "extra"],
+    ["off", "extra"],
+    ["on", "extra"],
+    ["unknown"],
+  ]) {
+    assert.equal(configure(main, home, ...bad).status, 2, bad.join(" "));
+  }
   const outside = mkdtempSync(path.join(tmpdir(), "railyard-outside-"));
   t.after(() => rmSync(outside, { recursive: true, force: true }));
   assert.equal(configure(outside, home, "off").status, 2);
-  assert.match(configure(root, home, "--repo", main).stdout, /railyard: on/);
+  assert.match(configure(root, home, "--repo", main).stdout, /railyard: on  review: light  merge: manual/);
 });
 
-test("explicit repository values beat personal global defaults", (t) => {
+test("explicit repository values beat personal global defaults and reset restores inheritance", (t) => {
   const { main, home } = realRepo(t);
   mkdirSync(path.join(home, ".config", "git"), { recursive: true });
-  writeFileSync(path.join(home, ".config", "git", "config"), "[railyard]\n\treview = checks\n");
-  assert.match(configure(main, home).stdout, /review: checks/);
-  assert.match(configure(main, home, "review", "full").stdout, /review: full/);
+  writeFileSync(path.join(home, ".config", "git", "config"), "[railyard]\n\treview = checks\n\tmerge = auto\n");
+  assert.match(configure(main, home).stdout, /review: checks  merge: auto/);
+  assert.match(charter(main, home), /PR merge \(auto\):/);
+
+  assert.match(configure(main, home, "review", "full").stdout, /review: full  merge: auto/);
+  assert.match(configure(main, home, "merge", "manual").stdout, /review: full  merge: manual/);
+  assert.match(charter(main, home), /PR merge \(manual\):/);
+
+  // Invalid, multiline, or empty local overrides fail closed to the conservative default rather than leaking global auto.
+  git(main, "config", "railyard.merge", "bogus");
+  assert.match(configure(main, home).stdout, /merge: manual/);
+  git(main, "config", "railyard.merge", "auto\ninvalid");
+  assert.match(configure(main, home).stdout, /merge: manual/);
+  git(main, "config", "railyard.merge", "manual");
+  git(main, "config", "railyard.note", "ignored\nrailyard.merge auto");
+  assert.match(configure(main, home).stdout, /merge: manual/);
+  git(main, "config", "--unset-all", "railyard.note");
+  writeFileSync(path.join(main, ".git", "config"), readFileSync(path.join(main, ".git", "config"), "utf8").replace("merge = manual", "merge"));
+  assert.match(configure(main, home).stdout, /merge: manual/);
+
+  assert.match(configure(main, home, "merge", "reset").stdout, /review: full  merge: auto/);
+  assert.match(configure(main, home, "review", "reset").stdout, /review: checks  merge: auto/);
+  // Resetting an already-unset local override is idempotent.
+  assert.match(configure(main, home, "merge", "reset").stdout, /review: checks  merge: auto/);
 });
 
 test("personal global defaults apply outside a repository", (t) => {
   const { home } = realRepo(t);
   mkdirSync(path.join(home, ".config", "git"), { recursive: true });
-  writeFileSync(path.join(home, ".config", "git", "config"), "[railyard]\n\treview = checks\n");
+  writeFileSync(path.join(home, ".config", "git", "config"), "[railyard]\n\treview = checks\n\tmerge = auto\n");
   const outside = mkdtempSync(path.join(tmpdir(), "railyard-outside-"));
   t.after(() => rmSync(outside, { recursive: true, force: true }));
-  assert.match(charter(outside, home), /run the repository's checks/);
+  const out = charter(outside, home);
+  assert.match(out, /run the repository's checks/);
+  assert.match(out, /PR merge \(auto\):/);
 });
 
 test("a repository switched off with the 0.13 marker file stays off until switched on", (t) => {
