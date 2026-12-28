@@ -320,7 +320,7 @@ test("review reuse and effort routing avoid repeated work without weakening revi
   const effort = flat(read("references/agent-coordination.md"));
   assert.match(effort, /set the lowest sufficient effort explicitly\. Escalate reasoning gaps exposed by checks/);
   assert.match(effort, /\*\*Low\*\* \| Mechanical edits, lookups.*\*\*Medium\*\* \| Routine implementation with strong checks/);
-  assert.match(effort, /Choose model and effort separately\. No task type requires Astra/);
+  assert.match(effort, /Choose model and effort separately\. No task type requires Astra\. Astra breaks ties for judgments/);
   assert.match(effort, /reassess model and effort.*Apply both to retries/);
   assert.match(effort, /Justify High and above against the \[next lower effort\]\(quota-aware-execution\.md#check-progress\)/);
   const quota = flat(read("references/quota-aware-execution.md"));
@@ -738,9 +738,12 @@ test("Worker routing respects the destination's effort options and actual capaci
   const policy = flat(coordination);
   const lanes = flat(read("skills/orchestrate/references/cli-workers-and-lanes.md"));
   for (const skill of [deliver, orchestrate]) assert.match(skill, /agent-coordination\.md#model-and-effort/);
-  assert.match(policy, /When the model is open.*native inheritance and any explicitly selected CE engine.*provider-task-routing\.md#bounded-workers.*integration.*Low/);
+  assert.match(policy, /When the model is open.*native inheritance and any explicitly selected CE engine.*provider-task-routing\.md#bounded-workers.*[Ii]ntegration.*Low/);
   assert.match(policy, /medium.*routine independent review.*high.*architecture, substantial plans and complex or adversarial reviews.*xhigh.*documented gap.*max.*exceptional difficulty/);
-  assert.match(policy, /Any eligible model can plan, design, accept or review at the required effort.*Honor models the user names; preserve independence, access and gates.*Resubmit the same model and providers unless .*evidence.*supports a change.*nested CE workers.*Never substitute a model or lower effort/);
+  assert.match(policy, /Any eligible model can plan, design, accept or review at the required effort.*Honor models the user names\. Preserve independence, access and gates.*Resubmit the same model and providers unless .*evidence.*supports a change.*nested CE workers.*Never substitute a model or lower effort/);
+  const frontier = flat(read("references/frontier-model-roles.md"));
+  assert.match(frontier, /`anthropic\/claude-opus-5-6` \| `medium` for routine implementation.*`high` for real decisions, architecture and complex work/);
+  assert.match(frontier, /`gpt-6\.3-astra` \| `medium` for routine steps and routine reviews.*`high` for decisions and complex or adversarial reviews/);
   const review = flat(read("references/whole-candidate-review.md"));
   assert.match(review, /independent reviewer whichever model built the change.*Any eligible model can review.*model the original user names for that pass.*prohibit automatic cross-model peers/);
   assert.match(review, /Fable 5\.2 review.*Medium.*bounded pass.*High.*adversarial pass.*preserve stronger requests/);

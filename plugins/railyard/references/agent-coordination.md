@@ -35,27 +35,29 @@ Apply user and harness restrictions at every depth.
 
 Before every dispatch, follow-up, resume and phase change, even with the
 same worker, reassess model and effort. Recheck eligibility and authority
-against the original request. Apply both to retries/helpers.
-For unchanged continuation reuse verified evidence while valid; recheck changed inputs, failures and expired readings. Use [handoffs](provider-handoffs.md#changing-settings)
+against the original request. Apply both to retries and helpers.
+For unchanged continuation reuse verified evidence while valid. Recheck changed
+inputs, failures and expired readings. Use [handoffs](provider-handoffs.md#changing-settings)
 when inherited values differ.
 Before a fresh worker check checkpoint, running jobs and publisher authority.
 
-Choose model and effort separately. No task type requires Astra,
-a tie-breaker for judgments. Any eligible model can plan, design, accept or review at the required effort. Settled designs are `code`. Honor models the user names; preserve independence, access and gates.
-Resubmit the same model and providers unless [evidence](adaptive-host.md#choice-evidence) supports a change.
+Choose model and effort separately. No task type requires Astra. Astra breaks ties
+for judgments. Any eligible model can plan, design, accept or review at the
+required effort. Settled designs are `code`. Honor models the user names.
+Preserve independence, access and gates. Resubmit the same model and providers
+unless [evidence](adaptive-host.md#choice-evidence) supports a change.
 
-Running `route.mjs`/`select-packet.mjs` (no JS REPL macros) and its decision are routine coordination;
-report the blocker for that unit and continue independent work.
+Running `route.mjs`/`select-packet.mjs` (no JS REPL macros) and following its decision are routine coordination.
+Report the blocker for that unit and continue independent work.
 Use **medium** for routine independent review, **high** for decisions,
 architecture, substantial plans and complex or adversarial reviews,
 **xhigh** only on explicit request or a documented gap High cannot resolve,
 **max** for exceptional difficulty.
-Named Fable 5.2 reviews use Medium/High defaults.
 Apply [review policy](whole-candidate-review.md) and verify nested CE workers. Never substitute a model or lower effort under quota pressure. Use [frontier roles](frontier-model-roles.md#model-roles) when open.
 
-When the model is open, honor native inheritance and
-any explicitly selected CE engine via [worker router](provider-task-routing.md#bounded-workers); integration and mechanical
-publication can use Low.
+When the model is open, honor explicit choices, native inheritance and
+any explicitly selected CE engine via [worker router](provider-task-routing.md#bounded-workers).
+Integration and mechanical publication can use Low.
 For [outputs](native-selection.md#deliverables) set the lowest sufficient effort explicitly. Escalate reasoning gaps exposed by checks.
 Justify High and above against the [next lower effort](quota-aware-execution.md#check-progress).
 
