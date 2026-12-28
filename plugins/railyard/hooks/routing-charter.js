@@ -21,6 +21,7 @@ async function hookInput() {
   // A client that leaves stdin open must not hold the guide past the hook timeout.
   const timer = setTimeout(() => process.stdin.destroy(), 1000);
   let text = "";
+  let bytes = 0;
   let oversized = false;
   try {
     process.stdin.setEncoding("utf8");
@@ -28,7 +29,8 @@ async function hookInput() {
       // Keep draining so the writer does not get EPIPE.
       if (oversized) continue;
       text += chunk;
-      oversized = text.length > MAX_INPUT;
+      bytes += Buffer.byteLength(chunk);
+      oversized = bytes > MAX_INPUT;
       // A complete object ends the read, since clients may never close stdin.
       const payload = !oversized && chunk.trimEnd().endsWith("}") && parseObject(text);
       if (payload) return { payload };
@@ -42,8 +44,9 @@ async function hookInput() {
 function isAntigravity({ payload, oversizedPrefix }) {
   if (process.argv.includes("--antigravity")) return true;
   if (oversizedPrefix !== undefined) {
-    // Codex sets both variables, Antigravity only PLUGIN_ROOT.
-    return Boolean(process.env.PLUGIN_ROOT && !process.env.CLAUDE_PLUGIN_ROOT)
+    // Claude Code and Codex set CLAUDE_PLUGIN_ROOT and send snake_case keys. Codex also sets PLUGIN_ROOT.
+    if (process.env.CLAUDE_PLUGIN_ROOT || /"hook_event_name"\s*:\s*"/.test(oversizedPrefix)) return false;
+    return Boolean(process.env.PLUGIN_ROOT)
       || /"(?:(?:hookEventName|conversationId)"\s*:\s*"|workspacePaths"\s*:\s*\[)/.test(oversizedPrefix);
   }
   return typeof payload.hookEventName === "string"

@@ -306,10 +306,15 @@ test("oversized input is drained and keeps each client's output format", async (
     [{ conversationId: "c1", lastUserInput: filler }, {}, "{}\n"],
     [{ workspacePaths: [home], lastUserInput: filler }, {}, "{}\n"],
     [{ lastUserInput: filler, conversationId: "c1" }, { env: { PLUGIN_ROOT: home } }, "{}\n"],
+    // Under the cap in characters, over it in UTF-8 bytes.
+    [{ conversationId: "c1", lastUserInput: "\u20ac".repeat(400_000) }, {}, "{}\n"],
     [claude, { args: ["--antigravity"] }, "{}\n"],
     [claude, {}, guide],
-    // Codex sets both variables.
+    // Codex sets both variables. Either its variable or its key outranks a nested marker.
     [claude, { env: { PLUGIN_ROOT: home, CLAUDE_PLUGIN_ROOT: home } }, guide],
+    [{ nested: { conversationId: "c1" }, ...claude }, { env: { PLUGIN_ROOT: home, CLAUDE_PLUGIN_ROOT: home } }, guide],
+    [{ nested: { conversationId: "c1" }, filler }, { env: { PLUGIN_ROOT: home, CLAUDE_PLUGIN_ROOT: home } }, guide],
+    [{ nested: { conversationId: "c1" }, ...claude }, {}, guide],
     // Text that quotes the marker is not a key.
     [{ prompt: '{"conversationId":"c1"}', filler }, {}, guide],
   ]) {
