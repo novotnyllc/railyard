@@ -15,8 +15,11 @@ function project(t, { repository = true } = {}) {
   mkdirSync(cwd);
   const env = { PATH: process.env.PATH, HOME: home, GIT_CONFIG_NOSYSTEM: "1", GIT_CEILING_DIRECTORIES: home };
   const git = (...args) => execFileSync("git", args, { cwd, env, stdio: "pipe", encoding: "utf8" }).trim();
-  const run = (args, { input = "", from = cwd } = {}) => new Promise(done => {
-    const child = execFile(process.execPath, [script, ...args], { cwd: from, env }, (error, stdout, stderr) =>
+  // A preload can delay or fail one filesystem call inside the real command.
+  const run = (args, { input = "", from = cwd, preload } = {}) => new Promise(done => {
+    const hook = preload && ["--import", "data:text/javascript," + encodeURIComponent(
+      `import fs from "node:fs"; import { syncBuiltinESMExports } from "node:module"; const { linkSync, unlinkSync, existsSync } = fs; ${preload}; syncBuiltinESMExports();`)];
+    const child = execFile(process.execPath, [...(hook ?? []), script, ...args], { cwd: from, env }, (error, stdout, stderr) =>
       done({ code: error?.code ?? 0, stderr, ...(stdout && { out: JSON.parse(stdout) }) }));
     child.stdin.on("error", () => {});
     child.stdin.end(input);
@@ -203,6 +206,82 @@ test("racing successors publish one claimable handoff and leave no debris", asyn
   const { slug } = winners[0].out;
   assert.deepEqual(readdirSync(store).sort(), [slug + ".md", "imports.md", "imports.md.superseded"].sort());
   assert.equal((await ok(["read", "imports"])).supersededBy, slug);
+});
+
+const fail = `throw Object.assign(Error("injected"), { code: "EIO" })`;
+
+test("failed cleanup cannot undo a published successor", async t => {
+  const { cwd, ok, run, store } = project(t);
+  await ok(["create", "imports"], { input: doc(cwd) });
+  const made = await run(["create", "next", "--supersedes", "imports"], { input: doc(cwd),
+    preload: `fs.unlinkSync = file => { if (file.endsWith(".tmp")) ${fail}; unlinkSync(file); }` });
+  assert.equal(made.code, 0);
+  assert.equal(made.out.slug, "next");
+  assert.match(made.stderr, /Could not remove .*EIO/);
+  const old = await ok(["read", "imports"]);
+  assert.equal(old.supersededBy, "next");
+  assert.equal((await run(["claim", "imports", "a"])).out.action, "superseded");
+  assert.equal((await ok(["claim", "next", "b"])).action, "claimed");
+  assert.ok(existsSync(join(store, "next.md")));
+});
+
+test("readers see a supersession only once its successor exists", async t => {
+  const { home, cwd, ok, run, store } = project(t);
+  await ok(["create", "imports"], { input: doc(cwd) });
+  const pause = join(home, "paused"), go = join(home, "go");
+  const publish = end => run(["create", "next", "--supersedes", "imports"], { input: doc(cwd), preload:
+    `fs.linkSync = (from, to) => { if (to.endsWith("/next.md")) { fs.writeFileSync(${JSON.stringify(pause)}, "");
+      while (!existsSync(${JSON.stringify(go)})) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10); ${end} }
+      linkSync(from, to); }` });
+  for (const end of [fail, ""]) {
+    const publishing = publish(end);
+    let ended = false;
+    publishing.then(() => { ended = true; });
+    while (!existsSync(pause) && !ended) await new Promise(done => setTimeout(done, 10));
+    assert.ok(existsSync(join(store, "imports.md.superseded")));
+    try {
+      const during = await ok(["read", "imports"]);
+      assert.equal(during.status, "available");
+      assert.equal(during.supersededBy, null);
+      assert.deepEqual((await ok(["list"])).handoffs.map(h => [h.slug, h.status]), [["imports", "available"]]);
+    } finally {
+      writeFileSync(go, "");
+      await publishing;
+    }
+    assert.equal((await publishing).code, end ? 1 : 0);
+    assert.equal((await ok(["read", "imports"])).supersededBy, end ? null : "next");
+    if (end) assert.deepEqual(readdirSync(store), ["imports.md"]);
+    rmSync(pause);
+    rmSync(go);
+  }
+  // Deleting a finished successor must not revive the older handoff.
+  rmSync(join(store, "next.md"));
+  assert.equal((await ok(["read", "imports"])).status, "superseded");
+  assert.equal((await run(["claim", "imports", "a"])).out.action, "superseded");
+});
+
+test("a closing delimiter cut off by the size limit is not accepted", async t => {
+  const { cwd, ok, fails, store } = project(t);
+  await ok(["create", "seed"], { input: doc(cwd) });
+  // Pad so that byte 16384 falls right after the first three dashes.
+  const sized = (tail, end) => {
+    const base = doc(cwd, { summary: "" }, "").slice(0, -4);
+    const padded = doc(cwd, { summary: "x".repeat(end - 3 - base.length) }, "").slice(0, -4);
+    assert.equal(padded.length + 3, end);
+    return padded + tail;
+  };
+  for (const [slug, tail] of [["glued", "---invalid\nbody\n"], ["cut", "---\nbody\n"], ["crlf", "---\r\nbody\n"]]) {
+    writeFileSync(join(store, slug + ".md"), sized(tail, 16384), { mode: 0o600 });
+    await fails(/frontmatter/, ["read", slug]);
+    await fails(/frontmatter/, ["claim", slug, "a"]);
+    await fails(/frontmatter/, ["create", "bad"], { input: sized(tail, 16384) });
+  }
+  const { handoffs, skipped } = await ok(["list"]);
+  assert.deepEqual(handoffs.map(h => h.slug), ["seed"]);
+  assert.deepEqual(skipped.sort(), ["crlf.md", "cut.md", "glued.md"]);
+  // One byte earlier the whole delimiter line fits.
+  await ok(["create", "fits"], { input: sized("---\nbody\n", 16383) });
+  assert.ok((await ok(["list"])).handoffs.some(h => h.slug === "fits"));
 });
 
 test("a claim and a successor cannot both win the same handoff", async t => {

@@ -63,7 +63,11 @@ If a later step fails, stop and report which claims you hold. Do not
 continue with partial ownership.
 
 An `in-use` claim that names your own current thread is yours. This happens
-after compaction. Continue without claiming again.
+after compaction or when an earlier takeover stopped partway. Skip only
+step 1. Check live state again, then finish any initiative claim in step 2
+and any parent rebind in step 3 that did not complete. Read the record first
+and never repeat a step that already took effect. Continue only once every
+applicable step holds.
 
 ## Continue
 

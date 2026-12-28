@@ -20,6 +20,8 @@ const lockWait = 5000;
 const realpathSync = realpathJs.native;
 const requireThat = (condition, reason) => { if (!condition) throw Error(reason); };
 const exists = file => lstatSync(file, { throwIfNoEntry: false }) !== undefined;
+// A line cut off by the size limit could look like a closing delimiter.
+const wholeLines = text => text.slice(0, text.lastIndexOf("\n") + 1);
 const git = (args, cwd) => execFileSync("git", args,
   { cwd, encoding: "utf8", env: { ...process.env, LC_ALL: "C" }, stdio: ["ignore", "pipe", "pipe"] }).trim();
 
@@ -66,7 +68,8 @@ function readPrivate(file, { managed = true, limit } = {}) {
     requireThat(!managed || (info.uid === process.getuid() && !(info.mode & 0o077)), "Expected an owned private file (0600)");
     if (limit === undefined) return readFileSync(fd, "utf8");
     const buffer = Buffer.alloc(limit);
-    return buffer.toString("utf8", 0, readSync(fd, buffer, 0, limit, 0));
+    const text = buffer.toString("utf8", 0, readSync(fd, buffer, 0, limit, 0));
+    return info.size > limit ? wholeLines(text) : text;
   } finally { closeSync(fd); }
 }
 
@@ -83,8 +86,9 @@ function utc(text) {
 }
 
 function metadata(text) {
-  const head = Buffer.from(text).subarray(0, headerBytes).toString("utf8").replaceAll("\r\n", "\n");
-  const lines = head.split("\n").slice(0, headerLines);
+  const bytes = Buffer.from(text);
+  const head = bytes.length > headerBytes ? wholeLines(bytes.toString("utf8", 0, headerBytes)) : text;
+  const lines = head.replaceAll("\r\n", "\n").split("\n").slice(0, headerLines);
   const end = lines.indexOf("---", 1);
   requireThat(lines[0] === "---" && end > 0, "Expected frontmatter within 64 lines and 16 KiB");
   const fields = Object.create(null);
@@ -121,13 +125,19 @@ function stage(file, text) {
   finally { closeSync(fd); }
 }
 
+// Cleanup never changes the outcome of an operation that already took effect.
+function tidy(file) {
+  try { unlinkSync(file); }
+  catch (error) { if (error.code !== "ENOENT") console.error("Could not remove " + file + ".", error.code); }
+}
+
 // Move a finished file into place so readers never see a partial one.
 // Linking is exclusive. Renaming replaces a claim its lock holder has checked.
 function publish(file, text, place = linkSync) {
   const temporary = join(dirname(file), "." + randomUUID() + ".tmp");
   stage(temporary, text);
   try { place(temporary, file); }
-  finally { if (exists(temporary)) unlinkSync(temporary); }
+  finally { tidy(temporary); }
 }
 const publishJson = (file, value, place) => publish(file, JSON.stringify(value) + "\n", place);
 
@@ -145,7 +155,7 @@ function withLock(path, action) {
     Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);
   }
   try { return action(); }
-  finally { unlinkSync(path + ".lock"); }
+  finally { tidy(path + ".lock"); }
 }
 
 // Hold the new name's lock while publishing, so its successor marker can be
@@ -161,7 +171,7 @@ function publishNew(dir, slug, text, before = () => () => {}) {
       try { publish(path, text); }
       catch (error) { undo(); throw error; }
       return path;
-    } finally { unlinkSync(path + ".lock"); }
+    } finally { tidy(path + ".lock"); }
   }
 }
 
@@ -181,9 +191,25 @@ function locate(ref, explicit) {
   return { slug, path, managed };
 }
 
-function state(path) {
+// The marker is written before its successor. While the lock is held and the
+// successor is missing, it can still be rolled back, so readers ignore it.
+// Without a lock it is final, even if the successor was deleted later.
+function successor(path, held) {
+  let seen;
+  for (;;) {
+    const marker = sidecar(path + ".superseded");
+    if (!marker) return null;
+    const { supersededBy, supersededAt } = marker;
+    if (held || supersededAt === seen || exists(join(dirname(path), supersededBy + ".md"))) return supersededBy;
+    if (exists(path + ".lock")) return null;
+    // The lock may have just been released. Confirm the marker outlived it.
+    seen = supersededAt;
+  }
+}
+
+function state(path, held = false) {
   const claim = sidecar(path + ".claim");
-  const supersededBy = sidecar(path + ".superseded")?.supersededBy ?? null;
+  const supersededBy = successor(path, held);
   return { status: supersededBy ? "superseded" : claim ? "claimed" : "available", claim, supersededBy };
 }
 
@@ -213,7 +239,7 @@ function create(slug, { dir: explicit, out, supersedes, "expect-generation": exp
   const previous = join(dir, supersedes + ".md");
   readPrivate(previous, { limit: 1 });
   return withLock(previous, () => {
-    const { claim, supersededBy } = state(previous);
+    const { claim, supersededBy } = state(previous, true);
     requireThat(!supersededBy, "Already superseded");
     // Replacing someone else's claimed handoff would create a second owner.
     requireThat(claim ? expected && claim.generation === expected : expected === undefined, "Claim generation conflict");
@@ -274,7 +300,7 @@ function claim(ref, resumer, { dir, harness = null, thread = null, "expect-gener
   requireThat(managed, "Only a stored handoff can be claimed");
   validate(readPrivate(path));
   return withLock(path, () => {
-    const { claim: current, supersededBy } = state(path);
+    const { claim: current, supersededBy } = state(path, true);
     if (supersededBy) return { action: "superseded", slug, supersededBy };
     if (!recover && current) return { action: "in-use", slug, claim: current };
     requireThat(!recover || current, "Nothing to recover. Use claim.");

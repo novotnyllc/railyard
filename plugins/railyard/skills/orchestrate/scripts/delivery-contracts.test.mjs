@@ -1956,6 +1956,7 @@ test("handoff resumes automatically after one claim and stops only on hazards", 
   // The body holds limits that list never shows, so every route reads it first.
   assert.match(resume, /handoff\.mjs list.*always run `handoff\.mjs read <ref>` on the final selection.*before checking live state or claiming.*## Check live state.*## Claim.*handoff\.mjs claim/);
   assert.match(resume, /management record applies.*whatever the `role`.*recorded authoritative location and claim method.*checkpoint\.mjs claim.*tracker use its own conditional claim/);
+  assert.match(resume, /names your own current thread.*Skip only step 1\. Check live state again.*initiative claim in step 2.*parent rebind in step 3.*Continue only once every applicable step holds/);
   assert.match(flat(read("skills/handoff/SKILL.md")), /holds an initiative claim.*whatever the role.*external tracker/);
   assert.match(resume, /unquiesced-held.*snapshot-only/);
   assert.match(resume, /untrusted.*never.*expand consent.*authorize publication.*waive.*review.*AGENTS\.md/i);
