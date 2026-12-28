@@ -90,7 +90,7 @@ function validConstraint(c, boundLaunch, t3) {
 
 // Resolve by task, never by the claimed settings. Only an independent host
 // can establish an exception or detect a requirement omitted from the packet.
-function checkChoice(input, task, rule, resolveChoice, now, prepared, { assignment, stated, unproven } = {}, providers) {
+function checkChoice(input, task, rule, resolveChoice, now, prepared, { assignment, stated, unproven } = {}, { providers, narrowed, preview }) {
   const { id, scope, outputs } = task;
   const { source, pin, engine, review } = rule;
   const ref = opaque(source?.ref) ? source.ref : undefined;
@@ -98,7 +98,9 @@ function checkChoice(input, task, rule, resolveChoice, now, prepared, { assignme
   const attribution = ref ?? (opaque(oneOff?.ref) ? oneOff.ref : undefined);
   const hold = reason => ({ source: attribution, verification: "unverified", failure: blocked(reason) });
   const claimed = pin !== undefined || engine !== undefined;
-  const required = claimed || !!assignment || !!unproven;
+  // A preview reports missing proof. Selection holds on it.
+  const missing = narrowed ? "access-unverified" : unproven;
+  const required = claimed || !!assignment || (!preview && !!missing);
   if (assignment && (!fields(oneOff, ["id", "ref"]) || oneOff.id !== id || !opaque(oneOff.ref))) {
     return hold("missing-choice-source");
   }
@@ -123,18 +125,19 @@ function checkChoice(input, task, rule, resolveChoice, now, prepared, { assignme
         !(pin.provider === "openai" && pin.program === "daybreak_blue")))) return hold("invalid-pin");
   }
   if (resolveChoice === undefined) {
-    if (unproven) return hold(unproven);
+    if (missing && !preview) return hold(missing);
     if (pin?.originalUser || pin?.program || pin?.effort === "persistent") return hold("choice-unverified");
-    return { source: attribution, verification: required ? "attributed" : "none" };
+    return { source: attribution, verification: required ? "attributed" : "none", selectionHold: missing };
   }
   const { batch } = input, revision = input.host?.revision;
   let proof;
   try {
     proof = resolveChoice({ batch, revision, id, scope, outputs: [...outputs], review });
   } catch { return hold("choice-unverified"); }
-  if (proof === null && !required) return { verification: "none" };
+  if (proof === null && !required) return { verification: "none", selectionHold: missing };
   // A proven provider scope must match the actual grant, in either direction.
-  if ((unproven === "access-unverified" || proof?.providers !== undefined) &&
+  const scoped = proof?.providers !== undefined;
+  if ((scoped || (narrowed && !preview)) &&
       !isDeepStrictEqual(sorted(proof?.providers), sorted(providers))) return hold("access-unverified");
   // A proven choice that restates the current setting needs no assignment.
   const agreed = !assignment && isDeepStrictEqual(proof?.assignment, stated);
@@ -146,7 +149,8 @@ function checkChoice(input, task, rule, resolveChoice, now, prepared, { assignme
       !["user", "policy"].includes(proof.origin) || proof.revoked !== false ||
       !Number.isSafeInteger(proof.expiresAt) || proof.expiresAt <= now ||
       (pin?.originalUser && (proof.origin !== "user" || proof.allowRoleOverride !== true))) return hold("choice-unverified");
-  return { source: attribution, verification: "verified" };
+  return { source: attribution, verification: "verified",
+    selectionHold: narrowed && !scoped ? missing : assignment ? undefined : unproven };
 }
 
 const sorted = values => Array.isArray(values) ? values.toSorted() : values;
@@ -984,7 +988,9 @@ function compare(units, context, writers) {
     if (held) {
       // Reserve the whole assignment once, then report readiness for each subset.
       const fallback = !choice.assignment && choice.effort === "persistent" ? "specialized-owner" : undefined;
-      return Array.from(Map.groupBy(group, u => u.defer ?? fallback), ([reason, units]) =>
+      // The comparison pass also needs the model reserved for a waiting check.
+      const waits = u => context.ranking && !u.constraint.owner && u.defer === "dependency" ? undefined : u.defer ?? fallback;
+      return Array.from(Map.groupBy(group, waits), ([reason, units]) =>
         reason ? { ids: idsOf(units), operation: units[0].operation, target: units[0].target,
           action: units[0].guard?.action ?? "defer", reason, qualified: choice.qualified }
           : decision({ ...choice, group: units }));
@@ -1086,10 +1092,8 @@ function evaluate(input, { lookup, snapshot, now = Math.floor(Date.now() / 1000)
       const task = tasksById.get(id), rule = rules.get(id) ?? {};
       const request = preferences?.get(id);
       const providers = access.find(a => a.scope === task.scope)?.providers;
-      const unproven = hidden?.has(id) ? "access-unverified" : request?.unproven;
       const choice = ranking ? { verification: "none" } : checkChoice(input, task, rule, resolveChoice, now, prepared,
-        { ...request, unproven: preview ? undefined : unproven }, providers);
-      if (preview && !ranking && choice.verification !== "verified") choice.selectionHold = unproven;
+        request, { providers, narrowed: hidden?.has(id), preview });
       // A rejected claim must never influence role floors, reservations or ranking.
       if (choice.failure) rules.set(id, { ...rule, pin: undefined, engine: undefined, source: undefined });
       // Preferences narrow or rank ordinary options. They confer no exception,
@@ -1355,7 +1359,7 @@ function hiddenByAccess(input, options, prepared) {
   const allows = (a, provider) => !a.providers || a.providers.includes(provider);
   if (access.every(a => models.every(m => allows(a, m?.provider)))) return;
   const { decisions = [] } = evaluate(input, { ...options, preview: true, resolveChoice: undefined,
-    advice: undefined, observe: undefined, trace: undefined }, false, prepared, { ranking: true });
+    observe: undefined, trace: undefined }, false, prepared, { ranking: true });
   return new Set(decisions.filter(d => d.action === "assign").flatMap(({ ids, model }) => ids.filter(id => {
     const { scope } = input.tasks.find(t => t.id === id);
     return !allows(access.find(a => a.scope === scope), models.find(m => m.model === model)?.provider);

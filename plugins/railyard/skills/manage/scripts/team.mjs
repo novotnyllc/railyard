@@ -54,6 +54,12 @@ function preference(row, rule, grant, rows, mandatory) {
   const primary = settingFor(row, rule.owner);
   const alternative = row.selection === "ordered-pair" && !rule.attempts?.length && settingFor(row.backup, rule.owner);
   const backup = fits(alternative) && alternative;
+  if (!required && row.status === "unsupported-effort" && row.requested.model !== "auto") {
+    // The listing lacks this effort. Harder work can still raise it on the same model.
+    const { model, provider, effort } = row.requested;
+    const { effective } = resolveChoice({ model, provider }, rows);
+    return effective && { ...effective, effort, required };
+  }
   if (row.status === "automatic" && !primary.provider && !primary.effort) return;
   if (fits(primary)) return { ...primary, required, backup };
   if (!required) return;
@@ -145,15 +151,15 @@ export async function runTeam(input, command = "preview", options = {}) {
       if (row.modes.persistent !== "exclude") row.modes.persistentStatus = "unsupported-launcher";
       if (rule.pin?.effort === "persistent") row.modes.hold ??= "persistent-preflight";
     }
-    const mandatory = row.selection !== "preference" && Object.keys(choice).length > 0;
     // Project and template settings stand until the host proves a change to them.
     const standing = layered(role, team, { template: initiative.template });
     const final = layered(role, ...scopes);
     const strict = s => s.only || s.backup !== undefined;
     const unused = rule.owner || ((rule.pin || rule.history) && !strict(standing) && !strict(final));
-    const known = s => ({ ...s, provider: s.provider ?? resolveChoice(s, eligible).effective?.provider });
-    const same = (a, b) => sameSetting(known(a), known(b));
-    const changed = !unused && !same(standing, final);
+    const same = (a, b) => sameSetting(a, b, eligible);
+    const differs = !same(standing, final);
+    const mandatory = differs && strict(final) && Object.keys(choice).length > 0;
+    const changed = differs && !unused;
     // A changed initiative role is part of the choice this task must prove.
     const proven = same(standing, layered(role, ...layers)) ? choice :
       Object.fromEntries(["model", "provider", "effort", "only", "backup"].filter(k => final[k] !== undefined).map(k => [k, final[k]]));
@@ -173,7 +179,7 @@ export async function runTeam(input, command = "preview", options = {}) {
     preferences.set(id, { setting, role, automatic, isolatedReview: assessment, nearEvidence,
       readOnlyAdvice: role === "security" && !assessment,
       unproven: changed ? "choice-unverified" : undefined,
-      stated: !changed && assignment.source ? { source: assignment.source, choice: proven } : undefined,
+      stated: !claimed && assignment.source ? { source: assignment.source, choice: proven } : undefined,
       assignment: claimed ? { source: assignment.source, choice: proven } : undefined });
     resolved.push(row);
   }

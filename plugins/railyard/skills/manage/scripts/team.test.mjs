@@ -1230,3 +1230,75 @@ test("a role keeps its model at the effort harder work needs", async () => {
     assert.deepEqual([only.action, only.model], ["assign", opus], outputs[0]);
   }
 });
+
+test("a narrowed review holds its unfinished input before that work starts", async () => {
+  const input = spec(), { packet } = input;
+  packet.models = models.slice(0, 2);
+  packet.access[0].providers = ["anthropic"];
+  packet.tasks.push({ id: "check", outputs: ["finding"], dependencies: ["edit"] });
+  input.assignments.push({ id: "check", role: "review" });
+  const reasons = async () => (await dispatch(input, isolated())).decisions
+    .map(d => [d.ids[0], d.action, d.reason]).sort();
+  assert.deepEqual(await reasons(), [["check", "blocked", "access-unverified"], ["edit", "blocked", "required-check-unavailable"]]);
+  packet.results = [{ id: "edit", check: "suite", status: "passed" }];
+  assert.deepEqual(await reasons(), [["check", "blocked", "access-unverified"], ["edit", "reuse", "checks-passed"]]);
+  // With its own provider allowed, the waiting review leaves the edit alone.
+  delete packet.results;
+  packet.access[0].providers = ["anthropic", "openai"];
+  assert.deepEqual(await reasons(), [["check", "defer", "dependency"], ["edit", "assign", "implementation"]]);
+});
+
+test("a role keeps its model when only the harder effort is listed", async () => {
+  const input = spec();
+  input.packet.tasks[0].outputs = ["architecture"];
+  for (const levels of [["high"], ["medium", "high"]]) {
+    input.packet.models = [models[0], { ...models[1], levels }];
+    const d = await pick(input, isolated());
+    assert.deepEqual([d.model, d.effort], [opus, "high"], levels.join());
+  }
+  // An exact Medium requirement still cannot be raised.
+  input.packet.models = [models[0], { ...models[1], levels: ["high"] }];
+  input.assignments[0] = { id: "edit", role: "engineer", source: instruction, choice: { ...medium, only: true } };
+  assert.equal((await pick(input)).action, "blocked");
+});
+
+test("a preview reports provider proof separately from assignment proof", async () => {
+  const input = spec();
+  input.packet.models = models.slice(0, 2);
+  input.packet.access[0].providers = ["anthropic"];
+  input.assignments[0] = { id: "edit", role: "engineer", source: instruction, choice: high };
+  const [shown, held] = (await both(input)).map(r => r.decisions[0]);
+  assert.deepEqual([shown.model, shown.selectionHold, held.reason], [opus, "access-unverified", "access-unverified"]);
+  const base = authority(input);
+  const options = { ...isolated(), resolveChoice: facts => ({ ...base(facts), providers: ["anthropic"] }) };
+  for (const { decisions: [d] } of await both(input, options)) {
+    assert.deepEqual([d.model, d.verification, d.selectionHold], [opus, "verified", undefined]);
+  }
+});
+
+test("saved exact choices compare by deployment, and repeating one needs no proof", async t => {
+  const { team, project } = checkout(t);
+  const short = "claude-opus-5-6";
+  const listed = [...models, { ...models[1], slug: short }].map(({ slug, ...row }) => ({ model: slug, provider: row.provider, levels: row.levels }));
+  const input = spec();
+  input.packet.models = listed;
+  const save = async engineer => project("update", { revision: (await project("show")).revision, models: listed, patch: { roles: { engineer } } });
+  const run = async () => (await team(input, "select")).decisions[0];
+  await save({ model: opus, only: true });
+  assert.equal((await run()).model, opus);
+  input.initiative = { roles: { engineer: { model: short } } };
+  assert.equal((await run()).reason, "missing-choice-source");
+  delete input.initiative;
+  input.assignments[0].choice = { model: opus, only: true };
+  assert.equal((await run()).model, opus);
+  // Backups are compared by deployment too.
+  await save({ ...high, only: false, backup: { model: opus, effort: "medium" } });
+  input.assignments[0].choice = { backup: { model: opus, effort: "medium" } };
+  assert.equal((await run()).model, astra);
+  input.assignments[0].choice = { backup: { model: short, effort: "medium" } };
+  assert.equal((await run()).reason, "missing-choice-source");
+  // A friendly name restates the exact ID only when the listing has one match.
+  input.packet.models = models;
+  input.assignments[0].choice = { backup: { model: "opus", effort: "medium" } };
+  assert.equal((await run()).model, astra);
+});

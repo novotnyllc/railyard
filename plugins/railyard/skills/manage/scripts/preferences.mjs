@@ -92,10 +92,15 @@ export function layered(role, ...layers) {
   return { ...result, sources };
 }
 
-// Compare the choice itself. The layer that supplied it is irrelevant.
-const friendly = model => Object.keys(aliases).find(key => aliases[key].includes(model)) ?? model;
-export const sameSetting = (a, b) => isDeepStrictEqual(...[a, b].map(({ model, provider, effort, only, backup }) =>
-  [friendly(model), provider, effort, !!only, backup && [friendly(backup.model), backup.provider, backup.effort]]));
+// Compare the choice itself. The layer that supplied it is irrelevant. A name
+// counts as an exact deployment only when this listing resolves it to one.
+export function sameSetting(a, b, rows) {
+  const identity = s => {
+    const { effective } = resolveChoice({ model: s.model, provider: s.provider }, rows);
+    return [effective?.model ?? s.model, effective?.provider ?? s.provider, s.effort];
+  };
+  return isDeepStrictEqual(...[a, b].map(s => [identity(s), !!s.only, s.backup && identity(s.backup)]));
+}
 
 const namesFor = model => Object.hasOwn(aliases, model) ? aliases[model] : [model];
 

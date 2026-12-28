@@ -109,7 +109,6 @@ test("the selector never lets advice change protected work, unmatched checks, gr
     assert.equal(decide({ ...input, constraints: [{ id: "a", ...constraint }] }).model, baseline);
   }
   for (const changed of [
-    { access: [{ ...input.access[0], providers: ["antigravity-acp"] }] },
     { models: [input.models[0]] },
     { versions: { ...versions, harness: "0.181" } },
     { versions: { ...versions, models: [{ ...release(next), version: "2.1" }] } },
@@ -118,7 +117,31 @@ test("the selector never lets advice change protected work, unmatched checks, gr
     { standards: [{ ...input.standards[0], workload: "cad-repair" }] },
     { tasks: [{ ...input.tasks[0], checks: ["other-v1"] }] },
   ]) assert.equal(decide({ ...input, ...changed }).model, baseline);
+  // Dropping the recommended provider cannot quietly restore the template model.
+  const narrowed = { ...input, access: [{ ...input.access[0], providers: ["antigravity-acp"] }] };
+  assert.equal(decide(narrowed).reason, "access-unverified");
+  assert.equal(decide({ ...narrowed, constraints: [{ id: "a", source: { id: "a", ref: "user" }, pin: { provider: "antigravity-acp" } }] }).model, baseline);
   assert.equal(decide({ ...input, tasks: [{ ...input.tasks[0], outputs: ["3d-modeling"] }] }).model, baseline);
+});
+
+test("matching advice can win a judgment tie but never a review", t => {
+  const { team, advice, invoke } = fixture(t);
+  const astra = "gpt-6.3-astra", design = { workload: "import-design", check: "design-v1", output: "architecture" };
+  const releases = [{ model: astra, provider: "openai", version: "6.3" }, release(next)];
+  const suggestion = report(next, { ...design, effort: "high" });
+  advice("save", { revision: "absent", updates: [entry([suggestion], { ...design, roles: ["architect", "architecture"] })] });
+  const input = { ...packet(), versions: { ...versions, models: releases },
+    models: releases.map(({ model, provider }) => ({ model, provider, levels: ["high"] })),
+    standards: [{ ids: ["a"], workload: design.workload, check: design.check }] };
+  Object.assign(input.tasks[0], { outputs: [design.output], checks: [design.check] });
+  for (const [d] of [team("select", input, { role: "architect" }), invoke("route", ["select"], input)].map(r => r.decisions)) {
+    assert.deepEqual([d.model, d.effort, d.reason], [next, "high", "local-advice"]);
+  }
+  const { versions: known, standards, ...plain } = input;
+  assert.equal(invoke("route", ["select"], plain).decisions[0].model, astra);
+  const reviewed = { ...input, constraints: [{ id: "a", review: "adversarial" }] };
+  reviewed.tasks = [{ ...input.tasks[0], outputs: ["adversarial-finding"] }];
+  assert.equal(invoke("route", ["select"], reviewed).decisions[0].model, astra);
 });
 
 test("scoped saves retain other specialties, reject empty or partial input, and rollback is one revision", t => {
