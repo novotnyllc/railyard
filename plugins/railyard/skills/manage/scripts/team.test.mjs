@@ -517,6 +517,64 @@ function boundSpec() {
   return input;
 }
 
+test("a disputed bound model holds only matching or unqualified provider choices", async () => {
+  const input = boundSpec(), { host } = input.packet;
+  host.checked = true;
+  const rows = host.sources[0].models;
+  rows[0].provider = "openai";
+  rows.push({ ...rows[0], provider: "other" }, { ...rows[0], provider: "other", enabled: false });
+  const choice = { model: astra, provider: "openai", only: true };
+  input.assignments[0] = { id: "edit", role: "engineer", choice, source: instruction };
+  for (const { decisions: [d] } of await both(input)) assert.deepEqual([d.action, d.provider], ["assign", "openai"]);
+  delete choice.provider;
+  assert.equal((await pick(input)).action, "blocked");
+  choice.provider = "openai";
+  rows.push({ ...rows[0], enabled: false });
+  assert.equal((await pick(input)).action, "blocked");
+});
+
+test("security findings require a tool-free grant or confinement even on a tool-free route", async () => {
+  const input = boundSpec(), { host, tasks } = input.packet;
+  input.assignments[0].role = "security";
+  tasks[0].outputs = ["finding"];
+  host.routes[0].independent = true;
+  assert.equal((await pick(input)).action, "assign");
+  host.grants[0].tools = ["repo"];
+  assert.equal((await pick(input)).reason, "review-isolation");
+  host.routes[0].sandbox = "read-only";
+  assert.equal((await pick(input)).action, "assign");
+});
+
+test("duplicate security launchers bind read-only evidence in either order and reject disagreement", async () => {
+  for (const [transport, tool] of [["native", "spawn_agent"], ["cli", "codex"]]) {
+    const input = boundSpec(), { host, tasks } = input.packet;
+    if (transport === "cli") input.packet.client = "claude";
+    input.assignments[0].role = "security";
+    tasks[0].outputs = ["finding"];
+    const [plain] = host.routes;
+    tasks[0].tools = host.grants[0].tools = plain.tools = ["repo"];
+    Object.assign(plain, { transport, tool, independent: true });
+    const confined = { ...plain, sandbox: "read-only" };
+    host.checked = true;
+    for (const routes of [[confined, plain], [plain, confined]]) {
+      host.routes = routes;
+      const decision = await pick(input);
+      assert.equal(decision.sandbox, "read-only");
+      assert.equal(decision.args.sandbox, transport === "cli" ? "read-only" : undefined);
+      const observed = { id: "edit", worker: "w", model: astra, effort: "high", provider: "openai", account: "a",
+        host: "local", tenant: "t", audience: "team", transport, tool, mode: "explicit", tools: ["repo"], permission: "p" };
+      const verify = (sandbox, actual) => runPacket({ decision, revision: "r1", worker: "w", observed: { ...observed, sandbox } },
+        "verify", { observeLaunch: () => ({ ...observed, revision: "r1", sandbox: actual }) });
+      assert.equal((await verify("read-only", "read-only")).action, "verified");
+      assert.equal((await verify(undefined, "read-only")).action, "hold");
+      assert.equal((await verify("read-only", undefined)).action, "hold");
+      plain.sandbox = "workspace-write";
+      assert.equal((await pick(input)).action, "blocked");
+      delete plain.sandbox;
+    }
+  }
+});
+
 test("security assessments verify isolation, independence and exact provider choices", async () => {
   const input = boundSpec();
   input.assignments[0].role = "security";

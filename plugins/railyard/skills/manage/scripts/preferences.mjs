@@ -125,7 +125,8 @@ export function resolveChoice({ model, effort, provider }, rows) {
   const names = namesFor(model);
   const listed = auto ? rows : rows.filter(row => names.includes(row.model));
   const candidates = listed.filter(row => !row.disputed && (!provider || provider === row.provider));
-  if (!auto && (listed.some(row => row.disputed) || (listed.length && !candidates.length))) {
+  const disputed = listed.some(row => row.disputed && (!provider || !row.provider || row.provider === provider));
+  if (!auto && (disputed || (listed.length && !candidates.length))) {
     return { requested: { model, provider, effort }, status: "disputed" };
   }
   const available = candidates.filter(row => !row.hidden && row.spawn !== false);

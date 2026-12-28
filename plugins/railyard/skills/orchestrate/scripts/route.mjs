@@ -831,7 +831,7 @@ function ownerDebit(group, balance, context) {
   const { constraint } = group[0], { owner } = constraint;
   // Changed effects end the continuation, but the running owner still holds its launch.
   const launcher = context.bindings?.find(r => [[], ["write"]].some(effects =>
-    forUnit(r, { constraint, task: { id: group[0].task.id, effects } }, context.launcher).key === owner.route));
+    forUnit(r, { ...group[0], task: { id: group[0].task.id, effects } }, context.launcher).key === owner.route));
   if (context.launcher && !launcher) {
     // A missing binding cannot prove which budget is free.
     for (const budget of context.input.budgets ?? []) balance.set("budget:" + budget.id, Infinity);
