@@ -20,10 +20,19 @@ alone. If unavailable, keep the principle above and report the
 
 ## Verification
 
-Start with the smallest check that can expose the failure. Trace changed
-behavior through callers and shared contracts. Add a regression test for a
-specific risk only when existing coverage leaves a gap. For prose, check
+Minimize total wall time, including queues, setup and cold builds. Run required
+gates and the fewest checks that prove the changed behavior, at the cheapest
+layer that can expose the failure. Use UI tests for genuine UI risks. Trace
+changes through callers and shared contracts. Select tests by what they cover,
+with affected selectors or groups where available. Never guess from test titles
+or run a full suite because a wrapper defaults to it. Add a regression test for
+a specific risk only when existing coverage leaves a gap. For prose, check
 affected links, examples and claims. Treat shipped instructions as behavior.
+
+Run a required full suite on the finished combined candidate. After repairs
+rerun only affected checks unless the gate requires more. Batch related tests
+to share setup. Overlap selected independent checks only when faster and safe
+on the host. Honor required isolated timing runs.
 
 Keep explicit user and repository requirements. Distinguish mandatory local
 checks from available commands and CI jobs. Check current code and CI before

@@ -107,8 +107,8 @@ test("review level changes the publishing requirement", (t) => {
   const full = charter(main, home);
   assert.match(full, /whole-candidate-review\.md gate/);
   for (const guide of [light, checks, full]) {
-    assert.match(guide, /Ready PRs only, never drafts/);
-    assert.match(guide, /Run required and affected checks only/);
+    assert.match(guide, /Ready PRs, never drafts/);
+    assert.match(guide, /Minimize wall time: required gates\/fewest affected tests/);
   }
   assert.match(configure(main, home, "review", "light").stdout, /review: light/);
   assert.equal(charter(main, home), light);

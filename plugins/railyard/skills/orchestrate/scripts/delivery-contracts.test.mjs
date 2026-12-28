@@ -1019,6 +1019,8 @@ test("workers and publishers share focused verification and a five-minute diagno
     assert.match(read(file), /smallest-system\.md#verification/, file);
   }
   const policy = flat(read("references/smallest-system.md"));
+  assert.match(policy, /Minimize total wall time.*required gates and the fewest checks.*cheapest layer/);
+  assert.match(policy, /required full suite on the finished combined candidate.*only affected checks unless the gate requires more/);
   assert.match(policy, /Reuse passing evidence.*relevant inputs changed/);
   assert.match(policy, /Five minutes or more.*cumulative verification pass.*retries.*diagnose.*required coverage/);
 });
