@@ -20,7 +20,7 @@ Expect a host identity and observed tool versions. If configuration is missing, 
 
 ## Try the CLI
 
-This shell example uses a Mac with Bash, `jq`, and the `roundhouse` launcher on your `PATH`. On Linux, change `macos` to `linux`. If the launcher is missing, ask the agent to use the installed plugin’s `scripts/roundhouse` directly.
+This shell example uses a Mac with Bash and `jq`. On Linux, change `macos` to `linux`. If `roundhouse` is on your `PATH`, set `CLI=roundhouse`. Otherwise [locate the installed CLI](https://github.com/novotnyllc/roundhouse/blob/main/docs/guide.md#check-one-machine) and keep the same shell open.
 
 Save this example as `local.json` in a new empty directory. Collection writes a private snapshot to `host.jsonl` there. Use a fresh location each time to avoid overwriting it. The override below applies only inside the subshell, leaving your normal fleet settings in place.
 
@@ -36,10 +36,10 @@ Save this example as `local.json` in a new empty directory. Collection writes a 
 ```sh
 (
   export ROUNDHOUSE_CONFIG="$PWD/local.json"
-  roundhouse validate-config &&
-  roundhouse collect --target local --section host --output host.jsonl &&
-  roundhouse validate host.jsonl &&
-  roundhouse render host.jsonl
+  "${CLI:?Set CLI to the Roundhouse launcher first}" validate-config &&
+  "$CLI" collect --target local --section host --output host.jsonl &&
+  "$CLI" validate host.jsonl &&
+  "$CLI" render host.jsonl
 )
 ```
 

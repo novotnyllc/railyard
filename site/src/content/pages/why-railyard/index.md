@@ -12,7 +12,7 @@ Consider Railyard if **you** keep having to collect findings, remind someone to 
 
 ### A restart that could leave the app closed
 
-[Railyard #64](https://github.com/novotnyllc/railyard/pull/64) used its own review process. If cleanup died after quitting the desktop app, the app could stay closed. The [merge record](https://github.com/novotnyllc/railyard/commit/17d61eba8e1b71d726c0f7b842a9c8db9c26e546) credits Thermos findings 5–7 for the repair, including a separate process to reopen the app.
+[Railyard #64](https://github.com/novotnyllc/railyard/pull/64) used Thermos, Railyard’s paired independent reviews. If cleanup died after quitting the desktop app, the app could stay closed. The [merge record](https://github.com/novotnyllc/railyard/commit/17d61eba8e1b71d726c0f7b842a9c8db9c26e546) credits findings 5–7 for the repair, including a separate process to reopen the app.
 
 [Copilot then flagged](https://github.com/novotnyllc/railyard/pull/64#discussion_r4125415346) that a helper could be mistaken for the app. Follow the [reply](https://github.com/novotnyllc/railyard/pull/64#discussion_r4125800821), [test for helpers and other users’ processes](https://github.com/novotnyllc/railyard/blob/be23b2014f83a8e28cb0202232247f020def34f0/plugins/railyard/skills/cleanup-codex/scripts/desktop.test.mjs#L875-L884) and [marketplace update to 0.12.4](https://github.com/novotnyllc/marketplace/pull/27). The record shows two distinct reviews and what shipped. It doesn’t measure a reliability improvement. Cleanup now lives in [Agent Utilities](https://github.com/novotnyllc/agent-utilities/tree/main/plugins/agent-utilities/skills/cleanup-codex).
 
@@ -29,6 +29,8 @@ During this documentation release, we tested [Manage’s 0.49.1 checkpoint helpe
 The helper rejected a stale write after the status changed. Releasing and reclaiming the checkpoint preserved its contents. Given only that record and the helper guide, a fresh agent recommended waiting for those checks before publishing.
 
 This was a [handoff exercise](/teams/#pause-and-resume), without a live PM takeover or automatic wake-up. Someone still has to record the right facts and recheck the current state.
+
+The remaining review mattered. In [the actual website change](https://github.com/novotnyllc/railyard/pull/164), a Persistent Codex lead in T3 coordinated native workers. A reviewer found that a recovery example for **one project role** would select **six user-wide installs** in a clean profile. We reproduced the problem, [kept the project and role in both commands](/skills/manage/#install-and-check-roles) and verified only that one role was restored. [The site then deployed](https://github.com/novotnyllc/railyard/actions/runs/52207725495).
 
 **What this shows.** The public record documents specific repairs and the work needed to publish them. These cases don’t compare the same task with and without Railyard, show Manage leading a product through multiple milestones, or establish savings in time or cost.
 

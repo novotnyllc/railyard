@@ -19,6 +19,7 @@ import { withBase } from '../config/site.mjs';
         <h2 id="start-title">Try it without edits</h2>
         <p><a href={withBase('/start/install/')}>Install the Railyard plugin</a> and open a fresh chat in a repository. Use your client’s read-only permissions to enforce the limit. No team setup needed.</p>
         <a href={withBase('/start/')}>Check the answer in a public example</a>
+        <p>No project handy? <a href={withBase('/start/first-delivery/#try-it-offline')}>Try the offline exercise with Node 24 alone.</a></p>
       </div>
       <div>
         <blockquote id="local-prompt">Use Railyard’s Orchestrate skill to assign a worker to find this repository’s pull request checks. Show the workflow files and the commands I can run locally. Flag anything that needs a service or another machine. Read only. Don’t edit files or run the checks.</blockquote>
