@@ -83,7 +83,7 @@ When a hold or queue condition prevents settlement, apply the [hold release rule
 
 For authorized landing follow [landing and consumer verification](references/landing.md).
 Recheck the head and permissions, prove the merge on the intended base,
-complete required releases and verify consumers in order. Keep the same eligible owner through source publication, dependent catalog updates, local upgrades, consumer verification and repairs within scope. For each repository verify destination and authority separately and repeat its checks and independent review gates. Check installed trust before considering any hook migration.
+complete required releases and verify consumers in order. Keep the same eligible owner through source publication, dependent catalog updates, local upgrades, consumer verification and repairs within scope. For each repository verify destination and authority separately and satisfy its own required checks and independent review gates. Check installed trust before considering any hook migration.
 
 ## Shape and pace
 
@@ -97,6 +97,6 @@ reaching five minutes. Keep mandatory gates and reuse unaffected results.
 
 To continue this lane in another thread use [Handoff](../handoff/SKILL.md).
 
-Before handoff, check each requested behavior including later corrections through the actual entry point. For fixes first reproduce the failure. Trace inputs to the visible result. When sources can disagree, test conflicting values and missing data against an independently calculated expectation. Verify the intended path ran without silent fallback. Prefer durable integration checks of results, state and recovery. Add focused unit cases for otherwise hard-to-reach invariants. Keep required suites. Verify the observable outcome again after installation. Report changes, evidence, unverified behavior and blockers. Reconcile uncertain writes before retrying. Stop on approval denial.
+Before handoff, confirm evidence for each requested behavior including later corrections through the actual entry point. Reuse it across phases while inputs are unchanged. For fixes first reproduce the failure unless CI evidence already identifies the cause. Trace inputs to the visible result. When sources can disagree, test conflicting values and missing data against an independently calculated expectation. Verify the intended path ran without silent fallback. Prefer durable integration checks of results, state and recovery. Add focused unit cases for otherwise hard-to-reach invariants. Keep required suites. Check the observable outcome once after installation. Cleanup needs no new proof of unchanged source. Report changes, evidence, unverified behavior and blockers. Reconcile uncertain writes before retrying. Stop on approval denial.
 
 Verification and delivery workers may bundle compatible checks within a single approval boundary into one reviewable script per phase (for example, one read-only verification script for one target environment), with explicit script review before execution, scoped credentials and targets, redacted logs, strict error propagation and immediate stop on denial. Never bundle unrelated privileged operations or cross-boundary mutations to evade review.

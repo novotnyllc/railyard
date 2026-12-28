@@ -29,27 +29,31 @@ source lives under `plugins/railyard/`; everything else is documentation.
 ## Verify
 
 Run [focused checks](plugins/railyard/references/smallest-system.md#verification)
-locally. CI runs the full matrix on Linux and macOS. Preserve required CI gates.
+locally. CI runs on Linux and macOS and skips the runtime suites
+when only `docs/`, `site/` or `README.md` changed. Preserve required CI gates.
 
 - For repository prose, verify changed links, examples and claims.
 - For plugin changes, parse both manifests and check skill frontmatter.
-  For shipped guidance, select the affected contracts, links and word budgets
-  with Node's `--test-name-pattern`. For hooks, run the affected hook tests.
+  For shipped guidance, run both guide contract files below in full. They take
+  seconds and cover every guide's links, word limits and policy.
+  For hooks, run the affected hook tests.
 - For specialist definitions or version tooling, fetch the current base and
   validate against its exact commit. For routing changes include applicable
   replay cases. Broaden coverage when shared behavior or uncertain impact
   warrants it.
 
 These commands reproduce CI locally on POSIX with Node 24 and Python 3.11+.
-The contract suite already imports the specialist, Manage and routing tests.
-Skip duplicate runs and obsolete feature flag combinations.
+Run a single runtime suite by its file. Skip duplicate runs and obsolete
+feature flag combinations.
 
 ```sh
 python3 -I plugins/railyard/scripts/agents.py validate --base "$(git rev-parse origin/main)"
+# Guide contracts
 node --test \
   plugins/railyard/skills/orchestrate/scripts/delivery-contracts.test.mjs \
-  plugins/railyard/hooks/lean-hooks.test.mjs \
   plugins/railyard/hooks/routing-charter.test.mjs
+# Runtime suites
+node --test 'plugins/railyard/**/!(delivery-contracts|routing-charter).test.mjs'
 node --test tools/routing-pilot/adaptive-replay.test.mjs
 ```
 

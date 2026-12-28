@@ -256,8 +256,6 @@ test("Recommend and Manage read the documented workload without writes or launch
   const { file, advice, team, invoke } = fixture(t);
   const read = path => readFileSync(join(import.meta.dirname, path), "utf8");
   const guide = read("../../../references/recommendations.md");
-  const example = "$railyard:manage Refresh model recommendations for parametric CAD and engineering coordination using the last 30 days. Show what changed and why.";
-  for (const file of ["../../manage/SKILL.md", "../../../../../README.md"]) assert.ok(read(file).includes(example));
   assert.match(read("../../recommend/SKILL.md"), /recommendations.md#apply-offline[\s\S]*read-only team preview[\s\S]*Never refresh or save/);
   const [proposal, workload] = [...guide.matchAll(/```json\n([^\n]+)\n```/g)].map(match => JSON.parse(match[1]));
   const input = { ...packet(), ...workload };

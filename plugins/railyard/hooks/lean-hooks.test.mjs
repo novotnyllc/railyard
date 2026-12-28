@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, globSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
@@ -23,17 +23,15 @@ test("both plugin manifests use the standard hook file, which registers only the
   assert.match(entries[0].commandWindows, /routing-charter\.js/);
 });
 
-test("documented suites match CI and cover hook retirement", () => {
+test("documented suites match CI and run every test file once", () => {
   const files = ["AGENTS.md", ".github/workflows/validate.yml"];
   const suites = files.map(relative => {
     const source = readFileSync(path.join(repositoryDirectory, relative), "utf8");
-    const paths = [...source.matchAll(/plugins\/railyard\/[\w./-]+\.test\.mjs/g)].map(match => match[0]);
-    assert.equal(paths.length, new Set(paths).size, `${relative} repeats a test suite`);
-    assert.ok(paths.includes("plugins/railyard/hooks/lean-hooks.test.mjs"), `${relative} omits retirement coverage`);
-    for (const suite of paths) {
-      assert.ok(existsSync(path.join(repositoryDirectory, suite)), `${relative} references missing ${suite}`);
-    }
-    return paths.sort();
+    const patterns = [...source.matchAll(/plugins\/railyard\/[^\s']+\.test\.mjs/g)].map(match => match[0]);
+    const files = patterns.flatMap(pattern => globSync(pattern, { cwd: repositoryDirectory }));
+    const all = globSync("plugins/railyard/**/*.test.mjs", { cwd: repositoryDirectory });
+    assert.deepEqual(files.sort(), all.sort(), relative);
+    return patterns;
   });
   assert.deepEqual(suites[0], suites[1]);
 });

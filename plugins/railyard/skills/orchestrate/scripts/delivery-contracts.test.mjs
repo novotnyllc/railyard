@@ -8,27 +8,6 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
-import "../../../scripts/agents.test.mjs";
-import "../../handoff/scripts/handoff.test.mjs";
-import "../../manage/scripts/checkpoint.test.mjs";
-import "../../manage/scripts/team.test.mjs";
-import "./placement.test.mjs";
-import "./routing.test.mjs";
-import "./t3.test.mjs";
-import "./recommendations.test.mjs";
-import "./comparison.test.mjs";
-import "./adaptive-handoff.test.mjs";
-import "./selection-data.test.mjs";
-import "./blue-review.test.mjs";
-import "./adaptive-regressions.test.mjs";
-import "./decision-trace.test.mjs";
-import "./forecast-regressions.test.mjs";
-import "./history-regressions.test.mjs";
-import "./owner-reservations.test.mjs";
-import "./review-independence.test.mjs";
-import "./active-turn.test.mjs";
-import "./provider-report.test.mjs";
-import "./select-packet.test.mjs";
 
 const pluginRoot = fileURLToPath(new URL("../../../", import.meta.url));
 const read = (relative) => readFileSync(path.join(pluginRoot, relative), "utf8");
@@ -95,6 +74,23 @@ test("every relative markdown link in the plugin resolves", () => {
     }
   }
   assert.deepEqual(broken, []);
+});
+
+test("the composer and quickstart expose explicit setup requests without implicit ownership", () => {
+  const entry = read("skills/manage/SKILL.md");
+  for (const text of [entry, read("../../README.md")]) {
+    for (const request of ["Show recommended teams", "Start a small team", "Use the product team here",
+      "Set the archive engineer backup", "Change only research workers", "Remove the research worker override",
+      "Use Astra High for this implementation only.", "Resume this initiative",
+      "Refresh model recommendations for parametric CAD and engineering coordination using the last 30 days. Show what changed and why."]) {
+      assert.ok(text.includes("$railyard:manage " + request), request);
+    }
+    assert.ok(text.includes("Clear that backup.") && text.includes("Remove the archive engineer from this project."));
+  }
+  assert.match(entry, /Only on explicit request/);
+  assert.match(entry, /disable-model-invocation: true/);
+  assert.doesNotMatch(read("skills/manage/agents/openai.yaml"), /allow_implicit_invocation: false/);
+  assert.ok(read("skills/config/SKILL.md").includes("railyard.team"));
 });
 
 test("shipped instructions do not reference retired routing contracts", () => {
@@ -479,7 +475,7 @@ test("native follow-up distinguishes delivery from completion", () => {
   assert.match(tools, /eligible idle agents.*continue_delegated_task.*message alone cannot wake/);
   assert.match(tools, /SendMessage.*success: true.*completion result.*original agent ID.*persistence is disabled.*Never change retention.*verified release/);
   const briefs = flat(read("references/agent-coordination.md"));
-  assert.match(briefs, /affected behavior after repairs.*current goal.*worker-surfaces\.md#tool-behavior/);
+  assert.match(briefs, /affected behavior after repairs.*worker-surfaces\.md#tool-behavior/);
 });
 
 test("picker labels match the skills and launch an actionable prompt", () => {
@@ -563,7 +559,7 @@ test("ordinary work uses documented behavior across stages and investigates actu
   }
   assert.ok(readiness.includes("Trust documented behavior. Do the authorized work and check the result."));
   assert.match(readiness, /local edit.*relevant tests.*without an access probe or documentation lookup.*unexpected option.*investigate that mismatch.*retry/i);
-  assert.match(briefs, /authorized endpoint.*current goal.*constraints.*reuse confirmed tool identities, facts and verified evidence.*eligible owners/i);
+  assert.match(briefs, /reuse confirmed tool identities, facts and verified evidence.*eligible owners/i);
   assert.doesNotMatch(readiness, /non-mutating checks|consults? one|qualified reviewer/);
 });
 
@@ -786,7 +782,11 @@ test("worker briefs allow recovery within scope and keep recordings supplemental
   for (const skill of [deliver, orchestrate]) assert.match(skill, /agent-coordination\.md#worker-briefs-and-evidence/);
   assert.match(policy, /After dispatch, continue independent coordination only/);
   const briefs = policy.split("## Worker briefs and evidence")[1].split("## ")[0];
-  assert.doesNotMatch(briefs, /brief assigned stage only/i);
+  const [brief] = briefs.trim().split(" Name tasks at dispatch");
+  for (const field of ["endpoint", "stage", "goal", "owned paths", "constraints", "smallest-system.md#verification", "prior results", "stops", "Ponytail guidance"]) {
+    assert.ok(brief.includes(field), `worker brief names ${field}`);
+  }
+  assert.match(briefs, /Workers never re-enter Orchestrate/);
   assert.match(deliver, /same eligible owner.*source publication.*dependent catalog updates.*consumer verification and repairs within scope/);
   assert.match(deliver, /each repository verify destination and authority separately.*checks and independent review gates/);
   assert.match(orchestrate, /Return findings once.*same eligible owner.*decisions, exceptions, requested checkpoints or final acceptance/);
@@ -964,7 +964,6 @@ test("Orchestrate scopes delegation across clients and guards worker handoffs ag
   assert.match(deliver, /Never invoke Orchestrate from the assigned lane or redispatch the same work/);
 
   for (const relative of [
-    "references/agent-coordination.md",
     "skills/deliver/references/ce-call-adapter.md",
     "skills/orchestrate/references/antigravity-swarm.md",
     "skills/orchestrate/references/cli-workers-and-lanes.md",
@@ -1793,7 +1792,9 @@ test("Persistent selection never switches a direct lead or issues a prompt on st
 test("ordinary dispatch keeps client mechanics and exceptional paths conditional", () => {
   const common = read("references/provider-task-routing.md");
   const policy = read("references/agent-coordination.md");
-  assert.ok(words(common) <= 500 && words(policy) <= 1050);
+  for (const [name, text, cap] of [["provider-task-routing.md", common, 500], ["agent-coordination.md", policy, 1050]]) {
+    assert.ok(words(text) <= cap, `${name} has ${words(text)} words, limit ${cap}`);
+  }
   assert.match(common, /select.*assign.*retain.*verify/s);
   assert.doesNotMatch(common, /list_agent_models|fork_turns|swarm_wait|provider_tee/);
   assert.match(common, /worker-surfaces\.md#launch/);

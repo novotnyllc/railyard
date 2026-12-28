@@ -101,7 +101,7 @@ transfer only after [verified release](provider-handoffs.md#checkpoint-evidence)
 keeping claims through timeout or uncertain effects.
 
 After writers stop, clean task-created worktrees and local and remote branches.
-Recheck tips before deletion, verifying integration into the intended base;
+Recheck tips before deletion. Reuse proof of intended base integration;
 for squashes match the merged PR head and confirm the squash on base.
 Delete an unintegrated task-only tip only with explicit authorization
 and verified obsolescence or supersession. Preserve active, shared, user-owned, protected, dirty,

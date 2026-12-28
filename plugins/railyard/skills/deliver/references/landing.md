@@ -13,8 +13,9 @@
    `gh-stack` in dependency order for managed stacks. A race or refusal
    calls for a fresh PR read and resolution through the configured path.
 3. Verify GitHub reports the PR merged to the intended base. Fetch the base
-   and confirm it contains the merge commit. Run the smallest applicable
-   post-merge source check.
+   and confirm it contains the merge commit. Reuse this proof
+   at cleanup. Run a post-merge source check only when the repository requires
+   it or the landed content differs from the verified candidate.
 4. Complete required release or deployment steps within scope. For plugins, publish required marketplace pins
    and update the intended installation through its supported manager. Do not
    expand one target into unrelated fleet work or edit installed cache files.
