@@ -50,6 +50,16 @@ const handoffs = flat(read("references/provider-handoffs.md"));
 const retiredRouting = ["model", "routing"].join("-");
 const textFiles = walk(pluginRoot, (file) => !/\.(png|jpe?g|gif|ico)$/.test(file));
 
+test("T3 visual verification hands screenshots to the lead through confirmed delivery", () => {
+  for (const skill of ["orchestrate", "deliver"]) {
+    assert.match(read(`skills/${skill}/SKILL.md`), /visual-ui\.md/);
+  }
+  const policy = flat(read("references/visual-ui.md"));
+  assert.match(policy, /Workers return representative screenshots.*lead-readable.*redact before sharing.*outside disposable worktrees until the lead/);
+  assert.match(policy, /Only the lead in the user-facing thread.*embedded PNG.*html_preview.*html_render.*htmlRender\.attachmentId.*before removing/);
+  assert.match(policy, /reconcile.*before retrying.*Never repost.*wake yourself.*unsupported, failed or unconfirmed.*report.*Retain only permitted, undelivered evidence/);
+});
+
 test("every skill has frontmatter with a matching name and a description", () => {
   assert.ok(skillNames.length > 0);
   for (const name of skillNames) {
