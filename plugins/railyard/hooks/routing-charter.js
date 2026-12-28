@@ -118,17 +118,49 @@ function startupText(config) {
   return lines.join("\n") + "\n";
 }
 
-hookInput().then((input) => {
-  if (!isAntigravity(input)) {
-    process.stdout.write(startupText(repoConfig()));
-    return;
-  }
-  // The workspace is unknown, so the guide could contradict its railyard.off.
-  if (input.oversizedPrefix !== undefined) {
-    process.stdout.write("{}\n");
-    return;
-  }
-  const text = startupText(repoConfig(targetDirectory(input.payload)));
-  // Antigravity parses stdout as strict protojson, which rejects unknown keys.
-  process.stdout.write(JSON.stringify({ injectSteps: [{ systemMessage: { systemMessage: text.trimEnd() } }] }) + "\n");
-});
+function isT3Session() {
+  return Boolean((process.env.T3CODE_THREAD_ID || "").trim())
+    || process.env.CODEX_INTERNAL_ORIGINATOR_OVERRIDE === "T3 Code"
+    || Boolean((process.env.T3CODE_DESKTOP_HOST_SCOPE || "").trim());
+}
+
+function t3CompletionReminder() {
+  return [
+    "T3 completion check (required before final reply, even for short checks):",
+    "Only in a top-level T3 thread, read references/task-titles.md#thread-settlement from the trusted installed Railyard plugin root, assess the entire thread, and call t3_thread_read on the current thread (T3CODE_THREAD_ID) for fresh state.",
+    "Keep open on PM ownership, incomplete/uncertain work, open PR/watch/background work, unresolved commitment, pending decision/suggestion, result needing attention, or explicit hold. Never bypass safety gates.",
+    'If eligible and everything is verified, run `node --disable-warning=ExperimentalWarning scripts/t3-settle-check.mjs` from the trusted installed plugin root immediately before settling; only on a fresh `clear`, call `t3_thread_organize({action:"settle"})` once as the last tool call, omitting `threadId`.',
+  ].join("\n") + "\n";
+}
+
+function drainStdin() {
+  if (process.stdin.isTTY) return;
+  // Drain and discard so writers do not get EPIPE; never collect or inspect prompt input.
+  const timer = setTimeout(() => process.stdin.destroy(), 1000);
+  timer.unref();
+  process.stdin.on("error", () => {});
+  process.stdin.on("end", () => clearTimeout(timer));
+  process.stdin.on("close", () => clearTimeout(timer));
+  process.stdin.resume();
+}
+
+if (process.argv.includes("--t3-completion-reminder")) {
+  // Never read, log, or repeat prompt input for the prompt-time reminder.
+  if (isT3Session() && !repoConfig().off) process.stdout.write(t3CompletionReminder());
+  drainStdin();
+} else {
+  hookInput().then((input) => {
+    if (!isAntigravity(input)) {
+      process.stdout.write(startupText(repoConfig()));
+      return;
+    }
+    // The workspace is unknown, so the guide could contradict its railyard.off.
+    if (input.oversizedPrefix !== undefined) {
+      process.stdout.write("{}\n");
+      return;
+    }
+    const text = startupText(repoConfig(targetDirectory(input.payload)));
+    // Antigravity parses stdout as strict protojson, which rejects unknown keys.
+    process.stdout.write(JSON.stringify({ injectSteps: [{ systemMessage: { systemMessage: text.trimEnd() } }] }) + "\n");
+  });
+}

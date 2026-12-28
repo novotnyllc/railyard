@@ -1996,6 +1996,8 @@ test("pivots protect active PMs, offer Manage once, and guard default T3 auto-se
   const readme = flat(read("../../README.md"));
   const charter = flat(read("hooks/routing-charter.js"));
   assert.match(charter, /references\/task-titles\.md#thread-settlement.*Auto-settle eligible T3 tasks/);
+  assert.match(charter, /--t3-completion-reminder/);
+  assert.match(titles, /UserPromptSubmit.*completion checklist.*without inspecting the prompt.*Antigravity receives `SessionStart` only/);
   assert.match(orchestrate, /\[Top-level title\]\(\.\.\/\.\.\/references\/task-titles\.md\)/);
   assert.match(orchestrate, /references\/task-titles\.md#thread-settlement/);
   assert.match(titles, /Manage once per initiative.*\$railyard:manage.*\/railyard:manage/);
