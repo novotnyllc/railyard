@@ -23,8 +23,9 @@ the required checks and approvals, use no routine hold on creation or repairs.
 Keep the existing [settlement owner](review-feedback-settlement.md).
 
 Push-only does not create a PR. Apply the PR-only rules for an explicit
-no-merge request. For these endpoints or any required hold, verify
-effective non-draft protection before a push or PR creation can trigger
+no-merge request or when effective `railyard.merge` is `manual` (default)
+without explicit merge authorization. For these endpoints or any required hold,
+verify effective non-draft protection before a push or PR creation can trigger
 automatic landing. For new PRs verify a pre-existing rule or a guaranteed
 atomic safeguard at creation. Never create first and label later. For
 existing PRs verify any required hold is effective before pushing. If

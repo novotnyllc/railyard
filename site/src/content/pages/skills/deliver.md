@@ -9,7 +9,7 @@ nav_order: 2
 
 [Orchestrate](/skills/orchestrate/) assigns Deliver to a worker to fulfill an authorized shipping lane.
 
-For authorized repository work, plain implementation, fix, and open-PR requests run through review, CI, confirmed merge, and any required release or deployment and consumer verification. Required approvals and repository holds take precedence. Plan-only, diagnosis-only, review-only, local-only, PR-only, and no-merge requests stop at their stated endpoint. Routine edits and verification run natively. For configuration and settings, verify the value where it is consumed, such as the config file, a CLI readback, or a model list.
+Merge authority follows effective `railyard.merge` (`manual` by default, overridable via global or repository Git config) unless explicitly narrowed or widened: under `manual`, plain implementation, fix, and open-PR requests open a ready PR, settle required checks and automated reviews, resolve valid findings, prevent automatic landing, and hand back for merge approval; under `auto` or an explicit merge request, they run through review, CI, confirmed merge, and any required release or deployment and consumer verification. Required approvals and repository holds take precedence. Plan-only, diagnosis-only, review-only, local-only, PR-only, and no-merge requests stop at their stated endpoint. Routine edits and verification run natively. For configuration and settings, verify the value where it is consumed, such as the config file, a CLI readback, or a model list.
 
 ## What it adds
 

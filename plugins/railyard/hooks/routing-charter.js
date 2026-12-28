@@ -90,6 +90,10 @@ function startupText(config) {
     light: "apply light per references/whole-candidate-review.md. Independently review the whole change before first push and affected behavior for routine repairs.",
     checks: "run the repository's checks; no review passes.",
   }[config.review];
+  const merge = {
+    manual: "PR merge (manual): for direct and delivered PRs, prevent auto-merge before publication, wait for required checks/automated reviews, resolve valid findings and await merge approval unless merge was explicitly requested.",
+    auto: "PR merge (auto): for direct and delivered PRs, wait for required checks/automated reviews, resolve valid findings, then merge via repo process; honor holds/stops, branch protection and required human approvals.",
+  }[config.merge];
   const overridePath = routingOverride();
   const lines = [
     "Railyard routing and publishing:",
@@ -102,6 +106,7 @@ function startupText(config) {
     "Planning/review never authorize execution/publication. Offer client Orchestrate command/plan path, await execution intent.",
     "railyard:deliver ships through consumer verification. Honor holds/stops.",
     "Ready PRs, never drafts.",
+    merge,
     "Minimize tests and elapsed time. Preserve gates.",
     `Before each push (including CE/LFG), ${review}`,
     "Reassess model/effort at dispatch/resume (references/worker-surfaces.md#model-discovery). Astra 6.3 defaults for decisions/reviews unless user-specified (references/agent-coordination.md).",

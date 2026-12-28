@@ -7,7 +7,7 @@ nav_order: 1
 
 # The delivery lifecycle
 
-For authorized repository work, implementation, fix, and open-PR requests run through review, CI, confirmed merge, and any required release or deployment and consumer verification. Required approvals and repository holds take precedence. Plan-only, diagnosis-only, review-only, local-only, PR-only, and no-merge requests stop at the stated endpoint.
+By default (`railyard.merge` unset or `manual`), implementation, fix, and open-PR requests open a ready PR, settle required checks and automated reviews, resolve valid findings, prevent automatic landing, and hand back for merge approval. When `railyard.merge` is `auto` (globally or per repository) or merge is explicitly requested, they run through review, CI, confirmed merge, and any required release or deployment and consumer verification. Required approvals and repository holds take precedence. Plan-only, diagnosis-only, review-only, local-only, PR-only, and no-merge requests stop at the stated endpoint.
 
 ## The second failure
 

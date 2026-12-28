@@ -18,7 +18,7 @@ using the approved test receiver and report gaps.
 
 [Follow the two failure cases](/delivery/lifecycle/#the-second-failure) or see [how review changed a real release](/why-railyard/#what-changed-in-real-work).
 
-For authorized repository work, plain implementation, fix, and open-PR requests continue through confirmed merge and any required release or deployment and consumer verification. Required approvals, repository holds, and explicit narrower requests take precedence. One delivery owner handles PR feedback and CI.
+By default (`railyard.merge` unset or `manual`), plain implementation, fix, and open-PR requests open a ready PR, settle required checks and automated reviews, resolve valid findings, prevent automatic landing, and hand back for merge approval. When `railyard.merge` is `auto` (globally or per repository) or merge is explicitly requested, they continue through confirmed merge and any required release or deployment and consumer verification. Required approvals, repository holds, and explicit narrower requests take precedence. One delivery owner handles PR feedback and CI.
 
 One [Deliver worker](/skills/deliver/) follows the change to the agreed stopping point. Orchestrate arranges fleet placement when authorized and useful. User-visible tasks go only to destinations the owner permits.
 

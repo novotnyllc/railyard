@@ -91,6 +91,7 @@ test("the composer and quickstart expose explicit setup requests without implici
   assert.match(entry, /disable-model-invocation: true/);
   assert.doesNotMatch(read("skills/manage/agents/openai.yaml"), /allow_implicit_invocation: false/);
   assert.ok(read("skills/config/SKILL.md").includes("railyard.team"));
+  assert.match(read("skills/config/SKILL.md"), /railyard\.merge[\s\S]*merge manual[\s\S]*merge auto[\s\S]*merge reset|merge manual[\s\S]*merge auto[\s\S]*merge reset[\s\S]*railyard\.merge/);
 });
 
 test("shipped instructions do not reference retired routing contracts", () => {
@@ -144,10 +145,13 @@ test("missing authority, scope changes and denials stop publication", () => {
   assert.match(deliver, /check-push-origin\.mjs.*independently verified, credential-free URL.*Stop on a mismatch or failure.*Keep both streams private/);
 });
 
-test("ordinary implementation and PR requests reach merge and required release unless narrowed", () => {
-  assert.match(deliver, /For authorized repository work, a plain implementation, fix, or open-PR request includes review, CI, and confirmed merge through the repository's normal process/);
+test("ordinary implementation and PR requests follow railyard.merge conservative default and auto override", () => {
+  assert.match(deliver, /effective `railyard\.merge` setting.*default `manual`/);
+  assert.match(deliver, /`manual` \(default\):.*open a ready PR, wait for required checks and automated reviews to settle, resolve valid findings.*publication hold rules.*hand back for merge approval/);
+  assert.match(deliver, /`auto`:.*For authorized repository work, a plain implementation, fix, or open-PR request includes review, CI, and confirmed merge through the repository's normal process/i);
   assert.match(deliver, /without a separate merge or shipping request.*Complete required release or deployment and verify the actual consumer/);
   assert.match(deliver, /Installing or updating Railyard grants no privileges or approval/);
+  assert.match(deliver, /Honor explicit stops regardless of `railyard\.merge`/);
   assert.match(orchestrate, /Assign one .*Deliver.*deliver\/SKILL\.md.*per PR.*Retain eligible owners across dependent PRs through consumer verification.*Honor stops.*holds.*authority per PR.*review.*before each push/);
   for (const stop of ["plan-only", "diagnosis-only", "review-only", "local-only", "PR-only", "no-merge"]) {
     assert.ok(deliver.includes(stop), `Deliver honors the ${stop} stop`);
@@ -395,7 +399,7 @@ test("automated feedback budget spans providers and preserves merge requirements
   assert.match(flat(read("skills/deliver/SKILL.md")), /delivery owner follows.*feedback and CI.*Preserve an existing watcher/);
   assert.match(policy, /ordinary disposition to human feedback/);
   assert.match(policy, /Actual blockers, decisions requiring the user, and repository-required reviews and checks still govern readiness/);
-  assert.match(policy, /Once the owner settles the current head.*continue promptly to the authorized merge or enqueue/);
+  assert.match(policy, /Once the owner settles the current head.*hand back for merge approval when effective `railyard\.merge` is `manual` without explicit landing authority; otherwise continue promptly to the authorized merge or enqueue/);
   assert.match(policy, /A new optional review round is never a prerequisite/);
   const gate = flat(read("references/full-review.md"));
   assert.match(gate, /P2-or-lower follow-up under the \[review feedback settlement policy\]\(review-feedback-settlement\.md\) is accepted/);
@@ -1051,10 +1055,11 @@ test("watch repair delegates stop locally before the reviewed publisher writes",
   assert.match(handoff, /pause it before its publishing step.*resume that same watcher/);
 });
 
-test("push-only and PR-only publication preserve the user's merge boundary", () => {
+test("push-only, PR-only, and manual-merge publication preserve the user's merge boundary", () => {
   const handoff = flat(read("references/merge-queues.md"));
-  assert.match(deliver, /plain implementation, fix, or open-PR request includes review, CI, and confirmed merge/);
-  assert.match(handoff, /Apply the PR-only rules for an explicit no-merge request/);
+  assert.match(deliver, /`manual` \(default\).*hand back for merge approval/);
+  assert.match(deliver, /`auto`.*plain implementation, fix, or open-PR request includes review, CI, and confirmed merge/);
+  assert.match(handoff, /Apply the PR-only rules for an explicit no-merge request or when effective `railyard\.merge` is `manual` \(default\) without explicit merge authorization/);
   assert.match(handoff, /effective non-draft protection.*before.*automatic landing.*block the affected publication/i);
   assert.match(handoff, /Never create first and label later/);
   assert.match(handoff, /Push-only does not create a PR/);

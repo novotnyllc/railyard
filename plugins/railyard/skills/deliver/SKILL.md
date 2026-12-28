@@ -11,15 +11,30 @@ codebase maintainer. Own scope, integration, verification, and completion.
 
 ## Endpoint
 
-For authorized repository work, a plain implementation, fix, or open-PR
-request includes review, CI, and confirmed merge through the repository's
-normal process. Proceed without a separate merge or shipping request.
-Complete required release or deployment and verify the actual consumer.
+Merge authority follows the effective `railyard.merge` setting (`railyard:config`,
+default `manual`; repository local Git config overrides global `git config --global
+railyard.merge <mode>`), unless the user explicitly states a narrower or wider
+endpoint:
+
+- **`manual` (default):** for a plain implementation, fix, or open-PR request,
+  open a ready PR, wait for required checks and automated reviews to settle,
+  resolve valid findings, apply the
+  [publication hold rules](../../references/merge-queues.md#holds) before a new
+  head can trigger automatic landing, and hand back for merge approval. Proceed
+  through merge, required release or deployment, and consumer verification only
+  when the user explicitly requests or approves landing.
+- **`auto`:** for authorized repository work, a plain implementation, fix, or
+  open-PR request includes review, CI, and confirmed merge through the
+  repository's normal process once required checks and automated reviews settle
+  and valid findings are resolved. Proceed without a separate merge or shipping
+  request. Complete required release or deployment and verify the actual
+  consumer.
+
 Installing or updating Railyard grants no privileges or approval.
 
-Honor explicit stops. A plan-only, diagnosis-only, review-only or local-only
-request excludes publication. Push-only excludes PR creation. Push-only,
-PR-only and no-merge exclude landing. Apply the
+Honor explicit stops regardless of `railyard.merge`. A plan-only, diagnosis-only,
+review-only or local-only request excludes publication. Push-only excludes PR
+creation. Push-only, PR-only and no-merge exclude landing. Apply the
 [publication hold rules](../../references/merge-queues.md#holds)
 before a new head can trigger automatic landing. Advice and investigation
 requests carry no publication authority. A child inherits the caller's
