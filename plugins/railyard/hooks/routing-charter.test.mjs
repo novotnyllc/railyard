@@ -93,6 +93,7 @@ test("the first prompt and a resumed session get Persistent intake before dispat
     assert.match(out, /delegate natively in-harness.*Never self-launch outside references\/worker-surfaces\.md#harness-boundary\./);
     assert.doesNotMatch(out, /OCX|OpenCodex|Daybreak|\bBlue\b/i);
     assert.match(out, /Reassess model\/effort at dispatch\/resume \(references\/worker-surfaces\.md#model-discovery\)/);
+    assert.match(out, /T3: \[Verify inline screenshots\]\(references\/visual-ui\.md\) before visual reports\/cleanup/);
     assert.doesNotMatch(out, /private fixture/);
   }
   assert.deepEqual(readdirSync(home), []);

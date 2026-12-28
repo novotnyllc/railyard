@@ -36,16 +36,16 @@ Delegate remaining substantive tasks [natively](../../references/worker-surfaces
 | Review | Return findings without applying fixes or publishing. For branches use `thermo-nuclear-review` (security/correctness), `thermo-nuclear-code-quality-review` (maintainability) or `thermos` (both). |
 | Setup | Setup, Doctor or Config |
 
-Offer executable plans with command and path. Planning, review, or refinement alone never authorizes implementation or publication.
+Offer executable plans with command/path. Planning, review, or refinement alone never authorizes implementation or publication.
 
 Reassess [model and effort](../../references/agent-coordination.md#model-and-effort) at dispatch, follow-up, resume and checkpoints. Apply [user overrides](../../references/frontier-model-roles.md#user-routing-overrides). Check [pace](../../references/quota-aware-execution.md#read-the-shared-allowance) per group. Pass restrictions to every helper. Keep one owner for small or coupled work through repairs. Never shadow workers.
 Run `scripts/route.mjs` via the [host protocol](../../references/provider-task-routing.md#host-protocol) at every depth. Include [execution](../../references/persistent.md#long-execution) for tracked work.
 
 [Top-level title](../../references/task-titles.md)/[settlement](../../references/task-titles.md#thread-settlement). [Brief](../../references/agent-coordination.md#worker-briefs-and-evidence) once. Answer the user's latest message first. Prioritize unrelated work without losing open outcomes. Return findings once to the same eligible owner. [Wait for events](../../references/agent-coordination.md#when-the-coordinator-has-nothing-else-to-do) for decisions, exceptions, requested checkpoints or final acceptance.
 
-Batch reads and commands. Request change-only summaries, failures, completion and evidence paths. [Show screenshots](../../references/visual-ui.md). Consider compacting at real boundaries if supported. Preserve task/owner IDs, endpoint, scope, stops, decisions, approvals, reviewed tree, worktrees, limits, pending checks, evidence and next gate. Resume in the same chat without new workers or files.
+Batch reads and commands. Request change-only summaries, failures, completion and evidence paths. [Show screenshots before T3 visual reports/cleanup](../../references/visual-ui.md). Consider compacting at real boundaries if supported. Preserve task/owner IDs, endpoint, scope, stops, decisions, approvals, reviewed tree, worktrees, limits, pending checks, evidence and next gate. Resume in the same chat without new workers or files.
 
-## Load only when needed
+## As needed
 
 Reuse unchanged sections.
 
