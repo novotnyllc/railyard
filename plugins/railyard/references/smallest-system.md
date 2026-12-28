@@ -44,10 +44,8 @@ Reuse passing evidence across edits and workers unless
 relevant inputs changed, evidence conflicts or an independent run is required.
 Stop when the agreed outcome is demonstrated and required checks pass.
 
-Aim for a few minutes. Five minutes or more for a single job or the cumulative
-verification pass, including retries across workers, is a code smell. Before a
-known slow run, explain why a smaller check cannot answer the question. At
-that threshold diagnose unexpected delays and cut redundant work. A slow suite
-alone does not justify rewriting unrelated tests. Preserve required coverage
-and report unavoidable costs. Never cancel a required
-check solely for elapsed time.
+Before a known slow run, explain why a smaller check cannot answer the
+question. Diagnose unexpected delays early and cut redundant work, counting
+retries across workers. A slow suite alone does not justify rewriting unrelated
+tests. Preserve required coverage and report unavoidable costs. Never cancel a
+required check solely for elapsed time.

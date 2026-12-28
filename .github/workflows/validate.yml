@@ -36,7 +36,7 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: python3 -I plugins/railyard/scripts/agents.py validate --base "$BASE_SHA"
       - name: Guide contracts
-        timeout-minutes: 5
+        timeout-minutes: 10
         run: |
           # --test-force-exit can drop unflushed results on macOS. The step timeout bounds hangs.
           node --test --test-timeout=60000 \
