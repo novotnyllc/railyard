@@ -10,17 +10,18 @@ import { featureStates } from "../skills/doctor/scripts/codex-features.mjs";
 const hookDirectory = path.dirname(fileURLToPath(import.meta.url));
 const pluginDirectory = path.resolve(hookDirectory, "..");
 const repositoryDirectory = path.resolve(pluginDirectory, "../..");
-for (const relative of ["hooks/claude-hooks.json", "codex/hooks.json"]) {
-  test(`${relative} registers only the startup guide`, () => {
-    const { hooks } = JSON.parse(readFileSync(path.join(pluginDirectory, relative), "utf8"));
-    assert.deepEqual(Object.keys(hooks), ["SessionStart"]);
-    assert.equal(hooks.SessionStart.length, 1);
-    const entries = hooks.SessionStart[0].hooks;
-    assert.equal(entries.length, 1);
-    assert.match(entries[0].command, /routing-charter\.js/);
-    assert.match(entries[0].commandWindows, /routing-charter\.js/);
-  });
-}
+test("both plugin manifests use the standard hook file, which registers only the startup guide", () => {
+  for (const manifest of [".claude-plugin/plugin.json", ".codex-plugin/plugin.json"]) {
+    assert.equal(JSON.parse(readFileSync(path.join(pluginDirectory, manifest), "utf8")).hooks, "./hooks/hooks.json", manifest);
+  }
+  const { hooks } = JSON.parse(readFileSync(path.join(hookDirectory, "hooks.json"), "utf8"));
+  assert.deepEqual(Object.keys(hooks), ["SessionStart"]);
+  assert.equal(hooks.SessionStart.length, 1);
+  const entries = hooks.SessionStart[0].hooks;
+  assert.equal(entries.length, 1);
+  assert.match(entries[0].command, /routing-charter\.js/);
+  assert.match(entries[0].commandWindows, /routing-charter\.js/);
+});
 
 test("documented suites match CI and cover hook retirement", () => {
   const files = ["AGENTS.md", ".github/workflows/validate.yml"];
@@ -65,9 +66,9 @@ function realRepo(t) {
 
 const configure = (cwd, home, ...args) =>
   spawnSync(process.execPath, [configScript, ...args], { cwd, encoding: "utf8", env: isolatedEnv(home) });
-const charter = (cwd, home) => {
+const charter = (cwd, home, payload) => {
   const result = spawnSync(process.execPath, [path.join(hookDirectory, "routing-charter.js")], {
-    cwd, encoding: "utf8", timeout: 5000, env: isolatedEnv(home),
+    cwd, encoding: "utf8", timeout: 5000, env: isolatedEnv(home), input: payload && JSON.stringify(payload),
   });
   assert.ifError(result.error);
   assert.equal(result.status, 0, result.stderr);
@@ -113,6 +114,48 @@ test("review level changes the publishing requirement", (t) => {
   }
   assert.match(configure(main, home, "review", "light").stdout, /review: light/);
   assert.equal(charter(main, home), light);
+});
+
+test("Antigravity settings come from the workspace in the payload, not the hook's directory", (t) => {
+  const { root, main, home } = realRepo(t);
+  const pluginRoot = path.join(root, "plugin");
+  git(root, "init", "-q", "plugin");
+  const message = (payload) =>
+    JSON.parse(charter(pluginRoot, home, { conversationId: "c1", ...payload })).injectSteps[0].systemMessage.systemMessage;
+  const targets = [{ cwd: main }, { workspacePaths: [main] }, { cwd: "main", workspacePaths: [main] }];
+
+  for (const [level, expected] of [
+    ["full", /whole-candidate-review\.md gate \(full\)/],
+    ["checks", /run the repository's checks; no review passes/],
+    ["light", /apply light per/],
+  ]) {
+    // The hook's own directory gets a different level so a wrong lookup fails.
+    configure(pluginRoot, home, "review", level === "checks" ? "full" : "checks");
+    configure(main, home, "review", level);
+    for (const target of targets) assert.match(message(target), expected);
+  }
+
+  configure(main, home, "off");
+  for (const target of targets) assert.match(message(target), /^Railyard is off in this repository/);
+  // The payload's cwd wins over the first workspace.
+  assert.match(message({ cwd: pluginRoot, workspacePaths: [main] }), /^Railyard routing and publishing:/);
+
+  // Unusable paths fall back to the hook's directory without being echoed.
+  const file = path.join(root, "private-file");
+  writeFileSync(file, "");
+  const fallback = message({});
+  assert.match(fallback, /^Railyard routing and publishing:/);
+  for (const bad of ["../main", "", ` ${main}`, `${main}\n`, `${main}\0`, path.join(root, "private-missing"), file, 7, null, {}]) {
+    assert.equal(message({ cwd: bad }), fallback);
+    assert.equal(message({ workspacePaths: [bad] }), fallback);
+  }
+});
+
+test("Claude Code and Codex settings ignore a different directory in the payload", (t) => {
+  const { root, main, home } = realRepo(t);
+  configure(main, home, "off");
+  assert.match(charter(main, home, { hook_event_name: "SessionStart", cwd: root }), /^Railyard is off in this repository/);
+  assert.match(charter(root, home, { hook_event_name: "SessionStart", cwd: main }), /^Railyard routing and publishing:/);
 });
 
 test("the config script rejects unknown values and non-repositories", (t) => {

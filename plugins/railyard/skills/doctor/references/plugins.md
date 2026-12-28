@@ -60,5 +60,10 @@ Verify actual Ponytail instructions in a fresh session and its next real
 worker. A skill listing alone proves discovery. Mark unobserved activation
 unknown. A stale parent may still miss hooks after repair. Preserve its work
 and pass the [task guidance](../../../references/smallest-system.md) through
-the existing brief. Antigravity has no lifecycle hooks. Check `agy plugin list`
-and use the installed skill directly.
+the existing brief. On Antigravity check `agy plugin list` and use the installed
+Ponytail skill directly.
+
+Railyard 0.49.3 and later install a `SessionStart` hook on Antigravity.
+Earlier versions converted no hooks and need a reinstall. Verify that a fresh
+session received "Railyard routing and publishing" (or the `railyard.off`
+notice). Otherwise mark activation unknown.

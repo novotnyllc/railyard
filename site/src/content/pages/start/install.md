@@ -84,7 +84,7 @@ agy plugin install "$PWD/plugins/railyard" &&
 agy plugin list --json
 ```
 
-With Antigravity 1.6.4 the Claude plugin conversion listed ten Railyard skills, six agents and no converted hooks. Check your session’s skill list and use the names it exposes. Startup instructions and agent activation need separate verification. A catalog URL or GitHub file page isn't an installation directory.
+With Antigravity 1.6.4 the Claude plugin conversion of Railyard 0.49.3 installs ten skills, six agents and the `SessionStart` hook that supplies the startup guide. Earlier Railyard versions converted no hooks, so reinstall to add it. Check your session’s skill list and use the names it exposes. An installed hook doesn’t prove it ran. In a fresh session, ask whether the context includes “Railyard routing and publishing”. Agent activation needs separate verification. A catalog URL or GitHub file page isn't an installation directory.
 
 ## First conversation
 
