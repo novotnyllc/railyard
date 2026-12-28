@@ -142,8 +142,10 @@ function drainStdin() {
 }
 
 if (process.argv.includes("--t3-completion-reminder")) {
+  // Synchronous Git lookups can outlast the drain timeout.
+  const remind = isT3Session() && !repoConfig().off;
   drainStdin();
-  if (isT3Session() && !repoConfig().off) process.stdout.write(t3CompletionReminder());
+  if (remind) process.stdout.write(t3CompletionReminder());
 } else {
   hookInput().then((input) => {
     if (!isAntigravity(input)) {

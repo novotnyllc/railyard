@@ -288,9 +288,9 @@ test("forged Antigravity input never reaches the guide", (t) => {
 });
 
 // Resolves with the output, elapsed time and any stdin write error.
-function stream(t, home, input, { end = false, args = [], env = {} } = {}) {
+function stream(t, home, input, { end = false, args = [], env = {}, nodeArgs = [] } = {}) {
   const started = performance.now();
-  const child = spawn(process.execPath, [script, ...args], { env: environment(home, env), timeout: 5000 });
+  const child = spawn(process.execPath, [...nodeArgs, script, ...args], { env: environment(home, env), timeout: 5000 });
   t.after(() => child.kill());
   let out = "";
   let writeError;
@@ -390,4 +390,21 @@ test("T3 completion reminder drains oversized input without EPIPE on T3 and quie
     assert.equal(active.writeError, undefined);
     assert.match(active.out, /^T3 completion check /);
   }
+});
+
+test("slow Git configuration leaves the full drain interval for a large T3 prompt", async (t) => {
+  const home = fixture(t);
+  const slowConfig = path.join(home, "slow-config.cjs");
+  // Longer than the stdin timeout, within the Git lookup budget.
+  writeFileSync(slowConfig, `require("node:child_process").execFileSync = () => {
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1300);
+    return "";
+  };`);
+  const payload = JSON.stringify({ prompt: "x".repeat(2 * 1024 * 1024) });
+  const result = await stream(t, home, payload, {
+    nodeArgs: ["--require", slowConfig], args: ["--t3-completion-reminder"],
+    env: { T3CODE_THREAD_ID: "thread-slow" }, end: true,
+  });
+  assert.equal(result.writeError, undefined);
+  assert.match(result.out, /^T3 completion check /);
 });
