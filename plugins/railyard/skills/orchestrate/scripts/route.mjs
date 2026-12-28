@@ -1362,7 +1362,7 @@ function hiddenByAccess(input, options, prepared) {
     observe: undefined, trace: undefined }, false, prepared, { ranking: true });
   return new Set(decisions.filter(d => d.action === "assign").flatMap(({ ids, model }) => ids.filter(id => {
     const { scope } = input.tasks.find(t => t.id === id);
-    return !allows(access.find(a => a.scope === scope), models.find(m => m.model === model)?.provider);
+    return !allows(access.find(a => a.scope === scope), models.find(m => m?.model === model)?.provider);
   })));
 }
 

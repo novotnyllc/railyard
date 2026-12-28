@@ -987,3 +987,17 @@ test("the Codex projector distinguishes disputed identities from missing and fil
   }
   assert.equal(await project([row]), "retain");
 });
+
+test("an unreadable listing row cannot break selection under a restricted grant", async () => {
+  const packet = { client: "codex", batch: "mixed",
+    defaults: { scope: "project", data: "public", endpoint: "local", effects: [], tools: [], checks: ["suite"] },
+    tasks: [{ id: "fix", outputs: ["code"] }],
+    models: [null, { model: "opus", provider: "anthropic", levels: ["medium"] }],
+    access: [{ scope: "project", data: ["public"], tools: [], providers: ["anthropic"] }] };
+  const select = async () => (await runPacket(packet, "select", isolatedOptions())).decisions[0];
+  const chosen = await select();
+  assert.deepEqual([chosen.action, chosen.args], ["assign", { fork_turns: "none", model: "opus", reasoning_effort: "medium" }]);
+  packet.access[0].providers = ["openai"];
+  const held = await select();
+  assert.deepEqual([held.action, held.reason, held.args], ["blocked", "access-unverified", undefined]);
+});
