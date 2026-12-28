@@ -25,6 +25,6 @@ One [Deliver worker](/skills/deliver/) follows the change to the agreed stopping
 - [Lifecycle](/delivery/lifecycle/) — native work and the selected shipping path.
 - [Work across harnesses](/what-it-does/work-across-harnesses/) — coordinate different implementation engines from one chat.
 - [Gates](/delivery/gates/) — proportional verification and one owner for review settlement.
-- [Review bakeoff](/delivery/review-bakeoff/) — why the optional full review pairs Thermos with a Codex review.
+- [Historical review comparison](/delivery/review-bakeoff/) — why the optional full review pairs Thermos with a Codex review.
 
 The [ship a change scenario](/what-it-does/ship-a-change/) shows an authorized PR delivery. Machine readiness and convergence are documented separately under [Roundhouse](/roundhouse/).

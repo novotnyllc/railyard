@@ -10,7 +10,7 @@ has_children: true
 
 ## Try Railyard in a repository
 
-In an empty directory, get a fixed version of this project. Skip this step if you already have a checkout you want to inspect.
+In an empty directory, get a fixed version of this project. We use the 0.49.1 source so everyone sees the same workflows. Keep your installed plugin current. Skip this step if you already have a checkout you want to inspect.
 
 ```sh
 git clone https://github.com/novotnyllc/railyard.git &&
@@ -18,7 +18,13 @@ cd railyard &&
 git switch --detach d33407dafd7cf218036d79af678179916f402e6e
 ```
 
-Open that directory in your client. To enforce read-only access, use the client’s permission controls as well as the request.
+From that directory, open Codex CLI with a [read-only shell sandbox](https://developers.openai.com/codex/agent-approvals-security/). This command also declines requests to run outside the sandbox.
+
+```sh
+codex --sandbox read-only --ask-for-approval never
+```
+
+In another client, select its read-only permissions. Check access for workers and connected tools separately. A prompt alone cannot enforce those limits. Paste this request in the chat.
 
 ```text
 Use Railyard’s Orchestrate skill to assign a worker to find this repository’s pull request checks. Show the workflow files and the commands I can run locally. Flag anything that needs a service or another machine. Read only. Don’t edit files or run the checks.

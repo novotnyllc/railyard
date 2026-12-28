@@ -32,7 +32,7 @@ output=deduplicated, weighted findings with evidence
 owner=existing-workflow
 ```
 
-The [review bakeoff](/delivery/review-bakeoff/) explains the choice to pair Thermos with a Codex review.
+The [historical review comparison](/delivery/review-bakeoff/) explains the choice to pair Thermos with a Codex review.
 
 ## Scope
 
