@@ -118,17 +118,47 @@ function startupText(config) {
   return lines.join("\n") + "\n";
 }
 
-hookInput().then((input) => {
-  if (!isAntigravity(input)) {
-    process.stdout.write(startupText(repoConfig()));
-    return;
-  }
-  // The workspace is unknown, so the guide could contradict its railyard.off.
-  if (input.oversizedPrefix !== undefined) {
-    process.stdout.write("{}\n");
-    return;
-  }
-  const text = startupText(repoConfig(targetDirectory(input.payload)));
-  // Antigravity parses stdout as strict protojson, which rejects unknown keys.
-  process.stdout.write(JSON.stringify({ injectSteps: [{ systemMessage: { systemMessage: text.trimEnd() } }] }) + "\n");
-});
+function isT3Session() {
+  return Boolean((process.env.T3CODE_THREAD_ID || "").trim())
+    || process.env.CODEX_INTERNAL_ORIGINATOR_OVERRIDE === "T3 Code"
+    || Boolean((process.env.T3CODE_DESKTOP_HOST_SCOPE || "").trim());
+}
+
+function t3CompletionReminder() {
+  return [
+    "T3 completion check required before every final reply, even for short tasks.",
+    "Only in a top-level T3 thread, apply installed Railyard references/task-titles.md#thread-settlement. Check every commitment and refresh only this thread with t3_thread_read using T3CODE_THREAD_ID.",
+    "Leave it open for PM ownership, unfinished work, pending decisions, open PRs, watches, Never, other holds or uncertainty.",
+    'If eligible and fully verified, run `node --disable-warning=ExperimentalWarning scripts/t3-settle-check.mjs` from the trusted installed Railyard root. Only on a fresh `clear`, immediately call `t3_thread_organize({action:"settle"})` once as the last tool call, omitting `threadId`.',
+  ].join("\n") + "\n";
+}
+
+function drainStdin() {
+  if (process.stdin.isTTY) return;
+  // Discard large prompts to avoid EPIPE. Some clients leave the pipe open.
+  setTimeout(() => process.stdin.destroy(), 1000).unref();
+  process.stdin.once("error", () => {});
+  process.stdin.resume();
+}
+
+if (process.argv.includes("--t3-completion-reminder")) {
+  // Synchronous Git lookups can outlast the drain timeout.
+  const remind = isT3Session() && !repoConfig().off;
+  drainStdin();
+  if (remind) process.stdout.write(t3CompletionReminder());
+} else {
+  hookInput().then((input) => {
+    if (!isAntigravity(input)) {
+      process.stdout.write(startupText(repoConfig()));
+      return;
+    }
+    // The workspace is unknown, so the guide could contradict its railyard.off.
+    if (input.oversizedPrefix !== undefined) {
+      process.stdout.write("{}\n");
+      return;
+    }
+    const text = startupText(repoConfig(targetDirectory(input.payload)));
+    // Antigravity parses stdout as strict protojson, which rejects unknown keys.
+    process.stdout.write(JSON.stringify({ injectSteps: [{ systemMessage: { systemMessage: text.trimEnd() } }] }) + "\n");
+  });
+}

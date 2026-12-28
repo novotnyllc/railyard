@@ -288,9 +288,9 @@ test("forged Antigravity input never reaches the guide", (t) => {
 });
 
 // Resolves with the output, elapsed time and any stdin write error.
-function stream(t, home, input, { end = false, args = [], env = {} } = {}) {
+function stream(t, home, input, { end = false, args = [], env = {}, nodeArgs = [] } = {}) {
   const started = performance.now();
-  const child = spawn(process.execPath, [script, ...args], { env: environment(home, env), timeout: 5000 });
+  const child = spawn(process.execPath, [...nodeArgs, script, ...args], { env: environment(home, env), timeout: 5000 });
   t.after(() => child.kill());
   let out = "";
   let writeError;
@@ -340,4 +340,71 @@ test("a client that leaves stdin open gets the guide, at once when its payload i
     // The open-pipe fallback alone takes 1000 ms.
     assert.ok(elapsed < 500, `took ${Math.round(elapsed)} ms`);
   }
+});
+
+test("T3 completion reminder emits concrete recipe only inside T3 without reading prompt", (t) => {
+  const home = fixture(t);
+  const nonT3Env = {
+    T3CODE_THREAD_ID: "",
+    CODEX_INTERNAL_ORIGINATOR_OVERRIDE: "",
+    T3CODE_DESKTOP_HOST_SCOPE: "",
+  };
+  const secretInput = { hook_event_name: "UserPromptSubmit", prompt: "SECRET_USER_PROMPT_VALUE" };
+  assert.equal(run(home, nonT3Env, secretInput, ["--t3-completion-reminder"]).out, "");
+  assert.equal(run(home, { ...nonT3Env, CODEX_INTERNAL_ORIGINATOR_OVERRIDE: "Codex Desktop" }, secretInput, ["--t3-completion-reminder"]).out, "");
+  assert.equal(run(home, { ...nonT3Env, T3CODE_THREAD_ID: "   " }, secretInput, ["--t3-completion-reminder"]).out, "");
+  for (const marker of [
+    { T3CODE_THREAD_ID: "thread-abc-secret" },
+    { CODEX_INTERNAL_ORIGINATOR_OVERRIDE: "T3 Code" },
+    { T3CODE_DESKTOP_HOST_SCOPE: "scope-xyz-secret" },
+  ]) {
+    const out = run(home, { ...nonT3Env, ...marker }, secretInput, ["--t3-completion-reminder"]).out;
+    assert.match(out, /required before every final reply, even for short tasks/);
+    assert.match(out, /top-level T3 thread/);
+    assert.match(out, /references\/task-titles\.md#thread-settlement/);
+    assert.match(out, /t3_thread_read.*T3CODE_THREAD_ID/);
+    assert.match(out, /Leave it open for PM ownership.*unfinished work.*Never.*holds.*uncertainty/);
+    assert.match(out, /node --disable-warning=ExperimentalWarning scripts\/t3-settle-check\.mjs/);
+    assert.match(out, /Only on a fresh `clear`, immediately call `t3_thread_organize\(\{action:"settle"\}\).*last tool call.*omitting `threadId`/);
+    assert.doesNotMatch(out, /SECRET_USER_PROMPT_VALUE|thread-abc-secret|scope-xyz-secret/);
+  }
+});
+
+test("T3 completion reminder drains oversized input without EPIPE on T3 and quiet paths", async (t) => {
+  const home = fixture(t);
+  const nonT3Env = {
+    T3CODE_THREAD_ID: "",
+    CODEX_INTERNAL_ORIGINATOR_OVERRIDE: "",
+    T3CODE_DESKTOP_HOST_SCOPE: "",
+  };
+  for (const size of [262144, 2097152]) {
+    const payload = JSON.stringify({ hook_event_name: "UserPromptSubmit", prompt: "x".repeat(size) });
+    const quiet = await stream(t, home, payload, { end: true, args: ["--t3-completion-reminder"], env: nonT3Env });
+    assert.equal(quiet.writeError, undefined);
+    assert.equal(quiet.out, "");
+    const active = await stream(t, home, payload, {
+      end: true,
+      args: ["--t3-completion-reminder"],
+      env: { ...nonT3Env, T3CODE_THREAD_ID: "thread-large" },
+    });
+    assert.equal(active.writeError, undefined);
+    assert.match(active.out, /^T3 completion check /);
+  }
+});
+
+test("slow Git configuration leaves the full drain interval for a large T3 prompt", async (t) => {
+  const home = fixture(t);
+  const slowConfig = path.join(home, "slow-config.cjs");
+  // Longer than the stdin timeout, within the Git lookup budget.
+  writeFileSync(slowConfig, `require("node:child_process").execFileSync = () => {
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1300);
+    return "";
+  };`);
+  const payload = JSON.stringify({ prompt: "x".repeat(2 * 1024 * 1024) });
+  const result = await stream(t, home, payload, {
+    nodeArgs: ["--require", slowConfig], args: ["--t3-completion-reminder"],
+    env: { T3CODE_THREAD_ID: "thread-slow" }, end: true,
+  });
+  assert.equal(result.writeError, undefined);
+  assert.match(result.out, /^T3 completion check /);
 });

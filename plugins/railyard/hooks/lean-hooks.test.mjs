@@ -10,17 +10,20 @@ import { featureStates } from "../skills/doctor/scripts/codex-features.mjs";
 const hookDirectory = path.dirname(fileURLToPath(import.meta.url));
 const pluginDirectory = path.resolve(hookDirectory, "..");
 const repositoryDirectory = path.resolve(pluginDirectory, "../..");
-test("both plugin manifests use the standard hook file, which registers only the startup guide", () => {
+test("both plugin manifests use the standard hook file for startup and T3 completion reminder", () => {
   for (const manifest of [".claude-plugin/plugin.json", ".codex-plugin/plugin.json"]) {
     assert.equal(JSON.parse(readFileSync(path.join(pluginDirectory, manifest), "utf8")).hooks, "./hooks/hooks.json", manifest);
   }
   const { hooks } = JSON.parse(readFileSync(path.join(hookDirectory, "hooks.json"), "utf8"));
-  assert.deepEqual(Object.keys(hooks), ["SessionStart"]);
+  assert.deepEqual(Object.keys(hooks), ["SessionStart", "UserPromptSubmit"]);
   assert.equal(hooks.SessionStart.length, 1);
-  const entries = hooks.SessionStart[0].hooks;
-  assert.equal(entries.length, 1);
-  assert.match(entries[0].command, /routing-charter\.js/);
-  assert.match(entries[0].commandWindows, /routing-charter\.js/);
+  assert.equal(hooks.SessionStart[0].hooks.length, 1);
+  assert.match(hooks.SessionStart[0].hooks[0].command, /routing-charter\.js"$/);
+  assert.match(hooks.SessionStart[0].hooks[0].commandWindows, /routing-charter\.js" \}$/);
+  assert.equal(hooks.UserPromptSubmit.length, 1);
+  assert.equal(hooks.UserPromptSubmit[0].hooks.length, 1);
+  assert.match(hooks.UserPromptSubmit[0].hooks[0].command, /routing-charter\.js" --t3-completion-reminder$/);
+  assert.match(hooks.UserPromptSubmit[0].hooks[0].commandWindows, /routing-charter\.js" --t3-completion-reminder \}$/);
 });
 
 test("documented suites match CI and run every test file once", () => {
@@ -89,6 +92,23 @@ test("railyard.off disables startup guidance in the repository and its worktrees
 
   assert.match(configure(main, home, "on").stdout, /railyard: on/);
   assert.match(charter(main, home), /^Railyard routing and publishing:/);
+
+  const reminder = (cwd) => {
+    const result = spawnSync(process.execPath, [path.join(hookDirectory, "routing-charter.js"), "--t3-completion-reminder"], {
+      cwd, encoding: "utf8", timeout: 5000, env: { ...isolatedEnv(home), T3CODE_THREAD_ID: "thread-1" },
+      input: JSON.stringify({ prompt: "SECRET_PROMPT_TEXT" }),
+    });
+    assert.ifError(result.error);
+    assert.equal(result.status, 0, result.stderr);
+    assert.doesNotMatch(result.stdout, /SECRET_PROMPT_TEXT/);
+    return result.stdout;
+  };
+  assert.match(configure(main, home, "off").stdout, /railyard: off/);
+  assert.equal(reminder(main), "");
+  assert.equal(reminder(path.join(root, "feature")), "");
+  assert.match(reminder(path.join(root, "cloned")), /^T3 completion check /);
+  assert.match(configure(main, home, "on").stdout, /railyard: on/);
+  assert.match(reminder(main), /^T3 completion check /);
 });
 
 test("review level changes the publishing requirement", (t) => {

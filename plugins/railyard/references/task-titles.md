@@ -54,6 +54,10 @@ and never repeat the suggestion after it is ignored or declined. An existing PM
 thread stays open even when idle until explicit retirement or confirmed
 transfer.
 
+In T3 Codex and Claude sessions where Railyard is enabled and `UserPromptSubmit`
+is supported, a hook repeats this completion checklist as plain developer context
+without inspecting the prompt. Antigravity receives `SessionStart` only.
+
 Never suggest or prompt to settle a thread at task end. A user-facing
 top-level T3 thread auto-settles by default once every request is complete
 and verified, nothing needs user attention and all checks below pass.

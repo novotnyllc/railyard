@@ -28,8 +28,10 @@
     upgrades are not faults.
 - Compound Engineering is optional. Check only requested or required stages, including
   `ce-babysit-pr` for a CE watch. Absence is healthy for native delivery.
-- Codex hook trust: verify the current hash of Railyard’s startup hook when
-  enabled and check that it supplies the expected delivery guidance.
+- In Codex, verify trust for each enabled Railyard hook. Check that
+  `SessionStart` supplies startup guidance and `UserPromptSubmit` reminds
+  top-level T3 agents to check for completion. Antigravity loads only
+  `SessionStart`.
 
 - For worker routing check the current installation's Orchestrate scripts
   on Node 24. Follow the [host protocol](../../../references/provider-task-routing.md#host-protocol)
