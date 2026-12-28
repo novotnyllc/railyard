@@ -1971,3 +1971,22 @@ test("handoff resumes automatically after one claim and stops only on hazards", 
   assert.match(continuity, /handoff\/SKILL\.md/);
   assert.match(continuity, /settle every attempt and release every writer.*rebind-parent.*newParentThreadId/);
 });
+
+test("pivots account for commitments, suggest Manage once, and guard opt-in T3 auto-settle", () => {
+  const titles = flat(read("references/task-titles.md"));
+  const readme = flat(read("../../README.md"));
+  const charter = flat(read("hooks/routing-charter.js"));
+  assert.match(charter, /references\/task-titles\.md#thread-settlement/);
+  assert.match(orchestrate, /Top-level title\/settlement.*task-titles\.md#thread-settlement/);
+  assert.match(titles, /## Thread settlement/);
+  assert.match(titles, /account for every request.*open commitments, decisions, follow-ups, user corrections and deferred ideas.*compaction and handoff.*Proposals are never approvals.*bounded worker context/);
+  assert.match(titles, /ongoing related outcomes or pivots.*suggest Manage once by default.*\$railyard:manage.*\/railyard:manage.*current chat PM.*reconcile open commitments and deferred ideas.*recommend a team/);
+  assert.match(titles, /Never auto-adopt or launch Manage.*do not nag.*routine or single tasks.*existing PM thread stays open even when idle until explicit retirement or confirmed transfer/);
+  assert.match(titles, /Never suggest or prompt to settle a thread at task end/);
+  assert.match(titles, /Auto-settlement is opt-in only.*every mixed ask is verified with routine success.*no user attention is needed/);
+  assert.match(titles, /active PM ownership, blockers, unacknowledged substantive results, running or unsettled children, open PRs or watches, active holds, an explicit `Never` setting or keep-open request, pins, snooze, or any uncertainty/);
+  assert.match(titles, /Do not apply a blanket endpoint veto/);
+  assert.match(titles, /top-level T3 thread.*t3_thread_organize\(\{action:"settle"\}\).*once as its last action.*omitting `threadId`.*Never archive.*never use a generic thread-update call/);
+  assert.match(titles, /T3 thread settings are independent.*unknown `Never`.*do not mutate real settings/);
+  assert.match(readme, /### T3 thread settlement.*never suggests settling.*\$railyard:manage.*independent thread settings.*`Never`.*never changes real T3 settings.*t3_thread_organize\(\{action:"settle"\}\).*auto-settle this T3 thread/);
+});

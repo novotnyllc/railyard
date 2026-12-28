@@ -82,6 +82,7 @@ test("the first prompt and a resumed session get Persistent intake before dispat
   const home = fixture(t);
   for (const source of ["startup", "resume", "compact", "fork"]) {
     const { out } = run(home, {}, { hook_event_name: "SessionStart", source, prompt: "private fixture" });
+    assert.match(out, /Pivots\/end: commitments\/Manage\/opt-in T3 settle \(references\/task-titles\.md#thread-settlement\)/);
     assert.match(out, /Suggest \/compact at milestones per references\/quota-aware-execution\.md#compaction/);
     assert.match(out, /Ponytail Ultra for planning\/design\/scope review \(references\/smallest-system\.md\), Full otherwise\. Honor overrides\/off\./);
     assert.match(out, /first prompt.*follow-up.*resume.*human-selected Persistent.*repair.*references\/persistent\.md.*cumulative limits/i);
