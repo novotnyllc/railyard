@@ -101,7 +101,7 @@ transfer only after [verified release](provider-handoffs.md#checkpoint-evidence)
 keeping claims through timeout or uncertain effects.
 
 After writers stop, clean task-created worktrees and local and remote branches.
-Recheck tips before deletion, reusing landing proof or verifying the intended base;
+Recheck tips before deletion. Reuse proof of intended base integration;
 for squashes match the merged PR head and confirm the squash on base.
 Delete an unintegrated task-only tip only with explicit authorization
 and verified obsolescence or supersession. Preserve active, shared, user-owned, protected, dirty,
@@ -112,7 +112,7 @@ Task archival and process cleanup require separate authorization.
 ## When the coordinator has nothing else to do
 
 Yield only with guaranteed resumption on child events, never in-turn
-notifications ([native follow-up](worker-surfaces.md#tool-behavior)). Otherwise batch `wait_agent` with long yields (30–60s+ within limits) and backoff—never 1–5s `wait`/`write_stdin`/`list_agents` polls. Poll only for recovery or waitless carriers, with deadline.
+notifications ([native follow-up](worker-surfaces.md#tool-behavior)). Otherwise batch `wait_agent` with long yields (30–60s+ within limits) and backoff—never 1–5s `wait`/`write_stdin`/`list_agents` polls. Poll only for recovery or waitless carriers, with deadline and backoff.
 
 ## User-visible tasks
 

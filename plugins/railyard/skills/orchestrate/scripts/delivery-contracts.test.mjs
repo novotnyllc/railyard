@@ -76,6 +76,23 @@ test("every relative markdown link in the plugin resolves", () => {
   assert.deepEqual(broken, []);
 });
 
+test("the composer and quickstart expose explicit setup requests without implicit ownership", () => {
+  const entry = read("skills/manage/SKILL.md");
+  for (const text of [entry, read("../../README.md")]) {
+    for (const request of ["Show recommended teams", "Start a small team", "Use the product team here",
+      "Set the archive engineer backup", "Change only research workers", "Remove the research worker override",
+      "Use Astra High for this implementation only.", "Resume this initiative",
+      "Refresh model recommendations for parametric CAD and engineering coordination using the last 30 days. Show what changed and why."]) {
+      assert.ok(text.includes("$railyard:manage " + request), request);
+    }
+    assert.ok(text.includes("Clear that backup.") && text.includes("Remove the archive engineer from this project."));
+  }
+  assert.match(entry, /Only on explicit request/);
+  assert.match(entry, /disable-model-invocation: true/);
+  assert.doesNotMatch(read("skills/manage/agents/openai.yaml"), /allow_implicit_invocation: false/);
+  assert.ok(read("skills/config/SKILL.md").includes("railyard.team"));
+});
+
 test("shipped instructions do not reference retired routing contracts", () => {
   const retired = [
     new RegExp([retiredRouting, "railyard:jev", "TYPESAFE_API_KEY"].join("|")),
