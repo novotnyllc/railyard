@@ -56,7 +56,7 @@ test("T3 visual verification hands screenshots to the lead through confirmed del
   }
   const policy = flat(read("references/visual-ui.md"));
   assert.match(policy, /Workers return representative screenshots.*lead-readable.*redact before sharing.*outside disposable worktrees until the lead/);
-  assert.match(policy, /Only the lead in the user-facing thread.*embedded PNG.*html_preview.*html_render.*htmlRender\.attachmentId.*before removing/);
+  assert.match(policy, /Only the lead in the user-facing thread.*embedded PNG.*html_preview.*only if every selected image is visible and readable.*80–2000.*preview again.*failed delivery.*html_render.*htmlRender\.attachmentId.*before removing/);
   assert.match(policy, /reconcile.*before retrying.*Never repost.*wake yourself.*unsupported, failed or unconfirmed.*report.*Retain only permitted, undelivered evidence/);
 });
 
