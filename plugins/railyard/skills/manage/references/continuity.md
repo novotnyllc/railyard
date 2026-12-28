@@ -161,6 +161,20 @@ agreed `dir` every time. Preserve the final `## T3 assignments` block on
 every other checkpoint write. It contains compact records and limits.
 Check all holds, authorization and accounting before effects.
 
+Resume T3 work in the original parent thread with the current PM claim
+and revision. A PM handoff preserves the record, but a different parent
+gets `wrong-parent` even for a new reservation in that record. Return to
+the original parent or report the block. Never substitute its ID or
+delete the assignments block.
+
+A reservation alone cannot tell you whether dispatch happened. If the
+task ID, child thread ID or run ID is missing on resume, keep the slot
+reserved and count the start. Match the host's dispatch record to
+`clientRequestId` and record the confirmed response with `start`. If
+unavailable, leave the attempt on hold. Never resend the request or
+clear the record to retry. A CLI capture alone cannot verify a launch.
+Follow [host observation](../../../references/t3.md#observe-and-verify).
+
 1. **reserve** takes `team` (the [selection input](../../../references/t3.md)),
    task `id`, checked `definition` such as
    `{"name":"engineer","version":"1.0.0","evidence":"check-1"}`,

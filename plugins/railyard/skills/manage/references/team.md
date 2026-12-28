@@ -146,18 +146,22 @@ task or a coexisting packet pin. A preference or an unchanged saved
 restriction needs no new attribution. Changing any part of an inherited
 ordered pair for one task, even just its effort or clearing its backup,
 requires an assignment source for that edit. A model-only requirement leaves
-effort open unless explicitly constrained. For one implementation,
+effort open unless explicitly constrained.
+
+Both examples ask an engineer to return proposed code in a reply for the
+lead to check. Neither grants tools, file edits or test execution. The
+first requires Astra High.
 
 ```json
-{"packet":{"client":"codex","batch":"app","defaults":{"scope":"app","data":"public","effects":[],"tools":[],"checks":["suite"],"endpoint":"local"},"tasks":[{"id":"edit","outputs":["code"]}],"access":[{"scope":"app","data":["public"],"tools":[]}],"models":[{"model":"gpt-6.3-astra","provider":"openai","levels":["high"]}]},"assignments":[{"id":"edit","role":"engineer","source":{"id":"edit","ref":"user-edit"},"choice":{"model":"astra","effort":"high","only":true}}]}
+{"packet":{"client":"codex","batch":"app","defaults":{"scope":"app","data":"public","effects":[],"tools":[],"checks":["logic"],"endpoint":"local"},"tasks":[{"id":"edit","outputs":["code"]}],"access":[{"scope":"app","data":["public"],"tools":[]}],"models":[{"model":"gpt-6.3-astra","provider":"openai","levels":["high"]}]},"assignments":[{"id":"edit","role":"engineer","source":{"id":"edit","ref":"user-edit"},"choice":{"model":"astra","effort":"high","only":true}}]}
 ```
 
-An effort-only pin still limits both members of a pair. Here Opus Medium
+In the second, an effort-only pin limits both members of a pair. Opus Medium
 qualifies. Neither Neon Medium nor the Astra High backup satisfies both
 instructions. Hold if Opus disappears.
 
 ```json
-{"packet":{"client":"codex","batch":"app","defaults":{"scope":"app","data":"public","effects":[],"tools":[],"checks":["suite"],"endpoint":"local"},"tasks":[{"id":"edit","outputs":["code"]}],"access":[{"scope":"app","data":["public"],"tools":[]}],"models":[{"model":"anthropic/claude-opus-5-6","provider":"anthropic","levels":["medium"]},{"model":"gpt-6.3-astra","provider":"openai","levels":["high"]},{"model":"antigravity-acp/gemini-4-neon","provider":"antigravity-acp","levels":["medium"]}],"constraints":[{"id":"edit","source":{"id":"edit","ref":"limit"},"pin":{"effort":"medium"}}]},"assignments":[{"id":"edit","role":"engineer","source":{"id":"edit","ref":"user-edit"},"choice":{"model":"opus","effort":"medium","backup":{"model":"astra","effort":"high"}}}]}
+{"packet":{"client":"codex","batch":"app","defaults":{"scope":"app","data":"public","effects":[],"tools":[],"checks":["logic"],"endpoint":"local"},"tasks":[{"id":"edit","outputs":["code"]}],"access":[{"scope":"app","data":["public"],"tools":[]}],"models":[{"model":"anthropic/claude-opus-5-6","provider":"anthropic","levels":["medium"]},{"model":"gpt-6.3-astra","provider":"openai","levels":["high"]},{"model":"antigravity-acp/gemini-4-neon","provider":"antigravity-acp","levels":["medium"]}],"constraints":[{"id":"edit","source":{"id":"edit","ref":"limit"},"pin":{"effort":"medium"}}]},"assignments":[{"id":"edit","role":"engineer","source":{"id":"edit","ref":"user-edit"},"choice":{"model":"opus","effort":"medium","backup":{"model":"astra","effort":"high"}}}]}
 ```
 
 For specialty work include the [versioned workload and current releases](../../../references/recommendations.md#apply-offline)

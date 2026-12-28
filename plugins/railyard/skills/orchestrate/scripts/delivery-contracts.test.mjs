@@ -430,7 +430,8 @@ test("user-visible tasks need a permitted destination, not a separate request", 
   assert.match(rules, /provider, tenant, account, and audience \(shared no more widely\)/);
   assert.match(rules, /title, brief, attachments, and inherited history/);
   assert.match(rules, /Every fork, even on the same account.*data-class check/);
-  assert.match(rules, /Codex Desktop remote-control carrier archives the tasks it completes, do not select it/);
+  assert.match(rules, /Codex Desktop remote-control carrier leaves completed tasks resumable\. Do not select it even via a provider bridge unless the user requests that operation/);
+  assert.match(rules, /Remote task archival, worktree cleanup and task deletion require separate explicit grants/);
   assert.match(rules, /owner-controlled policy.*provider, tenant, audience, and data class.*Block an unknown or unpermitted destination/);
   assert.match(rules, /returned task ID.*Do not create a task as a probe or trial-spawn one/);
   assert.match(rules, /never credentials, tokens, or recovery material/);

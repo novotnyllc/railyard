@@ -183,18 +183,20 @@ work before retrying. Replace only after [verified release](provider-handoffs.md
 A coordinator can open a task when it serves the authorized work or a
 user-raised initiative. Report worker-discovered side issues instead.
 A visible task is never a way to get a different model. No separate request
-is needed within the following limits.
+is needed within these limits.
 
-- Check the proposed title, brief, attachments, and inherited history. By default a new
+- Check the title, brief, attachments, and inherited history. By default a new
   non-forked task must use the current provider, tenant, account, and audience
   (shared no more widely), existing session data and a data class allowed by
   owner policy. Every fork, even on the same account, copies retained context
   and needs a destination and data-class check. For forks and any different
   destination require owner-controlled policy permitting provider, tenant,
   audience, and data class. Block an unknown or unpermitted destination.
-- Follow carrier creation and archive rules. While Roundhouse's Codex Desktop
-  remote-control carrier archives the tasks it completes, do not select it
+- Follow carrier creation and archive rules. Roundhouse's Codex Desktop
+  remote-control carrier leaves completed tasks resumable. Do not select it
   even via a provider bridge unless the user requests that operation.
+  Remote task archival, worktree cleanup and task deletion require separate
+  explicit grants.
 - Verify creation, messaging and waits in the live schema. Bind messages
   and waits to the returned task ID and provider metadata. Stop on missing
   or mismatched identity under [provider routing](provider-task-routing.md).
