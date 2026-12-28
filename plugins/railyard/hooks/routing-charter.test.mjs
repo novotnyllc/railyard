@@ -359,14 +359,13 @@ test("T3 completion reminder emits concrete recipe only inside T3 without readin
     { T3CODE_DESKTOP_HOST_SCOPE: "scope-xyz-secret" },
   ]) {
     const out = run(home, { ...nonT3Env, ...marker }, secretInput, ["--t3-completion-reminder"]).out;
-    assert.match(out, /T3 completion check \(required before final reply, even for short checks\):/);
+    assert.match(out, /required before every final reply, even for short tasks/);
     assert.match(out, /top-level T3 thread/);
     assert.match(out, /references\/task-titles\.md#thread-settlement/);
     assert.match(out, /t3_thread_read.*T3CODE_THREAD_ID/);
-    assert.match(out, /PM ownership/);
-    assert.match(out, /explicit hold\. Never bypass safety gates\./);
+    assert.match(out, /Leave it open for PM ownership.*unfinished work.*Never.*holds.*uncertainty/);
     assert.match(out, /node --disable-warning=ExperimentalWarning scripts\/t3-settle-check\.mjs/);
-    assert.match(out, /t3_thread_organize\(\{action:"settle"\}\).*last tool call.*omitting `threadId`/);
+    assert.match(out, /Only on a fresh `clear`, immediately call `t3_thread_organize\(\{action:"settle"\}\).*last tool call.*omitting `threadId`/);
     assert.doesNotMatch(out, /SECRET_USER_PROMPT_VALUE|thread-abc-secret|scope-xyz-secret/);
   }
 });
