@@ -1949,12 +1949,15 @@ test("handoff settles every kind of worker before releasing ownership", () => {
   assert.match(create, /heartbeat.*\/loop.*schedule.*[Cc]ancel/);
   assert.match(create, /checkpoint\.mjs release.*snapshot/);
   assert.match(create, /t3_thread_handoff.*continuationPrompt/);
-  assert.match(create, /t3_thread_launch.*only when the user explicitly asks/);
+  assert.match(create, /t3_thread_launch.*only when the user explicitly asks.*source_thread_title.*`title`/);
+  assert.match(create, /user-facing top-level thread.*source_thread_title.*current title.*t3_thread_list.*t3_thread_read.*never look up or record titles for child or worker threads.*task-titles\.md.*blank or containing control characters.*carry forward the prior `source_thread_title`/);
 });
 
 test("handoff resumes automatically after one claim and stops only on hazards", () => {
   const resume = flat(read("skills/handoff/references/resume.md"));
   assert.match(resume, /read-only.*handoff\.mjs claim.*checkpoint\.mjs claim.*rebind-parent.*continue immediately/);
+  assert.match(resume, /Match keywords against `title`, `source_thread_title`, `summary`, `keywords` and `branch`/);
+  assert.match(resume, /## Continue.*user-facing top-level thread.*source_thread_title.*rename the current thread to `source_thread_title` once.*t3_thread_update.*action: "rename".*omitting `threadId`.*exception to skipping routine resumes.*task-titles\.md.*never rename child or worker threads.*do not block resumption/);
   assert.match(resume, /in-use.*recover.*genuinely dead.*handoff\.mjs recover <slug> <id> --expect-generation <uuid>.*stale.*Stop/);
   // The body holds limits that list never shows, so every route reads it first.
   assert.match(resume, /handoff\.mjs list.*always run `handoff\.mjs read <ref>` on the final selection.*before checking live state or claiming.*## Check live state.*## Claim.*handoff\.mjs claim/);

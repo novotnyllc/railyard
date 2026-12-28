@@ -119,6 +119,7 @@ transfer_state: "quiesced"
 endpoint: "Merge and verify the released package"
 source_harness: "claude"
 source_thread_id: "optional"
+source_thread_title: "optional"
 recommended_lead: "optional model and effort"
 cwd: "/absolute/path/to/checkout"
 repository: "owner/name"
@@ -135,7 +136,15 @@ supersedes: "previous-slug"
 `role` is `manage`, `orchestrate`, `deliver` or `direct`. `transfer_state` is
 `quiesced`, `unquiesced-held` or `snapshot-only`. The keys through
 `source_harness`, plus `cwd`, are required. `endpoint` is the furthest result
-the user authorized, including stops such as plan-only.
+the user authorized, including stops such as plan-only. For a user-facing
+top-level thread, set `source_thread_title` to this thread's current title
+whenever the active host exposes it (for example, `t3_thread_list` or
+`t3_thread_read` in T3 Code, or the host's conversation metadata); never look
+up or record titles for child or worker threads
+([task titles](../../../references/task-titles.md)). Omit it when unavailable,
+blank or containing control characters; when superseding a handoff on a host
+without a valid thread title, carry forward the prior `source_thread_title` if
+one was recorded.
 
 Write the body as pointers. Link to plans, PRs, commits, checkpoints and
 logs instead of copying them. Include the core and any section that applies.
@@ -180,7 +189,8 @@ recovery if this thread is lost, so resuming one always asks first.
 **New thread in T3 Code.** Use `t3_thread_launch` only when the user explicitly asks
 to hand off into a new thread and the host offers it. Quiesce,
 write the handoff, then launch one thread in the same project and checkout
-with the resume command as its prompt. Report the returned link. If the
+using `source_thread_title` (or `title` if none was recorded) as its `title`
+and the resume command as its prompt. Report the returned link. If the
 launch response is lost, look for the thread before trying again.
 
 **Another machine through T3.** Before `t3_thread_handoff`, quiesce and

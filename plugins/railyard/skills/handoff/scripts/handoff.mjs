@@ -109,6 +109,9 @@ function metadata(text) {
   requireThat(["manage", "orchestrate", "deliver", "direct"].includes(fields.role), "Invalid role");
   requireThat(["quiesced", "unquiesced-held", "snapshot-only"].includes(fields.transfer_state), "Invalid transfer_state");
   requireThat(isAbsolute(fields.cwd), "Expected absolute cwd");
+  requireThat(fields.source_thread_title === undefined ||
+    (typeof fields.source_thread_title === "string" && fields.source_thread_title.trim() && !/\p{Cc}/u.test(fields.source_thread_title)),
+    "Invalid source_thread_title");
   return { fields, end };
 }
 
