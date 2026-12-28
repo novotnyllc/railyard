@@ -5,19 +5,23 @@
 //                    Railyard stands down there and in every worktree. A clone,
 //                    copy or move no longer matches the path, so it comes back on.
 //   railyard.review  full | light | checks: the pre-push review level (default light).
+//   railyard.merge   manual | auto: PR merge policy after checks and automated
+//                    reviews settle (default manual).
 //
 // Repository git config lives in the shared git directory, so worktrees share
-// it and it is never committed. A repository review setting overrides the
-// personal default in global git config.
+// it and it is never committed. A repository setting overrides the personal
+// default in global git config.
 const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
 
 const REVIEW_LEVELS = ["full", "light", "checks"];
-const DEFAULTS = Object.freeze({ review: "light" });
+const MERGE_MODES = ["manual", "auto"];
+const DEFAULTS = Object.freeze({ review: "light", merge: "manual" });
 
-function git(args, cwd) {
-  return execFileSync("git", args, { cwd, encoding: "utf8", timeout: 1500, stdio: ["ignore", "pipe", "ignore"] }).trim();
+function git(args, cwd, { trim = true } = {}) {
+  const out = execFileSync("git", args, { cwd, encoding: "utf8", timeout: 1500, stdio: ["ignore", "pipe", "ignore"] });
+  return trim ? out.trim() : out;
 }
 
 function samePath(a, b) {
@@ -51,22 +55,24 @@ function markerOff(start) {
 function repoConfig(start) {
   const cwd = typeof start === "string" && start ? start : process.cwd();
   let raw = "";
-  try { raw = git(["config", "--get-regexp", "^railyard\\."], cwd); } catch {}
+  try { raw = git(["config", "--null", "--get-regexp", "^railyard\\."], cwd, { trim: false }); } catch {}
   const values = {};
-  for (const line of raw.split("\n")) {
-    const space = line.indexOf(" ");
-    if (space <= 0) continue;
-    const key = line.slice(0, space);
-    if (key === "railyard.off" || key === "railyard.review") values[key] = line.slice(space + 1).trim();
+  for (const entry of raw.split("\0")) {
+    if (!entry) continue;
+    const nl = entry.indexOf("\n");
+    const key = nl >= 0 ? entry.slice(0, nl) : entry;
+    const value = nl >= 0 ? entry.slice(nl + 1) : "";
+    if (key === "railyard.off" || key === "railyard.review" || key === "railyard.merge") values[key] = value;
   }
   let off = markerOff(cwd);
   if (!off && values["railyard.off"]) {
-    try { off = samePath(values["railyard.off"], git(["rev-parse", "--path-format=absolute", "--git-common-dir"], cwd)); } catch {}
+    try { off = samePath(values["railyard.off"].trim(), git(["rev-parse", "--path-format=absolute", "--git-common-dir"], cwd)); } catch {}
   }
   return {
     off,
     review: REVIEW_LEVELS.includes(values["railyard.review"]) ? values["railyard.review"] : DEFAULTS.review,
+    merge: MERGE_MODES.includes(values["railyard.merge"]) ? values["railyard.merge"] : DEFAULTS.merge,
   };
 }
 
-module.exports = { repoConfig, REVIEW_LEVELS };
+module.exports = { repoConfig, REVIEW_LEVELS, MERGE_MODES };

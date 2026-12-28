@@ -25,7 +25,7 @@ Local only. No push, merge, deployment or external requests.
 
 Before shipping, consider a second failure. What if the receiver saved an order and *then* returned `503`? A blind retry could duplicate it. [Check both cases](/delivery/lifecycle/#the-second-failure) before deciding whether to publish.
 
-**Choose where to stop before requesting a change.** For authorized work, a plain fix, implementation, or open-PR request includes merge, any required release or deployment, and verification where the change is used. Required approvals and repository holds still apply.
+**Choose where to stop before requesting a change.** By default (`railyard.merge` unset or `manual`), a plain fix, implementation, or open-PR request opens a ready PR, settles checks and automated reviews, and hands back for merge approval. When `railyard.merge` is `auto` (globally or per repository) or merge is explicitly requested, it continues through merge, any required release or deployment, and verification where the change is used. Required approvals and repository holds still apply.
 
 ## Publish for review
 

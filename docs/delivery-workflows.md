@@ -28,12 +28,11 @@ spending and publication at the action they govern.
 | Authorized fleet placement | Worker on a verified route | Acceptance evidence from the assigned host and carrier |
 
 Assign `deliver` for implementation, fixes, and open-PR intent. The worker
-uses native tools and selects a CE workflow only when explicitly requested or required by the repository. For authorized repository
-work, ordinary requests run through confirmed merge and any required release
+uses native tools and selects a CE workflow only when explicitly requested or required by the repository. Merge authority follows effective `railyard.merge` (`manual` by default, overridable via global or repository Git config): under `manual`, ordinary requests open a ready PR, settle required checks and automated reviews, resolve valid findings, prevent automatic landing, and hand back for merge approval; under `auto` or an explicit merge request, they run through confirmed merge and any required release
 or deployment and consumer verification. Plan-only, diagnosis-only,
 review-only, local-only, PR-only, and no-merge requests stop at their stated
 endpoint. Required approvals and repository holds take precedence.
-For PR-only or push-only work, apply the [merge authorization at publication](../plugins/railyard/references/merge-queues.md#holds) rules before publishing. Follow the repository's merge queue
+For PR-only, push-only, or `manual` work without explicit landing authority, apply the [merge authorization at publication](../plugins/railyard/references/merge-queues.md#holds) rules before publishing. Follow the repository's merge queue
 where configured. For a direct merge, verify the reviewed head, required
 checks and approvals, and review-thread resolution before merging. Confirm
 that the PR landed.

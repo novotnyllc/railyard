@@ -76,12 +76,11 @@ Use the project's existing browser and accessibility checks for the changed surf
 
 ## Merge after review and CI
 
-Once the delivery owner settles the current PR, check the repository's merge requirements
-and confirm the head still matches the reviewed commit. Follow the configured
+Once the delivery owner settles the current PR, check effective `railyard.merge` (`manual` by default, or `auto` via global/local Git config) and the repository's merge requirements. Under `manual` without explicit merge authorization, hand back for merge approval and keep non-draft hold protection in place. Under `auto` or explicit landing authority, confirm the head still matches the reviewed commit. Follow the configured
 queue where present. For a direct GitHub merge, use the repository's merge
 strategy and pin the reviewed SHA with the GitHub CLI's
 `--match-head-commit` option. Verify that the PR merged. New PRs open ready for review and never as drafts.
-Preserve existing drafts and external holds. For PR-only or push-only work, apply the [merge authorization at publication](https://github.com/novotnyllc/railyard/blob/main/plugins/railyard/references/merge-queues.md#holds) rules and verify
+Preserve existing drafts and external holds. For PR-only, push-only, or `manual` work without explicit merge authorization, apply the [merge authorization at publication](https://github.com/novotnyllc/railyard/blob/main/plugins/railyard/references/merge-queues.md#holds) rules and verify
 protection against automatic merge before publication or stop. When
 landing is authorized, let the queue enforce its required checks without
 adding a routine hold.
