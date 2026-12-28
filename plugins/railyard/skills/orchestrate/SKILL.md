@@ -43,7 +43,7 @@ Run `scripts/route.mjs` via the [host protocol](../../references/provider-task-r
 
 [Top-level title](../../references/task-titles.md). [Brief](../../references/agent-coordination.md#worker-briefs-and-evidence) once. Answer the user's latest message first. Prioritize unrelated work without losing open outcomes. Return findings once to the same eligible owner. [Wait for events](../../references/agent-coordination.md#when-the-coordinator-has-nothing-else-to-do) for decisions, exceptions, requested checkpoints or final acceptance.
 
-Batch reads and commands. Request change-only summaries, failures, completion and evidence paths. Consider compacting at real boundaries if supported. Preserve task/owner IDs, endpoint, scope, stops, decisions, approvals, reviewed tree, worktrees, limits, pending checks, evidence and next gate. Resume in the same chat without new workers or files.
+Batch reads and commands. Request change-only summaries, failures, completion and evidence paths. [Show screenshots](../../references/visual-ui.md). Consider compacting at real boundaries if supported. Preserve task/owner IDs, endpoint, scope, stops, decisions, approvals, reviewed tree, worktrees, limits, pending checks, evidence and next gate. Resume in the same chat without new workers or files.
 
 ## Load only when needed
 
