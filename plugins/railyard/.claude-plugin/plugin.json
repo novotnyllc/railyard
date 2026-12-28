@@ -22,6 +22,7 @@
     "./skills/config",
     "./skills/doctor",
     "./skills/deliver",
+    "./skills/handoff",
     "./skills/manage",
     "./skills/orchestrate",
     "./skills/recommend",

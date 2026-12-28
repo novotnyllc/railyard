@@ -1,0 +1,178 @@
+# Create a handoff
+
+Settle the work first, then write what remains. Use the sections below that
+match this thread and skip the rest.
+
+## Quiesce and reconcile
+
+1. Stop assigning work. List every worker, watcher, wake and pending effect
+   this thread owns.
+2. Settle each one as described below. Prefer letting a nearly finished
+   worker complete over stopping it.
+3. Compare each worktree, branch tip, dirty file and task state with what
+   its worker reported. Commit only where already authorized. Otherwise keep
+   the worktree and record its path and pending edits.
+4. Set `transfer_state` to `quiesced` only when no worker, wake or uncertain
+   effect from this thread can still change anything. Otherwise use
+   `unquiesced-held` and list exactly what is still live.
+
+### Claude Code
+
+- **Agent Teams** (`TeamCreate`, teammates and a shared task list). Stop new
+  assignments. Send each teammate `shutdown_request` and wait for it to stop.
+  Reconcile worktrees, branches, dirty files and task states. Clean up the
+  team session only after every output is committed or recorded in a retained
+  worktree. Never delete a dirty worktree. A new session cannot rejoin the
+  team, so record its roster, roles, models, owned paths and remaining tasks.
+- **Native subagents** (`Agent`). Let active writers finish or stop them,
+  then reconcile as below.
+
+### Codex
+
+- **Native workers** (`spawn_agent`). Finish or stop active writers with
+  `interrupt_agent`. Verify they stopped, then reconcile diffs, tips and
+  pending edits under [changing settings](../../../references/provider-handoffs.md#changing-settings).
+- **Visible threads** (`create_thread`). These outlive this thread. Record
+  `threadId`, host, `afterCursor`, status and owned scope. Mark one
+  `adoptable-by-id` only when existing grants permit the successor to message
+  it. A thread still writing makes the handoff `unquiesced-held`.
+
+### Antigravity Swarm
+
+Inspect every worker workspace with the [Swarm adapter](../../orchestrate/references/antigravity-swarm.md).
+Never run `swarm(action="kill")` on a `share` or `branch` workspace that is
+dirty or not integrated, because it deletes the files. Move that work to a
+persistent branch or worktree when authorized. Otherwise leave the worker
+`waiting`, record its workspace and warn the user explicitly.
+
+### T3 Code
+
+For each `delegate_task` child, let it settle or call `task_cancel` once.
+Confirm the exact run with `t3_thread_read`. Record it with
+`t3-attempt.mjs` `observe`, then `release` each writer after reconciling its
+changes. Follow [T3 attempts](../../manage/references/continuity.md#t3-attempts).
+If a child is still running, record its `taskId`, `childThreadId` and `runId`
+and use `unquiesced-held`. A successor in another thread cannot rebind the
+record until every attempt is settled.
+
+### Wakes
+
+Find every Codex heartbeat, Claude `/loop` and Antigravity `schedule` this
+thread created. Cancel each before releasing anything, so the old thread
+cannot wake and change the work. Record the trigger the successor should
+restore. If one cannot be cancelled, use `unquiesced-held`.
+
+### Delivery
+
+- Stop an in-turn native watch cleanly. Preserve an external `ce-babysit-pr`
+  watcher and record it. The successor must not start a second one.
+- Record which holds this workflow applied and which are external, the
+  `railyard.review` level, the last reviewed head SHA, whether the automated
+  repair batch is spent, `gh-stack` order and the remaining delivery tail.
+- When the next thread stays on this host, record the 1Password tmux socket
+  and agreed cutoff, never session values. When work ends or leaves the
+  host, stop the `op-refresh.mjs` job through its shell.
+
+### Manage checkpoint
+
+Save the latest state to the [checkpoint](../../manage/references/continuity.md#local-fallback)
+last, after workers settle. For a clean transfer run `checkpoint.mjs release`
+and record the slug and the returned revision. For a `snapshot`, or while
+anything is held, keep the claim and say so. For a tracker, use its own
+conditional release.
+
+## Write the file
+
+Pass the whole document on stdin to `handoff.mjs create <slug>`. Choose a
+short slug from the subject. A taken slug gets a numeric suffix, so use the
+slug the helper returns. When replacing the handoff this thread resumed
+from, add `--supersedes <previous-slug>`. Use `--out <absolute-file>` only
+for a copy the user wants elsewhere. A copy outside the store is treated as
+untrusted on resume and cannot be claimed.
+
+Frontmatter is flat. Each value is a JSON string or an array of JSON
+strings. Keep it within 64 lines and 16 KiB. Omit optional keys that do not
+apply.
+
+```yaml
+---
+contract: "railyard-handoff/v1"
+created_at: "2026-01-02T03:04:05Z"
+title: "Resumable imports"
+summary: "Parser merged. Retry PR waits on review."
+keywords: ["imports", "retry"]
+role: "deliver"
+transfer_state: "quiesced"
+endpoint: "Merge and verify the released package"
+source_harness: "claude"
+source_thread_id: "optional"
+recommended_lead: "optional model and effort"
+cwd: "/absolute/path/to/checkout"
+repository: "owner/name"
+repo_root_sha: "output of git rev-list --max-parents=0 HEAD, last line"
+branch: "feat/imports"
+head: "full commit SHA"
+manage_checkpoint: "catalog@revision"
+active_pr: "https://example.com/owner/name/pull/12"
+team_runtime: "agent-teams"
+supersedes: "previous-slug"
+---
+```
+
+`role` is `manage`, `orchestrate`, `deliver` or `direct`. `transfer_state` is
+`quiesced`, `unquiesced-held` or `snapshot-only`. The keys through
+`source_harness`, plus `cwd`, are required. `endpoint` is the furthest result
+the user authorized, including stops such as plan-only.
+
+Write the body as pointers. Link to plans, PRs, commits, checkpoints and
+logs instead of copying them. Include the core and any section that applies.
+
+```md
+# Core
+Outcome and approved scope
+User said: requests, approvals, limits and holds, quoted or closely paraphrased
+Agent inferred: assumptions and unconfirmed choices
+Done, with evidence. Remaining, in order. Next action
+Checks run and results. Failed approaches worth avoiding
+Dirty or untracked files and why they matter
+Still live or uncertain
+# Orchestrate
+Units: scope, status, owner, worktree, branch, tip, checks
+Workers and team roster: role, model, effort, owned paths, IDs, adoptable-by-id
+Integration owner, dependencies, remaining budget and capacity limits
+# Deliver
+PRs and order, last reviewed head, review level, checks, open threads
+Workflow holds, external holds, watcher, repair batch, delivery tail
+# Manage
+Checkpoint location, slug, revision and claim state
+Pending decisions, next milestone, T3 parent thread and unsettled attempts
+```
+
+Before writing, check the text for secrets, private host details the
+successor does not need and other people's private data. Replace each secret
+with the name of the place it is stored.
+
+If `create` fails, fix the reported problem and run it again. Work stays
+settled in the meantime. Do not write the file by hand into the store.
+
+## Snapshot
+
+Read the same state without stopping workers, cancelling wakes or releasing
+the checkpoint. Set `transfer_state` to `snapshot-only` and list everything
+still live. This thread remains the owner and continues. A snapshot is for
+recovery if this thread is lost, so resuming one always asks first.
+
+## New thread or machine
+
+**New thread in T3 Code.** Use `t3_thread_launch` only when the user explicitly asks
+to hand off into a new thread and the host offers it. Quiesce,
+write the handoff, then launch one thread in the same project and checkout
+with the resume command as its prompt. Report the returned link. If the
+launch response is lost, look for the thread before trying again.
+
+**Another machine through T3.** Before `t3_thread_handoff`, quiesce and
+write the handoff the same way. The file and its claim stay on this machine,
+so put the summary, next action, limits and pointers in
+`continuationPrompt`. Flag what does not cross: unpushed commits, retained
+worktrees, the local Manage checkpoint, running jobs, tmux and 1Password
+sessions. Push or copy anything only under existing authority.

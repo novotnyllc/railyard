@@ -79,6 +79,7 @@ unnecessary private content.
 
 ## Handoff and wakes
 
+To move this thread's live work use [Handoff](../../handoff/SKILL.md).
 For a new conversation or harness, pass the authorized location, initiative
 ID, last revision, holds and next trigger. Quiesce old management actions
 and wakes, save pending effects, release and have one successor claim.
@@ -162,10 +163,13 @@ every other checkpoint write. It contains compact records and limits.
 Check all holds, authorization and accounting before effects.
 
 Resume T3 work in the original parent thread with the current PM claim
-and revision. A PM handoff preserves the record, but a different parent
-gets `wrong-parent` even for a new reservation in that record. Return to
-the original parent or report the block. Never substitute its ID or
-delete the assignments block.
+and revision. A different parent gets `wrong-parent`, even for a new
+reservation. To move the record, settle every attempt and release every
+writer. Then the new PM claims it and runs **rebind-parent** with the
+recorded `parentThreadId` and its own actual thread as `newParentThreadId`.
+Records, limits and starts carry over. Old children stay under their first
+parent, so start fresh ones. On a hold return to the original parent or
+report the block. Never edit the ID or delete the assignments block.
 
 A reservation alone cannot tell you whether dispatch happened. If the
 task ID, child thread ID or run ID is missing on resume, keep the slot

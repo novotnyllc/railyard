@@ -155,6 +155,14 @@ function reconcile(command, input, state, options) {
   return { ...result, verified, ...(a.cancelled && { action: "late" }) };
 }
 
+function rebind({ newParentThreadId }, state) {
+  requireState(t3Id(newParentThreadId) && newParentThreadId !== state.parentThreadId, "wrong-parent");
+  requireState(!state.records.some(pending), "reconcile-attempt");
+  requireState(!state.records.some(a => a.write && !a.release), "reconcile-writer");
+  state.parentThreadId = newParentThreadId;
+  return { action: "rebound", parentThreadId: newParentThreadId };
+}
+
 export async function updateAttempt(command, input, options = {}) {
   const { revision, owner, parentThreadId, limits } = input;
   const [header, ...lines] = checkpoint(input, "read").split("\n\n");
@@ -164,7 +172,8 @@ export async function updateAttempt(command, input, options = {}) {
   const state = block === undefined ? { parentThreadId, limits: { parallel: limits?.parallel, starts: limits?.starts }, records: [] }
     : JSON.parse(block);
   requireState(parentThreadId === state.parentThreadId && Array.isArray(state.records), "wrong-parent");
-  const result = command === "reserve" ? await reserve(input, state, options) : reconcile(command, input, state, options);
+  const result = command === "reserve" ? await reserve(input, state, options) :
+    command === "rebind-parent" ? rebind(input, state) : reconcile(command, input, state, options);
   if (result.unchanged) return { ...result, revision };
   const saved = checkpoint(input, "write", [revision, owner], text + marker + JSON.stringify(state) + "\n");
   return { ...result, revision: saved.split("\n")[0].slice(10) };
