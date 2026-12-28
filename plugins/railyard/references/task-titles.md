@@ -54,31 +54,42 @@ and never repeat the suggestion after it is ignored or declined. An existing PM
 thread stays open even when idle until explicit retirement or confirmed
 transfer.
 
-Never suggest or prompt to settle a thread at task end. Auto-settlement
-requires both explicit user opt-in and affirmative evidence that this thread
-permits auto-settle. Current T3 reads do not expose `Auto-settle behavior`, so
-a general opt-in alone cannot override an unknown `Never` preference. When that
-setting is hidden, require the user's explicit statement about this thread's
-setting (for example, `I checked that Auto-settle behavior isn't Never for this
-thread. Auto-settle it when every request is complete and nothing needs my
-attention.`). Whenever the setting is `Never` or unknown, leave the thread open
-silently.
+Never suggest or prompt to settle a thread at task end. A user-facing
+top-level T3 thread auto-settles by default once every request is complete
+and verified, nothing needs user attention and all checks below pass.
+Verified routine completion reports (including completed implementation, green
+delivery, and short verification answers) require no user acknowledgement.
 
-Before requesting settlement, read fresh metadata for the current thread only
+Read fresh metadata for the current thread only
 (pins, snooze, waiting input, tasks, watches and PR state) and skip unrelated
-threads. Settle only when every request in the conversation is verified with
-routine success and nothing needs user attention. Leave the thread open on any
-veto: active PM ownership, pending decisions or approvals, blockers,
-unacknowledged substantive results, running or unsettled children, background
-work, open PRs or watches, active holds, pins, snooze, keep-open requests,
-`Never` or unknown auto-settle preference, or any other uncertainty.
+threads. Keep it open for active PM ownership, unresolved
+commitments (distinct from mere ideas, deferred suggestions, or concluded
+notes), pending suggestions, ongoing discussion, pending decisions or approvals,
+blockers, results needing attention, running or unsettled children, background
+work, queued requests, open PRs or watches, active holds, pins, snooze,
+keep-open requests or `Auto-settle behavior` → `Never`.
 
-Only a user-facing top-level T3 thread may settle itself, calling
+T3's thread tools can omit the `Never` preference. The local check performs
+a read-only single-row lookup for `T3CODE_THREAD_ID` in
+`${T3CODE_HOME:-~/.t3}/userdata/statev2.sqlite`. It checks top-level ownership,
+`Never`, pins, snoozes and manual overrides. If it prints `hold`, fails, or is
+unavailable, or anything is uncertain, leave the thread open silently.
+
+After all other checks, immediately before each settlement request, run this
+from the trusted installed Railyard plugin root (never a workspace path).
+Never reuse a result from a pivot, earlier turn or previous check.
+
+```sh
+node --disable-warning=ExperimentalWarning scripts/t3-settle-check.mjs
+```
+
+Only a fresh `clear` allows the current top-level T3 thread to call
 `t3_thread_organize({action:"settle"})` once as its last tool call before the
-final reply while omitting `threadId`. Never archive threads and never use a
-generic thread-update call for settlement. Child and worker threads never
-settle top-level or sibling threads. T3 independently auto-settles threads
-using its own inactivity and PR settings, and users can choose
-`Auto-settle behavior` → `Never` on PM chats. Never modify T3 settings. If
-settlement is unavailable or fails, leave the thread open silently. Inability
-to settle never fails a completed task.
+final reply while omitting `threadId`. For host on-merge triggers with
+unfinished work, call `unsettle` only when T3 explicitly instructs it. Never
+archive threads and never use a generic thread-update call for settlement.
+Child and worker threads never settle top-level or sibling threads. T3
+independently auto-settles threads using its own inactivity and PR settings,
+and users can choose `Auto-settle behavior` → `Never` on PM chats. Never
+modify T3 settings. If settlement is unavailable or fails, leave the thread open
+silently. Inability to settle never fails a completed task.

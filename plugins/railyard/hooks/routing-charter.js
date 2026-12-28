@@ -100,8 +100,8 @@ function startupText(config) {
     "Expand aliases: mapped files/roots/<skill>/SKILL.md. Links source-relative, references/ Railyard-relative.",
     "Handle questions/short tasks directly. railyard:recommend advises. railyard:orchestrate handles explicit Railyard requests, coordination, long/complex work and authorized delivery.",
     "Ponytail Ultra for planning/design/scope review (references/smallest-system.md), Full otherwise. Honor overrides/off.",
-    "First prompt/follow-up/resume: human-selected Persistent, [repair briefs](references/persistent.md), cumulative limits.",
-    "Apply references/lead-relaunch.md#direct-review (Codex active-turn.mjs) before confirmation/delegation. Coordinators delegate natively in-harness, resume eligible owners, verify without duplication. Never self-launch outside references/worker-surfaces.md#harness-boundary. Ask only about user-dependent blockers.",
+    "First prompt/follow-up/resume: human-selected Persistent, [repair](references/persistent.md), cumulative limits.",
+    "references/lead-relaunch.md#direct-review (Codex active-turn.mjs) before confirmation/delegation. Coordinators delegate natively in-harness, resume eligible owners, verify without duplication. Never self-launch outside references/worker-surfaces.md#harness-boundary. Ask only about user-dependent blockers.",
     "One owner implements, checks, repairs through feedback/CI. Batch reads. Report decisions/failures/completion/evidence once. Workers never re-enter. Preserve scope, approvals, data boundaries.",
     "T3: [Verify inline screenshots](references/visual-ui.md) before visual reports/cleanup.",
     "Planning/review never authorize execution/publication. Offer client Orchestrate command/plan path, await execution intent.",
@@ -112,7 +112,7 @@ function startupText(config) {
     `Before each push (including CE/LFG), ${review}`,
     "Reassess model/effort at dispatch/resume (references/worker-surfaces.md#model-discovery). Any eligible model decides/reviews. Keep selected models (references/agent-coordination.md).",
     ...(overridePath ? [`User override: ${overridePath}.`] : []),
-    "At pivots/completion apply references/task-titles.md#thread-settlement.",
+    "Read [pivots/completion](references/task-titles.md#thread-settlement). Auto-settle eligible T3 tasks.",
     "Suggest /compact at milestones per references/quota-aware-execution.md#compaction. Keep watchers. CE only if user-requested/repository-required.",
   ];
   return lines.join("\n") + "\n";
