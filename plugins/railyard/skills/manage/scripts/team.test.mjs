@@ -826,15 +826,56 @@ test("only an attributable, compatible one-off can inherit a required model", as
   for (const { decisions: [d] } of await both(input)) assert.deepEqual([d.action, d.reason], ["blocked", "checkpoint-owner"]);
 });
 
-test("the documented pin runs from the CLI and a changed pair only previews there", async t => {
+test("a claimed model, provider or effort leaves automatic selection and saved settings unchanged", async () => {
+  const opusRow = "anthropic/claude-opus-5-6";
+  const listed = [{ model: opusRow, provider: "anthropic", levels: ["medium"] }, { model: astra, provider: "openai", levels: ["high"] }];
+  const request = pin => ({ nonGit: true, initiative: { template: "product" },
+    packet: { client: "codex", batch: "app", models: listed,
+      defaults: { scope: "app", data: "public", effects: [], tools: [], checks: ["logic"], endpoint: "local" },
+      tasks: [{ id: "edit", outputs: ["code"] }], access: [{ scope: "app", data: ["public"], tools: [] }],
+      ...(pin && { constraints: [{ id: "edit", source: { id: "edit", ref: "no-such-message" }, pin }] }) },
+    assignments: [{ id: "edit", role: "engineer" }] });
+  const automatic = await runTeam(request(), "select", isolated());
+  assert.deepEqual([automatic.decisions[0].model, automatic.decisions[0].effort], [opusRow, "medium"]);
+  const named = { provider: "openai", model: astra, effort: "high" };
+  for (const pin of [named, { model: astra }, { provider: "openai" }, { effort: "high" }]) {
+    const input = request(pin), before = structuredClone(input);
+    assert.deepEqual(await runTeam(input, "select", isolated()), automatic, JSON.stringify(pin));
+    assert.deepEqual(input, before);
+  }
+  const [shown] = (await runTeam(request(named), "preview", isolated())).decisions;
+  assert.deepEqual([shown.model, shown.selectionHold, shown.args], [astra, undefined, undefined]);
+  const denied = await runTeam(request(named), "select", { ...isolated(), resolveChoice: () => null });
+  assert.equal(denied.decisions[0].reason, "choice-unverified");
+  for (const bad of [{ ...named, originalUser: true }, { transport: "t3" }, { model: "Not A Model" }]) {
+    const result = await runTeam(request(bad), "select", isolated());
+    assert.notEqual(result.decisions?.[0].action, "assign", JSON.stringify(bad));
+    assert.equal(result.decisions?.[0].args, undefined, JSON.stringify(bad));
+  }
+  // A claim on a review drops only the model. The review rule stays.
+  const review = request(named);
+  review.packet.tasks[0].outputs = ["finding"];
+  review.packet.constraints[0].review = "independent";
+  review.assignments[0].role = "review";
+  const unclaimed = structuredClone(review);
+  delete unclaimed.packet.constraints[0].pin;
+  delete unclaimed.packet.constraints[0].source;
+  assert.deepEqual(await runTeam(review, "select", isolated()), await runTeam(unclaimed, "select", isolated()));
+});
+
+test("the CLI previews a named worker without changing automatic selection", async t => {
   const { team } = checkout(t);
   const guide = readFileSync(join(plugin, "skills/manage/references/team.md"), "utf8");
   const examples = [...guide.matchAll(/```json\n([\s\S]*?)\n```/g)].map(match => JSON.parse(match[1]));
   assert.equal(examples.length, 2);
   const [pinned, changed] = examples;
+  const { decisions: [previewed] } = await team(pinned, "preview");
+  assert.deepEqual([previewed.model, previewed.effort, previewed.source, previewed.verification, previewed.selectionHold, previewed.args],
+    [astra, "high", "user-edit", "attributed", undefined, undefined]);
+  const { decisions: [selected] } = await team(pinned, "select");
+  assert.deepEqual([selected.model, selected.effort, selected.source, selected.verification],
+    ["anthropic/claude-opus-5-6", "medium", null, "none"]);
   for (const command of ["preview", "select"]) {
-    const { decisions: [d] } = await team(pinned, command);
-    assert.deepEqual([d.model, d.effort, d.source, d.verification, !!d.args], [astra, "high", "user-edit", "attributed", command === "select"]);
     const unavailable = structuredClone(examples[1]);
     unavailable.packet.models.shift();
     assert.equal((await team(unavailable, command)).decisions[0].action, "blocked");
@@ -1190,10 +1231,10 @@ test("host proof of a provider list must match the actual grant and never widens
     input.packet.access[0].providers = actual;
     assert.equal((await pick(input, proof(["openai"]))).reason, "access-unverified");
   }
-  // A sourced pin already names the provider, so the narrower grant changes nothing.
+  // A claimed provider cannot resolve the narrower grant.
   input.packet.access[0].providers = ["openai"];
   input.packet.constraints = [{ id: "edit", source: { id: "edit", ref: "user" }, pin: { provider: "openai" } }];
-  assert.equal((await pick(input, isolated())).model, astra);
+  assert.equal((await pick(input, isolated())).reason, "access-unverified");
 });
 
 test("no caller option can turn the comparison pass into a dispatch beyond the grant", async () => {

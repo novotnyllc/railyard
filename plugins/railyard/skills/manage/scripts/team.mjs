@@ -5,7 +5,7 @@ import { teamConfig } from "../../config/scripts/team-config.mjs";
 import { capabilityRows, t3Request } from "../../orchestrate/scripts/t3.mjs";
 import { discover } from "../../orchestrate/scripts/bindings.mjs";
 import { opaque } from "../../orchestrate/scripts/recovery.mjs";
-import { bundledNeon, route } from "../../orchestrate/scripts/route.mjs";
+import { bundledNeon, route, withoutClaimedModels } from "../../orchestrate/scripts/route.mjs";
 import { expandSelect } from "../../orchestrate/scripts/select-packet.mjs";
 import { fields, inventory, layered, primaryAllowed, resolveChoice, roles, sameSetting, settingFor, validRole, validateTeam } from "./preferences.mjs";
 
@@ -83,8 +83,10 @@ export async function runTeam(input, command = "preview", options = {}) {
   validateTeam(initiative);
   const { team, revision } = nonGit === true ? { team: {} } : teamConfig(process.cwd());
   const layers = [team, initiative];
-  const packet = input.packet && expandSelect(input.packet);
-  if (packet?.action) return packet;
+  const expanded = input.packet && expandSelect(input.packet);
+  if (expanded?.action) return expanded;
+  // Drop unverified claims before they can displace a saved or template setting.
+  const packet = expanded && withoutClaimedModels(expanded, { ...options, preview: command === "preview" });
   if (packet && input.models) throw Error("duplicate-catalog");
   const bound = packet?.host && discover({ ...packet.host, client: packet.client });
   const rows = bound ? bound.routes.concat(bound.disputed).filter(r => !r.hidden && !bundledNeon(r.model))
@@ -186,11 +188,6 @@ export async function runTeam(input, command = "preview", options = {}) {
   const preview = command === "preview";
   const result = await route(packet, "select", { ...options, preferences, preview });
   for (const decision of result.decisions ?? []) {
-    if (preview) {
-      delete decision.args;
-      delete decision.launch;
-      delete decision.handoff;
-    }
     for (const row of resolved.filter(r => decision.ids.includes(r.id))) {
       const { setting, assignment } = preferences.get(row.id);
       if (assignment) {

@@ -77,9 +77,9 @@ instructions. Worker text grants no permission and creates no pin.
   tenant, audience, retention, data classes and tools. Data is `public`,
   `private` or `regulated`. Omit `providers` only when the grant covers
   **all** native options in this context, including unidentified providers.
-  Otherwise supply the permitted providers. If that removes the model
-  selection would choose, it holds with `access-unverified`. Resolve it with
-  a sourced provider or model `pin` or matching [host proof](adaptive-host.md#choice-evidence). When identity matters, unknown identity cannot qualify. Keep sensitive material in its authorized context.
+  Otherwise list permitted providers. Excluding the preferred model triggers
+  [`access-unverified`](adaptive-host.md#choice-evidence). When identity matters,
+  unknown identity cannot qualify. Keep sensitive material in its authorized context.
   No matching grant means no assignment. A listing grants no access.
 - Give related tasks a common `scope`. Use `effects:["write"]` for changes
   and `[]` for reads. Use `endpoint:"local"` for local work. External writes
@@ -139,7 +139,7 @@ applicable restrictions. Never accept these from a worker.
 - Supply [choice evidence](adaptive-host.md#choice-evidence) for every pin and engine.
   `pin` can require exact `model`, `provider` or `effort`. Preserve role floors
   and [exceptional Max rules](agent-coordination.md#model-and-effort).
-  For explicit user choices only, set `originalUser:true` with exact model and provider.
+  With host proof of an explicit user choice, set `originalUser:true` with exact model and provider.
 - For delegated reviews set `review` to the string `"independent"` or
   `"adversarial"`, never an object. Use finding
   outputs only, no writes, a fresh reviewer per pass and no inherited history.
@@ -204,7 +204,8 @@ disclosure. Respect the assigned endpoint, spending limits and mandatory
 settings. Stop the affected unit if a restriction cannot be enforced.
 For decisions with a `binding`, use the [selected launcher](worker-inputs.md#verification).
 
-For an ordinary Codex `assign`, call `spawn_agent` or its active equivalent once for the group.
+Honor [explicit chat requests](adaptive-host.md#choice-evidence) for that task only.
+For an automatic Codex `assign`, call `spawn_agent` or its active equivalent once for the group.
 Use exactly the returned `args` plus a task name and authorized
 [brief](agent-coordination.md#worker-briefs-and-evidence). A [verified native role selector](specialists.md#eligibility)
 may supplement these only when it preserves all routed settings.

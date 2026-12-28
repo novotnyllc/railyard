@@ -13,6 +13,7 @@ import { retired } from "./adaptive-comparison.mjs";
 import { routeKey } from "./bindings.mjs";
 import { expandVerify } from "./select-packet.mjs";
 import { pooledReading } from "./quota.mjs";
+import { approve } from "./test/host-record.mjs";
 
 const helper = join(import.meta.dirname, "route.mjs");
 const now = 1800000000;
@@ -72,17 +73,16 @@ function invoke(input, command = "select", { dir, time = now, file = helper, met
     let argv = [file, command, ...args];
     if (file === helper && command === "select" && Array.isArray(input?.constraints) &&
         input.constraints.some(rule => rule?.pin || rule?.engine)) {
+      // Routing mechanics run behind the synthetic host; the plain CLI drops claims.
       const prepared = fixture(input);
       input = prepared.input;
-      if (input.constraints.some(({ pin }) => pin?.originalUser || pin?.program || pin?.effort === "persistent")) {
-        argv = ["--input-type=module", "--eval", `
-          import { route } from ${JSON.stringify("file://" + helper)};
-          import { readFileSync } from "node:fs";
-          const approvals = new Map(${JSON.stringify([...prepared.approvals])});
-          console.log(JSON.stringify(await route(JSON.parse(readFileSync(0)), "select",
-            { resolveChoice: ({ id }) => approvals.get(id) ?? null })));
-        `];
-      }
+      argv = ["--input-type=module", "--eval", `
+        import { route } from ${JSON.stringify("file://" + helper)};
+        import { readFileSync } from "node:fs";
+        const approvals = new Map(${JSON.stringify([...prepared.approvals])});
+        console.log(JSON.stringify(await route(JSON.parse(readFileSync(0)), "select",
+          { resolveChoice: ({ id }) => approvals.get(id) ?? null })));
+      `];
     }
     run = spawnSync(process.execPath, ["--import", "data:text/javascript,Date.now=()=>" + time * 1000, ...argv], {
       input: JSON.stringify(input), encoding: "utf8", timeout: 5000, cwd: dir,
@@ -3274,7 +3274,8 @@ test("native media outputs keep routine effort and leave the model open", async 
 test("T3 and native callers share grants and capacity while a missing required route stays blocked", () => {
   const data = request([unit("native")], [astra]);
   const snapshot = { mode: () => "balanced", windows: () => ({}) };
-  const select = () => selectBatch(data, { now, snapshot, lookup: () => undefined, authorizeT3: () => true }).decisions;
+  const resolveChoice = approve({ id: "delegate", ref: "request", pin: { model: astra, transport: "t3" } });
+  const select = () => selectBatch(data, { now, snapshot, resolveChoice, lookup: () => undefined, authorizeT3: () => true }).decisions;
   const baseline = select()[0];
   data.host.checked = true;
   data.host.session = "parent";

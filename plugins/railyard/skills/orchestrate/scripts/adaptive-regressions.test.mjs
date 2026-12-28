@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { selectBatch } from "./route.mjs";
 import { jobHistory } from "./selection-data.mjs";
+import { approve } from "./test/host-record.mjs";
 
 const allowance = { provider: "example", allowance: "main", ocxPool: "aggregate" };
 const worker = { model: "example/worker", provider: "example", levels: ["medium"] };
@@ -10,14 +11,14 @@ const task = (id, dependencies = [], output = "code") => ({
   endpoint: "local", effects: [], data: "private", tools: [],
 });
 function select(tasks, { models = [worker], constraints, deadlineSeconds, lookup = () => undefined,
-  remaining, ...adaptive } = {}) {
+  remaining, resolveChoice, ...adaptive } = {}) {
   const input = { batch: "batch", client: "codex", tasks, models, constraints, deadlineSeconds,
     access: [{ scope: "project", tools: [], data: ["private"] }] };
   if (remaining !== undefined) input.quota = { associations: models.map(({ model, provider }) => ({ ...allowance, model, provider })) };
   const snapshot = { mode: () => "balanced", windows: () => ({ weekly: { remaining } }) };
   const evidence = tasks.map(({ id }) => ({ id, consequence: "visible", reversible: true,
     independent: true, settled: "owner", check: "detecting" }));
-  return selectBatch(input, { lookup, snapshot, now: 1000,
+  return selectBatch(input, { lookup, snapshot, resolveChoice, now: 1000,
     adaptive: { mode: "trial", policy: "B", probability: 1, evidence, ...adaptive } }).decisions;
 }
 
@@ -48,11 +49,12 @@ test("serious holds cover equivalent requested settings on the exact serving dep
     const jobs = jobHistory(events({ ...deployment, effort: held, measured: false, defect: true }));
     const models = [{ ...deployment, levels: [listed] }];
     const constraints = [{ id: "edit", source: { id: "edit", ref: "policy" }, pin: { model: deployment.model, ...(listed === "high" && { effort: listed }) } }];
+    const resolveChoice = approve({ id: "edit", pin: { model: deployment.model, ...(listed === "high" && { effort: listed }) } });
     for (const policy of ["A", "B", "C"]) {
-      assert.equal(select([task("edit")], { jobs, models, constraints, policy })[0].action, "blocked");
+      assert.equal(select([task("edit")], { jobs, models, constraints, resolveChoice, policy })[0].action, "blocked");
     }
     models[0].provider = "near";
-    assert.equal(select([task("edit")], { jobs, models, constraints })[0].action, "assign");
+    assert.equal(select([task("edit")], { jobs, models, constraints, resolveChoice })[0].action, "assign");
   }
 });
 
@@ -97,7 +99,8 @@ test("batch exchanges read each invariant history once per selection and recheck
   };
   const lookup = () => { lookups++; };
   for (const remaining of [20, 19]) {
-    const result = select(tasks, { jobs, models, constraints, remaining, lookup });
+    const resolveChoice = approve(...tasks.map(({ id }) => ({ id, pin: { provider: "example" } })));
+    const result = select(tasks, { jobs, models, constraints, resolveChoice, remaining, lookup });
     assert.equal(result.filter(d => d.action === "assign").length, remaining);
     assert.deepEqual([estimates, holds, lookups], [2, 2, 2]);
     estimates = holds = lookups = 0;

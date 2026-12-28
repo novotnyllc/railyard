@@ -9,6 +9,7 @@ import { test } from "node:test";
 import { route, selectBatch } from "./route.mjs";
 import { runPacket } from "./select-packet.mjs";
 import { runTeam } from "../../manage/scripts/team.mjs";
+import { approve } from "./test/host-record.mjs";
 
 const astra = "gpt-6.3-astra", neon = "gemini-4-neon", opus = "claude-opus-5-6";
 const bundled = "gemini-pro-orchestrator-neon";
@@ -82,16 +83,22 @@ test("live catalog supports team previews, modes and scope while keeping provide
     assert.equal(unpinned.model, opus);
     assert.equal(unpinned.args, undefined);
     const exact = choice(p, { model: neon, effort: "high" });
-    const result = await runTeam({ ...input, packet: exact }, "select", options);
+    const preview = first(await runPacket(exact, "select", { ...options, preview: true }));
+    assert.deepEqual([preview.model, preview.effort, preview.args, preview.launch, preview.handoff],
+      [neon, "high", undefined, undefined, undefined]);
+    assert.equal(first(await runTeam(input, "select", options)).model, opus);
+    const host = { ...options, resolveChoice: approve({ id: "design-1", ref: "director", pin: { model: neon, effort: "high" } }) };
+    const result = await runTeam({ ...input, packet: exact }, "select", host);
     assert.equal(result.decisions[0].args.target.options.thought_level, "high");
     assert.equal(result.assignments[0].modes.persistentStatus, "unsupported-launcher");
     assert.equal(result.assignments[0].modes.ultracodeStatus, "excluded");
     input.assignments[0].modes = { ultracode: "required" };
-    assert.equal(first(await runTeam(input, "select", options)).reason, "ultracode-unverified");
+    assert.equal(first(await runTeam(input, "select", host)).reason, "ultracode-unverified");
   }
   const p = packet("main");
   p.host.t3.capabilities.providers[0].models[0].id = "anthropic/" + opus;
-  const selected = decide(choice(p, { provider: "anthropic" }), { authorizeT3: () => true });
+  const selected = decide(choice(p, { provider: "anthropic" }), { authorizeT3: () => true,
+    resolveChoice: approve({ id: p.tasks[0].id, ref: "director", pin: { provider: "anthropic" } }) });
   assert.equal(selected.provider, "anthropic");
   assert.equal(selected.args.target.providerInstanceId, "main");
   assert.equal(selected.args.target.driverKind, "codex");
@@ -101,6 +108,7 @@ test("live catalog supports team previews, modes and scope while keeping provide
 });
 
 test("missing, stale, disputed or unapproved routes hold without weakening an explicit pin", () => {
+  const approved = pin => ({ resolveChoice: approve({ id: "design-1", ref: "director", pin }) });
   for (const change of [
     (t, c, p) => { p.models[0].options = []; },
     (t, c, p) => { p.models[0].options[0].id = "reasoningEffort"; },
@@ -123,24 +131,25 @@ test("missing, stale, disputed or unapproved routes hold without weakening an ex
     const p = choice(packet(), { effort: "high" });
     const t = p.host.t3, c = t.capabilities;
     change(t, c, c.providers[2]);
-    assert.equal(decide(p)?.action, "blocked", String(change));
+    assert.equal(decide(p, approved({ effort: "high" }))?.action, "blocked", String(change));
   }
   for (const pin of [{ model: bundled }, { model: "neon" }, { transport: "responses" }, { provider: "direct" }]) {
-    assert.equal(decide(choice(packet(), pin)).action, "blocked");
+    assert.equal(decide(choice(packet(), pin), approved(pin)).action, "blocked");
   }
 });
 
 test("advance proof cannot come from a packet, an approval mode or an authorization for another setting", () => {
   const p = choice(packet("main"), { effort: "high" });
   const task = p.tasks[0];
+  const resolveChoice = approve({ id: task.id, ref: "director", pin: { effort: "high" } });
   task.outputs = ["finding"];
   p.host.t3.requests[0].purpose = "work";
   p.host.t3.capabilities.runtimeMode = "approval-required";
-  assert.equal(decide(p).action, "blocked");
+  assert.equal(decide(p, { resolveChoice }).action, "blocked");
   p.host.t3.authorizeT3 = true;
-  assert.equal(decide(p).action, "blocked");
+  assert.equal(decide(p, { resolveChoice }).action, "blocked");
   delete p.host.t3.authorizeT3;
-  const trusted = { authorizeT3: proof => proof.review && proof.task.id === task.id && proof.effort === "high" &&
+  const trusted = { resolveChoice, authorizeT3: proof => proof.review && proof.task.id === task.id && proof.effort === "high" &&
     proof.binding.runtimeMode === "approval-required" && proof.binding.providerInstanceId === "main" };
   const d = decide(p, trusted);
   assert.equal(d.args.role, "review");
@@ -150,8 +159,8 @@ test("advance proof cannot come from a packet, an approval mode or an authorizat
   task.effects = ["write"];
   p.host.grants[0].effects = ["write"];
   assert.equal(decide(p, trusted).action, "blocked");
-  assert.equal(decide(p).action, "blocked");
-  assert.equal(decide(p, { authorizeT3: () => true }).action, "assign");
+  assert.equal(decide(p, { resolveChoice }).action, "blocked");
+  assert.equal(decide(p, { resolveChoice, authorizeT3: () => true }).action, "assign");
 });
 
 const parentCommand = "command%3Amcp%3A00000000-0000-4000-8000-000000000000%3Adelegate-task%3A" + "9".repeat(64);
@@ -548,16 +557,17 @@ test("current checkout, parent and instance are mandatory even with a permissive
   c.providers.push(duplicate);
   p.host.grants[0].providerInstanceIds.push("alternate");
   choice(p, { model: neon });
-  assert.equal(decide(p).action, "blocked");
+  const resolveChoice = approve({ id: p.tasks[0].id, ref: "director", pin: { model: neon } });
+  assert.equal(decide(p, { resolveChoice }).action, "blocked");
   t.requests[0].providerInstanceId = "alternate";
-  assert.equal(decide(p).args.target.providerInstanceId, "alternate");
+  assert.equal(decide(p, { resolveChoice }).args.target.providerInstanceId, "alternate");
   c.inheritedModel = bundled;
-  assert.equal(decide(p).action, "blocked");
+  assert.equal(decide(p, { resolveChoice }).action, "blocked");
   const input = { nonGit: true, models: c };
   assert.equal((await runTeam(input)).reason, "lead-selection");
   c.inheritedModel = astra;
   c.inheritedProviderInstanceId = "alternate";
-  assert.equal(decide(p).action, "blocked");
+  assert.equal(decide(p, { resolveChoice }).action, "blocked");
 });
 
 test("two reserving turns cannot both emit an effect and external commitments survive restart", async t => {
@@ -618,7 +628,9 @@ test("an Antigravity PM chooses among cross-provider workers and keeps a qualifi
   assert.equal(open.model, opus);
   assert.ok(open.qualified >= 2);
   choice(input, { provider: "antigravity-acp", model: qualified, effort: "high" });
-  const selected = first(await runTeam(args, "select", options));
+  const resolveChoice = approve({ id: q.id, ref: "director",
+    pin: { provider: "antigravity-acp", model: qualified, effort: "high" } });
+  const selected = first(await runTeam(args, "select", { ...options, resolveChoice }));
   assert.equal(selected.args.target.driverKind, "codex");
   assert.deepEqual(selected.args.target.options, { reasoningEffort: "high" });
   assert.equal(selected.model, qualified);
@@ -681,7 +693,8 @@ test("loss of a required T3 launcher holds just its task when native selection r
 });
 
 test("a settled direct Antigravity response may omit optional empty lists, never positive completion evidence", async () => {
-  const decision = decide(choice(packet(), { effort: "high" }));
+  const p = choice(packet(), { effort: "high" });
+  const decision = decide(p, { resolveChoice: approve({ id: p.tasks[0].id, ref: "director", pin: { effort: "high" } }) });
   const identity = receipt(decision);
   const proof = observation(identity);
   const { status: s, read: { thread, recentRuns, items } } = proof;

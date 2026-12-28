@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { selectBatch } from "./route.mjs";
 import { jobHistory } from "./selection-data.mjs";
 import { compareRemaining, planBatch, rankBy, rankChoices } from "./adaptive-comparison.mjs";
+import { approve } from "./test/host-record.mjs";
 
 const astra = "gpt-6.3-astra";
 const alternate = "new/model";
@@ -18,7 +19,8 @@ const batch = (...tasks) => ({
 const metric = (work, elapsed, accepted = 10) => ({
   basis: "local-v1", count: 10, accepted, capability: accepted / 10, work, elapsed,
 });
-const route = (input, lookup = () => undefined, snapshot) => selectBatch(input, { lookup, snapshot }).decisions;
+const route = (input, lookup = () => undefined, snapshot, resolveChoice) =>
+  selectBatch(input, { lookup, snapshot, resolveChoice }).decisions;
 
 test("deadline comparison includes the mandatory review", () => {
   const input = batch(task("edit"), task("review", "finding", ["edit"]));
@@ -68,7 +70,8 @@ test("native quota pressure changes peers without displacing pins or disclosing 
     assert.equal(choice.model, winner);
     assert.doesNotMatch(JSON.stringify(choice), /workBasis|elapsed|pressure|capability|price|saving|rate|demand|cost|amount|proxy/i);
     const pinned = { ...input, constraints: [{ id: "work", source: { id: "work", ref: "policy" }, pin: { model: astra } }] };
-    assert.equal(route(pinned, lookup, snapshot)[0].action, band === "exhausted" ? "blocked" : "assign");
+    const host = approve({ id: "work", pin: { model: astra } });
+    assert.equal(route(pinned, lookup, snapshot, host)[0].action, band === "exhausted" ? "blocked" : "assign");
   }
 });
 
@@ -164,7 +167,7 @@ test("native cold start protects a committed checker, then reselects after confi
   input.tasks[0].outputs = ["fact"];
   assert.equal(route(input)[0].effort, "low");
   input.constraints.push({ id: "edit", source: { id: "edit", ref: "policy" }, pin: { model: astra } });
-  assert.equal(route(input)[0].model, astra);
+  assert.equal(route(input, undefined, undefined, approve({ id: "edit", pin: { model: astra } }))[0].model, astra);
   input.constraints[0].owner.model = alternate;
   const blocked = route(input);
   assert.equal(blocked.length, 2);
@@ -245,7 +248,9 @@ test("native retains one compatible grouped writer and validates every retained 
   assert.deepEqual(resumed.map(d => [d.action, d.ids]), [["retain", ["a", "b"]]]);
   input.constraints[1].source = { id: "b", ref: "policy" };
   input.constraints[1].pin = { model: alternate };
-  assert.equal(route(input)[1].action, "blocked");
+  assert.deepEqual(route(input), resumed);
+  const proof = approve({ id: "b", pin: { model: alternate } });
+  assert.equal(route(input, undefined, undefined, proof)[1].action, "blocked");
 });
 
 test("native preserves committed demand when checkers run short and reports exhausted deferred checks", () => {
@@ -360,10 +365,11 @@ test("native mapped effort must meet actual pins and role floors on any model", 
     ["Abliterator", "Abliterator/deepseek-v4.1-flash-abliterated"]]) {
     input.models = [{ provider, model, levels: ["low", "medium", "high", "xhigh", "max", "ultra"] }];
     input.constraints = [{ id: "edit", source: { id: "edit", ref: "policy" }, pin: { model, provider, effort: "xhigh" } }];
-    assert.equal(route(input)[0].action, "blocked");
+    const host = effort => approve({ id: "edit", pin: { model, provider, effort } });
+    assert.equal(route(input, undefined, undefined, host("xhigh"))[0].action, "blocked");
     for (const effort of ["low", "high", "max"]) {
       input.constraints[0].pin.effort = effort;
-      const [decision] = route({ ...input, tasks: [task("edit", "fact")] });
+      const [decision] = route({ ...input, tasks: [task("edit", "fact")] }, undefined, undefined, host(effort));
       assert.deepEqual([decision.effort, decision.expectedEffort], [effort, effort]);
     }
     input.constraints = [{ id: "edit", source: { id: "edit", ref: "policy" }, pin: { model, provider, originalUser: true } }];
@@ -411,11 +417,11 @@ test("native trusted quota provider restricts mapped effort without creating a g
   const model = "deepseek-flash";
   input.models = [{ model, levels: ["medium", "xhigh"] }];
   input.quota = { associations: [{ model, provider: "deepseek", ocxPool: "one", allowance: "one" }] };
-  const choose = () => route(input, undefined, quota(() => "balanced"))[0];
-  input.constraints = [{ id: "edit", source: { id: "edit", ref: "policy" }, pin: { effort: "xhigh" } }];
-  assert.equal(choose().action, "blocked");
-  input.constraints = [{ id: "edit", source: { id: "edit", ref: "policy" }, pin: { provider: "deepseek" } }];
-  assert.equal(choose().action, "blocked");
+  const choose = proof => route(input, undefined, quota(() => "balanced"), proof)[0];
+  for (const pin of [{ effort: "xhigh" }, { provider: "deepseek" }]) {
+    input.constraints = [{ id: "edit", source: { id: "edit", ref: "policy" }, pin }];
+    assert.equal(choose(approve({ id: "edit", pin })).action, "blocked");
+  }
   delete input.constraints;
   input.access[0].providers = ["deepseek"];
   assert.equal(choose().action, "blocked");
@@ -461,9 +467,9 @@ const open = { provider: "openai", ocxPool: "one", allowance: "one" };
 const other = { provider: "anthropic", ocxPool: "two", allowance: "two" };
 const evidenceFor = ({ id }) => ({ id, settled: "owner", check: "detecting", independent: true,
   change: "local", reversible: true, consequence: "visible", context: "cold" });
-function trial(input, { lookup = () => undefined, snapshot, ...settings } = {}) {
+function trial(input, { lookup = () => undefined, snapshot, resolveChoice, ...settings } = {}) {
   const adaptive = { mode: "trial", policy: "B", probability: 0.5, evidence: input.tasks.map(evidenceFor), ...settings };
-  return selectBatch(input, { lookup, snapshot, adaptive, now: 1000 }).decisions;
+  return selectBatch(input, { lookup, snapshot, resolveChoice, adaptive, now: 1000 }).decisions;
 }
 function twoPools(...tasks) {
   const input = batch(...tasks);
@@ -526,7 +532,8 @@ test("adaptive choices remain stable, learn on reversible assignments and preser
     assert.equal(trial(grouped, { jobs, policy })[0].model, untried);
   }
   const pin = { id: "edit", source: { id: "edit", ref: "policy" }, pin: { model: first.model, effort: "medium" } };
-  assert.equal(trial({ ...input, constraints: [pin] }, { jobs })[0].action, "blocked");
+  const resolveChoice = approve({ id: "edit", pin: { model: first.model, effort: "medium" } });
+  assert.equal(trial({ ...input, constraints: [pin] }, { jobs, resolveChoice })[0].action, "blocked");
   const lookup = ({ model }) => model === astra ? { ...metric(4, 4, 0), count: 1 } : { ...metric(5, 5), count: 1 };
   assert.equal(trial(input, { lookup, policy: "A" })[0].model, alternate);
   for (const policy of ["B", "C"]) {
@@ -557,7 +564,8 @@ test("adaptive coding comparisons skip a small frontier gain at a large cost and
     assert.deepEqual(trial(grouped, { policy, lookup }).map(d => [d.ids, d.effort]),
       [[["mockup", "second"], "medium"]]);
     input.constraints = [{ id: "mockup", source: { id: "mockup", ref: "policy" }, pin: { effort: "xhigh" } }];
-    assert.equal(choose(policy), "xhigh");
+    const host = approve({ id: "mockup", pin: { effort: "xhigh" } });
+    assert.equal(trial(input, { policy, lookup, resolveChoice: host })[0].effort, "xhigh");
     delete input.constraints;
     const original = rows.high;
     for (const change of [{ capability: .60 }, { work: undefined }, { elapsed: 1900 }]) {
@@ -585,9 +593,10 @@ test("adaptive effort earns its cost, preserves exact pins and collapses deploym
   const lookup = ({ effort }) => ({ medium: metric(20, 8), high: metric(10, 7) })[effort];
   assert.equal(trial(input, { evidence, lookup })[0].effort, "high");
   input.constraints = [{ id: "edit", source: { id: "edit", ref: "policy" }, pin: { effort: "medium" } }];
-  assert.equal(trial(input, { evidence, lookup })[0].effort, "medium");
+  const resolveChoice = approve({ id: "edit", pin: { effort: "medium" } });
+  assert.equal(trial(input, { evidence, lookup, resolveChoice })[0].effort, "medium");
   input.models[0] = { ...input.models[0], model: "deepseek-flash", provider: "deepseek" };
-  assert.equal(trial(input, { evidence, lookup })[0].action, "blocked");
+  assert.equal(trial(input, { evidence, lookup, resolveChoice })[0].action, "blocked");
   delete input.constraints;
   const mapped = trial(input, { evidence, lookup })[0];
   assert.deepEqual([mapped.effort, mapped.expectedEffort], ["medium", "high"]);
@@ -598,7 +607,8 @@ test("adaptive effort earns its cost, preserves exact pins and collapses deploym
 test("an optional stronger effort needs a matching reading on the lowest eligible effort of its model", () => {
   const priorities = [undefined, "time", "work", "capability"];
   for (const policy of ["B", "C"]) {
-    const pick = (lookup, extra = {}) => trial({ ...batch(task("edit")), ...extra }, { policy, lookup })[0];
+    const pick = (lookup, { resolveChoice, ...extra } = {}) =>
+      trial({ ...batch(task("edit")), ...extra }, { policy, lookup, resolveChoice })[0];
     const only = (effort, reading, model) => q => q.effort === effort && (!model || q.model === model) ? reading : undefined;
     const work = { basis: "local-v1", work: 1 };
     assert.equal(pick(only("xhigh", work), { priority: "work" }).effort, "medium");
@@ -610,7 +620,7 @@ test("an optional stronger effort needs a matching reading on the lowest eligibl
       const split = q => q.model === astra ? only("high", work)(q) : only("medium", { ...work, work: 3 })(q);
       assert.equal(pick(split, { priority }).effort, "medium");
       // A model-only pin implies no effort.
-      const pinned = pick(only("high", work), { priority, constraints: [{ id: "edit", source: { id: "edit", ref: "policy" }, pin: { model: astra } }] });
+      const pinned = pick(only("high", work), { priority, resolveChoice: approve({ id: "edit", pin: { model: astra } }), constraints: [{ id: "edit", source: { id: "edit", ref: "policy" }, pin: { model: astra } }] });
       assert.deepEqual([pinned.model, pinned.effort], [astra, "medium"]);
       // An intermediate reading cannot admit a dominated stronger effort.
       const ladder = q => ({ high: { ...work, work: 12 }, xhigh: { ...work, work: 36 } })[q.effort];
@@ -630,7 +640,8 @@ test("an optional stronger effort needs a matching reading on the lowest eligibl
       assert.equal(pick(only("xhigh", timing), { deadlineSeconds }).effort, "medium");
       const costly = q => q.model !== astra ? undefined :
         ({ medium: { basis: "local-v1", work: 1 }, xhigh: metric(36, 5) })[q.effort];
-      const pinned = pick(costly, { deadlineSeconds, priority: "work", constraints: [{ id: "edit", source: { id: "edit", ref: "policy" }, pin: { model: astra } }] });
+      const pinned = pick(costly, { deadlineSeconds, priority: "work", resolveChoice: approve({ id: "edit", pin: { model: astra } }),
+        constraints: [{ id: "edit", source: { id: "edit", ref: "policy" }, pin: { model: astra } }] });
       assert.deepEqual([pinned.model, pinned.effort], [astra, "medium"]);
     }
     // Silent work excludes an unobserved base without admitting its lone stronger reading.
@@ -858,7 +869,8 @@ test("pressure, demonstrated fit, pins and required roles outrank the spread", (
   const fit = ({ model }) => metric(10, 10, providerOf(model) === "anthropic" ? 10 : 3);
   assert.deepEqual(shares(partly, input => route(input, fit, snapshot)), { anthropic: 90 });
   const pinned = () => ({ ...partly(), constraints: [{ id: "edit", source: { id: "edit", ref: "policy" }, pin: { model: "gemini-4-neon" } }] });
-  assert.deepEqual(shares(pinned), { google: 90 });
+  const host = approve({ id: "edit", pin: { model: "gemini-4-neon" } });
+  assert.deepEqual(shares(pinned, input => route(input, undefined, undefined, host)), { google: 90 });
   const counts = {};
   for (let i = 0; i < 30; i++) {
     const [choice] = route({ ...spreadBatch(task("review", "finding")), batch: "r" + i });
@@ -902,7 +914,8 @@ test("an unread pool ranks as balanced beside a pool asking for alternates", () 
   // An exhausted verified pool stays held when the other pool is unread.
   const held = quota(b => b.provider === "openai" ? "exhausted" : "balanced");
   const solo = () => ({ ...make(), constraints: [{ id: "edit", source: { id: "edit", ref: "policy" }, pin: { model: astra } }] });
-  assert.deepEqual(shares(solo, input => trial(input, { snapshot: held })), { blocked: 90 });
+  const resolveChoice = approve({ id: "edit", pin: { model: astra } });
+  assert.deepEqual(shares(solo, input => trial(input, { snapshot: held, resolveChoice })), { blocked: 90 });
 });
 
 test("an extra alias in one pool does not win that pool the odd assignment", () => {
@@ -972,11 +985,11 @@ const metered = (mode, view = {}) => {
   return { mode: () => mode, windows: () => balances, inspect: () => ({ mode, incomplete: false, balances, ...view }) };
 };
 function claude(outputs = ["code"], { models = claudeRows(), mode = "balanced", view, policy = "A", snapshot = metered(mode, view),
-  lookup, rule, forecast, jobs = jobHistory([]), evidence = {}, trace, ...changes } = {}) {
+  lookup, rule, resolveChoice, forecast, jobs = jobHistory([]), evidence = {}, trace, ...changes } = {}) {
   const input = { ...batch({ ...task("work"), outputs }), models,
     quota: { associations: models.map(({ model }) => ({ ...other, model })) }, ...changes };
   if (rule) input.constraints = [{ id: "work", ...(rule.pin && { source: { id: "work", ref: "policy" } }), ...rule }];
-  return selectBatch(input, { snapshot, lookup: lookup ?? (() => undefined), now: 1000, trace,
+  return selectBatch(input, { snapshot, resolveChoice, lookup: lookup ?? (() => undefined), now: 1000, trace,
     adaptive: { mode: "trial", policy, probability: 0.5, jobs, forecast,
       evidence: input.tasks.map(t => ({ ...evidenceFor(t), ...evidence })) } }).decisions;
 }
@@ -1059,9 +1072,12 @@ test("the strongest output, member, risk or effort decides the Claude preference
     assert.deepEqual([failed.model, failed.effort], [opus, "high"]);
     for (const effort of ["high", "xhigh", "max"]) {
       const rule = { pin: { effort } };
-      assert.equal(model(["documentation"], { policy, mode, rule }), opus);
-      assert.equal(model(["documentation"], { policy, mode, rule, models: claudeRows(["claude-opus-5", sonnet]) }), sonnet);
-      assert.equal(model(["documentation"], { policy, mode, rule: { pin: { effort, model: sonnet } } }), sonnet);
+      const approved = pin => approve({ id: "work", pin });
+      const resolveChoice = approved({ effort });
+      assert.equal(model(["documentation"], { policy, mode, rule, resolveChoice }), opus);
+      assert.equal(model(["documentation"], { policy, mode, rule, resolveChoice, models: claudeRows(["claude-opus-5", sonnet]) }), sonnet);
+      assert.equal(model(["documentation"], { policy, mode, rule: { pin: { effort, model: sonnet } },
+        resolveChoice: approved({ effort, model: sonnet }) }), sonnet);
     }
     assert.equal(claude(["code"], { policy })[0].effort, "medium");
   }

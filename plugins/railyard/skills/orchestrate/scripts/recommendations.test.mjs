@@ -104,8 +104,10 @@ test("the selector never lets advice change protected work, unmatched checks, gr
   const input = packet();
   assert.equal(decide(input).reason, "local-advice");
   assert.equal(decide(input, { model: "helium" }).model, baseline);
-  for (const constraint of [{ source: { id: "a", ref: "pin" }, pin: { model: baseline } },
-    { owner: { worker: "worker", model: baseline, effort } }, { history: { model: baseline, effort } }]) {
+  const pinned = { source: { id: "a", ref: "pin" }, pin: { model: baseline } };
+  assert.equal(team("preview", { ...input, constraints: [{ id: "a", ...pinned }] }).decisions[0].model, baseline);
+  assert.equal(decide({ ...input, constraints: [{ id: "a", ...pinned }] }).reason, "local-advice");
+  for (const constraint of [{ owner: { worker: "worker", model: baseline, effort } }, { history: { model: baseline, effort } }]) {
     assert.equal(decide({ ...input, constraints: [{ id: "a", ...constraint }] }).model, baseline);
   }
   for (const changed of [
@@ -120,7 +122,9 @@ test("the selector never lets advice change protected work, unmatched checks, gr
   // Dropping the recommended provider cannot quietly restore the template model.
   const narrowed = { ...input, access: [{ ...input.access[0], providers: ["antigravity-acp"] }] };
   assert.equal(decide(narrowed).reason, "access-unverified");
-  assert.equal(decide({ ...narrowed, constraints: [{ id: "a", source: { id: "a", ref: "user" }, pin: { provider: "antigravity-acp" } }] }).model, baseline);
+  const limited = { ...narrowed, constraints: [{ id: "a", source: { id: "a", ref: "user" }, pin: { provider: "antigravity-acp" } }] };
+  assert.equal(decide(limited).reason, "access-unverified");
+  assert.equal(team("preview", limited).decisions[0].model, baseline);
   assert.equal(decide({ ...input, tasks: [{ ...input.tasks[0], outputs: ["3d-modeling"] }] }).model, baseline);
 });
 

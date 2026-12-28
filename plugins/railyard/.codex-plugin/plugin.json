@@ -1,6 +1,6 @@
 {
   "name": "railyard",
-  "version": "0.52.0",
+  "version": "0.52.1",
   "description": "Coordinate a team of agents, verify what ships and guide a product across sessions.",
   "author": {
     "name": "Claire Novotny LLC",

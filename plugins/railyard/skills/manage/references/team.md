@@ -114,7 +114,7 @@ runtime IDs or grants in Config.
 
 - “Prefer Opus” gives eligible options a preference after measured tradeoffs.
 - “Opus only” adds `only:true` and holds on mismatch. Preserve direct
-  instructions in [sourced constraints](../../../references/adaptive-host.md#choice-evidence).
+  instructions as [choice evidence](../../../references/adaptive-host.md#choice-evidence) describes.
   A saved restriction never lowers an effort floor or authorizes a switch.
 - “Use Opus with Astra as backup” adds `backup:{"model":"astra"}`.
   Select one eligible setting before dispatch. Report any change and reason.
@@ -170,15 +170,15 @@ preference, `auto`, a backup or a lifted restriction, needs a task-scoped
 Preview shows the change with `selectionHold`. Selection holds with
 `missing-choice-source` or `choice-unverified`. Restating the current setting
 needs neither. Never borrow a source from another task or a packet pin.
-Without a configured host, carry a user's explicit one-task model as a sourced
-packet pin, or save a lasting change on request.
+A model named in conversation for one task follows
+[choice evidence](../../../references/adaptive-host.md#choice-evidence). Save a
+lasting change only on request.
 
-Both examples ask an engineer to return proposed code in a reply for the
-lead to check. Neither grants tools, file edits or test execution. The
-first pins Astra High for one task and runs from the CLI.
+Both examples ask an engineer for code in a reply. Neither grants tools or
+file edits. The first previews Astra High. CLI selection ignores that claim.
 
 ```json
-{"packet":{"client":"codex","batch":"app","defaults":{"scope":"app","data":"public","effects":[],"tools":[],"checks":["logic"],"endpoint":"local"},"tasks":[{"id":"edit","outputs":["code"]}],"access":[{"scope":"app","data":["public"],"tools":[]}],"models":[{"model":"gpt-6.3-astra","provider":"openai","levels":["high"]}],"constraints":[{"id":"edit","source":{"id":"edit","ref":"user-edit"},"pin":{"model":"gpt-6.3-astra","provider":"openai","effort":"high"}}]},"assignments":[{"id":"edit","role":"engineer"}]}
+{"packet":{"client":"codex","batch":"app","defaults":{"scope":"app","data":"public","effects":[],"tools":[],"checks":["logic"],"endpoint":"local"},"tasks":[{"id":"edit","outputs":["code"]}],"access":[{"scope":"app","data":["public"],"tools":[]}],"models":[{"model":"anthropic/claude-opus-5-6","provider":"anthropic","levels":["medium"]},{"model":"gpt-6.3-astra","provider":"openai","levels":["high"]}],"constraints":[{"id":"edit","source":{"id":"edit","ref":"user-edit"},"pin":{"model":"gpt-6.3-astra","provider":"openai","effort":"high"}}]},"assignments":[{"id":"edit","role":"engineer"}]}
 ```
 
 In the second, an effort-only pin limits both members of a pair. Opus Medium
@@ -200,7 +200,7 @@ and launches. Only selection returns launch arguments. Apply normal
 reservation, launch and verification checks. Native requests are unobserved.
 A bound host calls `runTeam(input, "select", options)` with the existing
 [independent proof and observation interfaces](../../../references/adaptive-host.md#choice-evidence).
-CLI attribution alone (`attributed`) cannot authenticate an instruction.
+CLI preview attribution (`attributed`) cannot authenticate an instruction.
 Only matching independent evidence gives `verified`. Never manufacture
 proof. Check the assignment source separately from the packet pin.
 Inherited context must satisfy both requirements. Preferences leave active
