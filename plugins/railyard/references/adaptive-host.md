@@ -24,9 +24,9 @@ Offline replay never consults this file.
 
 ## Choice evidence
 
-For compact native batches put the `models` array from
-[`catalog.mjs codex`](worker-surfaces.md#full-codex-catalog) directly into
-`select-packet.mjs --run`. Keep all rows.
+For a fresh managed native launch use [dispatch](native-selection.md#native-call).
+The Codex host reads the catalog. For offline comparisons the compact form
+also accepts all rows from [catalog.mjs codex](worker-surfaces.md#full-codex-catalog).
 
 ```json
 {

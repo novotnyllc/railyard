@@ -10,6 +10,9 @@ const groupId = group => JSON.stringify(group.map(u => u.task.id).toSorted());
 const identity = c => JSON.stringify([c.model, c.provider, c.route, c.expected ?? c.effort, c.effort]);
 const lexical = (a, b) => a < b ? -1 : a > b ? 1 : 0;
 
+// A managed draw belongs to a host slot. Offline replays retain their recorded keys.
+const drawKey = (c, batch) => c.group[0]?.slot ? [c.group[0].slot.id] : [batch, groupId(c.group)];
+
 // Equivalent choices draw by batch and assignment, then verified pool or, if
 // any peer lacks one, its listed provider, then model. A provider key groups
 // rows and assumes no quota. Every group gets one draw however many aliases or
@@ -24,8 +27,14 @@ export function spread(peers, batch, measured = peers.some(c => c.reported !== u
   // able to win, so one provider cannot take every tie. Each owner is weighted
   // once, so sibling families on one allowance still draw by model.
   const roomy = new Set(measured ? peers.filter(c => c.headroom === true).map(owner) : []);
-  return [["spread", c => (roomy.has(owner(c)) ? .5 : 1) * draw([batch, groupId(c.group), owner(c)])],
-    ["spread", c => draw([batch, groupId(c.group), owner(c), c.route, c.model])]];
+  // One extra chance within the pool preserves a modest Astra preference without a role-based win.
+  const byModel = c => {
+    const key = [...drawKey(c, batch), owner(c), c.route, c.model];
+    const score = draw(key);
+    return c.group[0]?.slot && c.model === "gpt-6.3-astra" ? Math.min(score, draw([...key, "preference"])) : score;
+  };
+  return [["spread", c => (roomy.has(owner(c)) ? .5 : 1) * draw([...drawKey(c, batch), owner(c)])],
+    ["spread", byModel]];
 }
 
 // Compare providers on every recent Claude start they served, listed today or not.
@@ -63,7 +72,7 @@ export function pressureShare(peers, batch, pressure) {
   if (!peers.every(c => routine(c) && isDeepStrictEqual(cost(c), cost(peers[0]))) ||
       new Set(rest.map(pressure)).size < 2 || !rest.some(first => rest.every(c =>
         isDeepStrictEqual(record(c), record(first)) && (c.count === first.count || stands(c, s => s.count === first.count))))) return;
-  return c => behind.has(c) ? Infinity : (c.poolLoad + draw([batch, groupId(c.group), c.poolKey]) / 2 ** 48) * (1 + pressure(c));
+  return c => behind.has(c) ? Infinity : (c.poolLoad + draw([...drawKey(c, batch), c.poolKey]) / 2 ** 48) * (1 + pressure(c));
 }
 
 // Count batch assignments per verified pool, or per provider if any peer lacks one, before per model.
@@ -234,7 +243,8 @@ function claudeFit(peers) {
   const current = (c, family) => models.get(c)?.version === 506 && models.get(c).family === family;
   return { name: "claude-fit", has: c => models.has(c), order(rows) {
     const opus = rows.filter(c => current(c, "opus")).every(prefersOpus);
-    const tier = c => current(c, opus ? "opus" : "sonnet") ? 0 : current(c, opus ? "sonnet" : "opus") ? 1 : 2;
+    const tier = c => current(c, opus ? "opus" : "sonnet") ? 0 :
+      current(c, opus ? "sonnet" : "opus") ? (c.group[0]?.slot ? 0 : 1) : 2;
     return (a, b) => tier(a) - tier(b);
   } };
 }

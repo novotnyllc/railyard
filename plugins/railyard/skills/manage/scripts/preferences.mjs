@@ -2,7 +2,7 @@
 import { isDeepStrictEqual } from "node:util";
 import { capabilityRows } from "../../orchestrate/scripts/t3.mjs";
 import { canonical, opaque } from "../../orchestrate/scripts/recovery.mjs";
-import { nativeModel } from "../../orchestrate/scripts/select-packet.mjs";
+import { nativeModel } from "../../orchestrate/scripts/catalog.mjs";
 import { bundledNeon, catalog } from "../../orchestrate/scripts/route.mjs";
 
 const aliases = {

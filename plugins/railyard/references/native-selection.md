@@ -48,11 +48,9 @@ and a verified binding. Never infer or transfer that setting.
 
 ## Host inputs
 
-For native Codex call `list_agent_models` once in the active session when a new worker is
-needed. It is a shortlist, so use the
-[full catalog](worker-surfaces.md#full-codex-catalog) for any other exact ID.
-Use [compact catalog rows](adaptive-host.md#choice-evidence) directly or normalized
-models below. Reuse the listing until a
+Managed dispatch reads the full Codex catalog. Otherwise call `list_agent_models`.
+Use the [full catalog](worker-surfaces.md#full-codex-catalog) for unlisted IDs.
+Reuse the listing until a
 session, workspace, access, schema or listing change. Refresh on an actual
 unsupported-model error as described under [recovery](#recovery).
 Do not merge caches or launch a probe. When the registered `antigravity`
@@ -205,18 +203,19 @@ settings. Stop the affected unit if a restriction cannot be enforced.
 For decisions with a `binding`, use the [selected launcher](worker-inputs.md#verification).
 
 Honor [explicit chat requests](adaptive-host.md#choice-evidence) for that task only.
+For managed workers [dispatch and prepend the marker](selection-data.md#managed-launches).
 For an automatic Codex `assign`, call `spawn_agent` or its active equivalent once for the group.
 Use exactly the returned `args` plus a task name and authorized
 [brief](agent-coordination.md#worker-briefs-and-evidence). A [verified native role selector](specialists.md#eligibility)
 may supplement these only when it preserves all routed settings.
 
 ```json
-{"task_name":"facts","message":"Compare the authorized options and return citations.",
+{"task_name":"facts","message":"<exact marker>\nCompare the authorized options and return citations.",
  "fork_turns":"none","model":"example/next","reasoning_effort":"medium"}
 ```
 
 A fresh brief must be self-contained.
-Use full history only when the whole context may be shared and inherited
+Elsewhere, use full history only when all context may be shared and inherited
 settings qualify. Its `args` contain only `{"fork_turns":"all"}`.
 Never add model or effort overrides. For `retain`, continue by worker ID.
 Never launch for any other action. Reassess at checkpoints and on scope,

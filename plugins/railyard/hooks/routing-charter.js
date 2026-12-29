@@ -110,7 +110,7 @@ function startupText(config) {
     merge,
     "Minimize tests/time. Preserve gates.",
     `Before each push (including CE/LFG), ${review}`,
-    "Reassess model/effort at dispatch/resume (references/worker-surfaces.md#model-discovery). Any eligible model decides/reviews. Keep selected models (references/agent-coordination.md).",
+    "Reassess model/effort at dispatch/resume (references/worker-surfaces.md#model-discovery). Any eligible model decides/reviews. [Dispatch+marker](references/agent-coordination.md#model-and-effort) for managed launches.",
     ...(overridePath ? [`User override: ${overridePath}.`] : []),
     "Read [pivots/completion](references/task-titles.md#thread-settlement). Auto-settle eligible T3 tasks.",
     "Suggest /compact at milestones per references/quota-aware-execution.md#compaction. Keep watchers. CE only if user-requested/repository-required.",

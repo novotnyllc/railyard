@@ -56,10 +56,10 @@ owners and attempts. Set `pin.effort:"persistent"` only with
 [execution evidence](persistent.md#long-execution) and an authorized grant;
 never infer it from the lead.
 
-Expand compact live specs with the
-stateless `select-packet.mjs` helper (`--run` invokes `route.mjs select` or
-`verify` directly, keeping all authorization, receipts and execution limits on
-one gate with no durable host state file). Bound continuations already return
+Expand compact specs with `select-packet.mjs`. Expansion alone is stateless.
+Use `dispatch --run` for a [managed reservation](selection-data.md#managed-launches).
+Other bindings retain `select --run` and `verify --run`.
+Bound continuations already return
 `action:"retain"` with `step:"continue"`.
 
 ### Host projection

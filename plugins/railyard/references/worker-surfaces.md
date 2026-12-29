@@ -86,8 +86,8 @@ Block a required pass if independence, access or settings cannot be enforced.
 | Claude Code | Current session catalog and `Agent` schema | `Agent` with returned `model` and `effort` when supported |
 | Authorized Antigravity Swarm | `swarm(action="models", all=True)` and board schema | `swarm(action="add", model=...)` only for a verified fixed effort encoded by the serving model, with the required board fields and [Swarm safeguards](../skills/orchestrate/references/antigravity-swarm.md) |
 
-For [native Codex assignments](native-selection.md), reuse the session listing and apply
-returned `args` only for a fresh native assignment. Use the
+For fresh automatic Codex or Claude workers follow the [managed launch](native-selection.md#native-call).
+Keep the marker and returned arguments together. Use the
 [trusted host projection](adaptive-host.md#transport) for any operation
 or transport restriction. An interactive listing alone cannot establish
 unattended access. Recheck the actual destination before disclosure. Verify [bound launches](worker-inputs.md#verification) against runtime receipts.

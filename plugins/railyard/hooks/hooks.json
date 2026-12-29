@@ -24,6 +24,32 @@
           }
         ]
       }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "^(?:spawn_agent|Agent|Task|start_delegated_task|invoke_subagent)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node --disable-warning=ExperimentalWarning \"${CLAUDE_PLUGIN_ROOT}/hooks/managed-worker-hook.js\"",
+            "commandWindows": "if (Get-Command node -ErrorAction SilentlyContinue) { node --disable-warning=ExperimentalWarning \"$env:CLAUDE_PLUGIN_ROOT\\hooks\\managed-worker-hook.js\" }",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "^(?:spawn_agent|Agent|Task|start_delegated_task)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node --disable-warning=ExperimentalWarning \"${CLAUDE_PLUGIN_ROOT}/hooks/managed-worker-hook.js\"",
+            "commandWindows": "if (Get-Command node -ErrorAction SilentlyContinue) { node --disable-warning=ExperimentalWarning \"$env:CLAUDE_PLUGIN_ROOT\\hooks\\managed-worker-hook.js\" }",
+            "timeout": 5
+          }
+        ]
+      }
     ]
   }
 }

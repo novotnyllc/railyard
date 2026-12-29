@@ -320,7 +320,7 @@ test("review reuse and effort routing avoid repeated work without weakening revi
   const effort = flat(read("references/agent-coordination.md"));
   assert.match(effort, /set the lowest sufficient effort explicitly\. Escalate reasoning gaps exposed by checks/);
   assert.match(effort, /\*\*Low\*\* \| Mechanical edits, lookups.*\*\*Medium\*\* \| Routine implementation with strong checks/);
-  assert.match(effort, /Choose model and effort separately\. No task type requires Astra\. Astra breaks ties for judgments/);
+  assert.match(effort, /Choose model and effort separately\. No task type requires Astra\..*Dispatch managed workers with the marker/);
   assert.match(effort, /reassess model and effort.*Apply both to retries/);
   assert.match(effort, /Justify High and above against the \[next lower effort\]\(quota-aware-execution\.md#check-progress\)/);
   const quota = flat(read("references/quota-aware-execution.md"));
@@ -740,7 +740,7 @@ test("Worker routing respects the destination's effort options and actual capaci
   for (const skill of [deliver, orchestrate]) assert.match(skill, /agent-coordination\.md#model-and-effort/);
   assert.match(policy, /When the model is open.*native inheritance and any explicitly selected CE engine.*provider-task-routing\.md#bounded-workers.*[Ii]ntegration.*Low/);
   assert.match(policy, /medium.*routine independent review.*high.*architecture, substantial plans and complex or adversarial reviews.*xhigh.*documented gap.*max.*exceptional difficulty/);
-  assert.match(policy, /Any eligible model can plan, design, accept or review at the required effort.*Honor models the user names\. Preserve independence, access and gates.*Resubmit the same model and providers unless .*evidence.*supports a change.*nested CE workers.*Never substitute a model or lower effort/);
+  assert.match(policy, /Any eligible model can plan, design, accept or review at the required effort.*Honor models the user names\. Preserve independence, access and gates.*Keep the model unless .*evidence.*supports a change.*nested CE workers.*Never substitute a model or lower effort/);
   const frontier = flat(read("references/frontier-model-roles.md"));
   assert.match(frontier, /`anthropic\/claude-opus-5-6` \| `medium` for routine implementation.*`high` for real decisions, architecture and complex work/);
   assert.match(frontier, /`gpt-6\.3-astra` \| `medium` for routine steps and routine reviews.*`high` for decisions and complex or adversarial reviews/);
@@ -1929,7 +1929,7 @@ test("orchestration efficiency guidance enforces hub-and-spoke, long yields, rea
   // Coordinator read discipline & stateless select-packet helper
   assert.match(policy, /Delegate repo `rg`\/`sed` source\/log reads to workers/);
   assert.match(policy, /`route\.mjs`\/`select-packet\.mjs` \(no JS REPL macros\)/);
-  assert.match(inputs, /stateless `select-packet\.mjs`.*`--run`.*route\.mjs select.*no durable host state file.*action:"retain".*step:"continue"/);
+  assert.match(inputs, /`select-packet\.mjs`.*Expansion alone is stateless.*`dispatch --run`.*reservation.*action:"retain".*step:"continue"/);
   assert.match(inputs, /select-packet\.mjs verify --run.*strictly from independently observed runtime fields, never from `decision`/);
 
   // Advisory context/compaction checkpoints with verified release
@@ -1997,7 +1997,7 @@ test("pivots protect active PMs, offer Manage once, and guard default T3 auto-se
   const charter = flat(read("hooks/routing-charter.js"));
   assert.match(charter, /references\/task-titles\.md#thread-settlement.*Auto-settle eligible T3 tasks/);
   assert.match(charter, /--t3-completion-reminder/);
-  assert.match(titles, /UserPromptSubmit.*completion checklist.*without inspecting the prompt.*Antigravity receives `SessionStart` only/);
+  assert.match(titles, /UserPromptSubmit.*completion checklist.*without inspecting the prompt.*Antigravity receives the startup guide without this reminder/);
   assert.match(orchestrate, /\[Top-level title\]\(\.\.\/\.\.\/references\/task-titles\.md\)/);
   assert.match(orchestrate, /references\/task-titles\.md#thread-settlement/);
   assert.match(titles, /Manage once per initiative.*\$railyard:manage.*\/railyard:manage/);
