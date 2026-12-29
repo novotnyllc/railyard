@@ -6,7 +6,7 @@ import { agyReport } from "./quota.mjs";
 import { jobHistory } from "./selection-data.mjs";
 import { spawn, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { closeSync, mkdtempSync, openSync, rmSync, writeFileSync } from "node:fs";
+import { closeSync, existsSync, mkdtempSync, openSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -379,4 +379,13 @@ test("concurrent cold starts on a new private cache all select", async t => {
     child.stdin.end(JSON.stringify(request(batch)));
   })));
   for (const model of results) assert.ok([astra, neon].includes(model), results.join());
+  assert.equal(existsSync(join(dir, "windows.db")), false, "readers must not contend to create the quota cache");
+});
+
+test("selection can finish initializing an interrupted quota cache", { skip: !process.getuid }, t => {
+  const dir = home(t);
+  writeFileSync(join(dir, "windows.db"), "", { mode: 0o600 });
+  const [file, args, options] = command(dir);
+  const { stdout } = spawnSync(file, args, { ...options, input: JSON.stringify(request("cold")), encoding: "utf8" });
+  assert.ok([astra, neon].includes(outcome(stdout)), stdout);
 });
