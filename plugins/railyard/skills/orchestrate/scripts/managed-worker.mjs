@@ -61,13 +61,12 @@ export async function managedDispatch(input, options, select) {
   const state = update(key, state => {
     // Expired, unclaimed work may start a new time box. Rotate the markers
     // but keep the models so a short caller deadline cannot buy a fresh draw.
-    const open = state.pending.filter(Boolean);
-    if (state.labels && open.every(s => !s.call && s.deadline != null && s.deadline <= started)) {
-      state.pending = open.map(({ model, provider, route }) => ({ id: randomUUID(), model, provider, route }));
+    if (state.labels && state.pending.every(s => !s || (!s.call && s.deadline != null && s.deadline <= started))) {
       state.renew = true;
-      delete state.labels;
     }
-    if (!state.labels) while (state.pending.length < tasks.length) state.pending.push({ id: randomUUID() });
+    if (!state.labels || state.renew) {
+      while (state.pending.length < tasks.length) state.pending.push({ id: randomUUID() });
+    }
     // Recheck eligibility on every submission, keeping the draw on a hold.
     // A concurrent older comparison must not restore stale permission.
     state.revision = (state.revision ?? 0) + 1;
@@ -83,7 +82,7 @@ export async function managedDispatch(input, options, select) {
     }
     return state;
   });
-  if (state.labels && state.pending.length !== tasks.length) return blocked("pending-launch");
+  if (state.labels && !state.renew && state.pending.length !== tasks.length) return blocked("pending-launch");
   if (constraints.some(c => c?.history || c?.attempts?.length)) return blocked("runtime-unverified");
   if (codex && !input.models.length) return blocked("catalog-unconfirmed");
   if (constraints.some(c => {
@@ -101,11 +100,25 @@ export async function managedDispatch(input, options, select) {
   const known = tasks.map(t => state.labels?.[hash(t?.id)]);
   const taken = known.filter(i => i !== undefined);
   if (new Set(taken).size !== taken.length) return blocked("pending-launch");
-  const free = tasks.map((_, i) => i).filter(i => !taken.includes(i));
+  const free = state.pending.map((_, i) => i).filter(i => !taken.includes(i));
   const positions = new Map(tasks.map((task, i) => [task?.id, known[i] ?? free.shift()]));
   const byPosition = state.pending.slice();
   for (const slot of state.pending) for (const i of slot?.members ?? []) byPosition[i] = slot;
-  const slots = new Map([...positions].map(([id, i]) => [id, byPosition[i]]));
+  // Rebase the previous places only after resolving all known names. A
+  // renewal can then grow, shrink or reorder a batch without swapping models.
+  let { pending, labels = {} } = state;
+  if (state.renew) {
+    const moved = new Map([...positions.values()].map((old, i) => [old, i]));
+    labels = Object.fromEntries(Object.entries(labels).filter(([, old]) => moved.has(old))
+      .map(([label, old]) => [label, moved.get(old)]));
+    pending = tasks.map((task, i) => {
+      const prior = byPosition[positions.get(task.id)];
+      positions.set(task.id, i);
+      return prior?.model ? { id: randomUUID(), model: prior.model, provider: prior.provider, route: prior.route }
+        : { id: prior?.id ?? randomUUID() };
+    });
+  }
+  const slots = new Map([...positions].map(([id, i]) => [id, state.renew ? pending[i] : byPosition[i]]));
   const result = await select(input, "select", { ...options, slots });
   if (!result.decisions) return result;
   if (!codex && result.gaps) return blocked("catalog-unconfirmed");
@@ -137,9 +150,9 @@ export async function managedDispatch(input, options, select) {
     }
     if (planned.length) {
       delete current.renew;
-      current.labels ??= {};
+      current.labels = labels;
       for (const [id, i] of positions) current.labels[hash(id)] = i;
-      current.pending = state.pending.slice(0, tasks.length).map(slot => slot?.members ? slot : null);
+      current.pending = pending.slice(0, tasks.length).map(slot => slot?.members ? slot : null);
     }
     return true;
   });

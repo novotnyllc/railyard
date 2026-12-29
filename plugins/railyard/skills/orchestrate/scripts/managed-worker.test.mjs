@@ -176,6 +176,25 @@ test("a launch cannot outlive its deadline, including after a retry omits it", t
   assert.equal(hook(event(next)), "");
 });
 
+test("renewal preserves known assignments across reordered, larger and smaller batches", t => {
+  const { cli, env, list } = fixture(t);
+  list([astra, neon]);
+  const second = { ...task, id: "design", effects: [], outputs: ["architecture"] };
+  const select = tasks => Object.fromEntries(cli({ ...batch, tasks, deadlineSeconds: 60 }).decisions
+    .map(d => [d.ids[0], d]));
+  const original = select([task, second]);
+  assert.notEqual(original.cards.model, original.design.model);
+  const now = Date.now();
+  let tick = 0;
+  for (const tasks of [[second, task], [second, task, { ...task, id: "scan", outputs: ["fact"], effects: [] }], [task]]) {
+    env.NODE_OPTIONS = "--import=data:text/javascript,Date.now=()=>" + (now + (++tick * 120000));
+    const next = select(tasks);
+    assert.equal(next.cards.model, original.cards.model);
+    assert.notEqual(next.cards.marker, original.cards.marker);
+    if (next.design) assert.equal(next.design.model, original.design.model);
+  }
+});
+
 test("an observed independent reviewer may resume", t => {
   const { cli, event, hook } = fixture(t);
   const review = { ...batch, tasks: [{ ...task, effects: [], outputs: ["finding"] }] };
