@@ -165,8 +165,9 @@ remaining assignments before starting a new batch. A retry in the same
 session and directory keeps the reserved model across reordering and renaming.
 Effort can change before launch. Only an explicit withdrawal in the live Codex
 catalog releases an unused selection. Omission or a reported failure cannot.
-The pre-tool hook checks settings and claims the
-assignment once. Only a matching post-tool worker ID establishes a start.
+A hold suspends launch permission. A valid retry keeps the earlier deadline.
+The pre-tool hook checks settings and claims the assignment once. A matching post-tool worker ID or returned Codex task path
+establishes a start. For named tasks use the short task name as `owner.worker`.
 Reconcile an uncertain start with the client. Never assert an owner or
 failure to get a replacement. The private routing store keeps only assignment
 IDs, requested settings, group positions, route keys and hashed identities.

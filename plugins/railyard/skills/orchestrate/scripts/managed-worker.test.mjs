@@ -85,7 +85,7 @@ test("a managed draw ignores labels even on the first comparison, with effort an
 });
 
 test("the three live entry points share one reservation across narrowed packets, labels and effort", t => {
-  const { cli, list, env } = fixture(t);
+  const { cli, list, env, event, hook } = fixture(t);
   const packet = { ...batch, models: [models[0]] };
   const [ordinary] = cli(packet, "route.mjs", "select").decisions;
   assert.equal(ordinary.marker, undefined);
@@ -113,8 +113,11 @@ test("the three live entry points share one reservation across narrowed packets,
   assert.equal(ignored.model, neon);
   const narrowed = cli({ ...packet, access: [{ ...access[0], providers: ["openai"] }] });
   assert.equal(narrowed.decisions[0].action, "blocked");
+  denied(hook(event(d)));
+  assert.equal(cli(packet).decisions[0].marker, d.marker);
   list([astra]);
   assert.equal(cli(packet).decisions[0].action, "blocked");
+  denied(hook(event(d)));
   list([neon]);
   assert.equal(cli(packet).decisions[0].marker, d.marker);
   delete env.CODEX_THREAD_ID;
@@ -141,12 +144,54 @@ test("only the selected launch can claim a slot and only a correlated start perm
   const [owner] = cli({ ...batch, constraints: [{ id: task.id, owner: { worker: "observed", effort: "medium", model: neon, provider: "antigravity-acp" } }] }).decisions;
   assert.equal(owner.action, "retain");
   assert.equal(owner.marker, undefined);
+  const writer = { worker: "observed", effort: "medium", model: neon, provider: "antigravity-acp", independent: true };
+  const promoted = cli({ ...batch, tasks: [{ ...task, effects: [], outputs: ["finding"] }],
+    constraints: [{ id: task.id, review: "independent", owner: writer }] });
+  assert.equal(promoted.reason, "runtime-unverified");
   list([astra]);
   const [next] = cli(batch).decisions;
   assert.equal(next.model, astra);
   assert.notEqual(next.marker, d.marker);
   const data = readFileSync(join(dir, "maintenance-v1.db")).toString();
   for (const value of [launch.session_id, launch.tool_use_id, "Do the work", "observed", cwd]) assert.ok(!data.includes(value));
+});
+
+test("a launch cannot outlive its deadline, including after a retry omits it", t => {
+  const { cli, event, hook, env } = fixture(t);
+  const [d] = cli({ ...batch, deadlineSeconds: 60 }).decisions;
+  env.NODE_OPTIONS = "--import=data:text/javascript,Date.now=()=>" + (Date.now() + 120000);
+  denied(hook(event(d)));
+  assert.equal(cli(batch).reason, "deadline");
+});
+
+test("an observed independent reviewer may resume", t => {
+  const { cli, event, hook } = fixture(t);
+  const review = { ...batch, tasks: [{ ...task, effects: [], outputs: ["finding"] }] };
+  const [d] = cli(review).decisions;
+  const launch = event(d);
+  assert.equal(hook(launch), "");
+  assert.equal(hook(post(launch, { agent_id: "inspector" })), "");
+  const owner = { worker: "inspector", model: neon, effort: d.effort, provider: d.provider, independent: true };
+  const [continued] = cli({ ...review, constraints: [{ id: task.id, review: "independent", owner }] }).decisions;
+  assert.equal(continued.action, "retain");
+});
+
+test("named Codex tasks require the canonical name from the same launch, never the nickname alone", t => {
+  const { cli, hook, event } = fixture(t);
+  const [d] = cli(batch).decisions;
+  const launch = event(d, "start_delegated_task");
+  launch.tool_input.task_name = "implementation";
+  assert.equal(hook(launch), "");
+  for (const result of [{ nickname: "implementation" }, { task_name: "/root/other" },
+    { task_name: "/root/implementation", success: false }]) {
+    assert.equal(hook(post(launch, result)), "");
+    assert.equal(cli(batch).reason, "managed-launch-unavailable");
+  }
+  assert.equal(hook(post(launch, { task_name: "/root/implementation", nickname: "Worker" })), "");
+  const owner = { worker: "implementation", model: neon, effort: d.effort, provider: d.provider };
+  const [observed] = cli({ ...batch, constraints: [{ id: task.id, owner }] }).decisions;
+  assert.equal(observed.action, "retain");
+  denied(hook(launch));
 });
 
 test("ordinary tools, role names and quoted examples are silent even with no state or client", t => {
@@ -197,6 +242,10 @@ test("parallel assignments survive reorder, partial rename and separate launch r
   const [edit, review] = pair([task, design]);
   assert.notEqual(edit.marker, review.marker);
   assert.equal(cli(batch).reason, "pending-launch");
+  const temporary = { ...task, id: "temporary" };
+  pair([temporary, design]);
+  const swapped = cli({ ...batch, tasks: [temporary, { ...design, id: task.id }] });
+  assert.equal(swapped.reason, "pending-launch");
   const reordered = pair([design, task]);
   assert.equal(reordered.find(d => d.ids.includes(task.id)).marker, edit.marker);
   assert.equal(reordered.find(d => d.ids.includes(design.id)).marker, review.marker);
