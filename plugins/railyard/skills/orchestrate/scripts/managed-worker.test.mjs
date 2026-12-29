@@ -291,6 +291,27 @@ test("parallel assignments survive reorder, partial rename and separate launch r
   assert.ok(cli(batch).decisions[0].marker);
 });
 
+test("retrying just the unstarted work after a partial launch keeps its assignment", t => {
+  const { cli, hook, event, list } = fixture(t);
+  list([astra, neon]);
+  const design = { ...task, id: "design", outputs: ["architecture"], effects: [] };
+  const [edit, review] = cli({ ...batch, tasks: [task, design] }).decisions;
+  const started = event(edit);
+  assert.equal(hook(started), "");
+  assert.equal(hook(post(started, { agent_id: "editor" })), "");
+  const remaining = { ...batch, tasks: [design] };
+  const retry = cli(remaining);
+  assert.equal(retry.decisions?.[0]?.marker, review.marker);
+  assert.equal(retry.decisions[0].model, review.model);
+  denied(hook(started));
+  const [renamed] = cli({ ...remaining, tasks: [{ ...design, id: "other" }] }).decisions;
+  assert.equal(renamed.marker, review.marker);
+  const last = event(renamed);
+  assert.equal(hook(last), "");
+  assert.equal(hook(post(last, { agent_id: "reviewer" })), "");
+  assert.notEqual(cli(batch).decisions[0].marker, edit.marker);
+});
+
 test("two simultaneous dispatches cannot publish competing choices or spend one marker twice", async t => {
   const { cwd, env, list, event } = fixture(t);
   list([neon, astra]);

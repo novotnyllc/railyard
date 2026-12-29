@@ -73,16 +73,15 @@ export async function managedDispatch(input, options, select) {
     for (const slot of state.pending) if (slot && !slot.call) delete slot.args;
     // Only explicit withdrawal by the active client can replace an unclaimed
     // reservation. A missing row, disputed listing or claimed failure cannot.
-    if (codex) for (const slot of state.pending) {
+    if (codex) for (const [i, slot] of state.pending.entries()) {
       if (!slot?.model || slot.call) continue;
       const rows = input.models.filter(row => row.model === slot.model);
       if (rows.length && rows.every(row => row.provider === slot.provider && row.spawn === false)) {
-        state.pending[state.pending.indexOf(slot)] = { id: randomUUID(), members: slot.members, deadline: slot.deadline };
+        state.pending[i] = { id: randomUUID(), members: slot.members, deadline: slot.deadline };
       }
     }
     return state;
   });
-  if (state.labels && !state.renew && state.pending.length !== tasks.length) return blocked("pending-launch");
   if (constraints.some(c => c?.history || c?.attempts?.length)) return blocked("runtime-unverified");
   if (codex && !input.models.length) return blocked("catalog-unconfirmed");
   if (constraints.some(c => {
@@ -97,13 +96,18 @@ export async function managedDispatch(input, options, select) {
   })) return blocked("runtime-unverified");
   // Remember every alias until launch. Forgetting an old name lets a sequence
   // of temporary renames swap two already committed assignments.
-  const known = tasks.map(t => state.labels?.[hash(t?.id)]);
-  const taken = known.filter(i => i !== undefined);
-  if (new Set(taken).size !== taken.length) return blocked("pending-launch");
-  const free = state.pending.map((_, i) => i).filter(i => !taken.includes(i));
-  const positions = new Map(tasks.map((task, i) => [task?.id, known[i] ?? free.shift()]));
   const byPosition = state.pending.slice();
   for (const slot of state.pending) for (const i of slot?.members ?? []) byPosition[i] = slot;
+  const free = new Set(byPosition.keys());
+  // After a partial launch accept the original batch or exactly the unclaimed work.
+  if (state.labels && !state.renew && tasks.length !== free.size) {
+    for (const [i, slot] of byPosition.entries()) if (!slot || slot.call) free.delete(i);
+    if (tasks.length !== free.size) return blocked("pending-launch");
+  }
+  const known = tasks.map(t => state.labels?.[hash(t?.id)]);
+  for (const i of known) if (i !== undefined && !free.delete(i)) return blocked("pending-launch");
+  const unused = free.values();
+  const positions = new Map(tasks.map((task, i) => [task?.id, known[i] ?? unused.next().value]));
   // Rebase the previous places only after resolving all known names. A
   // renewal can then grow, shrink or reorder a batch without swapping models.
   let { pending, labels = {} } = state;
@@ -152,7 +156,8 @@ export async function managedDispatch(input, options, select) {
       delete current.renew;
       current.labels = labels;
       for (const [id, i] of positions) current.labels[hash(id)] = i;
-      current.pending = pending.slice(0, tasks.length).map(slot => slot?.members ? slot : null);
+      if (!state.labels) pending.length = tasks.length;
+      current.pending = pending.map(slot => slot?.members ? slot : null);
     }
     return true;
   });

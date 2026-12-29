@@ -161,7 +161,8 @@ programs, T3, CLI and authorized Swarm. Antigravity's native subagent tool
 cannot apply a managed model and rejects a marked call.
 
 The host reserves each ready worker before returning the batch. Send the
-remaining assignments before starting a new batch. A retry in the same
+remaining assignments before starting a new batch. After a partial launch,
+retry just the unclaimed work or include the verified owners. A retry in the same
 session and directory keeps the reserved model across reordering and renaming.
 Effort can change before launch. Only an explicit withdrawal in the live Codex
 catalog releases an unused selection. Omission or a reported failure cannot.
