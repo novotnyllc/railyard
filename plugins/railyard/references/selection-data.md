@@ -165,7 +165,9 @@ remaining assignments before starting a new batch. A retry in the same
 session and directory keeps the reserved model across reordering and renaming.
 Effort can change before launch. Only an explicit withdrawal in the live Codex
 catalog releases an unused selection. Omission or a reported failure cannot.
-A hold suspends launch permission. A valid retry keeps the earlier deadline.
+A hold suspends launch permission. A retry keeps the earlier deadline.
+Once all unused markers expire, a fresh bounded dispatch can replace them
+without changing the chosen models. Always reconcile claimed starts first.
 The pre-tool hook checks settings and claims the assignment once. A matching post-tool worker ID or returned Codex task path
 establishes a start. For named tasks use the short task name as `owner.worker`.
 Reconcile an uncertain start with the client. Never assert an owner or

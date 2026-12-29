@@ -120,6 +120,10 @@ test("the three live entry points share one reservation across narrowed packets,
   denied(hook(event(d)));
   list([neon]);
   assert.equal(cli(packet).decisions[0].marker, d.marker);
+  const bigger = cli({ ...packet, tasks: [task, { ...task, id: "another" }],
+    access: [{ ...access[0], providers: ["openai"] }] });
+  assert.equal(bigger.reason, "pending-launch");
+  denied(hook(event(d)));
   delete env.CODEX_THREAD_ID;
   assert.equal(cli(packet).reason, "managed-session-unavailable");
 });
@@ -162,6 +166,14 @@ test("a launch cannot outlive its deadline, including after a retry omits it", t
   env.NODE_OPTIONS = "--import=data:text/javascript,Date.now=()=>" + (Date.now() + 120000);
   denied(hook(event(d)));
   assert.equal(cli(batch).reason, "deadline");
+  const second = { ...task, id: "architecture", effects: [], outputs: ["architecture"] };
+  const renewed = cli({ ...batch, batch: "later", deadlineSeconds: 120, tasks: [task, second] });
+  assert.equal(renewed.decisions.length, 2);
+  const next = renewed.decisions.find(row => row.ids.includes(task.id));
+  assert.equal(next.model, d.model);
+  assert.notEqual(next.marker, d.marker);
+  denied(hook(event(d)));
+  assert.equal(hook(event(next)), "");
 });
 
 test("an observed independent reviewer may resume", t => {

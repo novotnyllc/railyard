@@ -46,7 +46,6 @@ export async function managedDispatch(input, options, select) {
   const session = codex ? process.env.CODEX_THREAD_ID : client === "claude" && process.env.CLAUDE_CODE_SESSION_ID;
   if (!opaque(session)) return blocked("managed-session-unavailable");
   if (!Number.isInteger(process.getuid?.())) return blocked("state-unavailable");
-  if (constraints.some(c => c?.history || c?.attempts?.length)) return blocked("runtime-unverified");
   if (codex ? input.host : !Array.isArray(input.host?.routes) || input.host.t3 ||
       input.host.routes.some(r => r?.transport !== "native" || r.tool !== "Agent")) {
     return blocked("managed-launch-unavailable");
@@ -60,8 +59,15 @@ export async function managedDispatch(input, options, select) {
   const key = scope(client, session, process.cwd());
   // Commit the identities before ranking, including the unrestricted access comparison.
   const state = update(key, state => {
-    if (state.labels && state.pending.length !== tasks.length) return false;
-    while (state.pending.length < tasks.length) state.pending.push({ id: randomUUID() });
+    // Expired, unclaimed work may start a new time box. Rotate the markers
+    // but keep the models so a short caller deadline cannot buy a fresh draw.
+    const open = state.pending.filter(Boolean);
+    if (state.labels && open.every(s => !s.call && s.deadline != null && s.deadline <= started)) {
+      state.pending = open.map(({ model, provider, route }) => ({ id: randomUUID(), model, provider, route }));
+      state.renew = true;
+      delete state.labels;
+    }
+    if (!state.labels) while (state.pending.length < tasks.length) state.pending.push({ id: randomUUID() });
     // Recheck eligibility on every submission, keeping the draw on a hold.
     // A concurrent older comparison must not restore stale permission.
     state.revision = (state.revision ?? 0) + 1;
@@ -77,7 +83,8 @@ export async function managedDispatch(input, options, select) {
     }
     return state;
   });
-  if (!state) return blocked("pending-launch");
+  if (state.labels && state.pending.length !== tasks.length) return blocked("pending-launch");
+  if (constraints.some(c => c?.history || c?.attempts?.length)) return blocked("runtime-unverified");
   if (codex && !input.models.length) return blocked("catalog-unconfirmed");
   if (constraints.some(c => {
     const owner = c?.owner;
@@ -104,6 +111,7 @@ export async function managedDispatch(input, options, select) {
   if (!codex && result.gaps) return blocked("catalog-unconfirmed");
   const planned = result.decisions.filter(d => d.action === "assign" && !d.selectionHold);
   const cutoff = Math.min(result.deadline ?? Infinity, started + (input.deadlineSeconds ?? Infinity));
+  if (state.renew && !Number.isFinite(cutoff)) return blocked("deadline");
   for (const d of planned) {
     const slot = slots.get(d.ids[0]);
     if (!slot || slot.call || (d.binding && d.binding.transport !== "native") ||
@@ -128,6 +136,7 @@ export async function managedDispatch(input, options, select) {
       d.marker = prefix + slot.id;
     }
     if (planned.length) {
+      delete current.renew;
       current.labels ??= {};
       for (const [id, i] of positions) current.labels[hash(id)] = i;
       current.pending = state.pending.slice(0, tasks.length).map(slot => slot?.members ? slot : null);
