@@ -31,13 +31,13 @@ export function absentSnapshot(name) {
   } catch { return false; }
 }
 
-function open(preview) {
+function open(preview, write) {
   // Undefined permits in-memory readings. Null means a stored hold cannot be ruled out.
   if (!Number.isInteger(process.getuid?.())) return absentSnapshot("windows.db") ? undefined : null;
   const dir = routingHome();
   if (!dir || !isAbsolute(dir)) return;
   try {
-    if (preview && absentSnapshot("windows.db")) return;
+    if (!write && absentSnapshot("windows.db")) return;
     if (!preview) mkdirSync(dir, { recursive: true, mode: 0o700 });
     const stat = lstatSync(dir);
     if (!stat.isDirectory() || (stat.mode & 0o077) || stat.uid !== process.getuid?.()) return;
@@ -185,9 +185,10 @@ export function snapshot(host, now, claim = false, preview = false) {
 }
 
 function transaction(host, now, claim, retryReadings, preview) {
-  const db = host.routes || host.associations.length ? open(preview) : undefined;
+  // Readers must not race to create a quota cache on a cold start.
+  const write = !preview && !retryReadings && (claim || host.readings?.length);
+  const db = host.routes || host.associations.length ? open(preview, write) : undefined;
   try {
-    const write = !preview && !retryReadings && (claim || host.readings?.length);
     const bindings = new Set([...(host.routes ?? host.associations), ...(host.readings ?? [])].filter(bound).map(pool));
     const states = new Map();
     if (db) {

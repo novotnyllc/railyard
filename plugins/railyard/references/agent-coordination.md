@@ -41,11 +41,11 @@ inputs, failures and expired readings. Use [handoffs](provider-handoffs.md#chang
 when inherited values differ.
 Before a fresh worker check checkpoint, running jobs and publisher authority.
 
-Choose model and effort separately. No task type requires Astra. Astra breaks ties
-for judgments. Any eligible model can plan, design, accept or review at the
+Choose model and effort separately. No task type requires Astra.
+Any eligible model can plan, design, accept or review at the
 required effort. Settled designs are `code`. Honor models the user names.
-Preserve independence, access and gates. Resubmit the same model and providers
-unless [evidence](adaptive-host.md#choice-evidence) supports a change.
+Preserve independence, access and gates. [Dispatch managed workers with the marker](selection-data.md#managed-launches).
+Keep the model unless [evidence](adaptive-host.md#choice-evidence) supports a change.
 
 Running `route.mjs`/`select-packet.mjs` (no JS REPL macros) and following its decision are routine coordination.
 Report the blocker for that unit and continue independent work.

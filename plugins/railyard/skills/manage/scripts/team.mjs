@@ -4,6 +4,7 @@ import { repoConfig } from "../../../hooks/repo-config.js";
 import { teamConfig } from "../../config/scripts/team-config.mjs";
 import { capabilityRows, t3Request } from "../../orchestrate/scripts/t3.mjs";
 import { discover } from "../../orchestrate/scripts/bindings.mjs";
+import { managedDispatch } from "../../orchestrate/scripts/managed-worker.mjs";
 import { opaque } from "../../orchestrate/scripts/recovery.mjs";
 import { bundledNeon, route, withoutClaimedModels } from "../../orchestrate/scripts/route.mjs";
 import { expandSelect } from "../../orchestrate/scripts/select-packet.mjs";
@@ -72,8 +73,14 @@ function preference(row, rule, grant, rows, mandatory) {
 
 export async function runTeam(input, command = "preview", options = {}) {
   if (!fields(input, ["models", "leadModels", "initiative", "lead", "assignments", "packet", "nonGit"]) ||
-      !["preview", "select"].includes(command)) throw Error("invalid-request");
+      !["preview", "select", "dispatch"].includes(command)) throw Error("invalid-request");
   if (repoConfig().off) return { action: "blocked", reason: "repository-off" };
+  if (command === "dispatch") {
+    const packet = expandSelect(input.packet);
+    if (packet.action) return packet;
+    // Resolve saved roles and backups against the same inventory the router will see.
+    return managedDispatch(packet, options, (packet, command, options) => runTeam({ ...input, packet }, command, options));
+  }
   const { initiative = {}, lead, nonGit, assignments = [] } = input;
   if (![undefined, true, false].includes(nonGit) || !Array.isArray(assignments)) throw Error("invalid-request");
   if (lead !== undefined && (!fields(lead, ["model", "effort", "provider"]) || !lead.model ||

@@ -10,12 +10,12 @@ import { featureStates } from "../skills/doctor/scripts/codex-features.mjs";
 const hookDirectory = path.dirname(fileURLToPath(import.meta.url));
 const pluginDirectory = path.resolve(hookDirectory, "..");
 const repositoryDirectory = path.resolve(pluginDirectory, "../..");
-test("both plugin manifests use the standard hook file for startup and T3 completion reminder", () => {
+test("both plugin manifests share the startup, T3 reminder and managed worker hooks", () => {
   for (const manifest of [".claude-plugin/plugin.json", ".codex-plugin/plugin.json"]) {
     assert.equal(JSON.parse(readFileSync(path.join(pluginDirectory, manifest), "utf8")).hooks, "./hooks/hooks.json", manifest);
   }
   const { hooks } = JSON.parse(readFileSync(path.join(hookDirectory, "hooks.json"), "utf8"));
-  assert.deepEqual(Object.keys(hooks), ["SessionStart", "UserPromptSubmit"]);
+  assert.deepEqual(Object.keys(hooks), ["SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse"]);
   assert.equal(hooks.SessionStart.length, 1);
   assert.equal(hooks.SessionStart[0].hooks.length, 1);
   assert.match(hooks.SessionStart[0].hooks[0].command, /routing-charter\.js"$/);

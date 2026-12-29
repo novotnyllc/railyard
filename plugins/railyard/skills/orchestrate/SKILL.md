@@ -26,8 +26,7 @@ On intake, follow-up and resume [repair](../../references/persistent.md#human-se
 
 ## Delegate
 
-For a named role check [specialist eligibility](../../references/specialists.md).
-Delegate remaining substantive tasks [natively](../../references/worker-surfaces.md#harness-boundary) or via [host-directed T3](../../references/t3.md). Report blockers if no authorized route qualifies.
+Check [specialist eligibility](../../references/specialists.md). Delegate remaining substantive tasks [natively](../../references/worker-surfaces.md#harness-boundary) or via [host-directed T3](../../references/t3.md). For [managed launches](../../references/selection-data.md#managed-launches) use `dispatch`. Report if no authorized route qualifies.
 
 | Intent | Worker |
 | --- | --- |

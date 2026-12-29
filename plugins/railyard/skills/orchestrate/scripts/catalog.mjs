@@ -39,9 +39,29 @@ function project(rows, provider) {
   return { models };
 }
 
+// Native selection has one identity per model. Preserve conflicting rows as
+// invalid entries so they cannot qualify through a duplicate or an owner.
+export function nativeModel(row) {
+  if (row?.slug === undefined || ![null, Object.prototype].includes(Object.getPrototypeOf(row))) return row;
+  const { slug, provider, levels, hidden, enabled, spawn, visibility } = row;
+  const keys = ["slug", "provider", "levels", "default", "hidden", "enabled", "spawn", "visibility", "programs"];
+  if (!Object.getOwnPropertyNames(row).every(k => keys.includes(k)) ||
+      !pooledSlug(provider, slug) || ![true, false].includes(enabled) || ![undefined, true, false].includes(spawn) ||
+      ![undefined, "list", "hide"].includes(visibility) || ![undefined, false, true].includes(hidden)) {
+    return { model: slug };
+  }
+  // A known disabled deployment still identifies an owner. A conflicting
+  // duplicate stays visible to catalog() and fails its equality check.
+  const unavailable = !enabled || spawn === false;
+  if (unavailable && levels === undefined) return { model: slug, provider, levels: [], spawn: false };
+  return { model: slug, provider, levels, ...(unavailable && { spawn: false }),
+    ...(row.default !== undefined && { default: row.default }),
+    ...((hidden || visibility === "hide") && { hidden: true }) };
+}
+
 // Project the JSON of a full Codex catalog that the host already read. Keep every
 // provider unless the host names one. A hidden row stays marked as hidden.
-function projectCodex(catalog, only) {
+export function projectCodex(catalog, only) {
   if ((only !== undefined && !opaque(only)) || !Array.isArray(catalog?.models)) return unconfirmed;
   const native = new Set(catalog.models.map(m => m?.slug).filter(opaque));
   const stated = m => [m?.owned_by, m?.provider].filter(Boolean);

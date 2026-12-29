@@ -1,4 +1,4 @@
-// Selection only reads private snapshots. Maintenance runs outside dispatch.
+// Scoring reads private snapshots. Reservations and maintenance serialize their own writes.
 import { createHash, randomUUID } from "node:crypto";
 import { lstatSync, mkdirSync, readFileSync, readSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
@@ -56,7 +56,7 @@ function save(dir, name, data) {
 }
 
 // Serialize merges and stamp refresh attempts across processes, even after a crash.
-function transaction(fn) {
+export function transaction(fn) {
   const dir = directory(true);
   const file = join(dir, "maintenance-v1.db");
   for (const suffix of ["", "-wal", "-shm", "-journal"]) {

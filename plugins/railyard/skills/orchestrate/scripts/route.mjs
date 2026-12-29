@@ -9,6 +9,7 @@ import { preflight } from "./persistent.mjs";
 import { bindingFailure, boundAssignment, clientCli, forUnit, discover, verify } from "./bindings.mjs";
 import { isDeepStrictEqual } from "node:util";
 import { agySource, canonical, opaque, pool, bound, snapshot as aggregateSnapshot, recover } from "./recovery.mjs";
+import { managedDispatch } from "./managed-worker.mjs";
 import { jobHistory, selectionData } from "./selection-data.mjs";
 import { hostEvidence, guardDecision, nativeRestriction, researchOffer, gatewayOffers } from "./adaptive-guards.mjs";
 import { handoffFor, validAttempt, unresolved, attempted } from "./adaptive-handoff.mjs";
@@ -280,6 +281,7 @@ function qualify(unit, rows, grant, { aliases, adaptiveMode, now, launcher, snap
   function eligible(row) {
     const { model, provider } = row;
     const route = launcher ? row.transport : row.route ?? "native";
+    if (unit.slot?.model && (model !== unit.slot.model || (row.key ?? null) !== unit.slot.route)) return "reserved-worker";
     if (bundledNeon(model)) return "bundled-neon";
     if (unit.nearEvidence !== undefined && (row.trust === "near" || provider === "near" ||
         provider === "near-private" || /^near(?:-private)?\//.test(model))) {
@@ -311,7 +313,8 @@ function qualify(unit, rows, grant, { aliases, adaptiveMode, now, launcher, snap
     if ((pin.model && pin.model !== model) || (pin.provider && pin.provider !== provider)) return "pin";
     if (history && (history.model !== model || (history.provider && history.provider !== provider))) return "history";
     if (!owner && retired(model)) return "retired-model";
-    if ((grant?.providers && !grant.providers.includes(provider) && !(ranking && !optIn(row))) ||
+    if ((unit.slot && !launcher && optIn(row) && !grant?.providers?.includes(provider)) ||
+        (grant?.providers && !grant.providers.includes(provider) && !(ranking && !optIn(row))) ||
         (model.startsWith("google-ai-plan/") && task.data !== "public")) return "data";
     if (!owner && !row.levels.length) return "no-adjustable-effort";
     if (primaryFailures && !launcher && binding && snapshot?.mode(binding) === "exhausted") return "exhausted";
@@ -360,7 +363,7 @@ function qualify(unit, rows, grant, { aliases, adaptiveMode, now, launcher, snap
       }
       seen.add(effective);
       candidates.push({ model, provider, effort, expected, route, preferred: row.default === effort,
-        suggested, judge: locked && model === judge, stronger: !exact && effort !== floor && !(suggested && wanted.effort), quotaMode: row.quotaMode,
+        suggested, judge: !unit.slot && locked && model === judge, stronger: !exact && effort !== floor && !(suggested && wanted.effort), quotaMode: row.quotaMode,
         ...(launcher && { launcher: row, assignment }) });
     }
     if (!seen.size) return failure;
@@ -840,7 +843,7 @@ function decision(choice) {
           reason: owner ? "existing-owner" : constraint.history ? "history" : constraint.pin ? "pin" : conflict ?? choice.adaptiveReason ?? operation }),
     ...(recommendation && { recommendation }),
     qualified: choice.qualified,
-    ...(group[0].preference && { provider: choice.provider }),
+    ...((group[0].preference || group[0].slot) && { provider: choice.provider }),
     ...(choice.assignment && { ...choice.assignment,
       reserve: choice.charges.find(([key]) => key.startsWith("budget:"))?.[1] ?? 0 }) };
 }
@@ -1036,7 +1039,7 @@ export function selectBatch(input, options = {}) {
 }
 
 function evaluate(input, { lookup, snapshot, now = Math.floor(Date.now() / 1000), adaptive = {}, observe, trace,
-  providerQuota, resolveChoice, preferences, preview, advice, authorizeT3, observeLaunch }, shadow, prepared = false, { hidden, ranking } = {}) {
+  providerQuota, resolveChoice, preferences, preview, advice, authorizeT3, observeLaunch, slots }, shadow, prepared = false, { hidden, ranking } = {}) {
   const { tasks, models = [], access = [], constraints = [], results = [] } = input;
   const launcher = input.host && { ...input.host, client: input.client, now, authorizeT3, observeLaunch };
   if (!opaque(input.client) || !Object.hasOwn(clientCli, input.client) || !opaque(input.batch) ||
@@ -1102,9 +1105,9 @@ function evaluate(input, { lookup, snapshot, now = Math.floor(Date.now() / 1000)
       // replace no live owner and cannot change a prior instruction.
       const requested = request?.setting;
       if (requested?.hold && !choice.failure) choice.failure = blocked(requested.hold);
-      const preference = rule.owner ? undefined : requested;
+      const preference = rule.owner || (slots && request?.automatic && !requested?.required) ? undefined : requested;
       const ownerChoice = rule.owner && request?.assignment && requested;
-      const unit = { ...derive(task, rules.get(id) ?? {}, observations.get(id)), choice, preference, ownerChoice,
+      const unit = { ...derive(task, rules.get(id) ?? {}, observations.get(id)), choice, preference, ownerChoice, slot: slots?.get(id),
         isolatedReview: request?.isolatedReview, readOnlyAdvice: request?.readOnlyAdvice,
         nearEvidence: request?.nearEvidence, ...host.forTask(id) };
       if (advice) unit.advice = advice(unit, standards.get(keyFor([id])), request);
@@ -1266,7 +1269,7 @@ function evaluate(input, { lookup, snapshot, now = Math.floor(Date.now() / 1000)
     }
   }
   if (adaptive.mode === "observe" && (tracing || typeof observe === "function")) {
-    const other = evaluate(input, { lookup, snapshot, now, trace, providerQuota, resolveChoice, preferences, preview, advice,
+    const other = evaluate(input, { lookup, snapshot, now, trace, providerQuota, resolveChoice, preferences, preview, advice, slots,
       adaptive: { ...adaptive, mode: "trial", policy: "B", probability: 1 } }, true, prepared, { hidden });
     if (typeof observe === "function") observe(other);
   }
@@ -1305,6 +1308,7 @@ export async function route(input, command = "select", options = {}) {
     }
     return recovery({ ...quota, ...host }, command);
   }
+  if (command === "dispatch") return managedDispatch(input, options, route);
   if (command !== "select") return blocked("invalid-request");
   // The offline replay path never consults the user's recommendation file.
   if (input.versions !== undefined && Array.isArray(input.standards)) {

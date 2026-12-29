@@ -52,15 +52,13 @@ pressure, less total work, less elapsed time and higher capability, in that
 order. Honor a requested `priority` of `time`, `work` or `capability` or
 a real `deadlineSeconds`. Never substitute zero for missing observations.
 
-On ties, prefer the lowest sufficient effort. Then distribute
-work away from committed allowances and models, including those reserved
-for checking. Count and draw by verified pool, or by listed provider when
-a peer lacks a pool, then by model. Every policy orders tied Claude
-siblings by comparable capability, then
-[job fit](provider-task-routing.md#claude-job-fit), in their existing
-places, sharing one start count. The draw hashes batch and task IDs, so
-aliases, reordering and reconnects change nothing. Providers imply no
-quota. Without providers use native default effort, then listing order.
+On ties prefer the lowest sufficient effort, then less committed pools
+(including reservations for checks), then models. Without verified pools
+draw by listed provider. Providers imply no quota. Without providers use
+default effort, then listing order. Managed draws hash host assignment IDs.
+Astra 6.3 gets two chances within its pool regardless of role. Current Claude
+siblings share starts and compete on capability and draw. Other paths retain
+[job fit](provider-task-routing.md#claude-job-fit) and batch/task IDs.
 
 ### Adaptive comparison B and C
 

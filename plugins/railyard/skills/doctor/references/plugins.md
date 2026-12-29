@@ -30,8 +30,9 @@
   `ce-babysit-pr` for a CE watch. Absence is healthy for native delivery.
 - In Codex, verify trust for each enabled Railyard hook. Check that
   `SessionStart` supplies startup guidance and `UserPromptSubmit` reminds
-  top-level T3 agents to check for completion. Antigravity loads only
-  `SessionStart`.
+  top-level T3 agents to check for completion. For managed Codex and Claude
+  calls check both `PreToolUse` and `PostToolUse`. Ordinary calls stay silent.
+  Antigravity imports startup and tool hooks but skips the prompt reminder.
 
 - For worker routing check the current installation's Orchestrate scripts
   on Node 24. Follow the [host protocol](../../../references/provider-task-routing.md#host-protocol)

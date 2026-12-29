@@ -194,10 +194,10 @@ For specialty work include the [versioned workload and current releases](../../.
 in both preview and selection. Use actual work facts, access, mandatory constraints, owners, checks,
 dependencies and remaining budget. Omit `choice` for the role default.
 Use `node "$team" preview` on that input. Refresh the catalog, settings
-and evidence before `node "$team" select` with the same shape. Use
-`decisions` for selection. Both are read-only with respect to ownership
-and launches. Only selection returns launch arguments. Apply normal
-reservation, launch and verification checks. Native requests are unobserved.
+and evidence before `node "$team" dispatch` with the same shape for automatic
+native Codex and Claude workers. Use the [marker and arguments](../../../references/native-selection.md#native-call)
+from each reserved decision. Preview never reserves. For other transports
+use `node "$team" select` and the existing verification checks. Native requests are unobserved.
 A bound host calls `runTeam(input, "select", options)` with the existing
 [independent proof and observation interfaces](../../../references/adaptive-host.md#choice-evidence).
 CLI preview attribution (`attributed`) cannot authenticate an instruction.

@@ -1,7 +1,8 @@
 # Optional native selection data
 
-[Native selection](native-selection.md) reads local snapshots only. Neither
-history nor a benchmark is required. Keep the absolute `RAILYARD_ROUTING_HOME`
+[Native selection](native-selection.md) can use local snapshots. Neither
+history nor a benchmark is required. [Managed launches](#managed-launches)
+also reserve the chosen settings here. Keep the absolute `RAILYARD_ROUTING_HOME`
 (default `~/.railyard/routing`) private to the current user, outside repositories.
 Run these Node 24 commands from the trusted host with
 `data="${router%/*}/selection-data.mjs"` beside [the router](provider-task-routing.md).
@@ -142,3 +143,36 @@ Both commands are silent and exit nonzero on failure. Continue ordinary work.
 
 Keep `outcomes-v1.json`, `benchmarks-v1.json` and `maintenance-v1.db` local.
 Never export private estimates or use them to claim subscription savings.
+
+## Managed launches
+
+For automatic native work run `route.mjs dispatch`, `select-packet.mjs dispatch --run`
+or Manage's `team.mjs dispatch` from the session working directory. Use Node 24.
+Codex reads its own catalog. Claude needs complete current Agent bindings.
+Keep explicit access grants. Only `dispatch` issues managed launch markers.
+Never launch managed workers from `select` or a preview, even in the same session.
+
+For each fresh managed `assign`, put its exact `marker` alone on the first
+line of Codex `message` or Claude `prompt`, immediately followed by the brief.
+Use the exact returned arguments. If the marker or the trusted launch hooks
+are missing, stop that launch. Never mark ordinary calls, explicit one-off
+choices, or continuations. Use the separate verified paths for special
+programs, T3, CLI and authorized Swarm. Antigravity's native subagent tool
+cannot apply a managed model and rejects a marked call.
+
+The host reserves each ready worker before returning the batch. Send the
+remaining assignments before starting a new batch. After a partial launch,
+retry just the unclaimed work or include the verified owners. A retry in the same
+session and directory keeps the reserved model across reordering and renaming.
+Effort can change before launch. Only an explicit withdrawal in the live Codex
+catalog releases an unused selection. Omission or a reported failure cannot.
+A hold suspends launch permission. A retry keeps the earlier deadline.
+Once all unused markers expire, a fresh bounded dispatch can replace them
+without changing the chosen models. Always reconcile claimed starts first.
+The pre-tool hook checks settings and claims the assignment once. A matching post-tool worker ID or returned Codex task path
+establishes a start. For named tasks use the short task name as `owner.worker`.
+Reconcile an uncertain start with the client. Never assert an owner or
+failure to get a replacement. The private routing store keeps only assignment
+IDs, requested settings, group positions, route keys and hashed identities.
+It requires owner-only storage with a verifiable UID. Inactive sessions
+expire after a day. Continue to verify runtime settings and outcomes separately.

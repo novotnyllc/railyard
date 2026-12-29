@@ -16,10 +16,10 @@ cost, elapsed time and accepted units per hour including retries and integration
 
 ### Claude job fit
 
-Among equal Claude peers at the selected effort the router prefers Opus 5.6
-for diagnosis, risky work and High or above, for `repair` without known
-pressure, and for `code` and `tests` when this request's readings verify
-balanced headroom. Other work prefers Sonnet 5.6. After Sonnet fails a check prefer Opus over more Sonnet effort.
+Managed dispatch treats current Claude peers equally. Elsewhere prefer Opus
+5.6 for diagnosis, risk, High or above, `repair` without pressure and
+`code` or `tests` with verified balanced headroom. Otherwise prefer Sonnet
+5.6. After Sonnet fails a check prefer Opus over more Sonnet effort.
 Opus 5.5 and Sonnet 5.5 take no new assignments. Current owners finish.
 A safeguard refusal stops that task. Receipts cannot show an undisclosed
 provider fallback.
@@ -32,9 +32,10 @@ Repository off wins. Never trial-spawn or switch leads automatically.
 If files are missing or stale, resolve the whole skill from the client's
 current Railyard installation and continue. Reconcile prior effects before retrying.
 
-1. Send one [batch](native-selection.md) to `node "$router" select` on stdin.
-   Describe outputs, checks and dependencies. Include every provider in the
-   live listing and let access rules exclude them. Pin only what the user, a
+1. For automatic native Codex/Claude workers send one [batch](native-selection.md)
+   to `node "$router" dispatch` from the session workspace.
+   Use `select` for other transports and special programs. Describe outputs, checks
+   and dependencies. Include every authorized provider. Pin only what the user, a
    standing override or a policy requires for that task. Lead settings,
    defaults, examples and preferences are never pins. A named model leaves
    effort open. Exclude prompts and account lists.
@@ -44,7 +45,8 @@ current Railyard installation and continue. Reconcile prior effects before retry
    publication. On `metadata`, refresh missing evidence
    once, set `host.checked` and report remaining gaps.
 3. Check [direct requests](adaptive-host.md#choice-evidence) and [launch evidence](#launch-evidence). For automatic `assign`, use only the
-   selected tool’s `args`, name and [brief](agent-coordination.md#worker-briefs-and-evidence),
+   selected tool’s `args`, name and [brief](agent-coordination.md#worker-briefs-and-evidence)
+   with its [managed marker](native-selection.md#native-call),
    plus a [verified native role selector](specialists.md#eligibility) when applicable.
    For `retain`, reconnect by ID. [Reconcile](provider-handoffs.md#changing-settings)
    before changing settings. Never launch for another action.

@@ -3,11 +3,11 @@
 import { readFileSync } from "node:fs";
 import { t3Id } from "./t3.mjs";
 import { routeKey } from "./bindings.mjs";
-import { pooledSlug } from "./catalog.mjs";
+import { nativeModel } from "./catalog.mjs";
 import { canonical, opaque } from "./recovery.mjs";
 import { readOptionalFd3, route } from "./route.mjs";
 
-export { routeKey };
+export { routeKey, nativeModel };
 
 const blocked = reason => ({ action: "blocked", reason });
 const forbiddenKeys = new Set(["__proto__", "constructor", "prototype"]);
@@ -129,25 +129,6 @@ function expandHost(host) {
     setOwn(expanded, "routes", out);
   }
   return expanded;
-}
-
-// Native selection has one identity per model. Preserve conflicting rows as
-// invalid entries so they cannot qualify through a duplicate or an owner.
-export function nativeModel(row) {
-  if (!isPlainObject(row) || row.slug === undefined) return row;
-  const { slug, provider, levels, hidden, enabled, spawn, visibility } = row;
-  if (!fields(row, ["slug", "provider", "levels", "default", "hidden", "enabled", "spawn", "visibility", "programs"]) ||
-      !pooledSlug(provider, slug) || ![true, false].includes(enabled) || ![undefined, true, false].includes(spawn) ||
-      ![undefined, "list", "hide"].includes(visibility) || ![undefined, false, true].includes(hidden)) {
-    return { model: slug };
-  }
-  // A known disabled deployment still identifies an owner. A conflicting
-  // duplicate stays visible to catalog() and fails its equality check.
-  const unavailable = !enabled || spawn === false;
-  if (unavailable && levels === undefined) return { model: slug, provider, levels: [], spawn: false };
-  return { model: slug, provider, levels, ...(unavailable && { spawn: false }),
-    ...(row.default !== undefined && { default: row.default }),
-    ...((hidden || visibility === "hide") && { hidden: true }) };
 }
 
 export function expandSelect(rawSpec) {
@@ -281,7 +262,7 @@ export function expandVerify(rawSpec) {
 }
 
 export async function runPacket(spec, command = "select", options = {}) {
-  if (command !== "select" && command !== "verify") return blocked("invalid-request");
+  if (!["select", "dispatch", "verify"].includes(command)) return blocked("invalid-request");
   const packet = command === "verify" ? expandVerify(spec) : expandSelect(spec);
   if (packet.action === "blocked") return packet;
   return route(packet, command, options);
@@ -300,14 +281,14 @@ function parseCli(argv) {
       if (ocxPool !== undefined || i + 1 >= argv.length) return null;
       ocxPool = argv[++i];
       if (ocxPool.startsWith("-") || !opaque(ocxPool)) return null;
-    } else if (!arg.startsWith("-") && command === undefined && (arg === "select" || arg === "verify")) {
+    } else if (!arg.startsWith("-") && command === undefined && ["select", "dispatch", "verify"].includes(arg)) {
       command = arg;
     } else {
       return null;
     }
   }
   command ??= "select";
-  if (ocxPool !== undefined && (!run || command !== "select")) return null;
+  if ((!run && command === "dispatch") || (ocxPool !== undefined && (!run || command === "verify"))) return null;
   return { command, run, ocxPool };
 }
 
