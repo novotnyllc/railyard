@@ -86,23 +86,26 @@ export function pressureShare(peers, batch, pressure, tier = () => 0) {
     return read.every(([key, used]) => !used || key.startsWith(own)) &&
       Object.fromEntries(read.filter(([key]) => key.startsWith(own)).map(([key, used]) => [key.slice(own.length), used]));
   };
-  const routine = c => typeof c.poolKey === "string" && number(c.poolLoad) &&
-    ["low", "medium"].includes(c.expected ?? c.effort) &&
+  const verified = c => typeof c.poolKey === "string" && number(c.poolLoad) &&
     !c.forecast?.shortfall && pressure(c) >= 0 && pressure(c) <= 2 &&
     (c.actual === true || (pressure(c) === 0 && c.reported === 0)) && usage(c);
   const best = Math.min(...peers.map(tier));
   const group = peers.filter(c => tier(c) === best);
   const effort = level(group[0]);
-  const ready = c => level(c) === effort && routine(c);
-  if (!group.every(ready) || peers.some(c => c.route !== "native" || fixed(c) ||
+  const ready = c => level(c) === effort && verified(c);
+  if (!["low", "medium"].includes(group[0].expected ?? group[0].effort) ||
+      !group.every(ready) || peers.some(c => c.route !== "native" || fixed(c) ||
       c.group.some(u => u.constraint.pin) || level(c) < effort)) return;
 
   // A lone pressed allowance or a whole tier in reserve can use a healthier verified alternative.
   const low = Math.min(...group.map(pressure));
   if (low === 2 || (low > 0 && new Set(group.map(c => c.poolKey)).size === 1)) {
-    const healthier = peers.filter(c => pressure(c) < low && ready(c));
-    const next = Math.min(...healthier.map(tier));
-    group.push(...healthier.filter(c => tier(c) === next));
+    const healthier = peers.filter(c => pressure(c) < low && verified(c));
+    // Different efforts keep real pressure when no alternative can share the draw.
+    const sameEffort = healthier.filter(c => level(c) === effort);
+    const alternatives = sameEffort.length ? sameEffort : healthier;
+    const next = Math.min(...alternatives.map(tier));
+    group.push(...alternatives.filter(c => tier(c) === next));
   }
 
   // A fallback without a competing signal cannot acquire priority by omitting its readings.

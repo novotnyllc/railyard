@@ -1233,10 +1233,10 @@ const startsOf = (...names) => names.flatMap((name, i) => {
 });
 
 const glmRow = { model: "zai/glm-5.4", provider: "zai", levels: ["medium"] };
-function managedDraws(policy, models, modes, { unbound, incomplete, lookup } = {}) {
+function managedDraws(policy, models, modes, { unbound, incomplete, lookup, output = "code" } = {}) {
   const associations = models.filter(c => c.provider !== unbound)
     .map(({ model, provider }) => ({ model, provider, ocxPool: "test", allowance: "included" }));
-  const input = { ...batch(task("work")), models, quota: { associations } };
+  const input = { ...batch(task("work", output)), models, quota: { associations } };
   const mode = b => modes[b.provider] ?? "balanced";
   const snapshot = { mode, windows: () => metered("balanced").windows(),
     inspect: b => metered(mode(b), { incomplete: b.provider === incomplete }).inspect() };
@@ -1295,6 +1295,25 @@ test("a lone pressed pool or a whole tier in reserve shares routine work with a 
     }
     const all = managedDraws(policy, [rowFor(astra), rowFor("gemini-4-neon"), backup], { openai: "reserve", google: "reserve" });
     assert.ok(all.includes(backup.model));
+  }
+});
+
+test("verified relief at a different effective effort keeps its real pressure", () => {
+  const deep = { model: "deepseek-flash", provider: "deepseek", levels: ["medium"] };
+  const low = { ...rowFor(astra), levels: ["low", "medium"] };
+  for (const policy of everyPolicy) for (const openai of ["prefer-alternates", "reserve"]) {
+    for (const [output, primary, backup] of [["fact", low, glmRow], ["code", rowFor(astra), deep]]) {
+      const pick = extra => new Set(managedDraws(policy, [primary, backup], { openai }, { output, ...extra }));
+      assert.deepEqual(pick(), new Set([backup.model]), [policy, output, openai].join());
+      assert.deepEqual(pick({ incomplete: backup.provider }), new Set([astra]));
+      assert.deepEqual(pick({ unbound: backup.provider }), new Set([astra]));
+    }
+    if (openai === "reserve") {
+      const modes = { openai, anthropic: "reserve", google: "reserve" };
+      const models = [astra, opus, "gemini-4-neon"].map(rowFor);
+      const rows = managedDraws(policy, [...models, deep, glmRow], modes, { unbound: "zai" });
+      assert.deepEqual(new Set(rows), new Set([deep.model]));
+    }
   }
 });
 

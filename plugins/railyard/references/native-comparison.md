@@ -113,8 +113,9 @@ illustrative. They establish no live savings.
   measured demand on a constrained shared balance. Otherwise identical
   native Low or Medium peers with complete windows below finish share draws
   by `1 + pressure` within the best tier. A lone pressed pool or a tier in
-  reserve shares with the next healthier verified tier. Missing measurements
-  grant no quota advantage. Compare commensurate work, then elapsed time.
+  reserve can use the next healthier verified tier. Different efforts
+  retain actual pressure. Missing measurements grant no quota advantage.
+  Compare commensurate work, then elapsed time.
   Prefer otherwise expiring headroom, lower sufficient effort and the
   authorized native OpenCodex route on ties. Within a shared allowance
   use measured demand, then current commitments and the last 32 comparable
