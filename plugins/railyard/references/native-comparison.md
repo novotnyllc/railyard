@@ -111,8 +111,9 @@ illustrative. They establish no live savings.
 - Minimize additional projected shortfall across the applicable
   [quota windows](quota-inputs.md). Respect pressure and favor lower
   measured demand on a constrained shared balance. Otherwise identical
-  native Low or Medium peers with fresh complete windows below finish share
-  draws within the best available tier by `1 + pressure`, so a pressed pool keeps a minority. Missing measurements
+  native Low or Medium peers with complete windows below finish share draws
+  by `1 + pressure` within the best tier. A lone pressed pool or a tier in
+  reserve shares with the next healthier verified tier. Missing measurements
   grant no quota advantage. Compare commensurate work, then elapsed time.
   Prefer otherwise expiring headroom, lower sufficient effort and the
   authorized native OpenCodex route on ties. Within a shared allowance

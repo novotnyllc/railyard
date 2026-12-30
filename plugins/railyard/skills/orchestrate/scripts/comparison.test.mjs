@@ -1232,26 +1232,69 @@ const startsOf = (...names) => names.flatMap((name, i) => {
     requested: { ...e.requested, provider }, observed: { ...e.observed, provider } } : e);
 });
 
+const glmRow = { model: "zai/glm-5.4", provider: "zai", levels: ["medium"] };
+function managedDraws(policy, models, modes, { unbound, incomplete, lookup } = {}) {
+  const associations = models.filter(c => c.provider !== unbound)
+    .map(({ model, provider }) => ({ model, provider, ocxPool: "test", allowance: "included" }));
+  const input = { ...batch(task("work")), models, quota: { associations } };
+  const mode = b => modes[b.provider] ?? "balanced";
+  const snapshot = { mode, windows: () => metered("balanced").windows(),
+    inspect: b => metered(mode(b), { incomplete: b.provider === incomplete }).inspect() };
+  return Array.from({ length: 40 }, (_, i) => {
+    const slots = new Map([["work", { id: "draw-" + i }]]);
+    return trial(input, { policy, snapshot, slots, lookup })[0].model;
+  });
+}
+
 test("managed fallback listings preserve ordinary pressure shares even with every preferred pool pressed", () => {
-  const glm = { model: "zai/glm-5.4", provider: "zai", levels: ["medium"] };
-  const draw = (policy, both, ...more) => {
-    const models = [rowFor(astra), rowFor(opus), ...more];
-    const associations = models.map(({ model, provider }) => ({ model, provider, ocxPool: "test", allowance: "included" }));
-    const input = { ...batch(task("work")), models, quota: { associations } };
-    const mode = b => b.provider === "openai" || both && b.provider === "anthropic" ? "prefer-alternates" : "balanced";
-    const snapshot = { mode, windows: () => metered("balanced").windows(), inspect: b => metered(mode(b)).inspect() };
-    return Array.from({ length: 40 }, (_, i) => {
-      const slots = new Map([["work", { id: "draw-" + i }]]);
-      return trial(input, { policy, snapshot, slots })[0].model;
-    });
-  };
   for (const policy of everyPolicy) for (const both of [false, true]) {
-    const expected = draw(policy, both);
+    const models = [rowFor(astra), rowFor(opus)];
+    const modes = { openai: "prefer-alternates", anthropic: both ? "prefer-alternates" : "balanced" };
+    const expected = managedDraws(policy, models, modes);
     assert.deepEqual(new Set(expected), new Set([astra, opus]));
     if (!both) assert.ok(expected.filter(m => m === astra).length < expected.length / 2);
-    for (const more of [[glm], [rowFor(sonnet)], [rowFor(sonnet), glm]]) {
-      assert.deepEqual(draw(policy, both, ...more), expected, [policy, both, more.length].join());
+    for (const more of [[glmRow], [rowFor(sonnet)], [rowFor(sonnet), glmRow], [{ ...glmRow, levels: ["high"] }]]) {
+      assert.deepEqual(managedDraws(policy, [...models, ...more], modes), expected);
     }
+    for (const missing of [{ unbound: "zai" }, { incomplete: "zai" }]) {
+      assert.deepEqual(managedDraws(policy, [glmRow, ...models], modes, missing), expected, JSON.stringify({ policy, modes, missing }));
+    }
+  }
+});
+
+test("a measured sibling cannot remove a healthy preferred pool from the draw", () => {
+  const modes = { openai: "prefer-alternates" };
+  const lookup = ({ model }) => model === opus ? undefined : { basis: "attempt-v1", count: 10, capability: 1 };
+  for (const policy of everyPolicy) {
+    const pair = managedDraws(policy, [astra, opus].map(rowFor), modes, { lookup });
+    assert.deepEqual(new Set(pair), new Set([opus]));
+    assert.deepEqual(managedDraws(policy, [astra, sonnet, opus].map(rowFor), modes, { lookup }), pair);
+  }
+});
+
+test("an unmeasured fallback cannot outrank comparable work just by omitting its quota and history", () => {
+  const models = [astra, opus].map(rowFor);
+  const observed = { ...metric(3, 1), demand: { weekly: 1 } };
+  for (const policy of everyPolicy) for (const anthropic of ["balanced", "prefer-alternates"]) {
+    const modes = { openai: "prefer-alternates", anthropic };
+    for (const record of [observed, { ...observed, work: 2 }, undefined]) {
+      const lookup = ({ model }) => model === opus ? observed : model === astra ? record : undefined;
+      const expected = managedDraws(policy, models, modes, { lookup });
+      const extra = managedDraws(policy, [...models, glmRow], modes, { lookup, unbound: "zai" });
+      assert.deepEqual(extra, expected, JSON.stringify({ policy, anthropic, record }));
+    }
+  }
+});
+
+test("a lone pressed pool or a whole tier in reserve shares routine work with a healthier alternative", () => {
+  for (const policy of everyPolicy) for (const backup of [rowFor(sonnet), glmRow]) {
+    for (const openai of ["prefer-alternates", "reserve"]) {
+      const rows = managedDraws(policy, [rowFor(astra), backup], { openai });
+      assert.deepEqual(new Set(rows), new Set([astra, backup.model]));
+      assert.ok(rows.filter(m => m === backup.model).length > rows.length / 2);
+    }
+    const all = managedDraws(policy, [rowFor(astra), rowFor("gemini-4-neon"), backup], { openai: "reserve", google: "reserve" });
+    assert.ok(all.includes(backup.model));
   }
 });
 

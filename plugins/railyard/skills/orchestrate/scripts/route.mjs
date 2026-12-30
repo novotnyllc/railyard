@@ -451,10 +451,12 @@ function frontier(choices, context) {
   for (const choice of eligible) choice.qualified = eligible.length;
   const fit = workFit(eligible, context);
   const shared = pressureShare(eligible, batch, real, fit.tier);
-  const measured = eligible.some(c => c.reported !== undefined);
+  // A noncompeting row with no readings cannot erase the active pools' comparable metrics.
+  const active = shared ? eligible.filter(c => Number.isFinite(shared(c))) : eligible;
+  const measured = active.some(c => c.reported !== undefined);
   const comparable = (a, b, k) => k === "pressure" || k === "costMicros" || a.basis === b.basis ||
     (k !== "work" && a.standard === b.standard);
-  const peers = frontierRows(eligible, dimensions, compare, comparable);
+  const peers = frontierRows(active, dimensions, compare, comparable);
   const metrics = dimensions.filter(k => peers.every(c => number(c[k]) && comparable(c, peers[0], k)));
   const first = priority === "time" ? "elapsed" : priority;
   if (metrics.includes(first)) metrics.unshift(metrics.splice(metrics.indexOf(first), 1)[0]);
