@@ -289,15 +289,29 @@ $railyard:manage Use this chat as the standing PM for imports. Reconcile decisio
 T3 independently auto-settles threads using its own inactivity and PR settings,
 and users can choose `Auto-settle behavior` → `Never` on PM chats. Railyard
 never modifies T3 settings. By default, a user-facing top-level T3 thread
-auto-settles when every request is verified with routine success, nothing needs
-user attention, and the trusted installed plugin's `scripts/t3-settle-check.mjs`
+auto-settles only for a clearly bounded, fully verified task whose result finishes
+the whole purpose, with nothing needing user attention. A self-contained
+objective check (even phrased as a question), implementation or delivery can
+qualify without confirmation.
+
+Before any guard check, ordinary conversational Q&A, advice, coaching/preparation,
+exploring choices, working through something difficult and collaborative iteration
+stay open after a useful answer, draft or completed edit, even with no explicit
+next step or pending tool/approval. Preserve an established continuing purpose
+across pivots and compaction until the user signals it is finished or transferred.
+Never prompt for closure. Already concluded discussion need not veto later
+standalone work.
+
+All safeguards must pass, and the trusted installed plugin's `scripts/t3-settle-check.mjs`
 returns `clear` immediately before settlement. This read-only check looks up
 only the current thread's metadata in T3's local `statev2.sqlite` database.
 If the check fails or T3's storage format is unsupported, the thread stays
 open silently. Standing PM threads, unresolved commitments, pending decisions,
 open PRs, watches, background work, pins, snooze and `Never` also keep it open.
 
-When cleared with no veto, the top-level T3 thread calls
+A fresh `clear` means only no local veto.
+Only after the whole purpose is complete and all safeguards pass does the
+top-level T3 thread call
 `t3_thread_organize({action:"settle"})` once as its last tool call before the
 final reply. Inability to settle leaves the thread open silently and never fails
 a completed task.

@@ -59,10 +59,23 @@ is supported, a hook repeats this completion checklist as plain developer contex
 without inspecting the prompt. Antigravity receives the startup guide without this reminder.
 
 Never suggest or prompt to settle a thread at task end. A user-facing
-top-level T3 thread auto-settles by default once every request is complete
-and verified, nothing needs user attention and all checks below pass.
-Verified routine completion reports (including completed implementation, green
-delivery, and short verification answers) require no user acknowledgement.
+top-level T3 thread auto-settles by default only for a clearly bounded, fully
+verified task whose result finishes the whole purpose, with nothing needing user
+attention and all checks below passing. A self-contained objective check (even
+phrased as a question), implementation or delivery can qualify without
+confirmation. For example, checking whether two supplied totals match can
+finish a standalone task. Finishing a draft during a project walkthrough leaves
+the continuing walkthrough open.
+
+Before any guard check, distinguish local completion from continuing purpose.
+Ordinary conversational Q&A, advice, coaching/preparation, exploring choices,
+working through something difficult and collaborative iteration stay open after
+a useful answer, draft or completed edit, even with no explicit next step or
+pending tool/approval. Preserve an established continuing purpose across pivots
+and compaction until the user signals it is finished or transferred. Never prompt
+for closure. Already concluded discussion need not veto later standalone work.
+Verified routine completion reports require no user acknowledgement only when
+they finish the whole purpose.
 
 Read fresh metadata for the current thread only
 (pins, snooze, waiting input, tasks, watches and PR state) and skip unrelated
@@ -87,7 +100,8 @@ Never reuse a result from a pivot, earlier turn or previous check.
 node --disable-warning=ExperimentalWarning scripts/t3-settle-check.mjs
 ```
 
-Only a fresh `clear` allows the current top-level T3 thread to call
+A fresh `clear` means only no local veto. Only a fresh `clear` after all purpose
+and safeguard checks allows the current top-level T3 thread to call
 `t3_thread_organize({action:"settle"})` once as its last tool call before the
 final reply while omitting `threadId`. For host on-merge triggers with
 unfinished work, call `unsettle` only when T3 explicitly instructs it. Never
