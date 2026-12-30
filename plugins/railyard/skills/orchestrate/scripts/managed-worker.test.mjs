@@ -138,22 +138,6 @@ test("a matching workload shifts a tie without fixing a winner or changing the r
   assert.deepEqual(picks("unknown"), general);
 });
 
-test("routine pressure sharing cannot promote a fallback past a healthy worker", () => {
-  const glm = { model: "zai/glm-5.4", provider: "zai", levels: ["medium"] };
-  const rows = [models[0], models[4], glm];
-  const associations = rows.map(({ provider, model }) => ({ provider, model, ocxPool: "test", allowance: "included" }));
-  const input = { ...batch, models: rows, quota: { associations },
-    access: [{ ...access[0], providers: rows.map(m => m.provider) }] };
-  const mode = b => b.provider === "openai" ? "prefer-alternates" : "balanced";
-  const snapshot = { mode, windows: () => ({ weekly: { remaining: 70 } }),
-    inspect: b => ({ mode: mode(b), balances: { weekly: 70 } }) };
-  for (let i = 0; i < 12; i++) {
-    const slots = new Map([[task.id, { id: "draw-" + i }]]);
-    const [d] = selectBatch(input, { slots, snapshot, lookup: () => undefined }).decisions;
-    assert.equal(d.model, models[4].model);
-  }
-});
-
 test("the three live entry points share one reservation across narrowed packets, labels and effort", t => {
   const { cli, list, env, event, hook } = fixture(t);
   const packet = { ...batch, models: [models[0]] };

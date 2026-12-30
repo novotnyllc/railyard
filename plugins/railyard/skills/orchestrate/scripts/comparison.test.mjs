@@ -467,9 +467,9 @@ const open = { provider: "openai", ocxPool: "one", allowance: "one" };
 const other = { provider: "anthropic", ocxPool: "two", allowance: "two" };
 const evidenceFor = ({ id }) => ({ id, settled: "owner", check: "detecting", independent: true,
   change: "local", reversible: true, consequence: "visible", context: "cold" });
-function trial(input, { lookup = () => undefined, snapshot, resolveChoice, ...settings } = {}) {
+function trial(input, { lookup = () => undefined, snapshot, resolveChoice, slots, ...settings } = {}) {
   const adaptive = { mode: "trial", policy: "B", probability: 0.5, evidence: input.tasks.map(evidenceFor), ...settings };
-  return selectBatch(input, { lookup, snapshot, resolveChoice, adaptive, now: 1000 }).decisions;
+  return selectBatch(input, { lookup, snapshot, resolveChoice, slots, adaptive, now: 1000 }).decisions;
 }
 function twoPools(...tasks) {
   const input = batch(...tasks);
@@ -1230,6 +1230,42 @@ const startsOf = (...names) => names.flatMap((name, i) => {
   const { provider } = rowFor(name);
   return attempt("h" + i, name, { work: 1, elapsed: 1 }, 10 * i + 1).map(e => e.kind === "start" ? { ...e,
     requested: { ...e.requested, provider }, observed: { ...e.observed, provider } } : e);
+});
+
+test("managed fallback listings preserve ordinary pressure shares even with every preferred pool pressed", () => {
+  const glm = { model: "zai/glm-5.4", provider: "zai", levels: ["medium"] };
+  const draw = (policy, both, ...more) => {
+    const models = [rowFor(astra), rowFor(opus), ...more];
+    const associations = models.map(({ model, provider }) => ({ model, provider, ocxPool: "test", allowance: "included" }));
+    const input = { ...batch(task("work")), models, quota: { associations } };
+    const mode = b => b.provider === "openai" || both && b.provider === "anthropic" ? "prefer-alternates" : "balanced";
+    const snapshot = { mode, windows: () => metered("balanced").windows(), inspect: b => metered(mode(b)).inspect() };
+    return Array.from({ length: 40 }, (_, i) => {
+      const slots = new Map([["work", { id: "draw-" + i }]]);
+      return trial(input, { policy, snapshot, slots })[0].model;
+    });
+  };
+  for (const policy of everyPolicy) for (const both of [false, true]) {
+    const expected = draw(policy, both);
+    assert.deepEqual(new Set(expected), new Set([astra, opus]));
+    if (!both) assert.ok(expected.filter(m => m === astra).length < expected.length / 2);
+    for (const more of [[glm], [rowFor(sonnet)], [rowFor(sonnet), glm]]) {
+      assert.deepEqual(draw(policy, both, ...more), expected, [policy, both, more.length].join());
+    }
+  }
+});
+
+test("managed Claude siblings keep the better matched acceptance alongside an unrelated index", () => {
+  const input = { ...batch(task("work")), models: [astra, opus, sonnet].map(rowFor) };
+  for (const policy of everyPolicy) for (const best of [opus, sonnet]) {
+    const lookup = ({ model }) => model === astra ? { basis: "aa-coding-v1", capability: .9, work: 1, elapsed: 1 } :
+      { basis: "local-v1", count: 5, accepted: model === best ? 5 : 3, capability: model === best ? 1 : .6, work: 1, elapsed: 1 };
+    const picks = Array.from({ length: 24 }, (_, i) => {
+      const slots = new Map([["work", { id: "draw-" + i }]]);
+      return trial(input, { policy, lookup, slots })[0].model;
+    });
+    assert.deepEqual(new Set(picks), new Set([astra, best]), [policy, best].join());
+  }
 });
 
 test("sampled, old and unlisted Claude siblings never change another provider's share", () => {
