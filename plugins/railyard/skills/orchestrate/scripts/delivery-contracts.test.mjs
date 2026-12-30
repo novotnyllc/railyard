@@ -1995,7 +1995,7 @@ test("pivots protect active PMs, offer Manage once, and guard default T3 auto-se
   const titles = flat(read("references/task-titles.md"));
   const readme = flat(read("../../README.md"));
   const charter = flat(read("hooks/routing-charter.js"));
-  assert.match(charter, /references\/task-titles\.md#thread-settlement.*Auto-settle eligible T3 tasks/);
+  assert.match(charter, /references\/task-titles\.md#thread-settlement.*auto-settle only finished standalone tasks/);
   assert.match(charter, /--t3-completion-reminder/);
   assert.match(titles, /UserPromptSubmit.*completion checklist.*without inspecting the prompt.*Antigravity receives the startup guide without this reminder/);
   assert.match(orchestrate, /\[Top-level title\]\(\.\.\/\.\.\/references\/task-titles\.md\)/);
@@ -2010,7 +2010,7 @@ test("pivots protect active PMs, offer Manage once, and guard default T3 auto-se
   assert.match(titles, /read-only single-row lookup.*T3CODE_THREAD_ID.*statev2\.sqlite/);
   assert.match(titles, /prints `hold`, fails, or is unavailable.*leave the thread open silently/);
   assert.doesNotMatch(titles, /unless the user explicitly confirmed/);
-  assert.match(titles, /Verified routine completion reports.*implementation.*green delivery.*short verification.*require no user acknowledgement/);
+  assert.match(titles, /Verified routine completion reports require no user acknowledgement only when they finish the whole purpose/);
   assert.match(titles, /unresolved commitments.*distinct from mere ideas/);
   assert.match(titles, /pending suggestions, ongoing discussion, pending decisions or approvals/);
   assert.match(titles, /results needing attention/);
@@ -2023,4 +2023,22 @@ test("pivots protect active PMs, offer Manage once, and guard default T3 auto-se
   assert.match(readme, /`Auto-settle behavior` → `Never`.*never modifies T3 settings/);
   assert.match(readme, /trusted installed plugin's `scripts\/t3-settle-check\.mjs`.*`clear`/);
   assert.match(readme, /\$railyard:manage Use this chat as the standing PM/);
+});
+
+test("settlement guidance protects continuing purpose while allowing bounded completion", () => {
+  for (const file of ["references/task-titles.md", "../../README.md"]) {
+    const text = flat(read(file));
+    assert.match(text, /clearly bounded, fully verified task whose result finishes the whole purpose/);
+    assert.match(text, /objective check \(even phrased as a question\).*qualify without confirmation/);
+    assert.match(text, /conversational Q&A, advice, coaching\/preparation/i);
+    assert.match(text, /collaborative iteration stay open.*no explicit next step or pending tool\/approval/);
+    assert.match(text, /continuing purpose across pivots and compaction until the user signals it is finished or transferred/);
+    assert.match(text, /Never prompt for closure.*Already concluded discussion need not veto later standalone work/);
+    assert.match(text, /fresh `clear` means only no local veto/);
+    const purpose = text.indexOf("Before any guard check");
+    assert.ok(purpose >= 0 && purpose < text.indexOf("scripts/t3-settle-check.mjs"), file);
+  }
+  const examples = flat(read("references/task-titles.md"));
+  assert.match(examples, /two supplied totals match can finish a standalone task/);
+  assert.match(examples, /draft during a project walkthrough leaves the continuing walkthrough open/);
 });

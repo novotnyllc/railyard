@@ -85,7 +85,7 @@ test("the first prompt and a resumed session get Persistent intake before dispat
   const home = fixture(t);
   for (const source of ["startup", "resume", "compact", "fork"]) {
     const { out } = run(home, {}, { hook_event_name: "SessionStart", source, prompt: "private fixture" });
-    assert.match(out, /Read \[pivots\/completion\]\(references\/task-titles\.md#thread-settlement\)\. Auto-settle eligible T3 tasks\./);
+    assert.match(out, /\[Completion\]\(references\/task-titles\.md#thread-settlement\): auto-settle only finished standalone tasks\./);
     assert.match(out, /Suggest \/compact at milestones per references\/quota-aware-execution\.md#compaction/);
     assert.match(out, /Ponytail Ultra for planning\/design\/scope review \(references\/smallest-system\.md\), Full otherwise\. Honor overrides\/off\./);
     assert.match(out, /first prompt.*follow-up.*resume.*human-selected Persistent.*repair.*references\/persistent\.md.*cumulative limits/i);
@@ -363,10 +363,32 @@ test("T3 completion reminder emits concrete recipe only inside T3 without readin
     assert.match(out, /top-level T3 thread/);
     assert.match(out, /references\/task-titles\.md#thread-settlement/);
     assert.match(out, /t3_thread_read.*T3CODE_THREAD_ID/);
+    assert.match(out, /finishes the whole purpose.*Keep conversational Q&A/);
+    assert.match(out, /open after an answer, draft or edit.*no next step or pending tool\/approval/);
+    assert.match(out, /across pivots and compaction until the user ends or transfers it.*Never ask for closure/);
+    assert.match(out, /fully verified bounded tasks qualify without confirmation.*objective checks phrased as questions/);
+    assert.match(out, /Concluded discussion need not veto later standalone work/);
+    assert.match(out, /fresh `clear` only rules out local holds/);
+    const purpose = out.indexOf("Before any guard check");
+    assert.ok(purpose >= 0 && purpose < out.indexOf("scripts/t3-settle-check.mjs"));
     assert.match(out, /Leave it open for PM ownership.*unfinished work.*Never.*holds.*uncertainty/);
     assert.match(out, /node --disable-warning=ExperimentalWarning scripts\/t3-settle-check\.mjs/);
     assert.match(out, /Only on a fresh `clear`, immediately call `t3_thread_organize\(\{action:"settle"\}\).*last tool call.*omitting `threadId`/);
     assert.doesNotMatch(out, /SECRET_USER_PROMPT_VALUE|thread-abc-secret|scope-xyz-secret/);
+  }
+});
+
+test("the reminder stays fixed for conversational and bounded task prompts", (t) => {
+  const home = fixture(t);
+  const env = { T3CODE_THREAD_ID: "thread-fixture" };
+  const args = ["--t3-completion-reminder"];
+  const expected = run(home, env, {}, args).out;
+  for (const prompt of [
+    "Help me with a project walkthrough. The draft is done, but we are still working through it.",
+    "Can you check whether these two supplied totals match? That is the whole task.",
+    "That discussion is finished. Now make and verify this standalone edit.",
+  ]) {
+    assert.equal(run(home, env, { hook_event_name: "UserPromptSubmit", prompt }, args).out, expected);
   }
 });
 

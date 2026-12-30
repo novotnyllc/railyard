@@ -112,7 +112,7 @@ function startupText(config) {
     `Before each push (including CE/LFG), ${review}`,
     "Reassess model/effort at dispatch/resume (references/worker-surfaces.md#model-discovery). Any eligible model decides/reviews. [Dispatch+marker](references/agent-coordination.md#model-and-effort) for managed launches.",
     ...(overridePath ? [`User override: ${overridePath}.`] : []),
-    "Read [pivots/completion](references/task-titles.md#thread-settlement). Auto-settle eligible T3 tasks.",
+    "[Completion](references/task-titles.md#thread-settlement): auto-settle only finished standalone tasks.",
     "Suggest /compact at milestones per references/quota-aware-execution.md#compaction. Keep watchers. CE only if user-requested/repository-required.",
   ];
   return lines.join("\n") + "\n";
@@ -128,6 +128,8 @@ function t3CompletionReminder() {
   return [
     "T3 completion check required before every final reply, even for short tasks.",
     "Only in a top-level T3 thread, apply installed Railyard references/task-titles.md#thread-settlement. Check every commitment and refresh only this thread with t3_thread_read using T3CODE_THREAD_ID.",
+    "Before any guard check, decide whether the result finishes the whole purpose. Keep conversational Q&A, advice, coaching/preparation, exploration, working through difficulties and collaborative iteration open after an answer, draft or edit, even with no next step or pending tool/approval. Carry that purpose across pivots and compaction until the user ends or transfers it. Never ask for closure.",
+    "Only fully verified bounded tasks qualify without confirmation, including standalone objective checks phrased as questions, implementation or delivery. Concluded discussion need not veto later standalone work. A fresh `clear` only rules out local holds.",
     "Leave it open for PM ownership, unfinished work, pending decisions, open PRs, watches, Never, other holds or uncertainty.",
     'If eligible and fully verified, run `node --disable-warning=ExperimentalWarning scripts/t3-settle-check.mjs` from the trusted installed Railyard root. Only on a fresh `clear`, immediately call `t3_thread_organize({action:"settle"})` once as the last tool call, omitting `threadId`.',
   ].join("\n") + "\n";
