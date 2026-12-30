@@ -186,7 +186,7 @@ export function launchEvent(event, id, client) {
     let worker = client === "codex" ? response.agent_id :
       ["completed", "async_launched"].includes(response.status) && response.agentId;
     // Named Codex tasks return their canonical path and nickname instead of an ID.
-    if (!worker && event.tool_name === "start_delegated_task" && opaque(input.task_name) &&
+    if (!worker && client === "codex" && opaque(input.task_name) &&
         response.task_name === "/root/" + input.task_name) worker = input.task_name;
     if (!opaque(worker)) return false;
     const { model, provider, effort, route, review } = slot;

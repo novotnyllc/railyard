@@ -81,7 +81,77 @@ test("a managed draw ignores labels even on the first comparison, with effort an
     assert.equal(pick({ outputs: ["code", "design"] }).reason, "separate-design");
     assert.equal(pick({}, [{ id: task.id, review: "independent" }]).reason, "independent-review");
   }
-  assert.ok([astra, neon, models[4].model, models[5].model].every(model => seen.has(model)), [...seen].join(", "));
+  assert.deepEqual(seen, new Set([astra, neon, models[4].model]));
+});
+
+test("a full batch keeps substantive work on available peers before spreading to fallbacks", t => {
+  const { cli, list, event, hook } = fixture(t);
+  const opus = models[4].model, glm = "zai/glm-5.4", terra = "gpt-6.1-terra";
+  const tasks = Array.from({ length: 8 }, (_, i) => ({ ...task, id: "t" + i, effects: [],
+    outputs: [i < 3 ? "adversarial-finding" : "design"] }));
+  const grant = { ...access[0], providers: [...access[0].providers, "zai"] };
+  const observedAt = Math.floor(Date.now() / 1000);
+  const associations = [models[0], models[2], models[4]].map(({ model, provider }) =>
+    ({ model, provider, ocxPool: "test", allowance: "included" }));
+  const quota = { associations, readings: associations.map(({ model, ...pool }) =>
+    ({ ...pool, source: "ocx", observedAt,
+      windows: { weekly: { remaining: model === astra ? 0 : 80, reset: observedAt + 86400 } } })) };
+  list([...models.map(m => m.model), terra, glm]);
+  const packet = { ...batch, tasks, access: [grant], quota };
+  const { decisions } = cli(packet);
+  assert.equal(decisions.length, tasks.length);
+  assert.deepEqual(new Set(decisions.map(d => d.model)), new Set([opus, neon]));
+  for (const d of decisions) {
+    assert.equal(d.args.model, d.model);
+    assert.equal(d.args.reasoning_effort, "high");
+    const launch = event(d);
+    assert.equal(hook(launch), "");
+    hook(post(launch, { agent_id: randomUUID() }));
+  }
+  list([glm, terra]);
+  assert.deepEqual(new Set(cli(packet).decisions.map(d => d.model)), new Set([terra]));
+  const other = fixture(t);
+  other.list([glm]);
+  assert.deepEqual(new Set(other.cli(packet).decisions.map(d => d.model)), new Set([glm]));
+});
+
+test("a matching workload shifts a tie without fixing a winner or changing the required effort", () => {
+  const opus = models[4].model;
+  const review = { ...task, effects: [], outputs: ["adversarial-finding"] };
+  const picks = (workload, check = "suite") => Array.from({ length: 96 }, (_, i) => {
+    const standards = workload ? [{ ids: [task.id], workload, check }] : [];
+    const slots = new Map([[task.id, { id: "fit-" + i }]]);
+    const [d] = selectBatch({ ...batch, tasks: [review], standards }, { slots, lookup: () => undefined }).decisions;
+    assert.equal(d.effort, "high");
+    return d.model;
+  });
+  const general = picks(), creative = picks("creative"), physics = picks("physics");
+  const count = (rows, model) => rows.filter(m => m === model).length;
+  for (const rows of [general, creative, physics]) assert.deepEqual(new Set(rows), new Set([astra, neon, opus]));
+  assert.ok(count(general, astra) > count(general, neon));
+  assert.ok(count(creative, opus) > count(general, opus));
+  assert.ok(count(physics, neon) > count(general, neon));
+  for (const workload of ["gameplay", "coordination", "performance", "optimization"]) {
+    assert.deepEqual(picks(workload), physics);
+  }
+  assert.deepEqual(picks("physics", "other"), general);
+  assert.deepEqual(picks("unknown"), general);
+});
+
+test("routine pressure sharing cannot promote a fallback past a healthy worker", () => {
+  const glm = { model: "zai/glm-5.4", provider: "zai", levels: ["medium"] };
+  const rows = [models[0], models[4], glm];
+  const associations = rows.map(({ provider, model }) => ({ provider, model, ocxPool: "test", allowance: "included" }));
+  const input = { ...batch, models: rows, quota: { associations },
+    access: [{ ...access[0], providers: rows.map(m => m.provider) }] };
+  const mode = b => b.provider === "openai" ? "prefer-alternates" : "balanced";
+  const snapshot = { mode, windows: () => ({ weekly: { remaining: 70 } }),
+    inspect: b => ({ mode: mode(b), balances: { weekly: 70 } }) };
+  for (let i = 0; i < 12; i++) {
+    const slots = new Map([[task.id, { id: "draw-" + i }]]);
+    const [d] = selectBatch(input, { slots, snapshot, lookup: () => undefined }).decisions;
+    assert.equal(d.model, models[4].model);
+  }
 });
 
 test("the three live entry points share one reservation across narrowed packets, labels and effort", t => {
@@ -207,10 +277,11 @@ test("an observed independent reviewer may resume", t => {
   assert.equal(continued.action, "retain");
 });
 
-test("named Codex tasks require the canonical name from the same launch, never the nickname alone", t => {
+const namedTools = ["start_delegated_task", "collaboration-optimizestart_delegated_task", "collaboration-optimizespawn_agent"];
+for (const name of namedTools) test(`named Codex tasks require the matching canonical path for ${name}`, t => {
   const { cli, hook, event } = fixture(t);
   const [d] = cli(batch).decisions;
-  const launch = event(d, "start_delegated_task");
+  const launch = event(d, name);
   launch.tool_input.task_name = "implementation";
   assert.equal(hook(launch), "");
   for (const result of [{ nickname: "implementation" }, { task_name: "/root/other" },
@@ -223,6 +294,8 @@ test("named Codex tasks require the canonical name from the same launch, never t
   const [observed] = cli({ ...batch, constraints: [{ id: task.id, owner }] }).decisions;
   assert.equal(observed.action, "retain");
   denied(hook(launch));
+  const next = cli({ ...batch, tasks: [task, { ...task, id: "second", effects: [], outputs: ["finding"] }] });
+  assert.deepEqual(next.decisions.map(d => d.action), ["assign", "assign"]);
 });
 
 test("ordinary tools, role names and quoted examples are silent even with no state or client", t => {

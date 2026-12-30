@@ -902,6 +902,22 @@ test("one batch spreads separate tasks by provider before model when a pool is u
   }
 });
 
+test("fit comes after comparable results and capacity, before load, on every policy", () => {
+  const input = spreadBatch(task("one", "design"), task("two", "adversarial-finding"),
+    task("three", "design"), task("four", "design"));
+  const glm = "zai/glm-5.4";
+  input.models.push({ model: glm, provider: "zai", levels: ["high"] });
+  input.quota = { associations: [{ ...open, model: astra }] };
+  const held = quota(b => b.model === astra ? "exhausted" : "balanced");
+  for (const policy of ["A", "B", "C"]) {
+    const decisions = trial(input, { policy, snapshot: held });
+    assert.equal(decisions.length, 4);
+    assert.deepEqual(new Set(decisions.map(d => d.model)), new Set(["gemini-4-neon", "claude-opus-5-6"]));
+    const lookup = ({ model }) => model === crowded[0] ? metric(1, 1) : metric(8, 8, 1);
+    assert.ok(trial(input, { policy, lookup }).every(d => d.model === crowded[0]));
+  }
+});
+
 test("an unread pool ranks as balanced beside a pool asking for alternates", () => {
   const make = () => ({ ...batch(task("edit")), models: [{ model: astra, provider: "openai", levels: ["medium"] },
     { model: "gemini-4-neon", provider: "google", levels: ["medium"] }],

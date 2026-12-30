@@ -52,13 +52,13 @@ pressure, less total work, less elapsed time and higher capability, in that
 order. Honor a requested `priority` of `time`, `work` or `capability` or
 a real `deadlineSeconds`. Never substitute zero for missing observations.
 
-On ties prefer the lowest sufficient effort, then less committed pools
-(including reservations for checks), then models. Without verified pools
-draw by listed provider. Providers imply no quota. Without providers use
-default effort, then listing order. Managed draws hash host assignment IDs.
-Astra 6.3 gets two chances within its pool regardless of role. Current Claude
-siblings share starts and compete on capability and draw. Other paths retain
-[job fit](provider-task-routing.md#claude-job-fit) and batch/task IDs.
+On ties honor preferences and sufficient effort, then favor available Astra
+6.3, Opus 5.6 and regular Neon for judgment and managed engineering. GLM
+comes last. Balance commitments before drawing by pool or provider.
+Managed draws use host assignment IDs. Astra gets an edge unless matching
+`standards` favor Astra/Opus for `creative`, or Neon for `performance`,
+`optimization`, `physics`, `gameplay` or `coordination`. Never relabel checks.
+Keep [Claude job fit](provider-task-routing.md#claude-job-fit) for routine edits.
 
 ### Adaptive comparison B and C
 

@@ -23,8 +23,11 @@ paths.
 
 ## Model roles
 
-Match live catalog slugs to task shape and active capacity windows without
-weakening review independence or refusal boundaries.
+For substantive work start with available Astra 6.3, Opus 5.6 and regular
+Neon. Give Astra the general edge, Astra and Opus extra weight for creative
+judgment, and Neon for performance, gameplay, physics and coordination.
+GLM is a fallback. Let [comparable outcomes and capacity](native-comparison.md#capacity-and-quality)
+change the choice. Respect review independence and refusals.
 
 | Role / Work Shape | Model Slug | Effort Default | Notes |
 | --- | --- | --- | --- |
@@ -32,9 +35,9 @@ weakening review independence or refusal boundaries.
 | Requested Daybreak Blue (`daybreak_blue`) work | Named by the user or chosen by the [Blue selection rule](worker-inputs.md#blue-review) | `high` for reviews, the task's level otherwise (or requested level) | Use [Blue launch](worker-surfaces.md#blue-launch) only for delegated work. The server enforces eligibility. |
 | Requested Claude high-assurance, security or deep reviews | `anthropic/claude-mythos-5-2` (`anthropic/claude-fable-5-2` fallback only when Mythos is unavailable and authorized by the original user or standing user instruction) | `medium` / `high` | Anthropic applies Defense Access automatically without CVP flags or preflights. |
 | Implementation at any size, plus architecture, planning and non-guarded reviews | `anthropic/claude-opus-5-6` | `medium` for routine implementation and routine reviews. `high` for real decisions, architecture and complex work. Reserve `max` for exceptional difficulty. | Consider Opus 5.6 before Sonnet 5.6 when included frontier capacity is available. Keep tasks whose domain or retention policy conflicts with Claude 5.6 safeguards off this lane. |
-| Large-context (`>272k`) full-repo audits and business-workflow automation | `antigravity-acp/gemini-4-neon` | `high` / `xhigh` | Use only regular Neon. Never use the bundled Orchestrator preset. |
+| General work, optimization, coordination and large-context audits | `antigravity-acp/gemini-4-neon` | `medium` / `high` | Use only regular Neon. Never use the bundled Orchestrator preset. |
 | Fast parallel scouts (repo exploration, test/log triage, docs, multi-model council moderation) | `antigravity-acp/gemini-helium` | `medium` / `high` | Offloads read-heavy work from Astra and Opus conductors. |
-| Scoped (`<200k`) parallel boilerplate or ZDR overflow | DeepSeek V4.1 Flash (`1214`, e.g., `near-private/deepseek-ai-DeepSeek-V4.1-Flash-1214-abliterated` or direct DeepSeek) | `medium` / `high` | Use prefix-cache-compatible runners only (never breakpoint-caching harnesses); deprioritize metered routes while expiring included or credit capacity remains. |
+| Bounded, independently checked work (`<200k`) | DeepSeek V4.1 Flash (`1214`, direct or approved NEAR) | `medium` / `high` | Experimental. Compare time and cost through acceptance, including repairs. Use prefix caching and honor metered holds. |
 
 These are starting points. Any eligible model can take any row's work at the
 required effort, except requested programs and Persistent runs.

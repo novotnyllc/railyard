@@ -110,7 +110,7 @@ function startupText(config) {
     merge,
     "Minimize tests/time. Preserve gates.",
     `Before each push (including CE/LFG), ${review}`,
-    "Reassess model/effort at dispatch/resume (references/worker-surfaces.md#model-discovery). Any eligible model decides/reviews. [Dispatch+marker](references/agent-coordination.md#model-and-effort) for managed launches.",
+    "Reassess model/effort at dispatch/resume (references/worker-surfaces.md#model-discovery). Automatic native workers require [dispatch+marker](references/agent-coordination.md#model-and-effort) from session cwd.",
     ...(overridePath ? [`User override: ${overridePath}.`] : []),
     "[Completion](references/task-titles.md#thread-settlement): auto-settle only finished standalone tasks.",
     "Suggest /compact at milestones per references/quota-aware-execution.md#compaction. Keep watchers. CE only if user-requested/repository-required.",

@@ -13,7 +13,7 @@ import { managedDispatch } from "./managed-worker.mjs";
 import { jobHistory, selectionData } from "./selection-data.mjs";
 import { hostEvidence, guardDecision, nativeRestriction, researchOffer, gatewayOffers } from "./adaptive-guards.mjs";
 import { handoffFor, validAttempt, unresolved, attempted } from "./adaptive-handoff.mjs";
-import { comparisonFacts, qualityRows, frontierRows, groupLoad, heldPath, meetsDeadline, pathEstimate, rankBy, rankChoices, planBatch, pressureShare, retired, siblingStarts, spread } from "./adaptive-comparison.mjs";
+import { comparisonFacts, qualityRows, frontierRows, groupLoad, heldPath, meetsDeadline, pathEstimate, rankBy, rankChoices, planBatch, pressureShare, retired, siblingStarts, spread, workFit } from "./adaptive-comparison.mjs";
 import { forecastQuota } from "./quota-forecast.mjs";
 import { agyPool, agyProvider, agyReport, applies, availability, extraWindow } from "./quota.mjs";
 
@@ -449,7 +449,8 @@ function frontier(choices, context) {
   // Whole jobs, attempts and each benchmark index have different quality bases.
   const eligible = qualityRows(choices);
   for (const choice of eligible) choice.qualified = eligible.length;
-  const shared = pressureShare(eligible, batch, real);
+  const fit = workFit(eligible, context);
+  const shared = pressureShare(eligible, batch, real, fit.tier);
   const measured = eligible.some(c => c.reported !== undefined);
   const comparable = (a, b, k) => k === "pressure" || k === "costMicros" || a.basis === b.basis ||
     (k !== "work" && a.standard === b.standard);
@@ -470,14 +471,15 @@ function frontier(choices, context) {
       trace.decide = () => factor ?? "dominance";
     }
   }
-  const draws = spread(peers, batch, measured);
+  const draws = spread(peers, batch, fit, measured);
   return rankBy(peers, [
     ["deadline", deadlineSeconds !== undefined && metrics.includes("elapsed") && (c => Number(!meetsDeadline(c, context)))],
     ...metrics.map(key => [key, c => key === "capability" ? -c[key] : value(c, key)]),
     ["preference", peers.some(c => c.suggested) && (c => -Number(c.suggested))],
     ["effort", c => efforts.indexOf(c.expected ?? c.effort)],
-    ["judgment", peers.some(c => c.judge) && (c => -Number(c.judge))],
+    ["model-fit", fit.tier],
     ["pool-load", groupLoad(peers)],
+    ["judgment", fit.judgment],
     draws[0],
     ["transport", choices[0].assignment && (c => Number(c.assignment.binding.transport !== "native"))],
     ["model-load", c => c.modelLoad],
