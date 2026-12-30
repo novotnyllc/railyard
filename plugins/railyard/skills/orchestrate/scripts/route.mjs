@@ -13,7 +13,7 @@ import { managedDispatch } from "./managed-worker.mjs";
 import { jobHistory, selectionData } from "./selection-data.mjs";
 import { hostEvidence, guardDecision, nativeRestriction, researchOffer, gatewayOffers } from "./adaptive-guards.mjs";
 import { handoffFor, validAttempt, unresolved, attempted } from "./adaptive-handoff.mjs";
-import { comparisonFacts, qualityRows, frontierRows, groupLoad, heldPath, meetsDeadline, pathEstimate, rankBy, rankChoices, planBatch, pressureShare, retired, siblingStarts, spread } from "./adaptive-comparison.mjs";
+import { comparisonFacts, qualityRows, frontierRows, groupLoad, heldPath, meetsDeadline, pathEstimate, rankBy, rankChoices, planBatch, pressureShare, retired, siblingStarts, spread, workFit } from "./adaptive-comparison.mjs";
 import { forecastQuota } from "./quota-forecast.mjs";
 import { agyPool, agyProvider, agyReport, applies, availability, extraWindow } from "./quota.mjs";
 
@@ -449,11 +449,14 @@ function frontier(choices, context) {
   // Whole jobs, attempts and each benchmark index have different quality bases.
   const eligible = qualityRows(choices);
   for (const choice of eligible) choice.qualified = eligible.length;
-  const shared = pressureShare(eligible, batch, real);
-  const measured = eligible.some(c => c.reported !== undefined);
+  const fit = workFit(eligible, context);
+  const shared = pressureShare(eligible, batch, real, fit.tier);
+  // A noncompeting row with no readings cannot erase the active pools' comparable metrics.
+  const active = shared ? eligible.filter(c => Number.isFinite(shared(c))) : eligible;
+  const measured = active.some(c => c.reported !== undefined);
   const comparable = (a, b, k) => k === "pressure" || k === "costMicros" || a.basis === b.basis ||
     (k !== "work" && a.standard === b.standard);
-  const peers = frontierRows(eligible, dimensions, compare, comparable);
+  const peers = frontierRows(active, dimensions, compare, comparable);
   const metrics = dimensions.filter(k => peers.every(c => number(c[k]) && comparable(c, peers[0], k)));
   const first = priority === "time" ? "elapsed" : priority;
   if (metrics.includes(first)) metrics.unshift(metrics.splice(metrics.indexOf(first), 1)[0]);
@@ -470,14 +473,15 @@ function frontier(choices, context) {
       trace.decide = () => factor ?? "dominance";
     }
   }
-  const draws = spread(peers, batch, measured);
+  const draws = spread(peers, batch, fit, measured);
   return rankBy(peers, [
     ["deadline", deadlineSeconds !== undefined && metrics.includes("elapsed") && (c => Number(!meetsDeadline(c, context)))],
     ...metrics.map(key => [key, c => key === "capability" ? -c[key] : value(c, key)]),
     ["preference", peers.some(c => c.suggested) && (c => -Number(c.suggested))],
     ["effort", c => efforts.indexOf(c.expected ?? c.effort)],
-    ["judgment", peers.some(c => c.judge) && (c => -Number(c.judge))],
+    ["model-fit", fit.tier],
     ["pool-load", groupLoad(peers)],
+    ["judgment", fit.judgment],
     draws[0],
     ["transport", choices[0].assignment && (c => Number(c.assignment.binding.transport !== "native"))],
     ["model-load", c => c.modelLoad],

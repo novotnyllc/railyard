@@ -5,6 +5,8 @@ import { pool } from "./recovery.mjs";
 
 const number = n => Number.isFinite(n) && n >= 0;
 const quality = n => number(n) && n <= 1;
+const betterCapability = (a, b) => a.standard && a.standard === b.standard && quality(a.capability) &&
+  quality(b.capability) && a.capability > b.capability;
 const levels = ["low", "medium", "high", "xhigh", "max"];
 const groupId = group => JSON.stringify(group.map(u => u.task.id).toSorted());
 const identity = c => JSON.stringify([c.model, c.provider, c.route, c.expected ?? c.effort, c.effort]);
@@ -13,12 +15,42 @@ const lexical = (a, b) => a < b ? -1 : a > b ? 1 : 0;
 // A managed draw belongs to a host slot. Offline replays retain their recorded keys.
 const drawKey = (c, batch) => c.group[0]?.slot ? [c.group[0].slot.id] : [batch, groupId(c.group)];
 
-// Equivalent choices draw by batch and assignment, then verified pool or, if
-// any peer lacks one, its listed provider, then model. A provider key groups
-// rows and assumes no quota. Every group gets one draw however many aliases or
-// listing positions it has. Rows without usable identity keep listing order.
+// Only an existing workload and matching check can refine the general preference.
+export function workFit(peers, { standards }) {
+  const { group } = peers[0];
+  const standard = standards?.get(groupId(group));
+  const workload = standard && group.every(u => u.task.checks.includes(standard.check)) && standard.workload;
+  const performance = ["performance", "optimization", "physics", "gameplay", "coordination"].includes(workload);
+  const creative = workload === "creative";
+  const substantive = performance || creative || group.some(u => u.floored || u.conflict ||
+    (u.slot && ["implementation", "debug", "repair", "tests"].includes(u.operation)));
+  const preferred = new Set(), core = new Set();
+  for (const c of peers) {
+    const { model, provider } = c;
+    const astra = provider === "openai" && model === "gpt-6.3-astra";
+    const neon = ["antigravity-acp", "google", "antigravity"].includes(provider) &&
+      ["antigravity-acp/gemini-4-neon", "gemini-4-neon"].includes(model);
+    const claude = ["anthropic", "antigravity-acp", "antigravity"].includes(provider) && claudeModel(c);
+    const opus = claude?.version === 506 && claude.family === "opus";
+    if (astra || neon || opus) core.add(c);
+    if (performance ? neon : creative ? astra || opus : astra) preferred.add(c);
+    // An unrelated provider's index must not hide a stronger result on the same Claude allowance.
+    if (opus && c.standard) for (const sibling of peers) {
+      if (sibling.provider !== provider || sibling.poolKey !== c.poolKey || sibling.route !== c.route ||
+          level(sibling) !== level(c) || !betterCapability(sibling, c) || !claudeModel(sibling)) continue;
+      core.add(sibling);
+      if (creative) preferred.add(sibling);
+    }
+  }
+  // A fit preference ranks eligible peers only. A small catalog can still use every fallback.
+  const tier = c => /(?:^|\/)glm(?:[-.]|$)/i.test(c.model) ? 2 : Number(substantive && !core.has(c));
+  const judgment = !performance && !creative && peers.some(c => c.judge) && (c => -Number(c.judge));
+  return { tier, judgment, preferred, substantive };
+}
+
+// Equivalent choices draw once per pool (or provider), then by model.
 const draw = parts => Number.parseInt(createHash("sha256").update(JSON.stringify(parts)).digest("hex").slice(0, 12), 16);
-export function spread(peers, batch, measured = peers.some(c => c.reported !== undefined)) {
+export function spread(peers, batch, { preferred, substantive }, measured = peers.some(c => c.reported !== undefined)) {
   const owner = peers.every(c => typeof c.poolKey === "string") ? c => c.poolKey :
     peers.every(c => typeof c.provider === "string" && c.provider) ? c => "provider:" + c.provider : undefined;
   if (!owner) return [["spread", false], ["spread", false]];
@@ -27,14 +59,13 @@ export function spread(peers, batch, measured = peers.some(c => c.reported !== u
   // able to win, so one provider cannot take every tie. Each owner is weighted
   // once, so sibling families on one allowance still draw by model.
   const roomy = new Set(measured ? peers.filter(c => c.headroom === true).map(owner) : []);
-  // One extra chance within the pool preserves a modest Astra preference without a role-based win.
-  const byModel = c => {
-    const key = [...drawKey(c, batch), owner(c), c.route, c.model];
+  // The bonus uses the same owner key for aliases. Unrelated siblings cannot borrow it.
+  const weighted = (key, bonus) => {
     const score = draw(key);
-    return c.group[0]?.slot && c.model === "gpt-6.3-astra" ? Math.min(score, draw([...key, "preference"])) : score;
+    return bonus ? Math.min(score, draw([...key, "preference"])) : score;
   };
-  return [["spread", c => (roomy.has(owner(c)) ? .5 : 1) * draw([...drawKey(c, batch), owner(c)])],
-    ["spread", byModel]];
+  return [["spread", c => (roomy.has(owner(c)) ? .5 : 1) * weighted([...drawKey(c, batch), owner(c)], substantive && preferred.has(c))],
+    ["spread", c => weighted([...drawKey(c, batch), owner(c), c.route, c.model], (substantive || c.group[0]?.slot) && preferred.has(c))]];
 }
 
 // Compare providers on every recent Claude start they served, listed today or not.
@@ -44,10 +75,10 @@ const rotation = c => c.starts ?? c.recent ?? 0;
 // Otherwise equal routine peers on verified pools share work by real pressure,
 // so a reserve band alone leaves the pressed pool a minority instead of none.
 // The key orders this comparison only. Holds, ledgers, splits and fan-out keep
-// the real pressure. Every peer needs complete actual windows, except one whose
+// the real pressure. Every participant needs complete actual windows, except one whose
 // matched report is verified unused. Reconciled use must match per own window.
-export function pressureShare(peers, batch, pressure) {
-  if (peers.length < 2 || !pressure) return;
+export function pressureShare(peers, batch, pressure, tier = () => 0) {
+  if (peers.length < 2 || !pressure || new Set(peers.map(pressure)).size < 2) return;
   const usage = c => {
     const own = String(c.poolKey).slice(5) + ":";
     // A measured zero is a reading. An unread window is absent.
@@ -55,24 +86,53 @@ export function pressureShare(peers, batch, pressure) {
     return read.every(([key, used]) => !used || key.startsWith(own)) &&
       Object.fromEntries(read.filter(([key]) => key.startsWith(own)).map(([key, used]) => [key.slice(own.length), used]));
   };
-  const routine = c => c.route === "native" && typeof c.poolKey === "string" && number(c.poolLoad) &&
-    !fixed(c) && c.group.every(u => !u.constraint.pin) && ["low", "medium"].includes(c.expected ?? c.effort) &&
+  const verified = c => typeof c.poolKey === "string" && number(c.poolLoad) &&
     !c.forecast?.shortfall && pressure(c) >= 0 && pressure(c) <= 2 &&
     (c.actual === true || (pressure(c) === 0 && c.reported === 0)) && usage(c);
-  const cost = c => [c.expected ?? c.effort, c.demand, usage(c), rotation(c), !!c.forecast?.expiring];
+  const best = Math.min(...peers.map(tier));
+  const group = peers.filter(c => tier(c) === best);
+  const effort = level(group[0]);
+  const ready = c => level(c) === effort && verified(c);
+  if (!["low", "medium"].includes(group[0].expected ?? group[0].effort) ||
+      !group.every(ready) || peers.some(c => c.route !== "native" || fixed(c) ||
+      c.group.some(u => u.constraint.pin) || level(c) < effort)) return;
+
+  // A lone pressed allowance or a whole tier in reserve can use a healthier verified alternative.
+  const low = Math.min(...group.map(pressure));
+  if (low === 2 || (low > 0 && new Set(group.map(c => c.poolKey)).size === 1)) {
+    const healthier = peers.filter(c => pressure(c) < low && verified(c));
+    // Different efforts keep real pressure when no alternative can share the draw.
+    const sameEffort = healthier.filter(c => level(c) === effort);
+    const alternatives = sameEffort.length ? sameEffort : healthier;
+    const next = Math.min(...alternatives.map(tier));
+    group.push(...alternatives.filter(c => tier(c) === next));
+  }
+
+  // A fallback without a competing signal cannot acquire priority by omitting its readings.
   const record = c => [c.basis, c.work, c.elapsed, c.capability];
   const measured = c => record(c).some(value => value !== undefined);
+  const idle = new Set(peers.filter(c => !group.includes(c) && !measured(c) && !c.suggested &&
+    c.costMicros === undefined && !c.demand && !c.forecast?.expiring && isDeepStrictEqual(usage(c), {})));
+  const active = peers.filter(c => !idle.has(c));
+  const terms = c => [level(c), c.suggested, c.costMicros, c.demand, usage(c), rotation(c), !!c.forecast?.expiring];
   // Claude models on one allowance under the same pressure can stand in for each other.
-  const stands = (c, test) => !!claudeModel(c) && peers.some(s => s !== c && claudeModel(s) &&
-    s.poolKey === c.poolKey && pressure(s) === pressure(c) && test(s));
+  const stands = (c, test) => !!claudeModel(c) && active.some(s => s !== c && claudeModel(s) &&
+    s.poolKey === c.poolKey && pressure(s) === pressure(c) && tier(s) <= tier(c) && test(s));
   // One without any record leaves the share to a measured sibling. Any other
   // difference in results or cost keeps the real pressure for every row.
-  const behind = new Set(peers.filter(c => !measured(c) && stands(c, measured)));
-  const rest = peers.filter(c => !behind.has(c));
-  if (!peers.every(c => routine(c) && isDeepStrictEqual(cost(c), cost(peers[0]))) ||
-      new Set(rest.map(pressure)).size < 2 || !rest.some(first => rest.every(c =>
-        isDeepStrictEqual(record(c), record(first)) && (c.count === first.count || stands(c, s => s.count === first.count))))) return;
-  return c => behind.has(c) ? Infinity : (c.poolLoad + draw([...drawKey(c, batch), c.poolKey]) / 2 ** 48) * (1 + pressure(c));
+  const rest = active.filter(c => measured(c) || !stands(c, measured));
+  if (!active.every(c => ready(c) && isDeepStrictEqual(terms(c), terms(group[0]))) ||
+      !rest.some(first => rest.every(c => isDeepStrictEqual(record(c), record(first)) &&
+        (c.count === first.count || stands(c, s => s.count === first.count))))) {
+    return idle.size ? c => idle.has(c) ? Infinity : pressure(c) : undefined;
+  }
+  const drawing = rest.filter(c => group.includes(c));
+  const split = new Set(drawing.map(pressure)).size > 1;
+  const behind = new Set(peers.filter(c => !drawing.includes(c)));
+  return c => {
+    if (behind.has(c)) return Infinity;
+    return split ? (c.poolLoad + draw([...drawKey(c, batch), c.poolKey]) / 2 ** 48) * (1 + pressure(c)) : pressure(c);
+  };
 }
 
 // Count batch assignments per verified pool, or per provider if any peer lacks one, before per model.
@@ -252,13 +312,11 @@ function claudeFit(peers) {
 // Order recognized siblings that tie on every shared criterion, best sibling first.
 // Removing the best undominated row each time keeps partial evidence free of cycles.
 function orderSiblings(rows, fit) {
-  const better = (a, b) => a.standard && a.standard === b.standard && quality(a.capability) &&
-    quality(b.capability) && a.capability > b.capability;
   const prefer = fit.order(rows);
   const left = rows.toSorted(prefer);
   const order = [];
-  while (left.length) order.push(...left.splice(left.findIndex(b => !left.some(a => better(a, b))), 1));
-  return { rows: order, decides: (a, b) => better(a, b) || prefer(a, b) !== 0 };
+  while (left.length) order.push(...left.splice(left.findIndex(b => !left.some(a => betterCapability(a, b))), 1));
+  return { rows: order, decides: (a, b) => betterCapability(a, b) || prefer(a, b) !== 0 };
 }
 
 // A role floor, an exact setting and the next step for harder work are not
@@ -398,7 +456,7 @@ export function rankBy(peers, criteria, adaptive = false) {
       c.effort === advice.effort && (!c.expected || c.expected === c.effort));
     const tiedOn = ["basis", "count", "capability", "elapsed", "work", "demand", "costMicros", "pressure",
       "reported", "actual", "headroom", "verified", "poolLoad", "providerLoad", "modelLoad", "starts", "recent"];
-    const tiedRules = order.filter(([name]) => !["spread", "preference", "judgment"].includes(name));
+    const tiedRules = order.filter(([name]) => !["spread", "preference", "judgment", "model-fit"].includes(name));
     if (candidate && candidate !== first && !candidate.binding?.cached &&
         tiedOn.every(k => isDeepStrictEqual(first[k], candidate[k])) &&
         !compare(first, candidate, false, tiedRules) &&
@@ -464,7 +522,7 @@ export function rankChoices(choices, context) {
   const whole = peers.every(c => c.group.length === 1 || c.basis);
   const known = peers.every(usable);
   const demand = whole && sharedDemand(peers, balance);
-  const draws = spread(peers, input.batch);
+  const fit = workFit(peers, context);
   // A gateway offer carries its own verified direct reading and has no ledger.
   // A peer with unknown pressure ties with the least pressed direct pool, so
   // it is treated as neither empty nor free and known pools keep their order.
@@ -481,22 +539,27 @@ export function rankChoices(choices, context) {
   const base = pressure;
   const weighted = peers.some(c => number(c.reported))
     ? c => Math.max(base ? base(c) : 0, c.reported ?? 0) : base;
+  const shared = pressureShare(peers, input.batch, weighted, fit.tier);
+  // An unbound fallback outside the draw cannot change its keys from pools to providers.
+  const drawing = shared ? peers.filter(c => Number.isFinite(shared(c))) : peers;
+  const draws = spread(drawing, input.batch, fit);
   return rankBy(peers, [
     ["deadline", number(deadlineSeconds) && (c => !timed(c) ? 1 : c.elapsed > deadlineSeconds ? 2 : 0)],
     [priority === "time" ? "elapsed" : priority, metrics[priority]],
     // An unread peer cannot hide another peer's projected shortfall.
     ["shortfall", peers.some(usable) && (c => usable(c) ? c.forecast.shortfall : 0)],
-    ["pressure", pressureShare(peers, input.batch, weighted) ?? weighted],
+    ["pressure", shared ?? weighted],
     ["demand", weighted && peers.some(c => weighted(c) > 0) && demand],
     ["work", metrics.work], ["elapsed", metrics.time],
     ["expiring", known && (c => -Number(c.forecast.expiring))],
     ["preference", peers.some(c => c.suggested) && (c => -Number(c.suggested))],
     ["effort", c => levels.indexOf(c.expected ?? c.effort)],
-    ["judgment", peers.some(c => c.judge) && (c => -Number(c.judge))],
+    ["model-fit", fit.tier],
     ["route", c => Number(c.route !== "native")],
     ["demand", demand],
-    ["pool-load", groupLoad(peers)],
+    ["pool-load", groupLoad(drawing)],
     ["recent", peers.every(canLearn) && (c => c.recent ?? 0)],
+    ["judgment", fit.judgment],
     draws[0],
     ["model-load", c => c.modelLoad],
     draws[1],

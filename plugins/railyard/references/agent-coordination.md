@@ -29,7 +29,7 @@ Use [lead checks](lead-relaunch.md) for Recommend, adaptive work or mismatch.
 
 ## Model and effort
 
-Prefer Astra 6.3 (`gpt-6.3-astra`) **high** for complex coordination and
+Consider Astra 6.3 or regular Neon **high** for complex coordination and
 decomposition ([Persistent](persistent.md#select-the-execution-owner) for sustained roles).
 Apply user and harness restrictions at every depth.
 
@@ -70,7 +70,7 @@ Justify High and above against the [next lower effort](quota-aware-execution.md#
 | **Persistent** | Sustained: repeatable feedback, one owner, acceptance checks, stop condition |
 
 Check [launch evidence](provider-task-routing.md#launch-evidence)
-for both the model and the launch tool; if a required model or effort is unavailable or unverified, stop before dispatch.
+for both the model and the launch tool. If a required model or effort is unavailable or unverified, stop before dispatch.
 For unsupported modes keep the selected engine with ordinary effort with explicit checkpoints; never bypass CE with direct CLI.
 
 ## Worker briefs and evidence

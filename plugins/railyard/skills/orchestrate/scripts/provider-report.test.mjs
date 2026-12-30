@@ -280,7 +280,8 @@ test("pressure sharing applies only to otherwise identical measured native peers
   assert.equal(pair({ effort: "high" }, { effort: "high" }), undefined);
   assert.equal(pressureShare([peer("one", 1)], "batch", of), undefined);
   const pinned = { ...unit, constraint: { pin: { model: "m" } } };
-  for (const change of [{ effort: "low" }, { basis: "local-v1", work: 2 }, { elapsed: 2 }, { capability: .9 },
+  for (const change of [{ effort: "low" }, { costMicros: 1 }, { suggested: true },
+    { basis: "local-v1", work: 2 }, { elapsed: 2 }, { capability: .9 },
     { count: 4 }, { demand: 1 }, { recent: 1 }, { forecast: { expiring: true } }, { forecast: { shortfall: 1 } },
     { mandatory: true }, { integration: true }, { route: "gateway" }, { poolKey: undefined }, { poolLoad: undefined },
     { group: [pinned] }, { group: [{ ...unit, constraint: { pin: { effort: "medium" } } }] },

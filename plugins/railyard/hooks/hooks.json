@@ -27,7 +27,7 @@
     ],
     "PreToolUse": [
       {
-        "matcher": "^(?:spawn_agent|Agent|Task|start_delegated_task|invoke_subagent)$",
+        "matcher": "^(?:(?:collaboration-optimize)?(?:spawn_agent|start_delegated_task)|Agent|Task|invoke_subagent)$",
         "hooks": [
           {
             "type": "command",
@@ -40,7 +40,7 @@
     ],
     "PostToolUse": [
       {
-        "matcher": "^(?:spawn_agent|Agent|Task|start_delegated_task)$",
+        "matcher": "^(?:(?:collaboration-optimize)?(?:spawn_agent|start_delegated_task)|Agent|Task)$",
         "hooks": [
           {
             "type": "command",

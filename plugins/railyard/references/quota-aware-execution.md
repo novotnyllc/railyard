@@ -45,7 +45,8 @@ specific task as estimates. Effort labels are provider-specific.
 Count a shared allowance once. Among comparable qualified workers, use aggregate spare capacity that
 would otherwise expire at reset, after required obligations and within
 existing gates. Unknown readings are not spare capacity. Keep provider
-locks where required.
+locks where required. Count a verified promotion through its current
+allowance or effective price once. Never infer extra quota from an offer.
 
 Compare [whole assignments](native-selection.md) at equal
 quality. Reserve the acceptance owner and each required independent check

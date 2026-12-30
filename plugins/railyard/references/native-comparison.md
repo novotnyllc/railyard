@@ -52,13 +52,13 @@ pressure, less total work, less elapsed time and higher capability, in that
 order. Honor a requested `priority` of `time`, `work` or `capability` or
 a real `deadlineSeconds`. Never substitute zero for missing observations.
 
-On ties prefer the lowest sufficient effort, then less committed pools
-(including reservations for checks), then models. Without verified pools
-draw by listed provider. Providers imply no quota. Without providers use
-default effort, then listing order. Managed draws hash host assignment IDs.
-Astra 6.3 gets two chances within its pool regardless of role. Current Claude
-siblings share starts and compete on capability and draw. Other paths retain
-[job fit](provider-task-routing.md#claude-job-fit) and batch/task IDs.
+On ties honor preferences and sufficient effort, then favor available Astra
+6.3, Opus 5.6 and regular Neon for judgment and managed engineering. GLM
+comes last. Balance commitments before drawing by pool or provider.
+Managed draws use host assignment IDs. Astra gets an edge unless matching
+`standards` favor Astra/Opus for `creative`, or Neon for `performance`,
+`optimization`, `physics`, `gameplay` or `coordination`. Never relabel checks.
+Keep [Claude job fit](provider-task-routing.md#claude-job-fit) for routine edits.
 
 ### Adaptive comparison B and C
 
@@ -111,9 +111,11 @@ illustrative. They establish no live savings.
 - Minimize additional projected shortfall across the applicable
   [quota windows](quota-inputs.md). Respect pressure and favor lower
   measured demand on a constrained shared balance. Otherwise identical
-  native Low or Medium peers with fresh complete windows below finish share
-  draws by `1 + pressure`, so a pressed pool keeps a minority. Missing measurements
-  grant no quota advantage. Compare commensurate work, then elapsed time.
+  native Low or Medium peers with complete windows below finish share draws
+  by `1 + pressure` within the best tier. A lone pressed pool or a tier in
+  reserve can use the next healthier verified tier. Different efforts
+  retain actual pressure. Missing measurements grant no quota advantage.
+  Compare commensurate work, then elapsed time.
   Prefer otherwise expiring headroom, lower sufficient effort and the
   authorized native OpenCodex route on ties. Within a shared allowance
   use measured demand, then current commitments and the last 32 comparable

@@ -7,7 +7,8 @@ async function main(event) {
   if (!event || typeof event !== "object") return;
   const { tool_name: name, tool_input: input, toolCall, cwd } = event;
   const agy = toolCall?.name === "invoke_subagent";
-  const codex = ["spawn_agent", "start_delegated_task"].includes(name) ||
+  // Codex flattens the collaboration namespace and tool name without a separator.
+  const codex = /^(?:collaboration-optimize)?(?:spawn_agent|start_delegated_task)$/.test(name) ||
     (name === "Agent" && !input?.prompt && typeof input?.message === "string");
   const id = agy ? Array.isArray(toolCall.args?.Subagents) && toolCall.args.Subagents.some(s => assignment(s?.Prompt))
     : codex ? assignment(input?.message) : ["Agent", "Task"].includes(name) && assignment(input?.prompt);

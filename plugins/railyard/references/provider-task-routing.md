@@ -16,7 +16,7 @@ cost, elapsed time and accepted units per hour including retries and integration
 
 ### Claude job fit
 
-Managed dispatch treats current Claude peers equally. Elsewhere prefer Opus
+Managed dispatch favors Opus 5.6 for substantive work. Elsewhere prefer Opus
 5.6 for diagnosis, risk, High or above, `repair` without pressure and
 `code` or `tests` with verified balanced headroom. Otherwise prefer Sonnet
 5.6. After Sonnet fails a check prefer Opus over more Sonnet effort.

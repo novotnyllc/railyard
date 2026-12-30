@@ -103,7 +103,7 @@ test("startup preserves single ownership, delivery gates, and required model pol
   const out = flat(run(fixture(t)).out);
   assert.match(out, /One owner implements, checks, repairs through feedback\/CI.*Keep watchers\. CE only if user-requested\/repository-required/);
   assert.match(out, /railyard:deliver ships through consumer verification.*Honor holds\/stops/);
-  assert.match(out, /Any eligible model decides\/reviews\. \[Dispatch\+marker.*references\/agent-coordination\.md.*for managed launches/);
+  assert.match(out, /Automatic native workers require \[dispatch\+marker.*references\/agent-coordination\.md.*from session cwd/);
   const root = path.resolve(path.dirname(script), "..");
   const read = file => flat(readFileSync(path.join(root, file), "utf8"));
   const deliver = read("skills/deliver/SKILL.md");
@@ -111,6 +111,7 @@ test("startup preserves single ownership, delivery gates, and required model pol
   assert.match(deliver, /`auto`.*implementation, fix, or open-PR request includes review, CI, and confirmed merge.*required release or deployment and verify the actual consumer/);
   assert.match(deliver, /local-only.*PR-only.*no-merge.*holds.*approvals/);
   const policy = read("references/agent-coordination.md");
+  assert.match(policy, /Any eligible model can plan, design, accept or review at the required effort/);
   assert.match(policy, /medium.*routine independent review.*high.*complex.*xhigh.*documented gap.*max.*exceptional/);
   assert.match(policy, /Low.*Mechanical edits.*Medium.*Routine implementation/);
   const orchestrate = read("skills/orchestrate/SKILL.md");

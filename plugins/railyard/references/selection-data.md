@@ -146,8 +146,10 @@ Never export private estimates or use them to claim subscription savings.
 
 ## Managed launches
 
-For automatic native work run `route.mjs dispatch`, `select-packet.mjs dispatch --run`
-or Manage's `team.mjs dispatch` from the session working directory. Use Node 24.
+For every fresh automatic native worker, including a single assignment, run
+`route.mjs dispatch`, `select-packet.mjs dispatch --run` or Manage's `team.mjs dispatch`
+from the session working directory. Changing into a worker checkout separates
+the assignment from its launch hooks. Use Node 24.
 Codex reads its own catalog. Claude needs complete current Agent bindings.
 Keep explicit access grants. Only `dispatch` issues managed launch markers.
 Never launch managed workers from `select` or a preview, even in the same session.
@@ -160,6 +162,8 @@ choices, or continuations. Use the separate verified paths for special
 programs, T3, CLI and authorized Swarm. Antigravity's native subagent tool
 cannot apply a managed model and rejects a marked call.
 
+On `pending-launch` reconcile the outstanding batch in that directory.
+Never switch directories or inherit the lead model to get past a hold.
 The host reserves each ready worker before returning the batch. Send the
 remaining assignments before starting a new batch. After a partial launch,
 retry just the unclaimed work or include the verified owners. A retry in the same

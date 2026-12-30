@@ -109,7 +109,8 @@ judgment, candidates, model or effort.
 | `finding` | Medium, or High if Medium is unavailable |
 | `architecture`, `substantial-plan`, `adversarial-finding` | High |
 
-Outputs set effort only. Any eligible model qualifies.
+Outputs set effort and [guide fit on ties](native-comparison.md#capacity-and-quality).
+Any eligible model qualifies.
 
 A mockup implementing an existing design is `code` at Medium. Separate
 new design decisions. See [mixed edits](quota-aware-execution.md#separate-design).
