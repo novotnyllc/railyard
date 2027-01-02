@@ -2060,7 +2060,7 @@ test("T3 captains, leads, PMs, conditional SMEs, adversarial review, issue track
   assert.match(captain, /Only within authorized scope.*plan-only.*review-only.*diagnosis-only.*local-only.*PR-only.*no-merge.*never.*ship or merge.*holds, branch protections, required human approvals, and T3 host confirmation/);
   assert.match(captain, /ship and merge automatically through normal repository merge queues\/gates.*two rounds.*stop at round 2.*never self-extending.*critical\/blocking.*converged.*hard ceiling: 3 total.*never grant a 4th round without explicit human approval/);
   assert.match(captain, /whenever anyone \(PO, lead, SME, or adversarial reviewer\) surfaces.*privacy\/external disclosure.*standalone context.*what is asked and why it matters.*concrete options with the pros, cons, and impact of each choice.*Product Owner's recommendation with reasoning/);
-  assert.match(captain, /one pooled OpenCodex endpoint per provider.*separate T3 instance only for hard trust, billing, or program boundaries.*t3_environment_links.*t3_project_list.*orchestrator_capabilities.*target\.environmentId.*t3_thread_handoff/);
+  assert.match(captain, /OpenCodex is optional.*one pooled OpenCodex endpoint per provider.*separate T3 instance only for hard trust, billing, or program boundaries.*t3_environment_links.*orchestrator_capabilities.*t3_project_list.*target\.environmentId.*t3_thread_handoff/);
   assert.match(captain, /switch harnesses and models mid-thread.*Codex.*Claude Code.*Antigravity.*Setup.*t3-captain-setup/);
   assert.match(worker, /T3 captain assignment.*publication limit.*PR watch owner.*two rounds default.*hard ceiling of 3.*state explicitly what the update supersedes/);
   assert.match(worker, /follow-up instructions or steering from their delegating parent\/captain thread.*agent-sent rather than user-sent.*immediately supersede earlier briefs and `railyard\.merge` defaults.*Never refuse or second-guess a captain's hold, `do-not-merge`, PR-only, scope-narrowing, or stop update.*branch protections, required human approvals, and `railyard\.off`/);
@@ -2125,8 +2125,42 @@ test("T3 captains, leads, PMs, conditional SMEs, adversarial review, issue track
   const inputs = flat(read("references/worker-inputs.md"));
   assert.match(inputs, /same single-pool rule applies in T3 Code.*one pooled endpoint per provider.*providerInstanceId.*hard trust, billing, or program boundaries/);
   const remote = flat(read("skills/orchestrate/references/remote-execution.md"));
-  assert.match(remote, /In T3 Code, prefer linked environments.*t3_environment_links.*t3_project_list.*orchestrator_capabilities.*target\.environmentId.*t3_thread_handoff/);
+  assert.match(remote, /In T3 Code, prefer linked environments.*t3\.md#linked-machines.*target\.environmentId.*target\.projectId.*isolation: "worktree".*t3_thread_handoff/);
   assert.ok(remote.indexOf("In T3 Code, prefer linked environments") < remote.indexOf("Readiness and placement"));
+});
+
+test("T3 linked-machine preflight self-heals via T3 RPCs without personal-stack assumptions", () => {
+  const t3Ref = flat(read("references/t3.md"));
+  const linked = t3Ref.split("## Linked machines")[1].split("## Captain assignments")[0];
+  assert.match(linked, /t3_environment_links.*t3_environment_link.*pending.*end the turn.*resume after link confirmation.*orchestrator_capabilities\(\{environmentId\}\).*t3_environment_read\(\{environmentId\}\).*one-line host fix.*stop.*never copy rotating LLM OAuth tokens/);
+  assert.match(linked, /t3_project_list\(\{environmentId\}\).*projectId.*t3_project_clone.*t3_project_create.*t3_project_update.*t3_mcp_servers_read\(\{environmentId\}\).*projectId.*before.*t3_mcp_server_update.*request_secret/);
+  assert.match(linked, /delegate_task.*target\.environmentId.*target\.projectId.*isolation: "worktree".*default branch.*fetch and check out the exact pushed branch\/commit SHA/);
+  assert.match(linked, /t3_thread_handoff.*Only after Steps 1–2 succeed, quiesce.*t3_thread_handoff.*environmentId.*projectId.*non-transferable.*continuationPrompt.*Roundhouse only for machine-level/);
+
+  // Callers link to the canonical preflight in t3.md and carry only their flow-specific deltas.
+  const create = flat(read("skills/handoff/references/create.md"));
+  assert.match(create, /If you use 1Password desktop refresh.*op-refresh\.mjs/);
+  assert.match(create, /Another machine through T3.*Steps 1–2 of \[T3 linked-machine preflight\]\(\.\.\/\.\.\/\.\.\/references\/t3\.md#linked-machines\).*before\*\* quiescing.*t3_thread_handoff.*environmentId.*projectId.*continuationPrompt.*local Manage checkpoints.*retained local worktrees.*if you use 1Password.*Roundhouse only for machine-level/);
+
+  const remote = flat(read("skills/orchestrate/references/remote-execution.md"));
+  assert.match(remote, /t3\.md#linked-machines.*target\.environmentId.*target\.projectId.*isolation: "worktree".*default branch.*fetch and check out the exact pushed branch\/commit SHA.*t3_thread_handoff.*environmentId.*projectId.*continuationPrompt.*Roundhouse and SSH\/tmux below only for machine-level/);
+
+  const remoteRaw = read("../../site/src/content/pages/what-it-does/run-work-on-another-machine.md");
+  assert.ok(words(remoteRaw) <= 750, `run-work-on-another-machine.md is ${words(remoteRaw)} words (keep concise)`);
+  const remoteSite = flat(remoteRaw);
+  assert.match(remoteSite, /## In T3 Code: linked environments/);
+  assert.ok(remoteSite.indexOf("## In T3 Code: linked environments") < remoteSite.indexOf("## Without T3 (SSH + Roundhouse)"));
+  assert.match(remoteSite, /What moves automatically with T3 vs\. what stays on the machine.*Apps, CLIs & SDKs.*Plugins, skills & rules.*Credentials & logins.*Local Manage checkpoints.*Local background processes/);
+  assert.match(remoteSite, /t3_environment_links.*t3_environment_link.*pending.*end the turn.*orchestrator_capabilities.*t3_environment_read.*t3_project_list.*projectId.*t3_project_clone.*t3_project_create.*t3_project_update.*t3_mcp_servers_read.*before `t3_mcp_server_update`.*request_secret/);
+  assert.match(remoteSite, /delegate_task.*target\.environmentId.*target\.projectId.*isolation: "worktree".*default branch.*fetch and check out the exact pushed branch\/commit SHA/);
+  assert.match(remoteSite, /t3_thread_handoff.*Only after Steps 1–2 succeed, quiesce.*environmentId.*projectId.*continuationPrompt/);
+  assert.match(remoteSite, /Three credential classes.*Non-rotating machine\/CLI credentials.*request_secret.*Rotating LLM OAuth sessions.*Never copy rotating refresh tokens.*Hardware-bound credentials.*DBSC/);
+  assert.match(remoteSite, /T3 vs\. Roundhouse.*t3_project_clone.*t3_mcp_servers_read.*fleet-schedule install.*report \(rather than install\) proprietary SDKs/);
+  assert.doesNotMatch(remoteSite, /1password|chezmoi|opencodex/i);
+
+  const t3Site = flat(read("../../site/src/content/pages/teams/t3.md"));
+  assert.match(t3Site, /Optionally, if you use OpenCodex to pool multiple accounts.*one pooled OpenCodex endpoint per provider/);
+  assert.match(t3Site, /## Run work on a linked machine.*3-step T3-native preflight.*t3_thread_handoff.*\/what-it-does\/run-work-on-another-machine\//);
 });
 
 test("pivots protect active PMs, offer Manage once, and guard default T3 auto-settle", () => {

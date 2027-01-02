@@ -6,17 +6,21 @@ propagation to one worker.
 ## In T3 Code, prefer linked environments
 
 When running in T3 Code with linked machines, prefer T3 linked environments
-over SSH or tmux wrappers:
+over SSH or tmux wrappers. Run the canonical 3-step preflight and self-heal in
+[Linked machines](../../../references/t3.md#linked-machines) first, then:
 
-1. Check linked machines with `t3_environment_links`.
-2. Inspect available projects and models on the target machine with
-   `t3_project_list` and `orchestrator_capabilities` passing its `environmentId`.
-3. Push the branch when needed, then assign work via `delegate_task` with
-   `target.environmentId` (or move the active conversation there with
-   `t3_thread_handoff`).
+- **Remote stage (`delegate_task`):** Push the branch and pass both
+  `target.environmentId` and `target.projectId` with `isolation: "worktree"`.
+  Because cross-project worktrees start from the remote project's default
+  branch, the worker brief must instruct the worker to fetch and check out the
+  exact pushed branch/commit SHA before running edits or checks.
+- **Live thread move (`t3_thread_handoff`):** After Steps 1–2 succeed, quiesce
+  local workers/wakes and pass `environmentId`, `projectId`, and
+  non-transferable local state in `continuationPrompt`.
 
-Fall back to Roundhouse and SSH/tmux below for non-T3 hosts, machine
-administration, or environments without T3 links.
+Fall back to Roundhouse and SSH/tmux below only for machine-level CLI,
+package, SDK, or plugin gaps, machine administration, or non-T3 / unlinked
+hosts.
 
 ## Readiness and placement
 
