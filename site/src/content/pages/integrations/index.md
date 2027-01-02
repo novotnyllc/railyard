@@ -11,7 +11,7 @@ Choose an integration for the part of your workflow that needs it. You can try [
 
 | Goal | Integration |
 | --- | --- |
-| Use native workers or an app-owned child in T3 Code | [T3 team walkthrough](/teams/t3/) |
+| Coordinate specialist threads and linked machines in T3 Code | [T3 Code captains](/teams/t3/) |
 | Use a selected Compound Engineering stage | [Work across harnesses](/what-it-does/work-across-harnesses/) |
 | Check code simplicity and scope | [Ponytail](/skills/setup/#ponytail) |
 | Keep dotfiles consistent across machines | [Chezmoi](/integrations/chezmoi/) |

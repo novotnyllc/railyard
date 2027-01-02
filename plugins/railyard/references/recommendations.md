@@ -63,7 +63,7 @@ Run only the requested operation. `inspect` needs no input. It shows
 It does not establish current eligibility. Filter results to the requested
 scope. `preview` takes `updates`. Show old and new suggestions, affected
 roles, evidence, missing sources, exclusions, reason, uncertainty and
-tradeoffs alongside the live team preview. If no local suggestion exists
+tradeoffs alongside the live route selection. If no local suggestion exists
 show the ordinary selection. Never present a nomination as a measurement.
 
 On authorized save, send only the approved updates plus the exact preview
@@ -119,13 +119,14 @@ A later save never renews them.
 
 ## Apply offline
 
-For Recommend and Manage use the same [team preview](../skills/manage/references/team.md#assign)
-with the actual task, grant, checks and team. Recommend stops there.
+For Recommend and Manage run read-only selection (`route.mjs select` or
+`select-packet.mjs select --run`, per [team dispatch](../skills/manage/references/team.md#dispatch-and-isolation))
+with the actual task, grant, checks and role. Recommend stops there.
 For a single task supply `standards` with its exact workload and versioned
 acceptance check. Use its real output. A comparison of visual concepts is
 different from creating a 3D model or making a design decision. Preserve
 all mandatory roles. Advice must include the assigned role. Without
-a team assignment, only an exact match to the derived operation qualifies
+a role assignment, only an exact match to the derived operation qualifies
 (e.g. `comparison` maps to `research`). Never infer an engineer specialty
 from code. Do not split or relabel work to apply advice.
 
@@ -134,8 +135,8 @@ panel. For the matching installed CLI only, use `codex --version`,
 `claude --version` or `agy --version`. Get exact provider and model IDs
 from discovery and match version-bearing IDs to the serving catalog or
 provider release metadata. Never guess a version behind a rolling alias.
-The agent adds these two fields to the existing packet for both
-`preview` and `select`. This fragment illustrates the same fictional release.
+The agent adds these two fields to the existing packet for read-only
+preview and `select`. This fragment illustrates the same fictional release.
 
 ```json
 {"standards":[{"ids":["a"],"workload":"cad-concept","check":"concept-v1"}],"versions":{"harness":"0.180","models":[{"model":"example/next-2","provider":"example","version":"2.0"}]}}
@@ -145,7 +146,7 @@ Omit unverified rows. If the harness version is unknown omit `versions`.
 Report that built-in routing remains in effect. Recheck at new assignment
 time. Changed releases, checks and clients require fresh matching evidence.
 Read the decision's `recommendation` for the reason and outcome. Only an
-otherwise tied eligible native setting may supersede an automatic template
-or arbitrary draw. Explicit preferences, pins, owners, launch requirements,
+otherwise tied eligible native setting may supersede an automatic role
+default or arbitrary draw. Explicit preferences, pins, owners, launch requirements,
 admission, pressure, measured performance, effort and sibling order still
 govern. Never substitute advice for actual access or an observation.

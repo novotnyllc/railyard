@@ -1,6 +1,6 @@
 ---
 name: manage
-description: "Only on explicit request, refresh model recommendations, preview or configure a team or manage a product initiative across milestones, decisions, interruptions and handoffs as Principal Product Manager."
+description: "Only on explicit request, refresh model recommendations or manage a product initiative across milestones, decisions, interruptions and handoffs as Principal Product Manager."
 disable-model-invocation: true
 ---
 
@@ -10,41 +10,26 @@ Codex `$railyard:manage Start from brief.md` · Claude Code
 `/railyard:manage Resume <initiative>`. Elsewhere explicitly invoke the
 discovered Manage skill or supply this file from the installed plugin.
 
-## Captain teams
+## T3 Code captains
 
-[T3 captains](../../references/t3.md#captains) and their
-[assigned workers](../../references/t3.md#captain-assignments) use the
-[captain team guide](references/captain-teams.md) for discovery, preview
-and assignments. Skip ordinary Manage startup.
+[T3 Code captains](../../references/t3.md#captains) and their
+[assigned workers](../../references/t3.md#captain-assignments) coordinate through
+T3 threads directly. Skip ordinary Manage startup in captain mode.
 
 ## Teams
 
-Use Manage only on explicit request. Discovery alone never authorizes a
-claim, saved change or start. In T3 use the project composer and the model
-picker for a new lead. Keep the current PM on resume. For native workers
-even inside T3, go straight to the [small team setup](references/team.md#small-team-setup)
-with the target harness catalog. Use T3 provider inventory only for
-app-owned delegation. Follow the [team guide](references/team.md) for assignments.
+Use Manage only on explicit request. For standalone non-T3 initiatives, start
+lean and recruit any of Railyard's [nine specialists](../../references/specialists.md)
+on demand using the [team guide](references/team.md). Honor chat model pins,
+`~/.config/railyard/routing-override.md`, and `railyard.off`.
 
 ```text
-$railyard:manage Show recommended teams for this project and what would run here.
-$railyard:manage Start a small team for this project. Use Neon High to coordinate, Opus Medium to implement, Astra High for independent review. Save these preferences for this project. First outcome is a reviewed design for resumable imports. Planning only.
-$railyard:manage Use the product team here. Add an archive engineer using Opus Medium with Astra High as backup. Save for this project.
-$railyard:manage Set the archive engineer backup to Neon High for this project.
-Clear that backup.
-Remove the archive engineer from this project.
-$railyard:manage Change only research workers to Neon High for this project.
-$railyard:manage Remove the research worker override and show the effective team.
-$railyard:manage Use Astra High for this implementation only.
+$railyard:manage Start from brief.md. First outcome is a reviewed design for resumable imports. Planning only.
 $railyard:manage Resume this initiative and show owners, work in flight and blockers.
 ```
 
-Preview is read-only. Save only on request. Setup alone starts no workers
-and makes no PM claim. One clear start request with an outcome is enough.
-Respect the requested scope, including planning-only. Do not ask again.
-For [T3 delegation](../../references/t3.md), bind the actual destination
-and [reserve each attempt](references/continuity.md#t3-attempts) before
-calling the host. Report held work, observed settings and verification separately.
+Keep the current PM on resume. Respect the requested scope, including
+planning-only. Do not ask again.
 
 ## Model recommendations
 
@@ -93,9 +78,11 @@ Only this lead posts, including for interim updates and solo checks.
    major architecture, durable formats, irreversible migration, privacy,
    access, disclosure, new spend, increased limits, wider autonomy, milestone
    acceptance or changed delivery boundaries to the Director. Reuse applicable
-   approvals. Give the decision, recommendation, strongest alternative,
-   evidence, tradeoffs, reversibility, cost of delay and independent work
-   continuing. Hold only dependent actions.
+   approvals. Whenever asking the user for a decision or input, give enough
+   standalone context so they understand what is asked and why it matters,
+   concrete options with the pros, cons, and impact of each choice, and your
+   recommendation with reasoning (plus reversibility, cost of delay, and
+   independent work continuing). Hold only dependent actions.
 5. **Close the milestone.** Have an independent reviewer exercise the
    integrated product against the agreed workload, including failure cases.
    Distinguish component evidence, observed outcomes and unverified claims.

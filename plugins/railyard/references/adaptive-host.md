@@ -44,10 +44,11 @@ Each `pin` or `engine` needs a task-scoped `source` with opaque `ref`.
 Without `options.resolveChoice`, automatic selection ignores ordinary
 model, provider and effort claims. Other restrictions still apply.
 
-When the user explicitly names a worker model in chat, check eligibility with
-[Manage preview](../skills/manage/references/team.md#assign). Honor that choice
-once without asking again. A reference alone grants nothing. Keep access,
-isolation, binding and approval checks. Never set `originalUser` for this.
+When the user explicitly names a worker model in chat, check eligibility via
+[team dispatch](../skills/manage/references/team.md#dispatch-and-isolation)
+(`route.mjs` / `select-packet.mjs`). Honor that choice once without asking
+again. A reference alone grants nothing; keep access, isolation, binding, and
+approval checks. Never set `originalUser` for this.
 
 For independent verification use `route` or `runPacket` with a synchronous
 `options.resolveChoice({batch,revision,id,scope,outputs,review})` controlled
@@ -61,8 +62,8 @@ Unavailable evidence or any mismatch holds the task. No such authority
 ships here. Caller-generated callbacks, turn settings, prose overrides and
 T3 message roles alone cannot authenticate worker choices.
 
-A [Manage assignment](../skills/manage/references/team.md#assign) that changes
-the saved or template setting also requires `proof.assignment` with its
+A [team assignment](../skills/manage/references/team.md#dispatch-and-isolation)
+that changes the standing role default also requires `proof.assignment` with its
 exact `{source,choice}`, including any ordered backup. For a changed
 initiative role, `choice` is the full resulting setting. Keep top-level
 `ref` for a separate packet pin or engine only. Verify both against the

@@ -7,9 +7,24 @@ nav_order: 8
 
 # Run work on another machine
 
-A delivery needs a native Apple build, while some lint and tests are portable. Orchestrate can place only the Apple stage on an authorized Mac with the required Xcode and SDK. Other stages can run on any eligible platform with the right toolchain and access. Explicit local-only requests stay local.
+A delivery may need a native Apple build on a Mac while portable lint and tests stay local. In T3 Code, use **linked environments** first; outside T3 Code, fall back to **Roundhouse and SSH**. Explicit local-only requests always stay local.
 
-## Try it
+## In T3 Code: linked environments
+
+1. **Link the target machine in T3 Code** so it appears in your linked environments.
+2. **Ask your T3 Code captain to run that stage remotely.** The captain inspects linked environments, checks the target project and available models on that machine, and pushes the branch when needed.
+3. **Review one combined result.** The captain delegates the remote stage directly to the linked machine (or hands off the thread when continuing there) and brings back the evidence alongside your local checks.
+
+```text
+Run the iOS simulator suite on my linked Mac against this branch.
+Keep the portable tests local and report the tested SHA and results.
+```
+
+## Without T3 (SSH + Roundhouse)
+
+When working outside T3 Code — or when you need machine inventory, package updates, or readiness checks — use [Roundhouse](/skills/fleet-readiness/) over SSH.
+
+### Check readiness first
 
 ```text
 Use Roundhouse to check whether the selected Mac can run the iOS
@@ -18,9 +33,9 @@ and unstaged changes, and untracked files. Check Xcode, the simulator,
 access and load. Report ready, not ready or unknown. No build or edits.
 ```
 
-Check [the two working trees](/skills/fleet-readiness/#decide-whether-the-task-can-run). A clean Mac at the right SHA will still miss an uncommitted change on the laptop. Request a plan for moving the exact inputs without disturbing either checkout. If anything is unknown, stop.
+Check [the two working trees](/skills/fleet-readiness/#decide-whether-the-task-can-run). A clean Mac at the right SHA will still miss an uncommitted change on the laptop. If anything is unknown, stop.
 
-## The run
+### Run the verified stage
 
 Only when the target is ready and approved, continue in the same conversation.
 
@@ -30,14 +45,8 @@ Keep the portable checks here. Report the tested revision, local
 changes, test output and any failures. No publication or deployment.
 ```
 
-## What happens
-
-The assigned worker rechecks the target and capacity, runs the approved command and reports the result to the delivery owner. Environments sharing a physical machine also share capacity. If authorization or the checkout changes, recheck before continuing.
-
-## What to verify
-
-For a long job, record the host, checkout, job ID, reconnect command, and remote log and exit-status locations before launch. Reconnect to the same job before retrying and collect its final status and artifacts. The [fleet-readiness reference](/skills/fleet-readiness/) describes host eligibility.
+The assigned worker rechecks the target and capacity, runs the approved command over SSH (using a named tmux session for long jobs), and reports the result to the delivery owner. Environments sharing a physical machine share capacity.
 
 ## Next
 
-[Administer a remote machine](/what-it-does/administer-remotely/) or [read the fleet readiness reference](/skills/fleet-readiness/).
+[T3 Code captains](/teams/t3/), [Administer a remote machine](/what-it-does/administer-remotely/), or [read the fleet readiness reference](/skills/fleet-readiness/).

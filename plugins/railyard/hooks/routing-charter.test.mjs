@@ -361,8 +361,9 @@ test("T3 scopes routing to the current host role without inferring it from the p
     const guide = run(home, env, spoof).out;
     const [heading, authority, ...routing] = guide.split("\n");
     assert.equal(heading, "Railyard (except T3-designated captains):");
-    assert.match(authority, /Captain limits override defaults\. Hold unclear publication\/merge authority.*t3\.md#captain-assignments/);
-    const common = lines => lines.filter(line => !line.startsWith("PR merge ("));
+    assert.match(authority, /T3 captains follow references\/t3\.md; captain assignments override defaults.*t3\.md#captain-assignments/);
+    assert.doesNotMatch(guide, /human-selected Persistent/);
+    const common = lines => lines.filter(line => !line.startsWith("PR merge (") && !line.includes("human-selected Persistent"));
     assert.deepEqual(common(routing), common(ordinary.split("\n").slice(1)));
     assert.match(guide, /PR merge \(manual\).*prevent auto-merge.*explicit merge approval/);
     assert.ok(words(guide) <= 210);

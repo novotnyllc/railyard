@@ -14,7 +14,7 @@ that a helper could fool that process. The repair and [regression test](https://
 shipped in [0.12.4](https://github.com/novotnyllc/marketplace/pull/27).
 That skill now lives in [Agent Utilities](https://github.com/novotnyllc/agent-utilities).
 
-[Install](#install-and-try-it) · [Read-only first task](https://railyard.express/start/) · [Verify delivery](https://railyard.express/delivery/lifecycle/) · [Direct a team](https://railyard.express/teams/) · [Teams in T3](https://railyard.express/teams/t3/)
+[Install](#install-and-try-it) · [Read-only first task](https://railyard.express/start/) · [Verify delivery](https://railyard.express/delivery/lifecycle/) · [Direct a team](https://railyard.express/teams/) · [T3 Code captains](https://railyard.express/teams/t3/)
 
 ## Install and try it
 
@@ -78,31 +78,7 @@ the proposal. Save a private checkpoint. Planning only. Bring the
 decision back to me. No code edits, replay or customer contact.
 ```
 
-To try [Small and Product teams](https://railyard.express/teams/#preview-a-team)
-first, use a separate preview. In Claude Code substitute `/railyard:manage`.
-
-```text
-$railyard:manage Show recommended teams for this project. Include effective
-models, effort, backups and gaps. Do not save or launch anything.
-```
-
-For project defaults, [save only the roles you want](https://railyard.express/skills/config/).
-For an existing initiative, resume the original PM and reconcile work before
-starting more. In [T3 Code](https://railyard.express/teams/t3/), distinguish
-the current client’s subagents from T3-owned children. Only host evidence
-can confirm the settings that ran. A saved checkpoint can't wake an app.
-
-**Using a T3 Captain?** Choose **Make captain** in T3 Code where available.
-Teams are optional. T3 can disable plugins for Codex captains. For
-suggestions, [set up captain instructions](plugins/railyard/skills/setup/SKILL.md#t3-captain-teams)
-once in the captain's active `AGENTS.md` and start a fresh thread.
-The project thread doing the lookup needs Railyard. Ask “Which Railyard
-teams are available here and what does each do?” or “Delegate directly
-without a team.”
-Try “Use my saved Railyard team to investigate dropped orders. Have a fresh
-reviewer check the proposal. Planning only.” A project thread checks the
-team settings. The Captain assigns the needed roles through T3 and brings
-back one linked result. See [Captain teams](https://railyard.express/teams/t3/#use-a-t3-captain).
+**Using a T3 Code captain?** Choose **Make captain** in T3 Code. The captain starts lean and recruits any of Railyard's [nine specialists](plugins/railyard/references/specialists.md) on demand, reuses idle role threads with delta-only updates, keeps every writer in an isolated committed worktree, and runs fresh independent reviews. T3 Code can disable Codex plugins in captain mode, so when running a T3 captain on Codex [set up the compact `AGENTS.md` cue](plugins/railyard/skills/setup/SKILL.md#t3-captain-setup) once and start a fresh thread. See [T3 Code captains](https://railyard.express/teams/t3/) for the comparison and migration guide.
 
 Use the [nine specialists](plugins/railyard/references/specialists.md)
 individually or through Manage. Bring in a Product Designer for interactions
@@ -113,39 +89,12 @@ standalone Codex roles, ask Orchestrate for Setup after an install or
 upgrade. That step requires Python 3.11+ on POSIX.
 [Verify discovery and activation](https://railyard.express/skills/manage/#install-and-check-roles).
 
-<details>
-<summary>Team setup, changes and resume prompts</summary>
-
-Use one request at a time in Codex. The first saves preferences and
-starts planning. The next examples change local project settings.
-Check the effective roles after every edit.
+For standalone non-T3 initiatives, resume the original PM or refresh model recommendations explicitly:
 
 ```text
-$railyard:manage Start a small team for this project. Use Neon High to coordinate, Opus Medium to implement, Astra High for independent review. Save these preferences for this project. First outcome is a reviewed design for resumable imports. Planning only.
-```
-
-```text
-$railyard:manage Use the product team here. Add an archive engineer using Opus Medium with Astra High as backup. Save for this project. Setup only.
-```
-
-| Intent | Request |
-| --- | --- |
-| Change a backup | `$railyard:manage Set the archive engineer backup to Neon High for this project.` |
-| Disable that backup | `Clear that backup.` |
-| Remove the specialized role | `Remove the archive engineer from this project.` |
-| Set one role | `$railyard:manage Change only research workers to Neon High for this project.` |
-| Restore inheritance | `$railyard:manage Remove the research worker override and show the effective team.` |
-| Include in a single assignment before launch | `$railyard:manage Use Astra High for this implementation only.` |
-| Resume with the same PM | `$railyard:manage Resume this initiative and show owners, work in flight and blockers.` |
-
-[Refresh recommendations](plugins/railyard/references/recommendations.md)
-separately. Preview the changes before choosing what to save.
-
-```text
+$railyard:manage Resume this initiative and show owners, work in flight and blockers.
 $railyard:manage Refresh model recommendations for parametric CAD and engineering coordination using the last 30 days. Show what changed and why.
 ```
-
-</details>
 
 ## Worker selection
 
@@ -181,8 +130,8 @@ Say **“Execute this plan”** in the planning chat or start a new chat with:
 $railyard:orchestrate docs/plans/my-plan.md
 ```
 
-The chat coordinates native subagents, gives concurrent writers separate
-worktrees and branches, and assigns integration to a worker. Independent units
+The chat coordinates native subagents, runs writing workers in isolated
+worktrees and branches automatically, and assigns integration to a worker. Independent units
 can run in parallel even when they ship in one PR. You can still specify
 a narrower endpoint such as “local only”. Planning and review alone leave
 the plan unexecuted.
@@ -201,7 +150,7 @@ remote work. Report any missing native capability before launch. See the
 for the one exception, Daybreak Blue work you explicitly request.
 
 CE Work uses one external engine per run. The coordinator can give separate
-assignments to different engines and isolate concurrent writers. For Groq-hosted
+assignments to different engines, each in an isolated checkout. For Groq-hosted
 models, use the OpenCode route with a configured `groq/<model-id>`.
 [Groq's OpenCode guide](https://console.groq.com/docs/coding-with-groq/opencode)
 
@@ -232,7 +181,7 @@ local-only requests stay local.
 
 ## Compound Engineering workflows
 
-Native tools are the default for delivery, including Git and the forge CLI for PR creation, feedback, and CI, with one delivery owner. In [T3](https://railyard.express/teams/t3/#know-who-launches-a-worker), the PM uses host tools directly for host-only actions such as PR watches. PRs open ready for review and never as drafts. Railyard uses the external
+Native tools are the default for delivery, including Git and the forge CLI for PR creation, feedback, and CI, with one delivery owner. In [T3 Code](https://railyard.express/teams/t3/), the delivery thread handles the PR watch directly. PRs open ready for review and never as drafts. Railyard uses the external
 [Compound Engineering](https://github.com/EveryInc/compound-engineering-plugin)
 plugin (3.38.2 or newer) for `ce-*` workflows only when you request them or the repository requires them. An active CE watcher is preserved. Use the
 repository's merge process and confirm the PR landed. Railyard's startup hook

@@ -17,7 +17,7 @@ Expect a proposed setup and a copyable request. Check it against the models and 
 
 ## Match the work to the model
 
-A narrow log search can suit a fast scout such as Helium. A large trace spanning multiple services may suit regular Gemini Neon. Opus is a starting choice for an implementation and its repairs. The [team templates](/teams/#preview-a-team) suggest Astra for independent review, and other eligible models can review too. For a consequential investigation, consider a second opinion from a different model family. An engineering role can use other eligible models, subject to the task’s requirements, available tools and authorization. These examples aren’t a universal ranking.
+A narrow log search can suit a fast scout such as Helium. A large trace spanning multiple services may suit regular Gemini Neon. Opus is a starting choice for an implementation and its repairs. Railyard’s [default role fit](/teams/) suggests Astra for independent review, and other eligible models can review too. For a consequential investigation, consider a second opinion from a different model family. An engineering role can use other eligible models, subject to the task’s requirements, available tools and authorization. These examples aren’t a universal ranking.
 
 For a difficult iteration, ask what feedback can improve the next pass and how to stop. [Persistent effort](/skills/orchestrate/#when-to-use-persistent-effort) can be useful for an active owner. A single read or a wait for CI usually needs less.
 
@@ -50,4 +50,4 @@ $railyard:manage Revert the last recommendation refresh.
 Show what was restored.
 ```
 
-See the [evidence rules](https://github.com/novotnyllc/railyard/blob/main/plugins/railyard/references/recommendations.md) or [preview your team](/teams/#preview-a-team).
+See the [evidence rules](https://github.com/novotnyllc/railyard/blob/main/plugins/railyard/references/recommendations.md) or [specialist roles](/teams/).

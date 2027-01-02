@@ -15,7 +15,7 @@ one-password, documented keys). Direct missing secrets to dotfiles or
 ## Choose checks and owners
 
 - For Codex check [compact skill paths and step model switching](references/codex-features.md).
-- For missing T3 captain guidance, [verify the instruction block](../setup/SKILL.md#t3-captain-teams)
+- For missing T3 Code captain guidance on Codex, [verify the instruction block](../setup/SKILL.md#t3-captain-setup)
   in the captain's directory and check the worker's plugin and repository opt-out separately.
 - [Local plugins, marketplace, CE and hook trust](references/plugins.md),
   including [Ponytail activation](references/plugins.md#ponytail).

@@ -9,13 +9,13 @@ const checkpoints = new Map([
 // A complete cumulative snapshot, one row per thread including retired owners.
 // Missing counters stay unknown. Neither a repeated snapshot nor a cache hit
 // adds a second charge.
-export function teamUsage(rows, previous = [], additionalId) {
+export function teamUsage(rows, previous = []) {
   if (!Array.isArray(rows) || !Array.isArray(previous)) return;
   const counters = ["requests", "input", "cached", "output"];
   const total = { requests: 0, input: 0, cached: 0, output: 0 };
   const seen = new Map();
   for (const row of rows) {
-    if (typeof row?.id !== "string" || (!/^[a-zA-Z0-9_.-]{1,128}$/.test(row.id) && !additionalId?.(row.id)) ||
+    if (typeof row?.id !== "string" || !/^[a-zA-Z0-9_.-]{1,128}$/.test(row.id) ||
         Object.keys(row).some(k => k !== "id" && !counters.includes(k)) ||
         seen.has(row.id) || (row.input != null && row.cached > row.input)) return;
     seen.set(row.id, row);

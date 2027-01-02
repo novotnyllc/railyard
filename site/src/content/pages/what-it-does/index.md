@@ -10,7 +10,7 @@ has_children: true
 ## Decide how much to delegate
 
 - [Compare your existing agents with Railyard](/why-railyard/) using published review evidence.
-- [Preview a team](/teams/) to plan order recovery, or [run it in T3 Code](/teams/t3/).
+- [Direct a product team](/teams/) to plan order recovery, or pair Railyard with a [T3 Code captain](/teams/t3/).
 - [Ask for a model recommendation](/skills/recommend/) without launching the work.
 
 ## Work in a repository

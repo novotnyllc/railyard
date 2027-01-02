@@ -40,43 +40,32 @@ function gitDirFor(dir) {
   return match ? path.resolve(dir, match[1].trim()) : undefined;
 }
 
-function optionalFile(file, strict) {
+function optionalFile(file) {
   try {
-    if (strict) {
-      const entry = fs.lstatSync(file, { throwIfNoEntry: false });
-      if (!entry) return;
-      if (!entry.isFile()) throw Error("unsafe-marker");
-    }
     return fs.readFileSync(file, "utf8").trim();
   } catch {
-    if (strict) throw Error("repository-settings-unavailable");
+    return undefined;
   }
 }
 
-function markerOff(start, strict) {
+function markerOff(start) {
   for (let dir = path.resolve(start); ; dir = path.dirname(dir)) {
     const gitDir = gitDirFor(dir);
     if (gitDir) {
-      const common = path.resolve(gitDir, optionalFile(path.join(gitDir, "commondir"), strict) ?? ".");
-      const marker = optionalFile(path.join(common, "railyard-off"), strict);
+      const common = path.resolve(gitDir, optionalFile(path.join(gitDir, "commondir")) ?? ".");
+      const marker = optionalFile(path.join(common, "railyard-off"));
       return marker !== undefined && samePath(marker, common);
     }
     if (path.dirname(dir) === dir) return false;
   }
 }
 
-function repoConfig(start, { strict = false } = {}) {
+function repoConfig(start) {
   const cwd = typeof start === "string" && start ? start : process.cwd();
-  // Team discovery must prove that the current clone did not opt out.
-  const unavailable = () => { if (strict) throw Error("repository-settings-unavailable"); };
-  if (strict && (["GIT_CONFIG", "GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_CONFIG_PARAMETERS"]
-    .some(key => process.env[key] !== undefined) || Number(process.env.GIT_CONFIG_COUNT))) unavailable();
   let raw = "";
   try {
     raw = git(["config", "--null", "--get-regexp", "^railyard\\.(off|review|merge)$"], cwd, { trim: false });
-  } catch (error) {
-    if (error.status !== 1 || error.stderr || error.signal || error.code) unavailable();
-  }
+  } catch {}
   const values = {};
   for (const entry of raw.split("\0")) {
     if (!entry) continue;
@@ -85,10 +74,10 @@ function repoConfig(start, { strict = false } = {}) {
     const value = nl >= 0 ? entry.slice(nl + 1) : "";
     if (key === "railyard.off" || key === "railyard.review" || key === "railyard.merge") values[key] = value;
   }
-  let off = markerOff(cwd, strict);
+  let off = markerOff(cwd);
   if (!off && values["railyard.off"]) {
     try { off = samePath(values["railyard.off"].trim(), git(["rev-parse", "--path-format=absolute", "--git-common-dir"], cwd)); }
-    catch { unavailable(); }
+    catch {}
   }
   return {
     off,

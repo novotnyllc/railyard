@@ -51,7 +51,7 @@ Read only. Stop after reporting findings and uncertainty.
 | --- | --- |
 | Parallel investigations and one summary | [Codex subagents](https://developers.openai.com/codex/subagents/). Save a specialist definition to reuse instructions. Each launch still needs the relevant project context. |
 | Teammates sharing tasks and messaging one another | [Claude Code agent teams](https://code.claude.com/docs/en/agent-teams). For a recurring prompt in the current session, see [scheduled tasks](https://code.claude.com/docs/en/scheduled-tasks). |
-| A workspace for agents across providers | [T3 Code](https://github.com/pingdotgg/t3code/blob/main/docs/user/subagents.md). It hosts clients such as Codex and can delegate in worktrees. [Railyard inside T3](/teams/t3/) adds assignment and verification rules. |
+| A workspace for agents across providers | [T3 Code](https://github.com/pingdotgg/t3code/blob/main/docs/user/subagents.md). It hosts clients such as Codex, runs captains across threads, and connects linked machines. [Railyard + T3 Code captains](/teams/t3/) adds automatic specialist recruitment, isolated committed handoffs, and review guardrails. |
 | A standing manager with a charter, triggers, crew, wiki and dashboard | [Agentastic managers](https://www.agentastic.dev/docs/features/manager-agents). A remote host can keep working when the Mac disconnects. [Bots](https://www.agentastic.dev/docs/features/bots) keep conversations and can wake for routines. |
 | A reviewed change taken through your merge process and checked where people use it | [Railyard delivery](/delivery/lifecycle/). You specify the stop and one owner brings back evidence or a precise blocker. |
 | Priorities, decisions and active owners that survive a handoff | [Railyard Manage](/teams/) with a private checkpoint. You direct milestones and decide whether to accept the result. |
@@ -63,8 +63,8 @@ If you already have [Compound Engineering](https://github.com/EveryInc/compound-
 Four independent choices matter.
 
 1. **How far one active agent goes.** [Codex Persistent](https://learn.chatgpt.com/docs/long-running-work) can work through stages and wait for input on supported models. It can consume more tokens. If that solves the problem, start there. A Persistent lead can also work with an ordinary worker. For an iterative assignment, Railyard checks the owner, baseline, feedback, quality target, budget and stopping rule. A long wait alone doesn’t justify Persistent.
-2. **Who you would choose next time.** [Team preferences](/teams/#change-a-team) save roles and model choices. They don’t keep an agent running or retain a conversation.
-3. **What the next session knows.** A [Manage checkpoint](/skills/manage/#what-survives-a-handoff) records the outcome, holds, owners, results and remaining work. A successor needs access and a safe transfer. T3 assignments stay tied to their original parent.
+2. **Who you would choose next time.** [Standing routing overrides](/teams/) in `~/.config/railyard/routing-override.md` keep personal preferences across sessions. They don’t keep an agent running or retain a conversation.
+3. **What the next session knows.** A [Manage checkpoint](/skills/manage/#what-survives-a-handoff) records the outcome, holds, owners, results and remaining work. A successor needs access and a safe transfer.
 4. **What can actually wake up.** Your host must provide and authorize that capability. For example, [T3 Workflows in Labs](https://github.com/pingdotgg/t3code/blob/main/docs/user/workflows.md) can save completed script steps across a server restart. An ordinary T3 conversation doesn’t become a workflow just by using Railyard. Railyard installs no always-on scheduler.
 
 Ask for the next trigger before you close the app. If the host can’t wake the work, get a [resume prompt](/teams/#pause-and-resume) and use it explicitly.

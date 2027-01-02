@@ -7,7 +7,7 @@ nav_order: 1
 
 # Install
 
-Install **Railyard** for coordinated work, delivery and product teams. Choose **Roundhouse** for machine inventory and readiness. You can start with either on one machine. In T3 Code use the instructions for the client running your project, then [check the lead and worker path](/teams/t3/).
+Install **Railyard** for coordinated work, delivery and product teams. Choose **Roundhouse** for machine inventory and readiness. You can start with either on one machine. In T3 Code, install Railyard for your provider client, then see [T3 Code captains](/teams/t3/).
 
 Use a current CLI with marketplace support. Run each command in a terminal. Add the marketplace once per client, then pick the plugin you need.
 
@@ -25,7 +25,7 @@ For Railyard, run
 codex plugin add railyard@novotnyllc
 ```
 
-For optional [team suggestions in a T3 Captain](/teams/t3/#enable-suggestions-once-in-codex), add the project instructions once. T3 can disable Codex plugins in Captain mode. Direct T3 delegation needs no setup.
+When running a [T3 Code captain on Codex](/teams/t3/#codex-setup), add Railyard’s compact `AGENTS.md` cue once because T3 Code can disable Codex plugins in captain mode. Captains on other providers need no `AGENTS.md` setup.
 
 For Roundhouse, run
 
@@ -100,7 +100,7 @@ With Roundhouse, [inspect this machine](/start/first-machine/). You can use the 
 
 ## Compatibility and cost
 
-Check your client’s platform support. Use Node 24 for Railyard’s JavaScript helpers. Standalone Codex role sync needs Python 3.11+ on POSIX. The [local Manage checkpoint](/skills/manage/#what-survives-a-handoff) needs POSIX and an appropriate private filesystem. On native Windows use an eligible environment such as WSL for those steps, or use an agreed tracker for initiative state. Verify role discovery in the client that will use it. A Windows application and a WSL client may have different installations. For the usual command-line delivery path, use Git and an authenticated GitHub CLI for GitHub PRs. Check the available [host tools in T3](/teams/t3/#know-who-launches-a-worker) separately. [Check model and effort requirements](/skills/orchestrate/#when-to-use-persistent-effort) before planning or review.
+Check your client’s platform support. Use Node 24 for Railyard’s JavaScript helpers. Standalone Codex role sync needs Python 3.11+ on POSIX. The [local Manage checkpoint](/skills/manage/#what-survives-a-handoff) needs POSIX and an appropriate private filesystem. On native Windows use an eligible environment such as WSL for those steps, or use an agreed tracker for initiative state. Verify role discovery in the client that will use it. A Windows application and a WSL client may have different installations. For the usual command-line delivery path, use Git and an authenticated GitHub CLI for GitHub PRs. For T3 Code, see [T3 Code captains](/teams/t3/). [Check model and effort requirements](/skills/orchestrate/#when-to-use-persistent-effort) before planning or review.
 
 Authorize [Setup](/skills/setup/#ponytail) to install and check Ponytail in your selected harnesses. Session startup installs no dependencies. Setup checks for [Compound Engineering](https://github.com/EveryInc/compound-engineering-plugin) 3.38.2 or newer only when you request CE or the repository requires it.
 

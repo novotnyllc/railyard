@@ -177,14 +177,11 @@ for each worktree and branch. It performs no deletion.
 
 ## T3 handoffs
 
-Reconcile the [current attempt](../skills/manage/references/continuity.md#t3-attempts)
-with its parent and exact child, task and run IDs. A finished run with
-live descendants still holds its lane. Verify the old writer stopped,
-reconcile outstanding effects and confirm release before a fresh assignment.
-Keep the same PM, shared limits and integration owner. Never transfer
-a refusal, material hold or unconfirmed result into a new launch.
-Use [T3 evidence](t3.md#observe-and-verify) before reuse. Require a fresh
-independent reviewer for acceptance.
+For [T3 Code captains](t3.md#captains), inspect active child threads via
+`t3_thread_read` and confirm each writer has committed cleanly in its worktree
+before integrating or reassigning. Leave unused role threads idle for delta-only
+follow-ups with `t3_thread_send`, and always spawn a fresh `delegate_task` for
+independent review or security assessment.
 
 ## Bound launches
 

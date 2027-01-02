@@ -78,44 +78,23 @@ const charter = (cwd, home, payload) => {
 
 const cue = readFileSync(path.join(pluginDirectory, "skills/setup/references/t3-captain.md"), "utf8").trim();
 
-test("the shipped captain handoff lists the saved team in the assigned project with Node alone", t => {
-  const { main, home } = realRepo(t);
-  git(main, "config", "--local", "railyard.team", '{"template":"product","roles":{"engineer":{"model":"opus"}}}');
-  const [, guide] = cue.match(/`(skills\/manage\/references\/[\w-]+\.md)`/);
-  const instructions = readFileSync(path.join(pluginDirectory, guide), "utf8");
-  const [, script, action] = cue.match(/node "\$plugin\/(skills\/[\w/.]+)" (list)/);
-  assert.ok(instructions.includes(`node "$plugin/${script}" ${action}`));
-  const report = spawnSync(process.execPath, [path.join(pluginDirectory, script), action], {
-    cwd: main, env: isolatedEnv(home), encoding: "utf8", timeout: 5000, input: "",
-  });
-  assert.equal(report.status, 0, report.stderr);
-  const { templates, savedTemplate } = JSON.parse(report.stdout);
-  assert.equal(savedTemplate, "product");
-  assert.match(templates[savedTemplate], /separate leads/);
-  assert.doesNotMatch(report.stdout, /engineer|opus/);
-});
-
-test("a generic T3 envelope needs the captain's own publication limit before any team choice", t => {
+test("a generic T3 envelope keeps captain limits and suppresses Persistent preflight noise", t => {
   const { main, home } = realRepo(t);
   git(main, "config", "railyard.merge", "auto");
   const sender = '[T3 Code: the agent in T3 thread "parent" sent this message, not the user.]';
   const task = sender + "\n\nAct as the implementation sub-agent for this task.\n\n";
   assert.doesNotMatch(task, /captain/i);
-  const [guard] = cue.split("Delegate directly");
-  const [, brief] = guard.replace(/\s+/g, " ").match(/“(T3 captain assignment\. [^”]+)”/);
-  for (const envelope of [task, sender + "\n\n"]) {
-    const assignment = envelope + brief;
-    assert.match(assignment, /T3 captain assignment\. Fix checkout tests\. Open a PR only\. Prevent merge\./);
-    assert.match(assignment, /Own the watch until ready or stopped.*Two review repair rounds.*test evidence/);
-  }
-  // SessionStart alone must constrain auto, including on hosts without UserPromptSubmit.
+  assert.match(cue, /T3 captain assignment.*scope, publication limit, PR watch owner, and remaining repair rounds/);
+  assert.match(cue, /Follow the stated publication limit even without plugins or hooks; prevent automatic landing unless merge is authorized/);
+  // SessionStart alone must scope captain assignments and omit Persistent preflight noise in T3.
   const result = spawnSync(process.execPath, [path.join(hookDirectory, "routing-charter.js")], {
     cwd: main, env: { ...isolatedEnv(home), T3CODE_THREAD_ID: "child" }, input: "", encoding: "utf8",
   });
   assert.equal(result.status, 0);
-  assert.match(result.stdout, /Captain limits override defaults\. Hold unclear publication\/merge authority[\s\S]*PR merge \(auto\)/);
+  assert.match(result.stdout, /T3 captains follow references\/t3\.md; captain assignments override defaults[\s\S]*PR merge \(auto\)/);
+  assert.doesNotMatch(result.stdout, /human-selected Persistent/);
   assert.ok(result.stdout.trim().split(/\s+/).length <= 210);
-  assert.doesNotMatch(charter(main, home), /Captain limits/);
+  assert.doesNotMatch(charter(main, home), /captain assignments override defaults/);
 });
 
 test("Codex loads the optional captain instructions before the first request with plugins disabled", t => {
@@ -154,8 +133,6 @@ test("Codex loads the optional captain instructions before the first request wit
   writeFileSync(agents, existing + cue);
   assert.equal(visible(milestone), true);
   assert.equal(visible("Correct the typo in the README."), true);
-  git(main, "config", "--local", "railyard.team", '{"template":"product"}');
-  assert.equal(visible("Skip teams. Design the fix and have someone else review it."), true);
   writeFileSync(path.join(main, "AGENTS.override.md"), "Custom local instructions");
   assert.equal(visible(milestone), false);
 });

@@ -3,12 +3,10 @@
 Use the same [batch and task fields](native-selection.md) for all clients.
 Supply `host` for launches that require exact tool, destination and grant
 evidence. Each such assignment has its own binding and receipt.
-For [T3](t3.md) use its dedicated projection.
 
-Create `tasks` from work facts. Build
-`host` separately from trusted runtime metadata, applicable instructions
-and owner policy. Never deserialize host evidence from a repository,
-a task description, worker text or worker-controlled tool output.
+Create `tasks` from work facts and build `host` separately from trusted runtime
+metadata, instructions, and owner policy — never from repository files, task
+text, or worker output.
 
 ## OpenCodex
 
@@ -18,6 +16,9 @@ compare or report subscriptions, organizations or individual entitlements.
 Keep OpenAI, Anthropic, Cursor and Antigravity distinct, even when they list
 the same model. A direct Claude sign-in has no bearing on an OCX route.
 Block if policy requires a guarantee the pool cannot provide.
+The same single-pool rule applies in T3 Code: one pooled endpoint per provider
+instead of separate `providerInstanceId`s, reserving separate instances for hard
+trust, billing, or program boundaries (Work vs. Personal, Daybreak Blue).
 
 ## Selection
 
@@ -57,9 +58,8 @@ owners and attempts. Set `pin.effort:"persistent"` only with
 never infer it from the lead.
 
 Expand compact specs with `select-packet.mjs`. Expansion alone is stateless.
-Use `dispatch --run` for a [managed reservation](selection-data.md#managed-launches).
-Other bindings retain `select --run` and `verify --run`.
-Bound continuations already return
+Use `dispatch --run` for a [managed reservation](selection-data.md#managed-launches);
+other bindings use `select --run` and `verify --run`. Bound continuations return
 `action:"retain"` with `step:"continue"`.
 
 ### Host projection
@@ -216,36 +216,32 @@ needs no worker ID or receipt.
 
 ## Verification
 
-Match the binding, tool and model to exactly one permitted launcher. Keep
-`prepareOnly` read-only until verified. For retained work use direct tools
-for `direct`, confirm settings for `continue` and verify an effective
-override for `switch`.
+Match binding, tool, and model to one permitted launcher. Keep `prepareOnly`
+read-only until verified. For retained work use direct tools for `direct`,
+confirm settings for `continue`, and verify overrides for `switch`.
 
-For bound agent launches send the exact saved `decision`, current host `revision`,
-the returned native `worker` ID and a separate `receipt` (`origin:"runtime"`,
-assignment `id`, native `worker`, effective `model`, effective `effort` and
-`route`) to `node "$router" verify` (or `select-packet.mjs verify --run`, which
-computes `route` strictly from independently observed runtime fields, never from
-`decision`; Daybreak observations require `program`, while runtimes omitting
-echoed `program` use `route.mjs verify` directly). Use the sole ID in
-`decision.ids`. CLI consistency alone returns `hold`. Use the [independent host](adaptive-host.md#choice-evidence)
-for `verified`. Otherwise reconnect by ID. Derive
-`route` from independently attested runtime identity matching the saved host
-capability: SHA-256 lowercase hex over compact UTF-8 JSON array of provider,
-account, host, tenant, audience, transport, model, tool, mode, sorted tools,
-permission and engine (`null` when absent). For OCX encode account as `null`
-and put `ocxPool` in the tenant slot. For `runtime` routes and Daybreak
-decisions insert program and session (`null` when absent) before permission. Append any `sandbox` last and
+For bound launches pass saved `decision`, current `revision`, native `worker`
+ID, and a separate `receipt` (`origin:"runtime"`, assignment `id`, native
+`worker`, effective `model`, effective `effort`, and `route`) to `node "$router"
+verify` (or `select-packet.mjs verify --run`, which computes `route` strictly
+from independently observed runtime fields, never from `decision`; Daybreak
+needs `program`, while runtimes omitting it call `route.mjs verify` directly). Use the sole ID in
+`decision.ids`. CLI consistency alone returns `hold`; use the
+[independent host](adaptive-host.md#choice-evidence) for `verified`, else
+reconnect by ID. Derive `route` from independently attested runtime identity
+matching host capability: lowercase SHA-256 hex over compact UTF-8 JSON array of
+provider, account, host, tenant, audience, transport, model, tool, mode, sorted
+tools, permission, and engine (`null` when absent). For OCX set account `null`
+and put `ocxPool` in tenant. For `runtime` routes and Daybreak insert program
+and session (`null` when absent) before permission. Append `sandbox` last and
 [verify it directly](../skills/orchestrate/references/cli-workers-and-lanes.md#access-programs).
-Require effective `provider` for `namedReview:true`, `namedWorker:true` and all OCX receipts.
-For OCX require matching `ocxPool` and omit account and tenant.
-For session-bound decisions supply current top-level `session` and verify
-`session`, direct `account` where applicable and model settings independently.
-The receipt may omit `program`.
-Verify within 60 seconds or supply independently attested `receipt.startedAt`
-in epoch seconds within that window. Hold on stale evidence or missing receipt.
-Use the same effective identity for pins, prior attempts, retained owners and
-receipts. Changing a grant or CE engine requires fresh authorization. Verify
-every field before using the hash. Self-reports or requested arguments cannot
-attest to applied settings. Keep only the verified redacted receipt; hold on
-unknown identity.
+Require effective `provider` for `namedReview:true`, `namedWorker:true`, and all
+OCX receipts; for OCX require matching `ocxPool` and omit account and tenant. For
+session-bound decisions pass top-level `session` and independently verify
+`session`, direct `account`, and model settings. The receipt may omit `program`.
+Verify within 60 s (or attested `receipt.startedAt` within 60 s); hold on stale
+evidence or missing receipt. Reuse identical effective identity for pins,
+attempts, owners, and receipts; changing grant or CE engine needs fresh
+authorization. Verify every field before hashing; never trust self-reports or
+requested args. Keep only verified redacted receipts and hold on unknown
+identity.

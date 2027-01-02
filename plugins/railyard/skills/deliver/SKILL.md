@@ -12,8 +12,9 @@ codebase maintainer. Own scope, integration, verification, and completion.
 ## Endpoint
 
 For a [T3 captain assignment](../../references/t3.md#captain-assignments),
-the thread handling the PR owns the watch. Observe the captain's explicit
-approval requirements and two-round review repair limit even under `auto`.
+the thread handling the PR owns the watch until ready or stopped. Observe the
+captain's stated scope, publication limit, and two-round review repair cap even
+under `auto`.
 
 Merge authority follows the effective `railyard.merge` setting (`railyard:config`,
 default `manual`; repository local Git config overrides global `git config --global

@@ -24,7 +24,7 @@ spending and publication at the action they govern.
 | Planning, debugging, or review | Native worker, or the matching CE or specialist skill when requested | Requested artifact or findings |
 | Implementation or fix | Deliver worker using native tools (CE when requested or required) | Authorized endpoint and verification |
 | Create a PR or push user-requested commits to an existing PR | Git and the forge CLI by default. Open PRs ready for review, never as drafts | Deliver continues to the authorized endpoint |
-| Address PR feedback or watch CI | The delivery owner or an active CE watcher. The [T3 PM](https://railyard.express/teams/t3/#know-who-launches-a-worker) owns host-only actions such as PR watches. | One owner for review settlement, CI, and the watch loop |
+| Address PR feedback or watch CI | The delivery owner or an active CE watcher. In [T3 Code](https://railyard.express/teams/t3/), the delivery thread handles the PR watch directly. | One owner for review settlement, CI, and the watch loop |
 | Authorized fleet placement | Worker on a verified route | Acceptance evidence from the assigned host and carrier |
 
 Assign `deliver` for implementation, fixes, and open-PR intent. The worker
@@ -91,11 +91,8 @@ supported manager.
 ## Native children and visible tasks
 
 Use native subagents within the current harness. In [T3 Code](https://railyard.express/teams/t3/),
-use the native catalog for native launches. Host-directed T3 delegation
-uses the current capability snapshot and checks the exact permission,
-provider instance, base and workspace. Return to the original parent to
-reconcile reservations before retrying. An authorized PM handoff never
-transfers that T3 binding.
+use a **T3 Code captain** for coordinated or multi-role work across T3 threads
+and linked environments; see [`references/t3.md`](../plugins/railyard/references/t3.md).
 
 Apply the
 [harness rules](../plugins/railyard/references/worker-surfaces.md#harness-boundary)

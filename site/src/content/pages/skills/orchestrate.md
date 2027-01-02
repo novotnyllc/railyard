@@ -209,7 +209,11 @@ A safety, policy, permission, privacy or unclear refusal stays blocked.
 ## Scope
 
 Orchestrate handles assignment, dependency order, authorized placement, and
-synthesis. A worker runs bounded commands over approved SSH when useful and
-honors local-only constraints. Create a user-visible task only for a permitted
-provider, tenant, audience, and data class. One delivery owner handles review settlement and CI
-for each applicable shipping lane. CE applies only when requested or required.
+synthesis. For multi-machine and multi-account setups, each tool owns one layer:
+**OpenCodex** handles account pooling and failover, **T3 linked environments**
+handle remote agent work in T3 Code, and **Roundhouse** handles machine
+administration and non-T3 readiness. Outside T3 Code, a worker runs bounded
+commands over approved SSH when useful and honors local-only constraints. Create
+a user-visible task only for a permitted provider, tenant, audience, and data
+class. One delivery owner handles review settlement and CI for each applicable
+shipping lane. CE applies only when requested or required.

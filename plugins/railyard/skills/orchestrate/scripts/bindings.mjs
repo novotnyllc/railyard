@@ -6,8 +6,6 @@ import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { accessPrograms, pooledSlug } from "./catalog.mjs";
 import { canonical, opaque, bound } from "./recovery.mjs";
-import { readyT3, verifyT3 } from "./t3-observation.mjs";
-import { t3Assignment, t3Failure, t3ForUnit, t3Inventory, t3Request } from "./t3.mjs";
 
 const daybreak = ["daybreak_blue", "daybreak_red"];
 const defense = "cvp_defense"; // Railyard constraint, never a launch argument.
@@ -105,7 +103,6 @@ export function discover(host) {
     }
   }
   for (const r of expand()) {
-    if (r.transport === "t3" || r.tool === "delegate_task" || r.tool === "t3_thread_send") { gaps++; continue; }
     const rows = sources.get(r.source);
     const model = rows?.get(modelKey(r.provider, r.model)) ?? rows?.get(modelKey(undefined, r.model));
     if (model?.enabled !== true || (model.provider && model.provider !== r.provider) || (!model.spawn && r.tool === "spawn_agent") || !list(model.levels) || !list(r.levels) ||
@@ -155,13 +152,11 @@ export function discover(host) {
     route.identity = identity;
     routes.set(route.key, route);
   }
-  const extra = host.t3 ? t3Inventory(host) : { gaps: 0, routes: [] };
-  // A disputed primary cannot establish an outage for ordered team preferences.
   return { disputed: [...disputed.values()],
-    gaps: gaps + unbound.size + conflicts.size + extra.gaps, routes: [...routes.values()].filter(r => !conflicts.has(r.physical))
+    gaps: gaps + unbound.size + conflicts.size, routes: [...routes.values()].filter(r => !conflicts.has(r.physical))
     // Every record of a launcher shares its known sandbox and counts as isolated only if all agree.
     .map(r => ({ ...r, programs: advice.get(r.physical).programs, knownSandbox: sandboxes.get(r.physical), isolated: isolations.get(r.physical + (r.program ?? "")) }))
-    .sort((a, b) => a.key.localeCompare(b.key)).concat(extra.routes) };
+    .sort((a, b) => a.key.localeCompare(b.key)) };
 }
 
 const agreed = (a, b) => a?.filter(program => b?.includes(program));
@@ -224,7 +219,6 @@ function launch(r, effort, host) {
 // Bind the program and sandbox this task would really run with. An unproven
 // native launch has no program, and a CLI task without writes stays read-only.
 export function forUnit(r, unit, host) {
-  if (r.transport === "t3") return t3ForUnit(r, unit, host);
   const { constraint: { pin }, task } = unit;
   const native = r.transport === "native";
   const program = daybreak.includes(pin?.program) && (!native || r.program) ? pin.program : null;
@@ -274,13 +268,6 @@ export function routeKey(r) {
 
 export function bindingFailure(unit, r, host) {
   const { task, constraint, review } = unit;
-  if (r.transport === "t3") {
-    const failure = t3Failure(unit, r, host);
-    if (failure) return failure;
-    if (constraint.owner && !readyT3(constraint.owner, r.binding, host.observeLaunch)) return "recheck-owner";
-    return;
-  }
-  if (constraint.pin?.transport === "t3" || t3Request(host, task.id)) return "t3-required";
   const { pin = {}, owner, engine, attempts = [] } = constraint;
   const named = pin.originalUser;
   const cvp = pin.program === defense;
@@ -332,7 +319,6 @@ export function bindingFailure(unit, r, host) {
 }
 
 export function boundAssignment(unit, r, effort, effective, mode, host, direct) {
-  if (r.transport === "t3") return t3Assignment(unit, r, effort, effective, host);
   const { owner, pin = {} } = unit.constraint;
   const program = daybreak.includes(pin.program) ? pin.program : undefined;
   const args = direct ? {} : launch(r, effort, host);
@@ -370,7 +356,6 @@ function matchesProgram(d, r) {
 }
 
 export function verify({ decision: d, revision, session, worker, receipt: r }, observeLaunch) {
-  if (d?.binding?.transport === "t3") return verifyT3(d, revision, worker, r, observeLaunch);
   if (!["assign", "retain"].includes(d?.action) || !opaque(worker) || !opaque(revision) || d.revision !== revision ||
       d.ids?.length !== 1 || !opaque(d.ids[0]) || !canonical(d.model) || !levels.includes(d.effort) || !/^[a-f0-9]{64}$/.test(d.route) ||
       (d.action === "retain" && d.worker !== worker) || r?.origin !== "runtime" || r.worker !== worker ||

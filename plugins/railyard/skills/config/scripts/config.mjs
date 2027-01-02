@@ -6,7 +6,7 @@
 //   config.mjs merge manual|auto|reset         PR merge policy (reset removes local override)
 // Run it from inside the repository, or pass --repo <dir>.
 import { execFileSync } from "node:child_process";
-import { readFileSync, rmSync } from "node:fs";
+import { rmSync } from "node:fs";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
@@ -22,19 +22,9 @@ const git = (...gitArgs) => execFileSync("git", gitArgs, { cwd, encoding: "utf8"
 // `git config --unset` exits 5 when the key is absent; anything else is a real failure.
 const unset = (key) => { try { git("config", "--unset-all", key); } catch (error) { if (error.status !== 5) throw error; } };
 const fail = (message) => { console.error(message); process.exit(2); };
-const usage = "usage: config.mjs [show | off | on | review full|light|checks|reset | merge manual|auto|reset | team [show|update|reset]] [--repo <dir>]";
+const usage = "usage: config.mjs [show | off | on | review full|light|checks|reset | merge manual|auto|reset] [--repo <dir>]";
 
 try { git("rev-parse", "--git-dir"); } catch { fail(`not a git repository: ${cwd}`); }
-
-if (action === "team") {
-  const { teamConfig } = await import("./team-config.mjs");
-  try {
-    if (args.length > 2) fail("usage: config.mjs team [show|update|reset]");
-    const state = teamConfig(cwd, value, !value || value === "show" ? undefined : JSON.parse(readFileSync(0, "utf8")));
-    console.log(JSON.stringify(state));
-    process.exit(state.action === "conflict" ? 1 : 0);
-  } catch (error) { fail(/^[a-z-]+$/.test(error.message) ? error.message : "invalid-team-config"); }
-}
 
 if (action === "off") {
   if (args.length > 1) fail(usage);
