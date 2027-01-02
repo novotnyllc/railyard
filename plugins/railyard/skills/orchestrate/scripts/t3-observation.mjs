@@ -15,7 +15,7 @@ const closed = ["completed", "cancelled", "failed", "interrupted"];
 
 // Configured controls can contradict the binding. Even an exact match
 // supplies no evidence that the provider applied the requested setting.
-function consistentOptions(options, driver, effort) {
+export function consistentOptions(options, driver, effort) {
   if (options == null) return true;
   if (!Array.isArray(options)) return false;
   const seen = new Set();

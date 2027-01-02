@@ -1,4 +1,4 @@
-// Only explicit Manage/Config calls read this clone's sparse team choices.
+// Manage and Config share this clone's sparse team choices across worktrees.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { chmodSync, closeSync, copyFileSync, lstatSync, openSync, renameSync, unlinkSync } from "node:fs";

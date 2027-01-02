@@ -548,6 +548,47 @@ test("project setup can use the capability response without installing roles or 
   assert.throws(() => update({ models, patch: { roles }, revision: stored.revision }));
 });
 
+test("a project thread can list the current templates before a captain selects one, without a catalog or save", t => {
+  const { dir, project, preview, call } = setup(t);
+  const other = setup(t);
+  const list = () => preview(undefined, "list");
+  const empty = list();
+  assert.equal(empty.action, "list");
+  assert.equal(empty.scope, "clone");
+  assert.equal(empty.revision, "absent");
+  assert.equal(empty.savedTemplate, null);
+  assert.match(empty.templates.small, /PM covering architecture/);
+  assert.match(empty.templates.product, /separate leads/);
+  const models = capabilities(), lead = { model: astra, provider: "openai", effort: "high" };
+  const roles = { "engineer.webhook": { model: "opus", effort: "medium", only: true } };
+  const saved = project("update", { revision: empty.revision, models, patch: { template: "product", roles } });
+  const before = readFileSync(join(dir, ".git", "config"));
+  assert.deepEqual(list(), { ...empty, revision: saved.revision, savedTemplate: "product" });
+  assert.deepEqual(other.preview({}, "list"), empty);
+  assert.deepEqual(preview({ nonGit: true }, "list"), {
+    action: "list", templates: empty.templates, scope: "initiative-only", savedTemplate: null,
+  });
+  const lookup = template => preview({ models, lead, initiative: { template } }, "captain");
+  for (const name of Object.keys(empty.templates)) {
+    const result = lookup(name);
+    assert.equal(result.action, "preview");
+    assert.equal(result.template, name);
+    assert.equal(result.revision, saved.revision);
+    assert.equal(result.roles.find(r => r.role === "engineer.webhook").selection, "only");
+  }
+  for (const name of ["unknown", "constructor", ["small", "product"]]) {
+    assert.throws(() => lookup(name), error => JSON.parse(error.stdout).reason === "invalid-team");
+  }
+  assert.throws(() => preview({ packet: packet() }, "list"), error => JSON.parse(error.stdout).reason === "invalid-request");
+  assert.deepEqual(readFileSync(join(dir, ".git", "config")), before);
+  assert.equal(existsSync(join(dir, "routing")), false);
+  const overrides = project("update", { revision: saved.revision, patch: { template: null } });
+  assert.deepEqual(list(), { ...empty, revision: overrides.revision });
+  assert.notEqual(overrides.revision, "absent");
+  call(process.execPath, [join(import.meta.dirname, "../../config/scripts/config.mjs"), "off"]);
+  assert.deepEqual(list(), { action: "blocked", reason: "repository-off" });
+});
+
 test("a captain's team lookup uses saved roles and exact T3 targets without starting or claiming work", t => {
   const { dir, project, preview } = setup(t);
   const models = capabilities();
@@ -627,6 +668,40 @@ test("captain previews hold ambiguous or unsupported settings and cannot authori
     assert.ok(!result.roles?.some(role => role.target));
   }
   assert.equal(decide(packet("main")).action, "blocked");
+});
+
+test("a captain accepts absent T3 options but rejects duplicate or foreign effort controls", async () => {
+  const lead = { model: astra, provider: "openai", effort: "high" };
+  const lookup = inheritedOptions => runTeam({ nonGit: true, lead, models: { ...capabilities(), inheritedOptions } }, "captain");
+  const option = { id: "reasoningEffort", value: "high" };
+  assert.equal((await lookup(null)).action, "preview");
+  assert.equal((await lookup([option])).action, "preview");
+  for (const invalid of [[option, option], [{ id: "effort", value: "high" }], [null], {}]) {
+    assert.equal((await lookup(invalid)).reason, "captain-context");
+  }
+});
+
+test("a filtered primary in a complete T3 catalog cannot unlock a captain's component backup", t => {
+  const { project, preview } = setup(t);
+  const models = capabilities(), lead = { model: astra, provider: "openai", effort: "high" };
+  delete models.providers[0].omittedModels;
+  const roles = { "engineer.webhook": { model: "opus", provider: "anthropic", backup: { model: "astra" } },
+    review: { model: astra, effort: "high", only: true } };
+  const saved = project("update", { revision: "absent", models, patch: { template: "product", roles } });
+  models.providers[1].constraints.push("approval-required");
+  const product = preview({ models, lead }, "captain");
+  const engineer = product.roles.find(r => r.role === "engineer.webhook");
+  assert.equal(engineer.hold, "t3-primary-unconfirmed");
+  assert.equal(engineer.backup.target, undefined);
+  const review = product.roles.find(r => r.role === "review");
+  assert.equal(review.selection, "only");
+  assert.equal(review.target.model, astra);
+  assert.deepEqual(review.target.options, { reasoningEffort: "high" });
+  for (const name of new Set(product.roles.flatMap(role => role.specialists ?? []))) {
+    const source = readFileSync(join(import.meta.dirname, "../../../agents", `railyard-${name}.md`), "utf8");
+    assert.ok(source.startsWith(`---\nname: railyard-${name}\n`));
+  }
+  assert.deepEqual(project("show"), saved);
 });
 
 test("current checkout, parent and instance are mandatory even with a permissive grant", async () => {

@@ -2004,8 +2004,12 @@ test("T3 captains delegate to threads while workers retain delivery gates and or
   }
   assert.match(worker, /manage\/SKILL\.md#captain-teams/);
   const teams = flat(read("skills/manage/SKILL.md").split("## Captain teams")[1].split("## Teams")[0]);
+  assert.match(teams, /directly in T3 by default.*Skip discovery on opt-out.*target\.projectId.*t3_project_list.*intended checkout/);
+  assert.match(teams, /team\.mjs" list.*names and purposes.*absent.*no saved team.*initiative\.template.*missing or ambiguous.*message_user/);
   assert.match(teams, /Assigned thread.*team\.mjs" captain.*captain's snapshot.*`models`.*`lead`/);
   assert.match(teams, /setup alone starts no role work.*authorized start.*target.*delegate_task.*independent review in a fresh thread/);
+  assert.match(teams, /self-contained brief.*no parent history.*specialists\.md#eligibility.*verified body and version.*team template and revision.*task pins.*approvals/);
+  assert.match(teams, /engineer\.webhook.*role `test`.*Quality Lead brief.*reachable candidate.*task, owner, run and candidate revision/);
   assert.match(ordinary, /same-harness.*authorizeT3.*PM owns host-only operations.*PR watches/);
 });
 

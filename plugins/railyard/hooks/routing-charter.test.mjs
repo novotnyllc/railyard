@@ -359,12 +359,17 @@ test("T3 scopes routing to the current host role without inferring it from the p
     { T3CODE_DESKTOP_HOST_SCOPE: "desktop" },
   ]) {
     const guide = run(home, env, spoof).out;
-    assert.match(guide, /^Railyard \(except T3-designated captains\):/);
-    assert.equal(guide.slice(guide.indexOf("\n")), ordinary.slice(ordinary.indexOf("\n")));
+    const [cue, heading, ...routing] = guide.split("\n");
+    assert.match(cue, /^T3-designated captains only\..*multiple roles.*first assigned project thread.*optional Railyard teams.*team\.mjs list/);
+    assert.equal(heading, "Railyard (except T3-designated captains):");
+    assert.deepEqual(routing, ordinary.split("\n").slice(1));
+    assert.ok(words(guide) <= 270);
     const args = ["--t3-completion-reminder"];
     const reminder = run(home, env, spoof, args).out;
     assert.equal(reminder, run(home, env, {}, args).out);
     const [roles] = reminder.split("Only in a top-level T3 thread");
+    assert.ok(roles.includes(cue));
+    assert.match(roles, /direct T3 work moving without teams or Manage.*Hold missing or ambiguous requested teams/);
     assert.match(roles, /host instructions.*captain.*message_user.*user_status_update/);
     assert.match(roles, /delegate_task.*t3_thread_send.*references\/t3\.md#captain-assignments/);
     assert.match(roles, /no .*native subagents.*polling.*waiting.*settlement/i);

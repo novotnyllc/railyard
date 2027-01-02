@@ -2,13 +2,14 @@
 import { readFileSync } from "node:fs";
 import { repoConfig } from "../../../hooks/repo-config.js";
 import { teamConfig } from "../../config/scripts/team-config.mjs";
-import { capabilityRows, effortKeys, providerFor, t3Parent, t3Request, t3Target } from "../../orchestrate/scripts/t3.mjs";
+import { capabilityRows, providerFor, t3Parent, t3Request, t3Target } from "../../orchestrate/scripts/t3.mjs";
+import { consistentOptions } from "../../orchestrate/scripts/t3-observation.mjs";
 import { discover } from "../../orchestrate/scripts/bindings.mjs";
 import { managedDispatch } from "../../orchestrate/scripts/managed-worker.mjs";
 import { opaque } from "../../orchestrate/scripts/recovery.mjs";
 import { bundledNeon, route, withoutClaimedModels } from "../../orchestrate/scripts/route.mjs";
 import { expandSelect } from "../../orchestrate/scripts/select-packet.mjs";
-import { fields, inventory, layered, primaryAllowed, resolveChoice, roles, sameSetting, settingFor, validRole, validateTeam } from "./preferences.mjs";
+import { fields, inventory, layered, namesFor, primaryAllowed, resolveChoice, roles, sameSetting, settingFor, templates, validRole, validateTeam } from "./preferences.mjs";
 
 export const definitions = { engineer: ["engineer"], "engineering-lead": ["engineering-lead"], architect: ["architect"],
   designer: ["product-designer"], security: ["security-engineer"],
@@ -83,7 +84,10 @@ function captainPreview(summary, rows, models) {
     if (role.role === "pm" || role.coverage === "pm") continue;
     role.specialists = [...definitions[role.role.split(".")[0]]];
     if (!primaryAllowed(role)) continue;
-    if (role.status === "unavailable" && models.providers.some(p => p?.omittedModels > 0)) {
+    // A constrained deployment can disappear from the eligible rows even in a complete catalog.
+    const names = namesFor(role.requested.model);
+    if (role.status === "unavailable" && models.providers.some(p => p?.omittedModels > 0 ||
+        (Array.isArray(p?.models) && p.models.some(m => names.includes(m?.id))))) {
       role.hold = "t3-primary-unconfirmed";
       continue;
     }
@@ -109,8 +113,8 @@ function captainPreview(summary, rows, models) {
 }
 
 export async function runTeam(input, command = "preview", options = {}) {
-  if (!fields(input, ["models", "leadModels", "initiative", "lead", "assignments", "packet", "nonGit"]) ||
-      !["preview", "captain", "select", "dispatch"].includes(command)) throw Error("invalid-request");
+  if (!fields(input, command === "list" ? ["nonGit"] : ["models", "leadModels", "initiative", "lead", "assignments", "packet", "nonGit"]) ||
+      !["list", "preview", "captain", "select", "dispatch"].includes(command)) throw Error("invalid-request");
   if (repoConfig().off) return { action: "blocked", reason: "repository-off" };
   if (command === "dispatch") {
     const packet = expandSelect(input.packet);
@@ -126,17 +130,19 @@ export async function runTeam(input, command = "preview", options = {}) {
   }
   if (command === "captain") {
     const parent = t3Parent(input.models);
-    const { inheritedModel, inheritedOptions = [] } = input.models ?? {};
+    const { inheritedModel, inheritedOptions } = input.models ?? {};
     if (input.packet !== undefined || input.assignments !== undefined || !lead || !parent ||
         (inheritedModel != null && inheritedModel !== lead.model) ||
         (lead.provider && providerFor(parent.driverKind, lead.model) !== lead.provider) ||
-        !Array.isArray(inheritedOptions) || inheritedOptions.some(o =>
-          o?.id && o.id === effortKeys[parent.driverKind] && lead.effort && o.value !== lead.effort)) {
+        !Array.isArray(inheritedOptions ?? []) ||
+        (lead.effort && !consistentOptions(inheritedOptions, parent.driverKind, lead.effort))) {
       return { action: "blocked", reason: "captain-context" };
     }
   }
   validateTeam(initiative);
   const { team, revision } = nonGit === true ? { team: {} } : teamConfig(process.cwd());
+  const scope = nonGit ? "initiative-only" : "clone";
+  if (command === "list") return { action: "list", templates, scope, revision, savedTemplate: team.template ?? null };
   const layers = [team, initiative];
   const expanded = input.packet && expandSelect(input.packet);
   if (expanded?.action) return expanded;
@@ -151,7 +157,7 @@ export async function runTeam(input, command = "preview", options = {}) {
   const table = [...names].map(role => role === "pm" ? describe(role, leadRows, layers, lead) : describe(role, rows, layers));
   const pm = table[0];
   const summary = { template: initiative.template ?? team.template ?? "small", revision, roles: table,
-    scope: nonGit ? "initiative-only" : "clone", modes: modes(layers, {}, packet?.execution, command === "captain") };
+    scope, modes: modes(layers, {}, packet?.execution, command === "captain") };
   const required = pm.selection !== "preference" || Object.values(pm.sources).some(scope => scope !== "template");
   const match = pm.effective && ["model", "provider", "effort"].every(k => !pm.effective[k] || pm.effective[k] === lead?.[k]);
   const bundled = bundledNeon(lead?.model) || bundledNeon((packet?.host?.t3?.capabilities ?? input.models)?.inheritedModel);
@@ -258,7 +264,9 @@ export async function runTeam(input, command = "preview", options = {}) {
 
 if (import.meta.main) {
   try {
-    console.log(JSON.stringify(await runTeam(JSON.parse(readFileSync(0, "utf8")), process.argv[2])));
+    const command = process.argv[2];
+    const raw = command === "list" && process.stdin.isTTY ? "" : readFileSync(0, "utf8");
+    console.log(JSON.stringify(await runTeam(command === "list" && !raw.trim() ? {} : JSON.parse(raw), command)));
   } catch (error) {
     console.log(JSON.stringify({ action: "blocked", reason: /^[a-z-]+$/.test(error.message) ? error.message : "invalid-team-request" }));
     process.exitCode = 1;

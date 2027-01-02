@@ -76,6 +76,45 @@ const charter = (cwd, home, payload) => {
   return result.stdout;
 };
 
+test("a cold T3 session gets the optional team cue before its first prompt, even without Manage", t => {
+  const { main, home } = realRepo(t);
+  const plugin = path.join(home, "plugin");
+  cpSync(hookDirectory, path.join(plugin, "hooks"), { recursive: true });
+  const { hooks } = JSON.parse(readFileSync(path.join(plugin, "hooks/hooks.json"), "utf8"));
+  const emit = (event, prompt) => {
+    const { command } = hooks[event][0].hooks[0];
+    const result = spawnSync(command, {
+      cwd: main, shell: true, encoding: "utf8", timeout: 5000,
+      env: { ...isolatedEnv(home), T3CODE_THREAD_ID: "thread-1", CLAUDE_PLUGIN_ROOT: plugin },
+      input: JSON.stringify({ hook_event_name: event, prompt }),
+    });
+    assert.equal(result.status, 0, result.stderr);
+    return result.stdout;
+  };
+  const [cue] = emit("SessionStart").split("\n");
+  assert.match(cue, /multiple roles.*also list.*if available.*Offer a fit once.*purposes and saved choice.*Adopt only on request/);
+  assert.match(cue, /routine work or opt-outs.*directly through T3 without lookup/);
+  const first = emit("UserPromptSubmit", "Research checkout friction, design the fix and plan an independent review.");
+  assert.ok(first.includes(cue));
+  assert.equal(emit("UserPromptSubmit", "Correct the typo in the README."), first);
+  git(main, "config", "--local", "railyard.team", '{"template":"product"}');
+  assert.equal(emit("UserPromptSubmit", "Skip teams. Design the fix and have someone else review it."), first);
+  assert.equal(emit("SessionStart").split("\n")[0], cue);
+  assert.doesNotMatch(first, /checkout friction|product/i);
+  // Follow the emitted hint in the worker's full installation, from the selected project.
+  const [, script, action] = cue.match(/installed (skills\/[\w/.]+) (list)\)/);
+  const report = spawnSync(process.execPath, [path.join(pluginDirectory, script), action], {
+    cwd: main, env: isolatedEnv(home), encoding: "utf8", timeout: 5000, input: "",
+  });
+  assert.equal(report.status, 0, report.stderr);
+  const { templates, savedTemplate } = JSON.parse(report.stdout);
+  assert.equal(savedTemplate, "product");
+  assert.match(templates[savedTemplate], /separate leads/);
+  configure(main, home, "off");
+  assert.doesNotMatch(emit("SessionStart"), /team\.mjs/);
+  assert.equal(emit("UserPromptSubmit", "Plan the next milestone."), "");
+});
+
 test("railyard.off disables startup guidance in the repository and its worktrees only", (t) => {
   const { root, main, home } = realRepo(t);
   assert.match(configure(main, home, "off").stdout, /railyard: off/);

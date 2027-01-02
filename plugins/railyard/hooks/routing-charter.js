@@ -83,6 +83,8 @@ function routingOverride() {
   return explicit ? "$RAILYARD_ROUTING_OVERRIDE" : "~/.config/railyard/routing-override.md";
 }
 
+const captainTeams = "T3-designated captains only. For work spanning multiple roles, ask the first assigned project thread to also list optional Railyard teams (installed skills/manage/scripts/team.mjs list) if available. Offer a fit once from names, purposes and saved choice. Adopt only on request. For routine work or opt-outs, delegate directly through T3 without lookup.";
+
 function startupText(config) {
   if (config.off) return "Railyard is off in this repository (railyard.off): the startup guide is disabled here.\n";
   const review = {
@@ -96,7 +98,7 @@ function startupText(config) {
   }[config.merge];
   const overridePath = routingOverride();
   const lines = [
-    isT3Session() ? "Railyard (except T3-designated captains):" : "Railyard routing and publishing:",
+    ...(isT3Session() ? [captainTeams, "Railyard (except T3-designated captains):"] : ["Railyard routing and publishing:"]),
     "Expand aliases: mapped files/roots/<skill>/SKILL.md. Links source-relative, references/ Railyard-relative.",
     "Handle questions/short tasks directly. railyard:recommend advises. railyard:orchestrate handles explicit Railyard requests, coordination, long/complex work and authorized delivery.",
     "Ponytail Ultra for planning/design/scope review (references/smallest-system.md), Full otherwise. Honor overrides/off.",
@@ -128,7 +130,9 @@ function t3CompletionReminder() {
   return [
     "T3 completion check by role",
     "- Only if T3 host instructions designate you captain, follow those instructions exclusively. Use message_user and user_status_update. Delegate via delegate_task or t3_thread_send with scope, approvals, checks and Railyard references/t3.md#captain-assignments. No commands, files, browsing, native subagents, polling, waiting or settlement.",
-    "  For explicit team requests send one approved project thread your lead settings and orchestrator_capabilities for Manage's team.mjs captain preview. Preserve the PM. Save only on request. For authorized starts verify targets against T3 and delegate needed roles. Hold conflicts.",
+    captainTeams,
+    "  For discovery alone request that list in the intended repository and stop. Keep direct T3 work moving without teams or Manage. Hold missing or ambiguous requested teams.",
+    "  For explicit team requests needing a preview, send one approved project thread your lead settings and orchestrator_capabilities for Manage's team.mjs captain preview. Preserve the PM. Save only on request. For authorized starts verify targets against T3 and delegate needed roles with self-contained briefs. Hold conflicts.",
     "- Assigned workers skip this check. Under a captain follow installed references/t3.md#captain-assignments. Require explicit publication authority, limit review fixes to two rounds, own PR watches and return evidence.",
     "- Only in a top-level T3 thread outside captain mode, this check is required before every final reply, even for short tasks. Apply installed Railyard references/task-titles.md#thread-settlement. Check every commitment and refresh only this thread with t3_thread_read using T3CODE_THREAD_ID.",
     "Before any guard check, decide whether the result finishes the whole purpose. Keep conversational Q&A, advice, coaching/preparation, exploration, working through difficulties and collaborative iteration open after an answer, draft or edit, even with no next step or pending tool/approval. Carry that purpose across pivots and compaction until the user ends or transfers it. Never ask for closure.",

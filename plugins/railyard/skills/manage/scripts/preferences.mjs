@@ -29,10 +29,14 @@ const override = x => fields(x, [...identifiers, "only", "backup"]) && choice(x)
   (x.backup === undefined || x.backup === null || (fields(x.backup, identifiers) &&
     x.backup.model && x.backup.model !== "auto" && choice(x.backup)));
 const modes = ["persistent", "ultracode"];
+export const templates = Object.freeze({
+  small: "One milestone with the PM covering architecture and user research, and quality on demand.",
+  product: "Work needing separate leads for architecture, user research and quality.",
+});
 
 export function validateTeam(team) {
   if (!fields(team, ["template", "roles", "modes"]) ||
-      ![undefined, "small", "product"].includes(team.template) ||
+      (team.template !== undefined && !Object.keys(templates).includes(team.template)) ||
       (team.roles !== undefined && (!object(team.roles) || Object.keys(team.roles).length > 64 ||
         !Object.entries(team.roles).every(([key, value]) => validRole(key) && override(value)))) ||
       (team.modes !== undefined && (!fields(team.modes, modes) ||
@@ -102,7 +106,7 @@ export function sameSetting(a, b, rows) {
   return isDeepStrictEqual(...[a, b].map(s => [identity(s), !!s.only, s.backup && identity(s.backup)]));
 }
 
-const namesFor = model => Object.hasOwn(aliases, model) ? aliases[model] : [model];
+export const namesFor = model => Object.hasOwn(aliases, model) ? aliases[model] : [model];
 
 // On continuation, resolve the name but require only the requested fields.
 // The selector still checks the owner's identity against grants and the listing.

@@ -93,6 +93,8 @@ the current client’s subagents from T3-owned children. Only host evidence
 can confirm the settings that ran. A saved checkpoint can't wake an app.
 
 **Using a T3 Captain?** Choose **Make captain** in T3 Code where available.
+Teams are optional. Ask “Which Railyard teams are available here and what
+does each do?” or “Delegate directly without a team.”
 Try “Use my saved Railyard team to investigate dropped orders. Have a fresh
 reviewer check the proposal. Planning only.” A project thread checks the
 team settings. The Captain assigns the needed roles through T3 and brings
