@@ -79,11 +79,13 @@ the proposal. Save a private checkpoint. Planning only. Bring the
 decision back to me. No code edits, replay or customer contact.
 ```
 
-**Using a T3 Code captain?** Choose **Make captain** in T3 Code — the captain is the **Product Owner** by default and **implicitly includes an automatically sized and maintained team** ([nine specialists](plugins/railyard/references/specialists.md) plus conditional on-demand [Subject Matter Experts](plugins/railyard/references/specialists.md#subject-matter-experts) when domain accuracy materially matters), automatic issue tracking, isolated committed worktrees, and fresh non-bypassable adversarial review before shipping and merging automatically within authorized scope. Installed Railyard covers Claude Code and Antigravity captains automatically; run the [one-prompt Setup & migration](plugins/railyard/skills/setup/SKILL.md#t3-captain-setup) once to bridge Codex (which can disable plugins in captain mode) and mid-thread harness switches. See [T3 Code captains](https://railyard.express/teams/t3/) for the Good / Better / Best comparison and setup prompt.
+**Using a T3 Code captain?** Choose **Make captain** in T3 Code — the captain is the **Product Owner** by default and **implicitly includes an automatically sized and maintained team** ([twelve specialists](plugins/railyard/references/specialists.md) plus conditional on-demand [Subject Matter Experts](plugins/railyard/references/specialists.md#subject-matter-experts) when domain accuracy materially matters), system-default light/dark mode and [3-tier proportional accessibility](plugins/railyard/references/visual-ui.md#light-dark-and-accessible-ui), automatic issue tracking, isolated committed worktrees, and fresh non-bypassable adversarial review before shipping and merging automatically within authorized scope. T3 Code uses all installed harnesses (Codex, Claude Code, and Antigravity) across captain and worker threads; run the [one-prompt all-harnesses Setup](plugins/railyard/skills/setup/SKILL.md#t3-captain-setup) once to keep all installed harnesses in version parity, sync Codex specialists, and install the compact `AGENTS.md` cue for Codex captain mode. See [T3 Code captains](https://railyard.express/teams/t3/) for the Good / Better / Best comparison and setup prompt.
 
-Use the [nine specialists](plugins/railyard/references/specialists.md)
+Use the [twelve specialists](plugins/railyard/references/specialists.md)
 individually or through Manage. Bring in a Product Designer for interactions
-and prototypes, a Security Engineer for requirements or an independent
+and prototypes, a Technical Writer for user-facing docs, a DevOps Engineer for
+CI/CD and release automation, an Accessibility Specialist conditionally on
+complex public UIs, a Security Engineer for requirements or an independent
 assessment, or a Reverse Engineer to explain changes between releases.
 Claude Code bundles the agents. For
 standalone Codex roles, ask Orchestrate for Setup after an install or

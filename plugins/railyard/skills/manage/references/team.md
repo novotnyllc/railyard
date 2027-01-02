@@ -8,8 +8,10 @@ lead coordinator acts as the Product Owner.
 
 A team starts lean — one Software Engineer, or Principal Architect / Product
 Researcher first if the path is ambiguous — and recruits
-[nine specialists](../../../references/specialists.md) only as the work hits
-their domain. Never provision a standing fleet. Recruit tailored
+[twelve specialists](../../../references/specialists.md) only as the work hits
+their domain. Never provision a standing fleet. Apply
+[light, dark, and accessible UI](../../../references/visual-ui.md#light-dark-and-accessible-ui)
+to user-facing UI and documentation. Recruit tailored
 [Subject Matter Experts](../../../references/specialists.md#subject-matter-experts)
 **only** when specialized domain or platform accuracy could materially change
 design, implementation, or verification beyond what the assigned Engineer or
@@ -31,10 +33,10 @@ while honoring chat requests, `~/.config/railyard/routing-override.md`, and
 | Role | Specialist | Default model fit |
 | --- | --- | --- |
 | Product Owner | `railyard-product-manager` | Invoking PM conversation (captain in T3 Code) |
-| Implementation & repairs | `railyard-engineer` | Opus Medium (raise effort on harder work) |
-| Bounded research | `railyard-product-researcher` / `railyard-engineer` | Helium Medium |
+| Implementation, routine CI & docs | `railyard-engineer`, `railyard-devops-engineer`, `railyard-technical-writer` | Opus Medium (raise effort on harder work) |
+| Bounded research & light doc review | `railyard-product-researcher`, `railyard-engineer`, `railyard-technical-writer` | Helium Medium |
 | Broad investigation & REA | `railyard-reverse-engineer` / `railyard-product-researcher` | Regular Neon High |
-| Architecture, lead & design | `railyard-architect`, `railyard-engineering-lead`, `railyard-product-designer` | Astra High |
+| Architecture, lead, design, CI/OIDC & accessibility | `railyard-architect`, `railyard-engineering-lead`, `railyard-product-designer`, `railyard-devops-engineer`, `railyard-accessibility-specialist` | Astra High (hand DevOps trust/OIDC/signing changes to fresh Security Engineer) |
 | Subject Matter Experts (SMEs) | Dynamic on-demand brief (no static agent file) | Astra High (advisory/read-only unless editing) |
 | Security & independent quality | `railyard-security-engineer`, `railyard-quality-lead` | Astra High (fresh reviewer for assessments/reviews) |
 

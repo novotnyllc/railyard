@@ -69,7 +69,11 @@ and candidate. Run the repository's checks that apply to that candidate.
   ceremonial or unnecessary ones. Require an observed result or a reproducible
   counterexample. Report concrete defects and missing behavior coverage. Add a
   role only for a distinct risk no other role covers, and skip duplicate
-  signoff.
+  signoff. For user-facing UI or documentation changes, verify
+  [system-default light/dark mode and proportional accessibility](visual-ui.md#light-dark-and-accessible-ui)
+  (Tier 2 baseline on public surfaces, Tier 3 Accessibility Specialist coverage
+  when complex UIs warrant it) and flag ceremonial over-auditing on quick demos
+  or internal tools.
   For shared resource selection, check both identity and eligibility through
   final dispatch, including grouped work and time limits. If those interactions
   lack executable evidence, require focused specialist coverage before approval.

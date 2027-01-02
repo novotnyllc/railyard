@@ -16,7 +16,8 @@ const ogImage = `${SITE_ORIGIN}${withBase('/og/railyard-og.png')}`;
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#132630" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f6f8f7" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0c1c24" />
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
     <link rel="sitemap" type="application/xml" href={withBase('/sitemap.xml')} />

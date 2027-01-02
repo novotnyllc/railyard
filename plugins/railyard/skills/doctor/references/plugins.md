@@ -13,8 +13,10 @@
 - Plugin versions, for `railyard`, `roundhouse`, `agent-utilities`, and
   Compound Engineering when selected:
   - Installed: `claude plugin list --json` (`.[] | {id, version}`, with
-    `id` as `name@marketplace`) and `codex plugin list --json`
-    (`.installed[] | {pluginId, enabled, version}`).
+    `id` as `name@marketplace`), `codex plugin list --json`
+    (`.installed[] | {pluginId, enabled, version}`), and `agy plugin list --json`
+    for Antigravity installs. Check all installed harnesses together for
+    version and enablement parity.
   - Catalog: each marketplace clone. Claude:
     `<installLocation>/.claude-plugin/marketplace.json`, from the Claude
     marketplace list. Codex: `<root>/.agents/plugins/plugin-versions.json`,

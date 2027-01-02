@@ -1,13 +1,13 @@
 ---
 title: Direct a product team
-description: Every coordinated effort has one Product Owner who recruits Railyard's nine specialists and conditional on-demand SMEs, tracks issues automatically, clears fresh adversarial review, and delivers within authorized scope.
+description: Every coordinated effort has one Product Owner who recruits Railyard's twelve specialists and conditional on-demand SMEs, tracks issues automatically, clears fresh adversarial review, and delivers within authorized scope.
 has_children: true
 ---
 # Direct a product team
 
 Every coordinated effort has one clear **Product Owner**. Outside T3 captain mode, use [Orchestrate](/skills/orchestrate/) for a single assignment or [Manage](/skills/manage/) for a continuing initiative, where the invoking PM / lead coordinator acts as the Product Owner. **You’re the director** — set priorities, reserve key decisions, and step in when the team escalates real tradeoffs.
 
-Using T3 Code? A [T3 Code captain](/teams/t3/) is the Product Owner by default and **implicitly includes an automatically sized and maintained team** — see the [Good / Better / Best comparison](/teams/t3/#compare-your-options) and [one-prompt setup & migration](/teams/t3/#setup-and-migration).
+Using T3 Code? A [T3 Code captain](/teams/t3/) is the Product Owner by default and **implicitly includes an automatically sized and maintained team** — see the [Good / Better / Best comparison](/teams/t3/#compare-your-options) and [one-prompt all-harnesses setup](/teams/t3/#all-harnesses-setup).
 
 Start in a fresh project chat after [installation](/start/install/). Prompts here use Codex; in Claude Code replace `$railyard:manage` with `/railyard:manage`.
 
@@ -47,9 +47,9 @@ When ready, authorize the next outcome and its limits. Each writing worker runs 
 
 ## Dynamic specialist and expert recruitment
 
-Railyard does not require fixed team presets or repository team config files. The Product Owner starts lean — one Software Engineer, or an Architect or Researcher first if the path is ambiguous — and recruits any of the [nine specialists](/skills/manage/#choose-a-specialist) on demand as the work hits their domain.
+Railyard does not require fixed team presets or repository team config files. The Product Owner starts lean — one Software Engineer, or an Architect or Researcher first if the path is ambiguous — and recruits any of the [twelve specialists](/skills/manage/#choose-a-specialist) on demand as the work hits their domain. User-facing UIs and docs follow system-default light/dark mode (`prefers-color-scheme` / native OS theme) and 3-tier proportional accessibility (lightweight hygiene on demos, full baseline on public surfaces, conditional Accessibility Specialist on complex public UIs).
 
-Beyond those nine built-in roles, the Product Owner dynamically recruits tailored **Subject Matter Experts (SMEs)** **only** when specialized domain or platform accuracy could materially change design, implementation, or verification beyond what the assigned Engineer or built-in specialist covers (**zero SMEs** is expected for routine repository work; never spawn ceremonial experts to pad sign-off):
+Beyond those twelve built-in roles, the Product Owner dynamically recruits tailored **Subject Matter Experts (SMEs)** **only** when specialized domain or platform accuracy could materially change design, implementation, or verification beyond what the assigned Engineer or built-in specialist covers (**zero SMEs** is expected for routine repository work; never spawn ceremonial experts to pad sign-off):
 
 - **Platform experts** (e.g., iOS, Android, Windows)
 - **Science and engineering experts** (e.g., physics, chemistry, automobile engines)
@@ -60,10 +60,10 @@ SMEs spin up on demand with a tailored brief and domain-appropriate model fit (a
 
 | Work | Default model fit |
 | --- | --- |
-| Implementation and repairs | Opus Medium (raise effort on harder work) |
-| Bounded research | Helium Medium |
+| Implementation, repairs, routine CI, and docs authoring | Opus Medium (raise effort on harder work) |
+| Bounded research and light doc review | Helium Medium |
 | Broad investigation and reverse engineering | Regular Gemini Neon High |
-| Architecture, design, security, quality, specialist SMEs, and independent adversarial review | Astra High (always fresh for adversarial reviews and security assessments) |
+| Architecture, design, CI architecture/OIDC/signing, accessibility, security, quality, specialist SMEs, and independent adversarial review | Astra High (always fresh for adversarial reviews and security assessments) |
 
 These are starting preferences; any eligible model can fill a role. Override a role for one request in chat, or set standing personal overrides in `~/.config/railyard/routing-override.md`. Use `railyard.off` ([Config](/skills/config/)) to disable Railyard in a repository.
 

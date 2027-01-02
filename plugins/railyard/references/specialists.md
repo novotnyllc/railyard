@@ -16,14 +16,24 @@ These links are the canonical definitions. Read only the one you need.
 | [Engineering Lead](../agents/railyard-engineering-lead.md) | Plan work boundaries, integration order and dependency resolution. |
 | [Software Engineer](../agents/railyard-engineer.md) | Implement, test and repair a bounded change. Keep one [Deliver](../skills/deliver/SKILL.md) owner for shipping. |
 | [Independent Quality Lead](../agents/railyard-quality-lead.md) | Exercise representative acceptance cases and report findings and limits. |
+| [Technical Writer](../agents/railyard-technical-writer.md) | Author or review user-facing guides, READMEs, API/CLI references, migration notes, and accessible docs. Skip on trivial or internal-only changes. |
+| [DevOps Engineer](../agents/railyard-devops-engineer.md) | Build and optimize CI/CD pipelines, caching, deterministic builds, release automation, OIDC publishing, signing, and provenance. Skip on ordinary PRs using existing CI and [Deliver](../skills/deliver/SKILL.md). |
+| [Accessibility Specialist](../agents/railyard-accessibility-specialist.md) | Conditionally verify screen readers, keyboard/focus architecture, platform semantics, game/canvas accommodations, and WCAG on complex public UIs. Skip on demos, prototypes, internal scripts, and backend-only work. |
 
 Use Impeccable whenever available for relevant UI work in any role. Apply
 native or web workflows within the assignment's access and write limits.
 Keep routine platform, optimization, and debugging work with Software Engineers.
+Apply [system-default light/dark mode and 3-tier proportional accessibility](visual-ui.md#light-dark-and-accessible-ui)
+across user-facing UI and documentation.
+
+- **Role tiering and boundaries:**
+  - **Technical Writer:** Opus Medium for docs authoring and information architecture, Helium Medium for light doc review; skip on trivial or internal-only changes.
+  - **DevOps Engineer:** Opus Medium for routine CI/build maintenance, Astra High for CI architecture, OIDC Trusted Publishers, signing, or provenance. The Product Owner owns release and versioning policy. Hand trust, OIDC, signing, or permission changes to a **different**, fresh `railyard-security-engineer` for independent assessment. Skip on ordinary PRs using existing CI and [Deliver](../skills/deliver/SKILL.md).
+  - **Accessibility Specialist:** Astra High; recruit conditionally only for Tier 3 complex public UIs, custom widgets, assistive-tech workflows, and games per [light, dark, and accessible UI](visual-ui.md#light-dark-and-accessible-ui). Skip on Tier 1 demos/internal tools and backend-only work.
 
 ## Subject Matter Experts
 
-Beyond the nine built-in roles, a Product Owner may dynamically recruit one or
+Beyond the twelve built-in roles, a Product Owner may dynamically recruit one or
 more tailored **Subject Matter Experts (SMEs)** — **only** when specialized
 domain or platform accuracy could materially change design, implementation, or
 verification beyond what the assigned Software Engineer or built-in specialist

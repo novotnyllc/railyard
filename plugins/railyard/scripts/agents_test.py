@@ -59,7 +59,8 @@ class Specialists(unittest.TestCase):
         self.cli("check")
         expected = {"product-manager", "product-researcher", "architect",
                     "engineering-lead", "engineer", "quality-lead",
-                    "product-designer", "security-engineer", "reverse-engineer"}
+                    "product-designer", "security-engineer", "reverse-engineer",
+                    "technical-writer", "devops-engineer", "accessibility-specialist"}
         self.assertEqual({p.stem for p in self.folder.iterdir()}, {"railyard-" + s for s in expected})
         for path in self.folder.iterdir():
             front, body = (self.native.parent / (path.stem + ".md")).read_text().split("\n---\n")
@@ -73,7 +74,7 @@ class Specialists(unittest.TestCase):
     def test_concurrent_install_and_selective_upgrade(self):
         with concurrent.futures.ThreadPoolExecutor(4) as pool:
             results = list(pool.map(lambda _: self.cli("sync"), range(4)))
-        self.assertEqual("".join(results).count("install"), 9)
+        self.assertEqual("".join(results).count("install"), 12)
         unchanged = {p: p.stat().st_mtime_ns for p in self.folder.iterdir() if p != self.file}
         original = self.file.read_bytes()
         v = agents.render(self.native)[1].version
