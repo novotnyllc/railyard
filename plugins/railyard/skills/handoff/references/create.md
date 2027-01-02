@@ -73,9 +73,10 @@ restore. If one cannot be cancelled, use `unquiesced-held`.
   `railyard.review` level and `railyard.merge` mode, the last reviewed head
   SHA, whether the automated repair batch is spent, `gh-stack` order and the
   remaining delivery tail.
-- When the next thread stays on this host, record the 1Password tmux socket
-  and agreed cutoff, never session values. When work ends or leaves the
-  host, stop the `op-refresh.mjs` job through its shell.
+- If you use 1Password desktop refresh, record the 1Password tmux socket and
+  agreed cutoff (never session values) when the next thread stays on this
+  host; when work ends or leaves the host, stop the `op-refresh.mjs` job
+  through its shell.
 
 ### Manage checkpoint
 
@@ -188,9 +189,24 @@ using `source_thread_title` (or `title` if none was recorded) as its `title`
 and the resume command as its prompt. Report the returned link. If the
 launch response is lost, look for the thread before trying again.
 
-**Another machine through T3.** Before `t3_thread_handoff`, quiesce and
-write the handoff the same way. The file and its claim stay on this machine,
-so put the summary, next action, limits and pointers in
-`continuationPrompt`. Flag what does not cross: unpushed commits, retained
-worktrees, the local Manage checkpoint, running jobs, tmux and 1Password
-sessions. Push or copy anything only under existing authority.
+**Another machine through T3.** Before `t3_thread_handoff`, run the 3-step
+[T3 linked-machine preflight](../../../references/t3.md#linked-machines):
+(1) verify the target link and provider/model capabilities with
+`t3_environment_links` (or `t3_environment_link`) and
+`orchestrator_capabilities({environmentId})` (plus `t3_environment_read` if
+checking load), reporting the exact one-line host fix and stopping if a
+required provider or model is missing or logged out; (2) self-heal target
+project and task-required MCP parity via `t3_project_list`,
+`t3_project_clone` + `t3_project_create` (+ `t3_project_update`), and
+`t3_mcp_server_update` (using `request_secret` if secrets are needed);
+(3) quiesce active workers and wakes and write the local handoff the same
+way. `t3_thread_handoff` moves the thread, its code, and uncommitted edits,
+while the handoff file and its claim stay on this machine — put the summary,
+next action, limits, and pointers in `continuationPrompt` and explicitly
+flag what does not cross: the local handoff file/claim, local Manage
+checkpoints, retained local worktrees, running background jobs, tmux
+sessions, host-bound credentials or logins (including any 1Password desktop
+session if you use 1Password), and machine-local apps, CLIs, SDKs, or
+plugins. Push or copy extra files only under existing authority, and fall
+back to Roundhouse only for machine-level CLI, package, SDK, or plugin
+gaps.

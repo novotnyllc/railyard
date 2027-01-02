@@ -6,17 +6,31 @@ propagation to one worker.
 ## In T3 Code, prefer linked environments
 
 When running in T3 Code with linked machines, prefer T3 linked environments
-over SSH or tmux wrappers:
+over SSH or tmux wrappers using the 3-step T3-native preflight and self-heal
+([Linked machines](../../../references/t3.md#linked-machines)):
 
-1. Check linked machines with `t3_environment_links`.
-2. Inspect available projects and models on the target machine with
-   `t3_project_list` and `orchestrator_capabilities` passing its `environmentId`.
-3. Push the branch when needed, then assign work via `delegate_task` with
-   `target.environmentId` (or move the active conversation there with
-   `t3_thread_handoff`).
+1. **Link & capabilities:** Call `t3_environment_links` (or
+   `t3_environment_link` if unlinked or expired) and
+   `orchestrator_capabilities` passing `environmentId` (plus
+   `t3_environment_read` if checking load). If a required provider or model
+   is missing or logged out on the target, report the exact one-line host
+   fix and stop — never copy rotating LLM OAuth tokens across hosts.
+2. **Self-heal project & MCP parity via T3 RPCs:** Call `t3_project_list`
+   passing `environmentId`. If the repository is not registered on the
+   target, provision it via `t3_project_clone` + `t3_project_create` (plus
+   `t3_project_update` for needed scripts). Provision missing task-required
+   MCP servers via `t3_mcp_server_update` (using `request_secret` if
+   secrets are needed).
+3. **Dispatch or hand off cleanly:** For parallel or platform-specific
+   stages, push the branch and assign work via `delegate_task` with
+   `target.environmentId` and `isolation: "worktree"`. To move the live
+   conversation with its code and uncommitted edits, quiesce workers and
+   wakes first and call `t3_thread_handoff` with explicit non-transferable
+   local state in `continuationPrompt`.
 
-Fall back to Roundhouse and SSH/tmux below for non-T3 hosts, machine
-administration, or environments without T3 links.
+Fall back to Roundhouse and SSH/tmux below only for machine-level CLI,
+package, SDK, or plugin gaps, machine administration, or non-T3 / unlinked
+hosts.
 
 ## Readiness and placement
 
