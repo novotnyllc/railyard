@@ -90,7 +90,7 @@ test("the first prompt and a resumed session get Persistent intake before dispat
   for (const source of ["startup", "resume", "compact", "fork"]) {
     const { out } = run(home, {}, { hook_event_name: "SessionStart", source, prompt: "private fixture" });
     assert.match(out, /\[Completion\]\(references\/task-titles\.md#thread-settlement\): auto-settle only finished standalone tasks\./);
-    assert.match(out, /Suggest \/compact at milestones per references\/quota-aware-execution\.md#compaction/);
+    assert.match(out, /Suggest \/compact at milestones \(references\/quota-aware-execution\.md#compaction\)/);
     assert.match(out, /Ponytail Ultra for planning\/design\/scope review \(references\/smallest-system\.md\), Full otherwise\. Honor overrides\/off\./);
     assert.match(out, /first prompt.*follow-up.*resume.*human-selected Persistent.*repair.*references\/persistent\.md.*cumulative limits/i);
     assert.match(out, /Reassess model\/effort.*dispatch.*resume/);
@@ -105,9 +105,9 @@ test("the first prompt and a resumed session get Persistent intake before dispat
 
 test("startup preserves single ownership, delivery gates, and required model policy", (t) => {
   const out = flat(run(fixture(t)).out);
-  assert.match(out, /One owner implements, checks, repairs through feedback\/CI.*Keep watchers\. CE only if user-requested\/repository-required/);
+  assert.match(out, /One owner implements\/checks\/repairs through feedback\/CI.*Keep watchers\. CE only if user-requested\/repository-required/);
   assert.match(out, /railyard:deliver ships through consumer verification.*Honor holds\/stops/);
-  assert.match(out, /Automatic native workers require \[dispatch\+marker.*references\/agent-coordination\.md.*from session cwd/);
+  assert.match(out, /Automatic native workers require \[dispatch\+marker.*references\/agent-coordination\.md.*from cwd/);
   const root = path.resolve(path.dirname(script), "..");
   const read = file => flat(readFileSync(path.join(root, file), "utf8"));
   const deliver = read("skills/deliver/SKILL.md");
@@ -137,7 +137,7 @@ test("Shared plan handoff offers a short launch without authorizing execution", 
 test("startup supplies the shared publication gate to direct CE and LFG callers", (t) => {
   const out = flat(run(fixture(t)).out);
   assert.match(out, /Before each push \(including CE\/LFG\), apply light per references\/whole-candidate-review\.md/);
-  assert.match(out, /Independently review the whole change before first push/);
+  assert.match(out, /Independently review the whole change before first push \(adversarial\)/);
   assert.match(out, /and affected behavior for routine repairs/);
   assert.ok(readFileSync(path.join(path.dirname(script), "../references/whole-candidate-review.md"), "utf8").includes("complete cumulative change-set"));
 });
@@ -229,7 +229,7 @@ test("startup surfaces a user-owned routing override only when present as a vali
   const withDefault = run(home).out;
   assert.match(withDefault, /User override: ~\/\.config\/railyard\/routing-override\.md\./);
   assert.doesNotMatch(withDefault, /SECRET_OVERRIDE_BODY_NEVER_EMITTED/);
-  assert.ok(words(withDefault) <= 220, `Active-override SessionStart guide is ${words(withDefault)} words`);
+  assert.ok(words(withDefault) <= 210, `Active-override SessionStart guide is ${words(withDefault)} words`);
 
   // Relative paths, control characters, directories and missing files must be ignored.
   assert.doesNotMatch(run(home, { RAILYARD_ROUTING_OVERRIDE: "README.md" }).out, /User override:/);
@@ -243,7 +243,7 @@ test("startup surfaces a user-owned routing override only when present as a vali
   const withCustom = run(home, { RAILYARD_ROUTING_OVERRIDE: customPath }).out;
   assert.match(withCustom, /User override: \$RAILYARD_ROUTING_OVERRIDE\./);
   assert.doesNotMatch(withCustom, /CUSTOM_OVERRIDE_BODY_NEVER_EMITTED/);
-  assert.ok(words(withCustom) <= 220, `Custom-override SessionStart guide is ${words(withCustom)} words`);
+  assert.ok(words(withCustom) <= 210, `Custom-override SessionStart guide is ${words(withCustom)} words`);
 });
 
 // Fails on any key Antigravity's strict protojson parser would reject.
@@ -362,7 +362,7 @@ test("T3 scopes routing to the current host role without inferring it from the p
     const guide = run(home, env, spoof).out;
     const [heading, authority, ...routing] = guide.split("\n");
     assert.equal(heading, "Railyard (except T3-designated captains):");
-    assert.match(authority, /T3 captains follow references\/t3\.md; captain assignments override defaults.*t3\.md#captain-assignments.*Captain is Product Owner with an automatic team, shipping after lead sign-off\./);
+    assert.equal(authority, "T3 captains follow references/t3.md; captain assignments override defaults (references/t3.md#captain-assignments).");
     assert.doesNotMatch(guide, /human-selected Persistent/);
     const common = lines => lines.filter(line => !line.startsWith("PR merge (") && !line.includes("human-selected Persistent"));
     assert.deepEqual(common(routing), common(ordinary.split("\n").slice(1)));

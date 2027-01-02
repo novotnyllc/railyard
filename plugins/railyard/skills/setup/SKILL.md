@@ -34,28 +34,38 @@ Ordinary delivery needs no CE. Only for requested or required CE stages verify C
 
 ## T3 captain setup
 
-T3 Code owns captains; Codex is one provider that can run a captain thread.
-Only when setting up a T3 Code captain on Codex — where T3 Code can disable
-Codex plugins in captain mode — add the [captain instructions](references/t3-captain.md)
-once to the effective `AGENTS.md` for the captain's working directory.
-Check inherited and local instructions for both the current heading
-`## Railyard for T3 Code captains` and the legacy heading
-`## Optional Railyard teams for T3 captains`, including files shadowed by
-`AGENTS.override.md` at the same level. Skip an identical active current block.
-Report legacy, older, customized, duplicate or shadowed blocks and stop before
-editing them; on an explicitly authorized upgrade of a pristine legacy block,
-replace it in place instead of appending. Never overwrite silently or append a
-second copy. If neither block is present, append the text itself, preserving
-existing rules. Never create an override.
-Honor dry runs. Use `${CODEX_HOME:-$HOME/.codex}` only for requested
-user-wide setup. Leave T3's `captain-instructions.md` untouched because
-it replaces the host brief.
+T3 Code owns captains, and a T3 Code captain frequently switches harnesses and
+models mid-thread (e.g., Codex ↔ Claude Code ↔ Antigravity). Installed Railyard
+covers Claude Code and Antigravity captains automatically; adding the compact
+[captain instructions](references/t3-captain.md) once to the effective
+`AGENTS.md` for the captain's working directory bridges Codex (where T3 Code
+can disable Codex plugins in captain mode) and keeps guidance intact across
+mid-thread harness switches.
 
-Verify the cue in a fresh session before claiming readiness. From the same
-checkout and Codex home, filter `codex debug prompt-input --disable plugins`
-in memory for the block before the first request. Never print or save raw
-prompt data. Direct T3 work or captains on non-Codex providers need no
-`AGENTS.md` setup.
+One setup or migration request handles everything automatically for the target
+project:
+- Check inherited and local instructions for both the current heading
+  `## Railyard for T3 Code captains` and the legacy heading
+  `## Optional Railyard teams for T3 captains`, including files shadowed by
+  `AGENTS.override.md` at the same level.
+- Skip an identical active current block.
+- Detect any pristine legacy (`0.55.0` `## Optional Railyard teams for T3 captains`)
+  or pristine older shipped (`0.56.0` `## Railyard for T3 Code captains`) block
+  and replace it in place automatically instead of appending.
+- Report user-customized, duplicate, or shadowed blocks and stop before editing
+  them — never overwrite customized blocks silently, append a second copy, or
+  create an `AGENTS.override.md`. If neither block is present, append the cue
+  preserving existing rules.
+- Detect and clean up any obsolete `railyard.team` git config
+  (`git config --unset-all railyard.team`) when present.
+- Honor dry runs. Use `${CODEX_HOME:-$HOME/.codex}` only for requested
+  user-wide setup. Leave T3's `captain-instructions.md` untouched because it
+  replaces the host brief.
+
+Verify the cue in a fresh session before claiming readiness: when Codex is
+installed, filter `codex debug prompt-input --disable plugins` in memory from
+the same checkout and Codex home for the block before the first request. Never
+print or save raw prompt data.
 
 ## Specialists
 

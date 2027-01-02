@@ -19,7 +19,25 @@ These links are the canonical definitions. Read only the one you need.
 
 Use Impeccable whenever available for relevant UI work in any role. Apply
 native or web workflows within the assignment's access and write limits.
-Keep platform, optimization and debugging specialties with Software Engineers.
+Keep routine platform, optimization, and debugging work with Software Engineers.
+
+## Subject Matter Experts
+
+Beyond the nine built-in roles, a Product Owner may dynamically recruit one or
+more tailored **Subject Matter Experts (SMEs)** — **only** when specialized
+domain or platform accuracy could materially change design, implementation, or
+verification beyond what the assigned Software Engineer or built-in specialist
+covers. **Zero SMEs** is expected for routine repository work; never spawn
+ceremonial experts just to pad sign-off.
+
+Match the skill set the actual request requires across any real-world domain or
+discipline — for example, platform experts (`iOS`, `Android`, `Windows`),
+science and engineering (`physics`, `chemistry`, `automobile engines`),
+creative and humanities (`art styles`, `art history`, `typography`,
+`music/audio`), or specialized operational domains. Do not create static
+per-domain agent files; recruit each SME on demand with a tailored brief and
+domain-appropriate model fit, starting advisory/read-only unless editing is
+needed.
 
 Bring in a Security Engineer early when work changes authentication,
 permissions, sensitive data, code execution, third-party integrations or

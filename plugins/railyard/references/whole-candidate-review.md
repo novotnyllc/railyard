@@ -9,7 +9,9 @@ cannot reduce the integration owner's scope. Keep one [settlement owner](review-
 
 Use the user's explicit choice for this push or the repository's
 `railyard.review` setting (`railyard:config`). `light` is the default.
-`checks` runs the repository's checks only.
+`checks` runs the repository's checks only (when project policy allows,
+`railyard.review=checks` takes precedence and skips local review passes,
+including adversarial review).
 
 At every level [scope verification](smallest-system.md#verification) to required
 checks and affected behavior. Reviewing the whole diff does not require running
@@ -59,9 +61,15 @@ and candidate. Run the repository's checks that apply to that candidate.
   verify behavior and coverage. Reuse unchanged evidence on repairs.
   Trace each changed behavior through its callers to the final output.
   Challenge the result with conflicting sources, missing data or boundary
-  conditions. Require an observed result or a reproducible counterexample.
-  Report concrete defects and missing behavior coverage. Add a role only for a
-  distinct risk no other role covers, and skip duplicate signoff.
+  conditions. Act as an independent adversarial challenger (zero shared
+  authorship, non-bypassable when `light` or `full` applies): challenge both
+  the solution and the Product Owner with [smallest system](smallest-system.md)
+  (Ponytail Ultra) rigor — ask the hard “why?” questions, question scope,
+  assumptions and complexity, and flag both missing required leads/SMEs and
+  ceremonial or unnecessary ones. Require an observed result or a reproducible
+  counterexample. Report concrete defects and missing behavior coverage. Add a
+  role only for a distinct risk no other role covers, and skip duplicate
+  signoff.
   For shared resource selection, check both identity and eligibility through
   final dispatch, including grouped work and time limits. If those interactions
   lack executable evidence, require focused specialist coverage before approval.
@@ -73,7 +81,9 @@ and candidate. Run the repository's checks that apply to that candidate.
   defects and verify fixes and affected behavior in one focused pass.
   Rework failed checks on ship blockers, including security and data-loss
   risks, until resolved. Record safe, separable residuals in the PR.
-- **Routine feedback repairs.** Group routine repairs into one batch. Review
+- **Routine feedback repairs.** Group routine repairs into one batch (1–2
+  routine repair rounds, aligned with the 2-round repair cap per change; stop
+  and escalate if blocking issues remain unresolved after two rounds). Review
   the repair batch against the previously
   reviewed published head, including changed interactions, failure paths
   and tests relevant to the affected behavior. Follow [settlement](review-feedback-settlement.md)

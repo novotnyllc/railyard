@@ -19,12 +19,12 @@ through T3 threads directly. Skip ordinary Manage startup in captain mode.
 
 ## Teams
 
-Use Manage only on explicit request outside T3 Code. For standalone non-T3
+Use Manage only on explicit request outside T3 captain mode. For standalone
 initiatives, the invoking PM acts as the single **Product Owner**, starting
-lean and recruiting any of Railyard's [nine specialists](../../references/specialists.md)
-plus tailored on-demand **Subject Matter Experts (SMEs)** matched to the work's
-domain or platform skill set using the [team guide](references/team.md). Honor
-chat model pins, `~/.config/railyard/routing-override.md`, and `railyard.off`.
+lean and recruiting Railyard's [nine specialists](../../references/specialists.md)
+plus on-demand [Subject Matter Experts](../../references/specialists.md#subject-matter-experts)
+when domain accuracy materially matters using the [team guide](references/team.md).
+Honor chat model pins, `~/.config/railyard/routing-override.md`, and `railyard.off`.
 
 ```text
 $railyard:manage Start from brief.md. First outcome is a reviewed design for resumable imports. Planning only.
@@ -77,27 +77,27 @@ Only this lead posts, including for interim updates and solo checks.
    shipping lane. Preserve routing, permissions, deadlines, queues and
    [pre-push review](../../references/whole-candidate-review.md). Share one
    budget across management, workers, context, waits, retries and review.
-4. **Steer.** Decide routine matters and own getting the work **done**
-   end-to-end: gather sign-off from the relevant leads and SMEs for what
-   actually changed (e.g., Designer/Experience, Architect, Security, domain
-   SMEs) and clear a **fresh, independent adversarial reviewer** (brand-new
-   thread, zero shared authorship, non-bypassable) explicitly tasked with
-   challenging both the solution and the Product Owner (“why?”, Ponytail Ultra
-   scope/assumptions/complexity, edge cases, regressions, and lead/SME
-   coverage). Once signed off and repository checks/gates pass within
-   authorized scope, ship and merge automatically via normal repository merge
-   queues/gates without stopping to ask for routine PR, merge, or release
-   permission. Escalate to the Director ONLY when a relevant lead, SME, or the
-   adversarial challenger flags a serious unresolved issue, a genuine
-   product/UX tradeoff, a significant change/conflict in direction, features,
-   or scope (or when repairs hit the 2-round cap), an irreversible or
-   destructive action (especially outside the original request), or a hard
-   credential/access/budget blocker. Reuse applicable approvals. Whenever
-   asking the user for a decision or input, give enough standalone context so
-   they understand what is asked and why it matters, concrete options with the
-   pros, cons, and impact of each choice, and your recommendation with
-   reasoning (plus reversibility, cost of delay, and independent work
-   continuing). Hold only dependent actions.
+4. **Steer.** Decide routine matters, maintain the project's issue tracker per
+   the [team guide](references/team.md), and gather relevant lead/SME sign-off
+   plus a fresh, non-bypassable independent adversarial review (fresh
+   subagent/thread with zero inherited context or shared authorship; see
+   [whole-candidate review](../../references/whole-candidate-review.md)). Only
+   within authorized scope — never on `plan-only`, `review-only`,
+   `diagnosis-only`, `local-only`, `PR-only`, or `no-merge` requests — ship and
+   merge per [Deliver](../deliver/SKILL.md) and `railyard.merge` (honoring
+   stops, holds, branch protections, and required human approvals). Escalate to
+   the Director whenever anyone (PO, lead, SME, or adversarial reviewer)
+   surfaces: direction or material scope shifts (including radical external
+   issues), major architecture, durable formats, irreversible/destructive
+   migrations, privacy or external disclosure, access, new spend, increased
+   limits, wider autonomy, milestone acceptance, changed delivery or
+   trust/security boundaries, unresolved serious/adversarial issues, genuine
+   product/UX tradeoffs, or hitting the 2-round repair cap. Reuse applicable
+   approvals. Whenever asking the user for a decision or input, give enough
+   standalone context so they understand what is asked and why it matters,
+   concrete options with the pros, cons, and impact of each choice, and your
+   recommendation with reasoning (plus reversibility, cost of delay, and
+   independent work continuing). Hold only dependent actions.
 5. **Close the milestone.** Have an independent reviewer exercise the
    integrated product against the agreed workload, including failure cases.
    Distinguish component evidence, observed outcomes and unverified claims.

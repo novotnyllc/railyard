@@ -25,7 +25,7 @@ For Railyard, run
 codex plugin add railyard@novotnyllc
 ```
 
-When running a [T3 Code captain on Codex](/teams/t3/#codex-setup), add Railyard’s compact `AGENTS.md` cue once because T3 Code can disable Codex plugins in captain mode. Captains on other providers need no `AGENTS.md` setup.
+For T3 Code captains — which can switch harnesses mid-thread (Codex ↔ Claude Code ↔ Antigravity) — installed Railyard covers Claude Code and Antigravity automatically, and the [one-prompt setup & migration](/teams/t3/#setup-and-migration) adds the compact `AGENTS.md` cue once so Codex (which can disable plugins in captain mode) and mid-thread harness switches keep the same defaults.
 
 For Roundhouse, run
 
