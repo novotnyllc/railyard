@@ -28,6 +28,25 @@ export function providerFor(driver, model) {
   if (driver === "antigravity" && /^gemini-/.test(model)) return "antigravity";
 }
 
+function enabled(p, c) {
+  return t3Id(p?.providerInstanceId) && Object.hasOwn(effortKeys, p.driverKind) && p.canRunChildTask === true &&
+    Array.isArray(p.constraints) && !p.constraints.length &&
+    (p.runtimeModes == null || (Array.isArray(p.runtimeModes) && p.runtimeModes.includes(c.runtimeMode)));
+}
+
+// An empty catalog from a restricted or unauthenticated instance cannot prove absence.
+export function confirmsAbsence(c, names) {
+  return c.providers.every(p => enabled(p, c) && unique(c.providers, p.providerInstanceId, "providerInstanceId") &&
+    (p.providerInstanceId === c.inheritedProviderInstanceId || p.canRunCrossProviderChildTask === true) &&
+    (p.omittedModels === undefined || p.omittedModels === 0) &&
+    Array.isArray(p.models) && p.models.every(m => canonical(m?.id) && !names.includes(m.id)));
+}
+
+export function validLeadEffort(driver, effort) {
+  return Object.hasOwn(effortKeys, driver) &&
+    (effort === undefined || levels.includes(effort) || (driver === "codex" && effort === "persistent"));
+}
+
 // Preserve the exact served ID. Unknown provenance cannot satisfy a
 // provider-specific grant. Duplicate instances or settings are ambiguous.
 export function capabilityRows(c) {
@@ -40,9 +59,7 @@ export function capabilityRows(c) {
     const option = effortKeys[driverKind];
     // Keep disputes as non-routable evidence for ordered-pair resolution.
     // A conflicted deployment cannot establish an outage.
-    const enabled = t3Id(providerInstanceId) && Object.hasOwn(effortKeys, driverKind) && p.canRunChildTask === true &&
-      Array.isArray(p.constraints) && !p.constraints.length &&
-      (p.runtimeModes == null || (Array.isArray(p.runtimeModes) && p.runtimeModes.includes(c.runtimeMode)));
+    const available = enabled(p, c);
     for (const m of models) {
       const model = m?.id;
       if (!canonical(model) || model.includes("..") || model.includes("//") || model.endsWith("/")) continue;
@@ -52,7 +69,7 @@ export function capabilityRows(c) {
         rows.push({ providerInstanceId, model, disputed: true });
         continue;
       }
-      if (!enabled || !Array.isArray(m.options) || m.alias || m.nativeAlias ||
+      if (!available || !Array.isArray(m.options) || m.alias || m.nativeAlias ||
           m.hidden || (m.visibility && m.visibility !== "list") || m.disabled || m.enabled === false || m.spawn === false || m.multi_agent_version === "disabled" ||
           /^(?:opus|sonnet|haiku|astra|auto|ultracode|persistent)$|(?:^|[-/.])latest$/i.test(model) ||
           (/neon/i.test(model) && !regular.includes(model)) || /orchestrator.*neon/i.test(m.label) ||

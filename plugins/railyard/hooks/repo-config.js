@@ -20,7 +20,7 @@ const MERGE_MODES = ["manual", "auto"];
 const DEFAULTS = Object.freeze({ review: "light", merge: "manual" });
 
 function git(args, cwd, { trim = true } = {}) {
-  const out = execFileSync("git", args, { cwd, encoding: "utf8", timeout: 1500, stdio: ["ignore", "pipe", "ignore"] });
+  const out = execFileSync("git", args, { cwd, encoding: "utf8", timeout: 1500, stdio: ["ignore", "pipe", "pipe"] });
   return trim ? out.trim() : out;
 }
 
@@ -52,10 +52,18 @@ function markerOff(start) {
   }
 }
 
-function repoConfig(start) {
+function repoConfig(start, { strict = false } = {}) {
   const cwd = typeof start === "string" && start ? start : process.cwd();
+  // Team discovery must prove that the current clone did not opt out.
+  const unavailable = () => { if (strict) throw Error("repository-settings-unavailable"); };
+  if (strict && (["GIT_CONFIG", "GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_CONFIG_PARAMETERS"]
+    .some(key => process.env[key]) || Number(process.env.GIT_CONFIG_COUNT))) unavailable();
   let raw = "";
-  try { raw = git(["config", "--null", "--get-regexp", "^railyard\\."], cwd, { trim: false }); } catch {}
+  try {
+    raw = git(["config", "--null", "--get-regexp", "^railyard\\.(off|review|merge)$"], cwd, { trim: false });
+  } catch (error) {
+    if (error.status !== 1 || error.stderr || error.signal || error.code) unavailable();
+  }
   const values = {};
   for (const entry of raw.split("\0")) {
     if (!entry) continue;
@@ -66,7 +74,8 @@ function repoConfig(start) {
   }
   let off = markerOff(cwd);
   if (!off && values["railyard.off"]) {
-    try { off = samePath(values["railyard.off"].trim(), git(["rev-parse", "--path-format=absolute", "--git-common-dir"], cwd)); } catch {}
+    try { off = samePath(values["railyard.off"].trim(), git(["rev-parse", "--path-format=absolute", "--git-common-dir"], cwd)); }
+    catch { unavailable(); }
   }
   return {
     off,

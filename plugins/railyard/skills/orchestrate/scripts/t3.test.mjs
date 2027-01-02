@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync, mkdtempSync, rmSync } from "node:fs";
+import { readFileSync, mkdtempSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { updateAttempt } from "../../manage/scripts/t3-attempt.mjs";
@@ -11,40 +11,8 @@ import { runPacket } from "./select-packet.mjs";
 import { runTeam } from "../../manage/scripts/team.mjs";
 import { approve } from "./test/host-record.mjs";
 
-const astra = "gpt-6.3-astra", neon = "gemini-4-neon", opus = "claude-opus-5-6";
-const bundled = "gemini-pro-orchestrator-neon";
-const base = "a".repeat(40), workspace = "b".repeat(64);
-const now = Math.floor(Date.now() / 1000);
-const features = { appOwnedSubagents: true, asyncPolling: true, cancellation: true,
-  threadManagement: true, incrementalThreadRead: true };
-function provider(providerInstanceId, driverKind, id, key) {
-  return { providerInstanceId, driverKind, canRunChildTask: true, canRunCrossProviderChildTask: true,
-    constraints: [], models: [{ id, options: [{ id: key, values: ["medium", "high"], default: "medium" }] }] };
-}
-function capabilities() {
-  const claude = provider("vendor", "claudeAgent", opus, "effort");
-  claude.models[0].options.push({ id: "ultracode", values: [false, true] });
-  const codex = provider("main", "codex", astra, "reasoningEffort");
-  codex.omittedModels = 2;
-  codex.models[0].options.push({ id: "serviceTier", values: ["default", "priority"] });
-  const ag = provider("direct", "antigravity", neon, "thought_level");
-  ag.models.push({ ...ag.models[0], id: bundled });
-  return { features, inheritedProviderInstanceId: "main", parentThreadId: "parent",
-    runtimeMode: "full-access", interactionMode: "default", providers: [codex, claude, ag] };
-}
-function packet(instance = "direct", id = "design-1") {
-  const grant = { permission: "project", transport: "t3", host: "here", projectId: "app", scope: "module",
-    providerInstanceIds: ["main", "vendor", "direct"], billing: "included", data: ["public"],
-    tools: [], endpoints: ["local"], effects: [] };
-  const t3 = { environmentId: "here", projectId: "app", workspace, base, revision: "r1", checkedAt: now,
-    capabilities: capabilities(), requests: [{ id, attempt: "first", permission: "project", isolation: "shared",
-      providerInstanceId: instance, purpose: "reply" }] };
-  return { client: "codex", batch: "batch", tasks: [{ id, outputs: ["code"], checks: ["look"],
-    dependencies: [], effects: [], scope: "module", tools: [], data: "public", endpoint: "local" }],
-    host: { revision: "r1", session: "parent", sources: [], routes: [], checked: true, grants: [grant], t3 } };
-}
+import { astra, neon, opus, bundled, base, workspace, now, features, capabilities, packet, options, setup } from "./test/t3-fixture.mjs";
 
-const options = { now, adaptive: { jobs: { held: () => false, estimate: () => undefined, jobs: [] } }, snapshot: { mode: () => "balanced", windows: () => ({}) }, lookup: () => undefined };
 const decide = (p, extra) => selectBatch(p, { ...options, ...extra }).decisions?.[0];
 const first = result => result.decisions?.[0] ?? result;
 
@@ -490,19 +458,6 @@ test("a rebound lead starts fresh because T3 keeps a child under its first paren
   await assert.rejects(reserve(b, opts), /release-owner/);
 });
 
-function setup(t) {
-  const dir = mkdtempSync(join(tmpdir(), "setup-t3-"));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
-  const env = { HOME: dir, PATH: process.env.PATH, GIT_CONFIG_NOSYSTEM: "1", RAILYARD_ROUTING_HOME: join(dir, "routing") };
-  const call = (command, args, input) => execFileSync(command, args, { cwd: dir, env, input, stdio: "pipe", encoding: "utf8" });
-  call("git", ["init", "-q"]);
-  const config = join(import.meta.dirname, "../../config/scripts/config.mjs");
-  const team = join(import.meta.dirname, "../../manage/scripts/team.mjs");
-  const project = (command, body) => JSON.parse(call(process.execPath, [config, "team", command], JSON.stringify(body)));
-  const preview = (body, command = "preview") => JSON.parse(call(process.execPath, [team, command], JSON.stringify(body)));
-  return { dir, project, preview, call };
-}
-
 test("the small team recipe keeps the active Codex lead and native catalog distinct from T3 deployments", t => {
   const { project, preview, call } = setup(t);
   const guide = readFileSync(join(import.meta.dirname, "../../manage/references/team.md"), "utf8");
@@ -546,162 +501,6 @@ test("project setup can use the capability response without installing roles or 
   assert.equal(preview({ models }).roles.find(r => r.role === "investigation").effective.model, neon);
   models.providers[2].models.shift();
   assert.throws(() => update({ models, patch: { roles }, revision: stored.revision }));
-});
-
-test("a project thread can list the current templates before a captain selects one, without a catalog or save", t => {
-  const { dir, project, preview, call } = setup(t);
-  const other = setup(t);
-  const list = () => preview(undefined, "list");
-  const empty = list();
-  assert.equal(empty.action, "list");
-  assert.equal(empty.scope, "clone");
-  assert.equal(empty.revision, "absent");
-  assert.equal(empty.savedTemplate, null);
-  assert.match(empty.templates.small, /PM covering architecture/);
-  assert.match(empty.templates.product, /separate leads/);
-  const models = capabilities(), lead = { model: astra, provider: "openai", effort: "high" };
-  const roles = { "engineer.webhook": { model: "opus", effort: "medium", only: true } };
-  const saved = project("update", { revision: empty.revision, models, patch: { template: "product", roles } });
-  const before = readFileSync(join(dir, ".git", "config"));
-  assert.deepEqual(list(), { ...empty, revision: saved.revision, savedTemplate: "product" });
-  assert.deepEqual(other.preview({}, "list"), empty);
-  assert.deepEqual(preview({ nonGit: true }, "list"), {
-    action: "list", templates: empty.templates, scope: "initiative-only", savedTemplate: null,
-  });
-  const lookup = template => preview({ models, lead, initiative: { template } }, "captain");
-  for (const name of Object.keys(empty.templates)) {
-    const result = lookup(name);
-    assert.equal(result.action, "preview");
-    assert.equal(result.template, name);
-    assert.equal(result.revision, saved.revision);
-    assert.equal(result.roles.find(r => r.role === "engineer.webhook").selection, "only");
-  }
-  for (const name of ["unknown", "constructor", ["small", "product"]]) {
-    assert.throws(() => lookup(name), error => JSON.parse(error.stdout).reason === "invalid-team");
-  }
-  assert.throws(() => preview({ packet: packet() }, "list"), error => JSON.parse(error.stdout).reason === "invalid-request");
-  assert.deepEqual(readFileSync(join(dir, ".git", "config")), before);
-  assert.equal(existsSync(join(dir, "routing")), false);
-  const overrides = project("update", { revision: saved.revision, patch: { template: null } });
-  assert.deepEqual(list(), { ...empty, revision: overrides.revision });
-  assert.notEqual(overrides.revision, "absent");
-  call(process.execPath, [join(import.meta.dirname, "../../config/scripts/config.mjs"), "off"]);
-  assert.deepEqual(list(), { action: "blocked", reason: "repository-off" });
-});
-
-test("a captain's team lookup uses saved roles and exact T3 targets without starting or claiming work", t => {
-  const { dir, project, preview } = setup(t);
-  const models = capabilities();
-  const lead = { provider: "openai", model: astra, effort: "medium" };
-  const lookup = initiative => preview({ models, lead, initiative }, "captain");
-  const role = (team, name) => team.roles.find(r => r.role === name);
-  const small = lookup();
-  assert.equal(small.action, "preview");
-  assert.equal(small.template, "small");
-  assert.equal(small.modes.launcher, "t3");
-  assert.equal(small.modes.persistentStatus, "unsupported-launcher");
-  assert.equal(role(small, "pm").target, undefined);
-  assert.equal(role(small, "architect").coverage, "pm");
-  assert.equal(role(small, "architect").target, undefined);
-  assert.deepEqual(role(small, "engineer").target, {
-    driverKind: "claudeAgent", providerInstanceId: "vendor", model: opus, options: { effort: "medium", ultracode: false }
-  });
-  assert.equal(role(preview({ models, lead }), "engineer").target, undefined);
-  const patch = { template: "product", roles: {
-    "engineer.web": { model: "neon", effort: "high", backup: { model: "astra", effort: "medium" } }
-  } };
-  const saved = project("update", { revision: "absent", models, patch });
-  const product = lookup();
-  assert.equal(product.revision, saved.revision);
-  assert.equal(role(product, "architect").target.model, astra);
-  const web = role(product, "engineer.web");
-  assert.deepEqual(web.specialists, ["engineer"]);
-  assert.deepEqual(web.target, { driverKind: "antigravity", providerInstanceId: "direct",
-    model: neon, options: { thought_level: "high" } });
-  assert.equal(web.selection, "ordered-pair");
-  assert.deepEqual(web.backup.target.options, { reasoningEffort: "medium" });
-  assert.deepEqual(role(product, "review").specialists, ["quality-lead"]);
-  assert.deepEqual(role(product, "review").target.options, { reasoningEffort: "high" });
-  const override = lookup({ roles: { "engineer.web": { model: astra, effort: "high", only: true } } });
-  assert.equal(role(override, "engineer.web").target.model, astra);
-  assert.equal(role(override, "engineer.web").backup, null);
-  assert.deepEqual(project("show"), saved);
-  assert.equal(existsSync(join(dir, ".git", "railyard")), false);
-  assert.equal(existsSync(join(dir, "routing")), false);
-  assert.doesNotMatch(JSON.stringify(product), /"tool"|"args"|"clientRequestId"|"taskId"|"verified"/);
-});
-
-test("captain previews hold ambiguous or unsupported settings and cannot authorize a managed assignment", async () => {
-  const lead = { model: astra, provider: "openai", effort: "medium" };
-  const lookup = (models, extra) => runTeam({ nonGit: true, lead, models, ...extra }, "captain");
-  const engineer = async c => (await lookup(c)).roles.find(r => r.role === "engineer");
-  const duplicate = capabilities();
-  duplicate.providers.push({ ...duplicate.providers[1], providerInstanceId: "other" });
-  assert.equal((await engineer(duplicate)).target, undefined);
-  const mixed = capabilities();
-  mixed.providers[0].models.push({ ...mixed.providers[0].models[0], id: "anthropic/" + opus });
-  assert.equal((await engineer(mixed)).status, "ambiguous");
-  assert.equal((await engineer(mixed)).target, undefined);
-  const restricted = capabilities();
-  restricted.providers[1].canRunCrossProviderChildTask = false;
-  assert.equal((await engineer(restricted)).hold, "t3-instance");
-  const pair = { initiative: { roles: { engineer: { model: "opus", backup: { model: astra, effort: "high" } } } } };
-  const missing = capabilities();
-  missing.providers.splice(1, 1);
-  for (const models of [duplicate, mixed, restricted, missing]) {
-    const row = (await lookup(models, pair)).roles.find(r => r.role === "engineer");
-    assert.equal(row.target, undefined);
-    assert.equal(row.backup.target, undefined);
-    assert.ok(row.hold || row.status === "ambiguous");
-  }
-  missing.providers[0].omittedModels = 0;
-  const absent = await lookup(missing, pair);
-  assert.equal(absent.roles.find(r => r.role === "engineer").backup.target.model, astra);
-  const conflict = capabilities();
-  conflict.inheritedOptions = [{ id: "reasoningEffort", value: "high" }];
-  for (const query of [{ models: [] }, { packet: packet() }, { assignments: [{ id: "one", role: "review" }] },
-    { models: conflict }, { models: { ...capabilities(), inheritedModel: neon } },
-    { lead: { model: astra, provider: "antigravity" } },
-    { initiative: { modes: { persistent: "required" } } }, { initiative: { roles: { pm: { model: "neon" } } } }]) {
-    const result = await lookup(capabilities(), query);
-    assert.equal(result.action, "blocked");
-    assert.ok(!result.roles?.some(role => role.target));
-  }
-  assert.equal(decide(packet("main")).action, "blocked");
-});
-
-test("a captain accepts absent T3 options but rejects duplicate or foreign effort controls", async () => {
-  const lead = { model: astra, provider: "openai", effort: "high" };
-  const lookup = inheritedOptions => runTeam({ nonGit: true, lead, models: { ...capabilities(), inheritedOptions } }, "captain");
-  const option = { id: "reasoningEffort", value: "high" };
-  assert.equal((await lookup(null)).action, "preview");
-  assert.equal((await lookup([option])).action, "preview");
-  for (const invalid of [[option, option], [{ id: "effort", value: "high" }], [null], {}]) {
-    assert.equal((await lookup(invalid)).reason, "captain-context");
-  }
-});
-
-test("a filtered primary in a complete T3 catalog cannot unlock a captain's component backup", t => {
-  const { project, preview } = setup(t);
-  const models = capabilities(), lead = { model: astra, provider: "openai", effort: "high" };
-  delete models.providers[0].omittedModels;
-  const roles = { "engineer.webhook": { model: "opus", provider: "anthropic", backup: { model: "astra" } },
-    review: { model: astra, effort: "high", only: true } };
-  const saved = project("update", { revision: "absent", models, patch: { template: "product", roles } });
-  models.providers[1].constraints.push("approval-required");
-  const product = preview({ models, lead }, "captain");
-  const engineer = product.roles.find(r => r.role === "engineer.webhook");
-  assert.equal(engineer.hold, "t3-primary-unconfirmed");
-  assert.equal(engineer.backup.target, undefined);
-  const review = product.roles.find(r => r.role === "review");
-  assert.equal(review.selection, "only");
-  assert.equal(review.target.model, astra);
-  assert.deepEqual(review.target.options, { reasoningEffort: "high" });
-  for (const name of new Set(product.roles.flatMap(role => role.specialists ?? []))) {
-    const source = readFileSync(join(import.meta.dirname, "../../../agents", `railyard-${name}.md`), "utf8");
-    assert.ok(source.startsWith(`---\nname: railyard-${name}\n`));
-  }
-  assert.deepEqual(project("show"), saved);
 });
 
 test("current checkout, parent and instance are mandatory even with a permissive grant", async () => {

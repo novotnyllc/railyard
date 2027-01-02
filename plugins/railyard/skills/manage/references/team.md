@@ -1,6 +1,6 @@
 # Teams in Manage
 
-For T3-designated captains use [Captain teams](../SKILL.md#captain-teams) instead.
+For T3-designated captains use [Captain teams](captain-teams.md) instead.
 
 A team is a set of responsibilities and preferences. The PM activates
 people as needed. Never provision a standing fleet, change T3 settings or

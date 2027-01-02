@@ -2,12 +2,12 @@
 import { readFileSync } from "node:fs";
 import { repoConfig } from "../../../hooks/repo-config.js";
 import { teamConfig } from "../../config/scripts/team-config.mjs";
-import { capabilityRows, providerFor, t3Parent, t3Request, t3Target } from "../../orchestrate/scripts/t3.mjs";
-import { consistentOptions } from "../../orchestrate/scripts/t3-observation.mjs";
+import { capabilityRows, confirmsAbsence, t3Request, t3Target } from "../../orchestrate/scripts/t3.mjs";
+import { consistentLead } from "../../orchestrate/scripts/t3-observation.mjs";
 import { discover } from "../../orchestrate/scripts/bindings.mjs";
 import { managedDispatch } from "../../orchestrate/scripts/managed-worker.mjs";
 import { opaque } from "../../orchestrate/scripts/recovery.mjs";
-import { bundledNeon, route, withoutClaimedModels } from "../../orchestrate/scripts/route.mjs";
+import { bundledNeon, previewEffort, route, validOutputs, withoutClaimedModels } from "../../orchestrate/scripts/route.mjs";
 import { expandSelect } from "../../orchestrate/scripts/select-packet.mjs";
 import { fields, inventory, layered, namesFor, primaryAllowed, resolveChoice, roles, sameSetting, settingFor, templates, validRole, validateTeam } from "./preferences.mjs";
 
@@ -78,34 +78,38 @@ function preference(row, rule, grant, rows, mandatory) {
 }
 
 // A worker can explain the team's T3 settings to its captain. Only the host can authorize a launch.
-function captainPreview(summary, rows, models) {
+function captainPreview(summary, rows, models, outputs) {
   if (summary.modes.hold) return { ...summary, action: "blocked", reason: summary.modes.hold };
   for (const role of summary.roles) {
     if (role.role === "pm" || role.coverage === "pm") continue;
     role.specialists = [...definitions[role.role.split(".")[0]]];
-    if (!primaryAllowed(role)) continue;
-    // A constrained deployment can disappear from the eligible rows even in a complete catalog.
-    const names = namesFor(role.requested.model);
-    if (role.status === "unavailable" && models.providers.some(p => p?.omittedModels > 0 ||
-        (Array.isArray(p?.models) && p.models.some(m => names.includes(m?.id))))) {
+    const work = outputs[role.role];
+    if (!work || !primaryAllowed(role)) continue;
+    if (role.status === "unavailable" && !confirmsAbsence(models, namesFor(role.requested.model))) {
       role.hold = "t3-primary-unconfirmed";
       continue;
     }
     for (const choice of [role, role.backup]) {
-      if (choice?.status !== "listed") continue;
-      const { model, provider, effort } = choice.effective;
-      const matches = rows.filter(r => !r.disputed && r.model === model && r.provider === provider &&
+      if (!choice || choice.status === "unavailable") continue;
+      // Check the instance even when this model lacks the requested effort.
+      const { model, provider, effort } = choice.requested;
+      const identity = choice.effective ?? resolveChoice({ model, provider }, rows).effective;
+      if (!identity?.model) break;
+      const matches = rows.filter(r => !r.disputed && r.model === identity.model && r.provider === identity.provider &&
         (r.providerInstanceId === models.inheritedProviderInstanceId || r.cross));
       if (matches.length !== 1) {
         choice.hold = matches.length ? "ambiguous-t3-instance" : "t3-instance";
         break;
       }
       const [row] = matches;
-      const level = effort ?? row.default;
-      if (!row.levels.includes(level)) {
+      const level = previewEffort(work, row.levels, effort, role.selection !== "preference", role.role === "review");
+      if (!level) {
+        if (choice === role && choice.status === "unsupported-effort" && role.backup) continue;
         choice.hold = "unsupported-effort";
         break;
       }
+      choice.effective = { ...identity, effort: level };
+      choice.status = "listed";
       choice.target = t3Target(row, level);
     }
   }
@@ -113,36 +117,42 @@ function captainPreview(summary, rows, models) {
 }
 
 export async function runTeam(input, command = "preview", options = {}) {
-  if (!fields(input, command === "list" ? ["nonGit"] : ["models", "leadModels", "initiative", "lead", "assignments", "packet", "nonGit"]) ||
+  const keys = ["models", "leadModels", "initiative", "lead", "assignments", "packet", "nonGit"];
+  if (command === "captain") keys.push("outputs");
+  if (!fields(input, command === "list" ? ["nonGit"] : keys) ||
       !["list", "preview", "captain", "select", "dispatch"].includes(command)) throw Error("invalid-request");
-  if (repoConfig().off) return { action: "blocked", reason: "repository-off" };
+  try {
+    const strict = command === "list" || command === "captain";
+    if (repoConfig(process.cwd(), { strict }).off) return { action: "blocked", reason: "repository-off" };
+  } catch (error) {
+    if (error.message !== "repository-settings-unavailable") throw error;
+    return { action: "blocked", reason: error.message };
+  }
   if (command === "dispatch") {
     const packet = expandSelect(input.packet);
     if (packet.action) return packet;
     // Resolve saved roles and backups against the same inventory the router will see.
     return managedDispatch(packet, options, (packet, command, options) => runTeam({ ...input, packet }, command, options));
   }
-  const { initiative = {}, lead, nonGit, assignments = [] } = input;
+  const { initiative = {}, lead, nonGit, assignments = [], outputs = {} } = input;
   if (![undefined, true, false].includes(nonGit) || !Array.isArray(assignments)) throw Error("invalid-request");
+  const { team, revision } = nonGit === true ? { team: {} } : teamConfig(process.cwd());
+  const scope = nonGit ? "initiative-only" : "clone";
+  if (command === "list") return { action: "list", templates, scope, revision, savedTemplate: team.template ?? null };
   if (lead !== undefined && (!fields(lead, ["model", "effort", "provider"]) || !lead.model ||
       Object.values(lead).some(value => typeof value !== "string" || !value.trim()))) {
     return { action: "blocked", reason: "invalid-lead", hint: "Use lead.model and optional lead.provider and lead.effort strings." };
   }
   if (command === "captain") {
-    const parent = t3Parent(input.models);
-    const { inheritedModel, inheritedOptions } = input.models ?? {};
-    if (input.packet !== undefined || input.assignments !== undefined || !lead || !parent ||
-        (inheritedModel != null && inheritedModel !== lead.model) ||
-        (lead.provider && providerFor(parent.driverKind, lead.model) !== lead.provider) ||
-        !Array.isArray(inheritedOptions ?? []) ||
-        (lead.effort && !consistentOptions(inheritedOptions, parent.driverKind, lead.effort))) {
+    if (!outputs || typeof outputs !== "object" || Array.isArray(outputs) ||
+        !Object.entries(outputs).every(([role, work]) => role !== "pm" && validRole(role) && validOutputs(work))) {
+      throw Error("invalid-outputs");
+    }
+    if (input.packet !== undefined || input.assignments !== undefined || !consistentLead(input.models, lead)) {
       return { action: "blocked", reason: "captain-context" };
     }
   }
   validateTeam(initiative);
-  const { team, revision } = nonGit === true ? { team: {} } : teamConfig(process.cwd());
-  const scope = nonGit ? "initiative-only" : "clone";
-  if (command === "list") return { action: "list", templates, scope, revision, savedTemplate: team.template ?? null };
   const layers = [team, initiative];
   const expanded = input.packet && expandSelect(input.packet);
   if (expanded?.action) return expanded;
@@ -153,29 +163,33 @@ export async function runTeam(input, command = "preview", options = {}) {
   const rows = bound ? bound.routes.concat(bound.disputed).filter(r => !r.hidden && !bundledNeon(r.model))
     : inventory(packet?.models ?? input.models);
   const leadRows = input.leadModels ? inventory(input.leadModels) : rows;
-  const names = new Set([...roles, ...Object.keys(team.roles ?? {}), ...Object.keys(initiative.roles ?? {})]);
+  const names = new Set([...roles, ...Object.keys(team.roles ?? {}), ...Object.keys(initiative.roles ?? {}), ...Object.keys(outputs)]);
   const table = [...names].map(role => role === "pm" ? describe(role, leadRows, layers, lead) : describe(role, rows, layers));
   const pm = table[0];
   const summary = { template: initiative.template ?? team.template ?? "small", revision, roles: table,
     scope, modes: modes(layers, {}, packet?.execution, command === "captain") };
-  const required = pm.selection !== "preference" || Object.values(pm.sources).some(scope => scope !== "template");
-  const match = pm.effective && ["model", "provider", "effort"].every(k => !pm.effective[k] || pm.effective[k] === lead?.[k]);
+  const required = row => row.selection !== "preference" || Object.values(row.sources).some(scope => scope !== "template");
+  const matchesLead = row => row.effective && ["model", "provider", "effort"].every(k => !row.effective[k] || row.effective[k] === lead?.[k]);
+  const match = matchesLead(pm);
   const bundled = bundledNeon(lead?.model) || bundledNeon((packet?.host?.t3?.capabilities ?? input.models)?.inheritedModel);
-  if (bundled || (required && !match)) {
+  if (bundled || (required(pm) && !match)) {
     const picker = bundled ? resolveChoice({ model: "neon", effort: "high" }, leadRows) : pm;
     return { ...summary, action: "blocked", reason: "lead-selection", picker: picker.effective ??
       (bundled ? { model: "gemini-4-neon", effort: "high" } : picker.requested),
-      continuation: "Resume this initiative with the current PM claim and approved scope. Recheck the team before starting work." };
+      continuation: command === "captain" ? "Keep the current PM. Reconcile captain settings before assigning work." :
+        "Resume this initiative with the current PM claim and approved scope. Recheck the team before starting work." };
   }
   if (lead?.model) {
     pm.effective = lead;
     pm.status = match ? "current" : "current-unverified";
     for (const row of table) {
-      if (row.coverage === "pm") Object.assign(row, { owner: lead, effective: lead, status: pm.status });
+      if (row.coverage !== "pm") continue;
+      if (command === "captain" && required(row) && !matchesLead(row)) row.hold = "pm-coverage";
+      else Object.assign(row, { owner: lead, effective: lead, status: pm.status });
     }
   }
   if (!packet) {
-    if (command === "captain") return captainPreview(summary, rows, input.models);
+    if (command === "captain") return captainPreview(summary, rows, input.models, outputs);
     if (command !== "preview" || assignments.length) throw Error("missing-packet");
     return summary;
   }

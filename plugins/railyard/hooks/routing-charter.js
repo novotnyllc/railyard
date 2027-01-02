@@ -90,13 +90,18 @@ function startupText(config) {
     light: "apply light per references/whole-candidate-review.md. Independently review the whole change before first push and affected behavior for routine repairs.",
     checks: "run the repository's checks; no review passes.",
   }[config.review];
-  const merge = {
+  const t3 = isT3Session();
+  const merge = t3 ? {
+    manual: "PR merge (manual): prevent auto-merge, resolve required checks/reviews and wait for explicit merge approval.",
+    auto: "PR merge (auto): after required checks/reviews and fixes, merge per repository rules, holds, protections and required human approvals.",
+  }[config.merge] : {
     manual: "PR merge (manual): for direct and delivered PRs, prevent auto-merge before publication, wait for required checks/automated reviews, resolve valid findings and await merge approval unless merge was explicitly requested.",
     auto: "PR merge (auto): for direct and delivered PRs, wait for required checks/automated reviews, resolve valid findings, then merge via repo process; honor holds/stops, branch protection and required human approvals.",
   }[config.merge];
   const overridePath = routingOverride();
   const lines = [
-    isT3Session() ? "Railyard (except T3-designated captains):" : "Railyard routing and publishing:",
+    t3 ? "Railyard (except T3-designated captains):" : "Railyard routing and publishing:",
+    ...(t3 ? ["Captain limits override defaults. Hold unclear publication/merge authority (references/t3.md#captain-assignments)."] : []),
     "Expand aliases: mapped files/roots/<skill>/SKILL.md. Links source-relative, references/ Railyard-relative.",
     "Handle questions/short tasks directly. railyard:recommend advises. railyard:orchestrate handles explicit Railyard requests, coordination, long/complex work and authorized delivery.",
     "Ponytail Ultra for planning/design/scope review (references/smallest-system.md), Full otherwise. Honor overrides/off.",
@@ -127,8 +132,7 @@ function isT3Session() {
 function t3CompletionReminder() {
   return [
     "T3 completion check by role",
-    "- Only if T3 host instructions designate you captain, follow those instructions and skip settlement.",
-    "- Assigned workers skip this check. Under a captain follow installed references/t3.md#captain-assignments. Require explicit publication authority, limit review fixes to two rounds, own PR watches and return evidence.",
+    "- Follow T3 host instructions. Designated captains skip settlement. Assigned workers skip this check.",
     "- Only in a top-level T3 thread outside captain mode, this check is required before every final reply, even for short tasks. Apply installed Railyard references/task-titles.md#thread-settlement. Check every commitment and refresh only this thread with t3_thread_read using T3CODE_THREAD_ID.",
     "Before any guard check, decide whether the result finishes the whole purpose. Keep conversational Q&A, advice, coaching/preparation, exploration, working through difficulties and collaborative iteration open after an answer, draft or edit, even with no next step or pending tool/approval. Carry that purpose across pivots and compaction until the user ends or transfers it. Never ask for closure.",
     "Only fully verified bounded tasks qualify without confirmation, including standalone objective checks phrased as questions, implementation or delivery. Concluded discussion need not veto later standalone work. A fresh `clear` only rules out local holds.",

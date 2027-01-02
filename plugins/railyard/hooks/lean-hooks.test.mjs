@@ -76,6 +76,48 @@ const charter = (cwd, home, payload) => {
   return result.stdout;
 };
 
+const cue = readFileSync(path.join(pluginDirectory, "skills/setup/references/t3-captain.md"), "utf8").trim();
+
+test("the shipped captain handoff lists the saved team in the assigned project with Node alone", t => {
+  const { main, home } = realRepo(t);
+  git(main, "config", "--local", "railyard.team", '{"template":"product","roles":{"engineer":{"model":"opus"}}}');
+  const [, guide] = cue.match(/`(skills\/manage\/references\/[\w-]+\.md)`/);
+  const instructions = readFileSync(path.join(pluginDirectory, guide), "utf8");
+  const [, script, action] = cue.match(/node "\$plugin\/(skills\/[\w/.]+)" (list)/);
+  assert.ok(instructions.includes(`node "$plugin/${script}" ${action}`));
+  const report = spawnSync(process.execPath, [path.join(pluginDirectory, script), action], {
+    cwd: main, env: isolatedEnv(home), encoding: "utf8", timeout: 5000, input: "",
+  });
+  assert.equal(report.status, 0, report.stderr);
+  const { templates, savedTemplate } = JSON.parse(report.stdout);
+  assert.equal(savedTemplate, "product");
+  assert.match(templates[savedTemplate], /separate leads/);
+  assert.doesNotMatch(report.stdout, /engineer|opus/);
+});
+
+test("a generic T3 envelope needs the captain's own publication limit before any team choice", t => {
+  const { main, home } = realRepo(t);
+  git(main, "config", "railyard.merge", "auto");
+  const sender = '[T3 Code: the agent in T3 thread "parent" sent this message, not the user.]';
+  const task = sender + "\n\nAct as the implementation sub-agent for this task.\n\n";
+  assert.doesNotMatch(task, /captain/i);
+  const [guard] = cue.split("Delegate directly");
+  const [, brief] = guard.replace(/\s+/g, " ").match(/“(T3 captain assignment\. [^”]+)”/);
+  for (const envelope of [task, sender + "\n\n"]) {
+    const assignment = envelope + brief;
+    assert.match(assignment, /T3 captain assignment\. Fix checkout tests\. Open a PR only\. Prevent merge\./);
+    assert.match(assignment, /Own the watch until ready or stopped.*Two review repair rounds.*test evidence/);
+  }
+  // SessionStart alone must constrain auto, including on hosts without UserPromptSubmit.
+  const result = spawnSync(process.execPath, [path.join(hookDirectory, "routing-charter.js")], {
+    cwd: main, env: { ...isolatedEnv(home), T3CODE_THREAD_ID: "child" }, input: "", encoding: "utf8",
+  });
+  assert.equal(result.status, 0);
+  assert.match(result.stdout, /Captain limits override defaults\. Hold unclear publication\/merge authority[\s\S]*PR merge \(auto\)/);
+  assert.ok(result.stdout.trim().split(/\s+/).length <= 210);
+  assert.doesNotMatch(charter(main, home), /Captain limits/);
+});
+
 test("Codex loads the optional captain instructions before the first request with plugins disabled", t => {
   const { main, home } = realRepo(t);
   const codex = path.join(home, ".codex");
@@ -87,16 +129,15 @@ test("Codex loads the optional captain instructions before the first request wit
     return t.skip("Codex prompt-input unavailable");
   }
   assert.equal(cli.status, 0);
-  const cue = readFileSync(path.join(pluginDirectory, "skills/setup/references/t3-captain.md"), "utf8").trim();
   const agents = path.join(main, "AGENTS.md");
   const existing = "Keep the project's existing review gates.\n\n";
   writeFileSync(path.join(codex, "AGENTS.md"), "Keep existing personal limits.");
   writeFileSync(agents, existing);
   // Render local input only. Match T3's captain restrictions in a disposable home without credentials.
-  const disabled = ["plugins", "shell_tool", "unified_exec", "view_image", "image_generation",
+  const disabled = ["shell_tool", "unified_exec", "view_image", "image_generation",
     "multi_agent", "multi_agent_v2", "apps"];
   const visible = prompt => {
-    const result = spawnSync("codex", ["debug", "prompt-input", ...disabled.flatMap(key => ["-c", `features.${key}=false`]),
+    const result = spawnSync("codex", ["debug", "prompt-input", "--disable", "plugins", ...disabled.flatMap(key => ["-c", `features.${key}=false`]),
       "-c", 'web_search="disabled"', "-c", 'model_provider="offline"',
       "-c", 'model_providers.offline={name="Offline",base_url="http://127.0.0.1:1/v1",wire_api="responses"}', prompt], opts);
     assert.equal(result.status, 0);
@@ -105,6 +146,7 @@ test("Codex loads the optional captain instructions before the first request wit
     assert.ok(request > 0);
     const before = input.slice(0, request).join("\n");
     assert.ok(before.includes("Keep existing personal limits."));
+    assert.ok(before.split(cue.split("\n")[0]).length <= 2);
     return before.includes(existing + cue);
   };
   const milestone = "Research checkout friction, design the fix and plan an independent review.";
@@ -116,15 +158,6 @@ test("Codex loads the optional captain instructions before the first request wit
   assert.equal(visible("Skip teams. Design the fix and have someone else review it."), true);
   writeFileSync(path.join(main, "AGENTS.override.md"), "Custom local instructions");
   assert.equal(visible(milestone), false);
-  // The project thread, with Railyard available, follows the path in the loaded instructions.
-  const [, script, action] = cue.match(/node "\$plugin\/(skills\/[\w/.]+)" (list)/);
-  const report = spawnSync(process.execPath, [path.join(pluginDirectory, script), action], {
-    cwd: main, env: isolatedEnv(home), encoding: "utf8", timeout: 5000, input: "",
-  });
-  assert.equal(report.status, 0, report.stderr);
-  const { templates, savedTemplate } = JSON.parse(report.stdout);
-  assert.equal(savedTemplate, "product");
-  assert.match(templates[savedTemplate], /separate leads/);
 });
 
 test("railyard.off disables startup guidance in the repository and its worktrees only", (t) => {

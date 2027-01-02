@@ -49,10 +49,11 @@ const roles = [
   ["lookup", "low", ["fact", "limit", "check"]],
 ];
 const outputs = roles.flatMap(([, , names]) => names);
+export const validOutputs = values => unique(values, v => outputs.includes(v)) && values.length > 0;
 
 function validTask(t) {
   return fields(t, ["id", "outputs", "scope", "effects", "resources", "checks", "designCheck", "dependencies", "data", "tools", "endpoint"]) &&
-    opaque(t.id) && opaque(t.scope) && unique(t.outputs, v => outputs.includes(v)) && t.outputs.length &&
+    opaque(t.id) && opaque(t.scope) && validOutputs(t.outputs) &&
     (!t.outputs.includes("publish") || t.endpoint === "external") &&
     unique(t.checks) && t.checks.length && (t.designCheck === undefined ||
       (t.outputs.includes("design") && t.checks.includes(t.designCheck))) &&
@@ -213,6 +214,17 @@ function derive(task, constraint, results) {
     conflict, satisfied: results.length === task.checks.length && results.every(r => r.status === "passed") };
 }
 
+function preferredEffort(effort, required, target, floor) {
+  return !effort || (!required && efforts.indexOf(effort) < efforts.indexOf(target)) ? floor : effort;
+}
+
+// A preview has deliverables and a listing, but no grant, attempts or launch authority.
+export function previewEffort(outputs, levels, effort, required, independent) {
+  const { target, review } = derive({ outputs, checks: [] }, independent ? { review: "independent" } : {}, []);
+  const wanted = preferredEffort(effort, required, target, supportedTarget(target, review, levels));
+  if (levels.includes(wanted) && efforts.indexOf(wanted) >= efforts.indexOf(target)) return wanted;
+}
+
 function independent({ task, constraint, isolatedReview }, constraints, tasksById) {
   const { history, owner } = constraint;
   if (history || task.effects.length || task.outputs.some(name => !["finding", "adversarial-finding"].includes(name))) return false;
@@ -342,8 +354,8 @@ function qualify(unit, rows, grant, { aliases, adaptiveMode, now, launcher, snap
       const expected = expectedEffort(binding ?? row, effort);
       const effective = expected ?? effort;
       // Harder work raises a preferred effort to the floor and keeps the preferred model.
-      const raised = !preference?.required && efforts.indexOf(wanted?.effort) < efforts.indexOf(target);
-      const suggested = !!wanted && (!wanted.effort || ((raised ? floor : wanted.effort) === effort && effort === effective));
+      const suggested = !!wanted && (!wanted.effort ||
+        (preferredEffort(wanted.effort, preference?.required, target, floor) === effort && effort === effective));
       if ((preference?.required && !suggested) || (pin.effort && (pin.effort !== effort || pin.effort !== effective)) ||
           (unit.ownerChoice && owner.effort !== effective) || (history && history.effort !== effective) ||
           (!specialized && efforts.indexOf(effective) < efforts.indexOf(target)) ||

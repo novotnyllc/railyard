@@ -102,7 +102,7 @@ without a team.”
 Try “Use my saved Railyard team to investigate dropped orders. Have a fresh
 reviewer check the proposal. Planning only.” A project thread checks the
 team settings. The Captain assigns the needed roles through T3 and brings
-back one linked result. See [Captain teams](site/src/content/pages/teams/t3.md#use-a-t3-captain).
+back one linked result. See [Captain teams](https://railyard.express/teams/t3/#use-a-t3-captain).
 
 Use the [nine specialists](plugins/railyard/references/specialists.md)
 individually or through Manage. Bring in a Product Designer for interactions

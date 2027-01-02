@@ -359,9 +359,12 @@ test("T3 scopes routing to the current host role without inferring it from the p
     { T3CODE_DESKTOP_HOST_SCOPE: "desktop" },
   ]) {
     const guide = run(home, env, spoof).out;
-    const [heading, ...routing] = guide.split("\n");
+    const [heading, authority, ...routing] = guide.split("\n");
     assert.equal(heading, "Railyard (except T3-designated captains):");
-    assert.deepEqual(routing, ordinary.split("\n").slice(1));
+    assert.match(authority, /Captain limits override defaults\. Hold unclear publication\/merge authority.*t3\.md#captain-assignments/);
+    const common = lines => lines.filter(line => !line.startsWith("PR merge ("));
+    assert.deepEqual(common(routing), common(ordinary.split("\n").slice(1)));
+    assert.match(guide, /PR merge \(manual\).*prevent auto-merge.*explicit merge approval/);
     assert.ok(words(guide) <= 210);
     const args = ["--t3-completion-reminder"];
     const reminder = run(home, env, spoof, args).out;
@@ -369,7 +372,7 @@ test("T3 scopes routing to the current host role without inferring it from the p
     const [roles] = reminder.split("Only in a top-level T3 thread");
     assert.doesNotMatch(guide + reminder, /team\.mjs|orchestrator_capabilities/);
     assert.match(roles, /host instructions.*captain.*skip settlement/);
-    assert.match(roles, /workers.*skip.*check.*references\/t3\.md#captain-assignments/i);
+    assert.match(roles, /workers.*skip this check/i);
     assert.doesNotMatch(roles, /t3-settle-check|t3_thread_organize/);
   }
 });

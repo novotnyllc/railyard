@@ -7,7 +7,7 @@ description: "Coordinate explicit Railyard requests, long or complex tasks, mult
 
 ## Where to start
 
-T3-designated captains [delegate](../../references/t3.md#captain-assignments).
+T3 [captains](../../references/t3.md#captains)/[their workers](../../references/t3.md#captain-assignments).
 
 Give the outcome or plan path. Apply [smallest system](../../references/smallest-system.md)
 before [planning/execution](../../references/agent-coordination.md#plan-execution).
