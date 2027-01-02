@@ -189,24 +189,18 @@ using `source_thread_title` (or `title` if none was recorded) as its `title`
 and the resume command as its prompt. Report the returned link. If the
 launch response is lost, look for the thread before trying again.
 
-**Another machine through T3.** Before `t3_thread_handoff`, run the 3-step
-[T3 linked-machine preflight](../../../references/t3.md#linked-machines):
-(1) verify the target link and provider/model capabilities with
-`t3_environment_links` (or `t3_environment_link`) and
-`orchestrator_capabilities({environmentId})` (plus `t3_environment_read` if
-checking load), reporting the exact one-line host fix and stopping if a
-required provider or model is missing or logged out; (2) self-heal target
-project and task-required MCP parity via `t3_project_list`,
-`t3_project_clone` + `t3_project_create` (+ `t3_project_update`), and
-`t3_mcp_server_update` (using `request_secret` if secrets are needed);
-(3) quiesce active workers and wakes and write the local handoff the same
-way. `t3_thread_handoff` moves the thread, its code, and uncommitted edits,
-while the handoff file and its claim stay on this machine — put the summary,
-next action, limits, and pointers in `continuationPrompt` and explicitly
-flag what does not cross: the local handoff file/claim, local Manage
-checkpoints, retained local worktrees, running background jobs, tmux
-sessions, host-bound credentials or logins (including any 1Password desktop
-session if you use 1Password), and machine-local apps, CLIs, SDKs, or
-plugins. Push or copy extra files only under existing authority, and fall
-back to Roundhouse only for machine-level CLI, package, SDK, or plugin
-gaps.
+**Another machine through T3.** Complete Steps 1–2 of
+[T3 linked-machine preflight](../../../references/t3.md#linked-machines)
+(resolving `environmentId`, capabilities, `projectId`, and MCP parity)
+**before** quiescing local workers and wakes. Once the target is ready,
+quiesce active workers and wakes, write the local handoff file the same way,
+and call `t3_thread_handoff` with `environmentId` and `projectId` (which moves
+the thread, its code, and uncommitted edits). Because the local handoff file
+and its claim stay on this machine, put the summary, next action, limits, and
+pointers in `continuationPrompt` and explicitly flag what does not cross: the
+local handoff file/claim, local Manage checkpoints, retained local worktrees,
+running background jobs, tmux sessions, host-bound credentials or logins
+(including any 1Password desktop session if you use 1Password), and
+machine-local apps, CLIs, SDKs, or plugins. Push or copy extra files only
+under existing authority, and fall back to Roundhouse only for machine-level
+CLI, package, SDK, or plugin gaps.

@@ -2125,33 +2125,37 @@ test("T3 captains, leads, PMs, conditional SMEs, adversarial review, issue track
   const inputs = flat(read("references/worker-inputs.md"));
   assert.match(inputs, /same single-pool rule applies in T3 Code.*one pooled endpoint per provider.*providerInstanceId.*hard trust, billing, or program boundaries/);
   const remote = flat(read("skills/orchestrate/references/remote-execution.md"));
-  assert.match(remote, /In T3 Code, prefer linked environments.*t3_environment_links.*orchestrator_capabilities.*t3_project_list.*target\.environmentId.*t3_thread_handoff/);
+  assert.match(remote, /In T3 Code, prefer linked environments.*t3\.md#linked-machines.*target\.environmentId.*target\.projectId.*isolation: "worktree".*t3_thread_handoff/);
   assert.ok(remote.indexOf("In T3 Code, prefer linked environments") < remote.indexOf("Readiness and placement"));
 });
 
 test("T3 linked-machine preflight self-heals via T3 RPCs without personal-stack assumptions", () => {
   const t3Ref = flat(read("references/t3.md"));
   const linked = t3Ref.split("## Linked machines")[1].split("## Captain assignments")[0];
-  assert.match(linked, /t3_environment_links.*t3_environment_link.*orchestrator_capabilities\(\{environmentId\}\).*t3_environment_read\(\{environmentId\}\).*one-line host fix.*stop.*never copy rotating LLM OAuth tokens/);
-  assert.match(linked, /t3_project_list\(\{environmentId\}\).*t3_project_clone.*t3_project_create.*t3_project_update.*t3_mcp_server_update.*request_secret/);
-  assert.match(linked, /delegate_task.*target\.environmentId.*isolation: "worktree".*quiesce.*t3_thread_handoff.*non-transferable.*continuationPrompt.*Roundhouse only for machine-level/);
+  assert.match(linked, /t3_environment_links.*t3_environment_link.*pending.*end the turn.*resume after link confirmation.*orchestrator_capabilities\(\{environmentId\}\).*t3_environment_read\(\{environmentId\}\).*one-line host fix.*stop.*never copy rotating LLM OAuth tokens/);
+  assert.match(linked, /t3_project_list\(\{environmentId\}\).*projectId.*t3_project_clone.*t3_project_create.*t3_project_update.*t3_mcp_servers_read\(\{environmentId\}\).*projectId.*before.*t3_mcp_server_update.*request_secret/);
+  assert.match(linked, /delegate_task.*target\.environmentId.*target\.projectId.*isolation: "worktree".*default branch.*fetch and check out the exact pushed branch\/commit SHA/);
+  assert.match(linked, /t3_thread_handoff.*Only after Steps 1–2 succeed, quiesce.*t3_thread_handoff.*environmentId.*projectId.*non-transferable.*continuationPrompt.*Roundhouse only for machine-level/);
 
+  // Callers link to the canonical preflight in t3.md and carry only their flow-specific deltas.
   const create = flat(read("skills/handoff/references/create.md"));
   assert.match(create, /If you use 1Password desktop refresh.*op-refresh\.mjs/);
-  assert.match(create, /Another machine through T3.*t3\.md#linked-machines.*t3_environment_links.*orchestrator_capabilities.*t3_project_list.*t3_project_clone.*t3_project_create.*t3_mcp_server_update.*request_secret.*quiesce.*t3_thread_handoff.*continuationPrompt.*local Manage checkpoints.*retained local worktrees.*if you use 1Password.*Roundhouse only for machine-level/);
+  assert.match(create, /Another machine through T3.*Steps 1–2 of \[T3 linked-machine preflight\]\(\.\.\/\.\.\/\.\.\/references\/t3\.md#linked-machines\).*before\*\* quiescing.*t3_thread_handoff.*environmentId.*projectId.*continuationPrompt.*local Manage checkpoints.*retained local worktrees.*if you use 1Password.*Roundhouse only for machine-level/);
 
   const remote = flat(read("skills/orchestrate/references/remote-execution.md"));
-  assert.match(remote, /t3\.md#linked-machines.*t3_environment_links.*t3_environment_link.*orchestrator_capabilities.*t3_environment_read.*one-line host fix.*stop/);
-  assert.match(remote, /t3_project_list.*t3_project_clone.*t3_project_create.*t3_project_update.*t3_mcp_server_update.*request_secret/);
-  assert.match(remote, /delegate_task.*target\.environmentId.*isolation: "worktree".*quiesce.*t3_thread_handoff.*continuationPrompt.*Roundhouse and SSH\/tmux below only for machine-level/);
+  assert.match(remote, /t3\.md#linked-machines.*target\.environmentId.*target\.projectId.*isolation: "worktree".*default branch.*fetch and check out the exact pushed branch\/commit SHA.*t3_thread_handoff.*environmentId.*projectId.*continuationPrompt.*Roundhouse and SSH\/tmux below only for machine-level/);
 
-  const remoteSite = flat(read("../../site/src/content/pages/what-it-does/run-work-on-another-machine.md"));
-  assert.match(remoteSite, /## In T3 Code: linked environments.*delegate_task.*t3_thread_handoff/);
+  const remoteRaw = read("../../site/src/content/pages/what-it-does/run-work-on-another-machine.md");
+  assert.ok(words(remoteRaw) <= 750, `run-work-on-another-machine.md is ${words(remoteRaw)} words (keep concise)`);
+  const remoteSite = flat(remoteRaw);
+  assert.match(remoteSite, /## In T3 Code: linked environments/);
   assert.ok(remoteSite.indexOf("## In T3 Code: linked environments") < remoteSite.indexOf("## Without T3 (SSH + Roundhouse)"));
-  assert.match(remoteSite, /What moves automatically with T3 vs\. what stays on the machine.*Installed apps, CLIs, SDKs.*Plugins, skills & local rules.*Credentials & logins.*Local Manage checkpoints.*Local background processes/);
-  assert.match(remoteSite, /t3_environment_links.*t3_environment_link.*orchestrator_capabilities.*t3_environment_read.*t3_project_list.*t3_project_clone.*t3_project_create.*t3_project_update.*t3_mcp_server_update.*request_secret.*target\.environmentId.*isolation: "worktree"/);
-  assert.match(remoteSite, /Three credential classes.*Non-rotating machine and CLI credentials.*request_secret.*Rotating LLM OAuth sessions.*Never copy rotating OAuth refresh tokens.*Hardware-bound credentials.*DBSC/);
-  assert.match(remoteSite, /What Roundhouse handles vs\. what T3 handles.*t3_project_clone.*t3_mcp_server_update.*Scheduled background convergence.*machine-level/);
+  assert.match(remoteSite, /What moves automatically with T3 vs\. what stays on the machine.*Apps, CLIs & SDKs.*Plugins, skills & rules.*Credentials & logins.*Local Manage checkpoints.*Local background processes/);
+  assert.match(remoteSite, /t3_environment_links.*t3_environment_link.*pending.*end the turn.*orchestrator_capabilities.*t3_environment_read.*t3_project_list.*projectId.*t3_project_clone.*t3_project_create.*t3_project_update.*t3_mcp_servers_read.*before `t3_mcp_server_update`.*request_secret/);
+  assert.match(remoteSite, /delegate_task.*target\.environmentId.*target\.projectId.*isolation: "worktree".*default branch.*fetch and check out the exact pushed branch\/commit SHA/);
+  assert.match(remoteSite, /t3_thread_handoff.*Only after Steps 1–2 succeed, quiesce.*environmentId.*projectId.*continuationPrompt/);
+  assert.match(remoteSite, /Three credential classes.*Non-rotating machine\/CLI credentials.*request_secret.*Rotating LLM OAuth sessions.*Never copy rotating refresh tokens.*Hardware-bound credentials.*DBSC/);
+  assert.match(remoteSite, /T3 vs\. Roundhouse.*t3_project_clone.*t3_mcp_servers_read.*fleet-schedule install.*report \(rather than install\) proprietary SDKs/);
   assert.doesNotMatch(remoteSite, /1password|chezmoi|opencodex/i);
 
   const t3Site = flat(read("../../site/src/content/pages/teams/t3.md"));

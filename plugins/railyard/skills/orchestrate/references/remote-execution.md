@@ -6,27 +6,17 @@ propagation to one worker.
 ## In T3 Code, prefer linked environments
 
 When running in T3 Code with linked machines, prefer T3 linked environments
-over SSH or tmux wrappers using the 3-step T3-native preflight and self-heal
-([Linked machines](../../../references/t3.md#linked-machines)):
+over SSH or tmux wrappers. Run the canonical 3-step preflight and self-heal in
+[Linked machines](../../../references/t3.md#linked-machines) first, then:
 
-1. **Link & capabilities:** Call `t3_environment_links` (or
-   `t3_environment_link` if unlinked or expired) and
-   `orchestrator_capabilities` passing `environmentId` (plus
-   `t3_environment_read` if checking load). If a required provider or model
-   is missing or logged out on the target, report the exact one-line host
-   fix and stop — never copy rotating LLM OAuth tokens across hosts.
-2. **Self-heal project & MCP parity via T3 RPCs:** Call `t3_project_list`
-   passing `environmentId`. If the repository is not registered on the
-   target, provision it via `t3_project_clone` + `t3_project_create` (plus
-   `t3_project_update` for needed scripts). Provision missing task-required
-   MCP servers via `t3_mcp_server_update` (using `request_secret` if
-   secrets are needed).
-3. **Dispatch or hand off cleanly:** For parallel or platform-specific
-   stages, push the branch and assign work via `delegate_task` with
-   `target.environmentId` and `isolation: "worktree"`. To move the live
-   conversation with its code and uncommitted edits, quiesce workers and
-   wakes first and call `t3_thread_handoff` with explicit non-transferable
-   local state in `continuationPrompt`.
+- **Remote stage (`delegate_task`):** Push the branch and pass both
+  `target.environmentId` and `target.projectId` with `isolation: "worktree"`.
+  Because cross-project worktrees start from the remote project's default
+  branch, the worker brief must instruct the worker to fetch and check out the
+  exact pushed branch/commit SHA before running edits or checks.
+- **Live thread move (`t3_thread_handoff`):** After Steps 1–2 succeed, quiesce
+  local workers/wakes and pass `environmentId`, `projectId`, and
+  non-transferable local state in `continuationPrompt`.
 
 Fall back to Roundhouse and SSH/tmux below only for machine-level CLI,
 package, SDK, or plugin gaps, machine administration, or non-T3 / unlinked
