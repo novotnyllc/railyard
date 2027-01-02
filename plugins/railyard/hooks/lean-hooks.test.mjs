@@ -76,33 +76,48 @@ const charter = (cwd, home, payload) => {
   return result.stdout;
 };
 
-test("a cold T3 session gets the optional team cue before its first prompt, even without Manage", t => {
+test("Codex loads the optional captain instructions before the first request with plugins disabled", t => {
   const { main, home } = realRepo(t);
-  const plugin = path.join(home, "plugin");
-  cpSync(hookDirectory, path.join(plugin, "hooks"), { recursive: true });
-  const { hooks } = JSON.parse(readFileSync(path.join(plugin, "hooks/hooks.json"), "utf8"));
-  const emit = (event, prompt) => {
-    const { command } = hooks[event][0].hooks[0];
-    const result = spawnSync(command, {
-      cwd: main, shell: true, encoding: "utf8", timeout: 5000,
-      env: { ...isolatedEnv(home), T3CODE_THREAD_ID: "thread-1", CLAUDE_PLUGIN_ROOT: plugin },
-      input: JSON.stringify({ hook_event_name: event, prompt }),
-    });
-    assert.equal(result.status, 0, result.stderr);
-    return result.stdout;
+  const codex = path.join(home, ".codex");
+  mkdirSync(codex);
+  const opts = { cwd: main, encoding: "utf8", timeout: 15000,
+    env: { ...isolatedEnv(home), CODEX_HOME: codex, T3CODE_THREAD_ID: "thread-1" } };
+  const cli = spawnSync("codex", ["debug", "prompt-input", "--help"], opts);
+  if (cli.error?.code === "ENOENT" || cli.stderr?.includes("unrecognized subcommand")) {
+    return t.skip("Codex prompt-input unavailable");
+  }
+  assert.equal(cli.status, 0);
+  const cue = readFileSync(path.join(pluginDirectory, "skills/setup/references/t3-captain.md"), "utf8").trim();
+  const agents = path.join(main, "AGENTS.md");
+  const existing = "Keep the project's existing review gates.\n\n";
+  writeFileSync(path.join(codex, "AGENTS.md"), "Keep existing personal limits.");
+  writeFileSync(agents, existing);
+  // Render local input only. Match T3's captain restrictions in a disposable home without credentials.
+  const disabled = ["plugins", "shell_tool", "unified_exec", "view_image", "image_generation",
+    "multi_agent", "multi_agent_v2", "apps"];
+  const visible = prompt => {
+    const result = spawnSync("codex", ["debug", "prompt-input", ...disabled.flatMap(key => ["-c", `features.${key}=false`]),
+      "-c", 'web_search="disabled"', "-c", 'model_provider="offline"',
+      "-c", 'model_providers.offline={name="Offline",base_url="http://127.0.0.1:1/v1",wire_api="responses"}', prompt], opts);
+    assert.equal(result.status, 0);
+    const input = JSON.parse(result.stdout).flatMap(item => item.content?.map(part => part.text) ?? []);
+    const request = input.indexOf(prompt);
+    assert.ok(request > 0);
+    const before = input.slice(0, request).join("\n");
+    assert.ok(before.includes("Keep existing personal limits."));
+    return before.includes(existing + cue);
   };
-  const [cue] = emit("SessionStart").split("\n");
-  assert.match(cue, /multiple roles.*also list.*if available.*Offer a fit once.*purposes and saved choice.*Adopt only on request/);
-  assert.match(cue, /routine work or opt-outs.*directly through T3 without lookup/);
-  const first = emit("UserPromptSubmit", "Research checkout friction, design the fix and plan an independent review.");
-  assert.ok(first.includes(cue));
-  assert.equal(emit("UserPromptSubmit", "Correct the typo in the README."), first);
+  const milestone = "Research checkout friction, design the fix and plan an independent review.";
+  assert.equal(visible(milestone), false);
+  writeFileSync(agents, existing + cue);
+  assert.equal(visible(milestone), true);
+  assert.equal(visible("Correct the typo in the README."), true);
   git(main, "config", "--local", "railyard.team", '{"template":"product"}');
-  assert.equal(emit("UserPromptSubmit", "Skip teams. Design the fix and have someone else review it."), first);
-  assert.equal(emit("SessionStart").split("\n")[0], cue);
-  assert.doesNotMatch(first, /checkout friction|product/i);
-  // Follow the emitted hint in the worker's full installation, from the selected project.
-  const [, script, action] = cue.match(/installed (skills\/[\w/.]+) (list)\)/);
+  assert.equal(visible("Skip teams. Design the fix and have someone else review it."), true);
+  writeFileSync(path.join(main, "AGENTS.override.md"), "Custom local instructions");
+  assert.equal(visible(milestone), false);
+  // The project thread, with Railyard available, follows the path in the loaded instructions.
+  const [, script, action] = cue.match(/node "\$plugin\/(skills\/[\w/.]+)" (list)/);
   const report = spawnSync(process.execPath, [path.join(pluginDirectory, script), action], {
     cwd: main, env: isolatedEnv(home), encoding: "utf8", timeout: 5000, input: "",
   });
@@ -110,9 +125,6 @@ test("a cold T3 session gets the optional team cue before its first prompt, even
   const { templates, savedTemplate } = JSON.parse(report.stdout);
   assert.equal(savedTemplate, "product");
   assert.match(templates[savedTemplate], /separate leads/);
-  configure(main, home, "off");
-  assert.doesNotMatch(emit("SessionStart"), /team\.mjs/);
-  assert.equal(emit("UserPromptSubmit", "Plan the next milestone."), "");
 });
 
 test("railyard.off disables startup guidance in the repository and its worktrees only", (t) => {

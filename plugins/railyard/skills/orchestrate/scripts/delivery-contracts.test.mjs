@@ -1991,6 +1991,17 @@ test("handoff resumes automatically after one claim and stops only on hazards", 
   assert.match(continuity, /settle every attempt and release every writer.*rebind-parent.*newParentThreadId/);
 });
 
+test("optional T3 discovery uses a host-scoped instruction block that works without a captain plugin", () => {
+  const setup = flat(read("skills/setup/SKILL.md"));
+  assert.match(setup, /Only for requested Codex captain setup.*references\/t3-captain\.md.*once.*AGENTS\.md.*AGENTS\.override\.md/);
+  assert.match(setup, /preserve customized copies.*captain-instructions\.md.*untouched.*codex debug prompt-input --disable plugins/);
+  const cue = flat(read("skills/setup/references/t3-captain.md"));
+  assert.match(cue, /Only if T3 host instructions designate you captain.*directly without team lookup for routine work or an opt-out/);
+  assert.match(cue, /work spanning roles.*first assigned thread in the intended repository.*team\.mjs" list.*names, purposes and the saved choice/);
+  assert.match(cue, /Offer a fit once.*even without teams.*list request, delegate just that lookup.*only on request.*one approved project thread/);
+  assert.match(cue, /skills\/manage\/SKILL\.md#captain-teams.*orchestrator_capabilities.*missing or ambiguous.*pins and approvals.*authorized starts.*verify targets.*self-contained briefs/);
+});
+
 test("T3 captains delegate to threads while workers retain delivery gates and ordinary PMs keep the existing protocol", () => {
   const guide = flat(read("references/t3.md"));
   const [roles, ordinary] = guide.split("## Ordinary threads");

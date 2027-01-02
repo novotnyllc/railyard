@@ -32,6 +32,24 @@ plugins, hooks, settings and caches. Verify installed and enabled status.
 
 Ordinary delivery needs no CE. Only for requested or required CE stages verify Compound Engineering 3.38.2 or newer and the selected skills. Check `compound-engineering:ce-commit-push-pr` for CE publication and `ce-babysit-pr` for CE settlement. Report missing skills and fixes. Leave CE unmodified.
 
+## T3 captain teams
+
+Only for requested Codex captain setup, add the [captain instructions](references/t3-captain.md)
+once to the effective `AGENTS.md` for the captain's working directory.
+Append the text itself, preserving existing rules. Respect an active
+`AGENTS.override.md` at that level. Never create an override to hide
+existing instructions. Skip a matching block and preserve customized
+copies. Honor dry runs. Use `${CODEX_HOME:-$HOME/.codex}` only for requested
+user-wide setup. Leave T3's `captain-instructions.md` untouched because
+it replaces the host brief.
+
+T3 can disable plugins for Codex captains. Verify the cue in a fresh
+session before claiming readiness. From the same checkout and Codex home,
+filter `codex debug prompt-input --disable plugins` in memory for the
+block before the first request. Never print or save raw prompt data.
+Check the [project thread](../manage/SKILL.md#captain-teams) separately
+for enabled Railyard and Node 24. Direct T3 work needs no setup.
+
 ## Specialists
 
 For full Codex setup or an authorized specialist install, run the active

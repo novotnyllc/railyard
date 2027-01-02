@@ -359,22 +359,17 @@ test("T3 scopes routing to the current host role without inferring it from the p
     { T3CODE_DESKTOP_HOST_SCOPE: "desktop" },
   ]) {
     const guide = run(home, env, spoof).out;
-    const [cue, heading, ...routing] = guide.split("\n");
-    assert.match(cue, /^T3-designated captains only\..*multiple roles.*first assigned project thread.*optional Railyard teams.*team\.mjs list/);
+    const [heading, ...routing] = guide.split("\n");
     assert.equal(heading, "Railyard (except T3-designated captains):");
     assert.deepEqual(routing, ordinary.split("\n").slice(1));
-    assert.ok(words(guide) <= 270);
+    assert.ok(words(guide) <= 210);
     const args = ["--t3-completion-reminder"];
     const reminder = run(home, env, spoof, args).out;
     assert.equal(reminder, run(home, env, {}, args).out);
     const [roles] = reminder.split("Only in a top-level T3 thread");
-    assert.ok(roles.includes(cue));
-    assert.match(roles, /direct T3 work moving without teams or Manage.*Hold missing or ambiguous requested teams/);
-    assert.match(roles, /host instructions.*captain.*message_user.*user_status_update/);
-    assert.match(roles, /delegate_task.*t3_thread_send.*references\/t3\.md#captain-assignments/);
-    assert.match(roles, /no .*native subagents.*polling.*waiting.*settlement/i);
-    assert.match(roles, /explicit team requests.*orchestrator_capabilities.*team\.mjs captain.*authorized starts.*verify targets/);
-    assert.match(roles, /workers.*skip.*check/i);
+    assert.doesNotMatch(guide + reminder, /team\.mjs|orchestrator_capabilities/);
+    assert.match(roles, /host instructions.*captain.*skip settlement/);
+    assert.match(roles, /workers.*skip.*check.*references\/t3\.md#captain-assignments/i);
     assert.doesNotMatch(roles, /t3-settle-check|t3_thread_organize/);
   }
 });

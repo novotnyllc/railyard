@@ -25,6 +25,8 @@ For Railyard, run
 codex plugin add railyard@novotnyllc
 ```
 
+For optional [team suggestions in a T3 Captain](/teams/t3/#enable-suggestions-once-in-codex), add the project instructions once. T3 can disable Codex plugins in Captain mode. Direct T3 delegation needs no setup.
+
 For Roundhouse, run
 
 ```sh
