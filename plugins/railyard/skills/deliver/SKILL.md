@@ -13,8 +13,12 @@ codebase maintainer. Own scope, integration, verification, and completion.
 
 For a [T3 captain assignment](../../references/t3.md#captain-assignments),
 the thread handling the PR owns the watch until ready or stopped. Observe the
-captain's stated scope, publication limit, and two-round review repair cap even
-under `auto`.
+captain's stated scope, publication limit, and bounded review repair rounds
+(two rounds default; workers stop at round 2 and report back; only the
+PO/captain may grant one targeted converging critical round up to a hard
+ceiling of 3) even under `auto`. Later parent/captain follow-up holds,
+`do-not-merge`, PR-only, or stop updates immediately supersede the initial
+brief and `railyard.merge=auto`.
 
 Merge authority follows the effective `railyard.merge` setting (`railyard:config`,
 default `manual`; repository local Git config overrides global `git config --global

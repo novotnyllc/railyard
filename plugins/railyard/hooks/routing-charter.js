@@ -101,7 +101,7 @@ function startupText(config) {
   const overridePath = routingOverride();
   const lines = [
     t3 ? "Railyard (except T3-designated captains):" : "Railyard routing and publishing:",
-    ...(t3 ? ["T3 captains follow references/t3.md; captain assignments override defaults (references/t3.md#captain-assignments)."] : []),
+    ...(t3 ? ["T3 captains follow references/t3.md; captain assignments and parent follow-ups/holds supersede earlier briefs and defaults (references/t3.md#captain-assignments)."] : []),
     "Expand aliases: mapped files/roots/<skill>/SKILL.md. Links source-relative, references/ Railyard-relative.",
     "Handle questions/short tasks directly. railyard:recommend advises. railyard:orchestrate handles explicit Railyard requests, coordination, long/complex work and authorized delivery.",
     "Ponytail Ultra for planning/design/scope review (references/smallest-system.md), Full otherwise. Honor overrides/off.",

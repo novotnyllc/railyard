@@ -92,7 +92,9 @@ Only this lead posts, including for interim updates and solo checks.
    migrations, privacy or external disclosure, access, new spend, increased
    limits, wider autonomy, milestone acceptance, changed delivery or
    trust/security boundaries, unresolved serious/adversarial issues, genuine
-   product/UX tradeoffs, or hitting the 2-round repair cap. Reuse applicable
+   product/UX tradeoffs, or exhausting bounded review repairs (2 rounds
+   default; PO may authorize at most 1 converging critical round, hard ceiling
+   3). Reuse applicable
    approvals. Whenever asking the user for a decision or input, give enough
    standalone context so they understand what is asked and why it matters,
    concrete options with the pros, cons, and impact of each choice, and your

@@ -81,9 +81,13 @@ and candidate. Run the repository's checks that apply to that candidate.
   defects and verify fixes and affected behavior in one focused pass.
   Rework failed checks on ship blockers, including security and data-loss
   risks, until resolved. Record safe, separable residuals in the PR.
-- **Routine feedback repairs.** Group routine repairs into one batch (1–2
-  routine repair rounds, aligned with the 2-round repair cap per change; stop
-  and escalate if blocking issues remain unresolved after two rounds). Review
+- **Routine feedback repairs.** Group routine repairs into one batch (two
+  rounds default per change; workers always stop at round 2 and report back
+  without self-extending; only the Product Owner/captain/lead may authorize at
+  most one targeted final round for a remaining critical/blocking issue when
+  prior rounds clearly converged on a concrete, bounded, in-scope root cause —
+  hard ceiling: 3 total, never a 4th without explicit human approval; otherwise
+  stop and escalate). Review
   the repair batch against the previously
   reviewed published head, including changed interactions, failure paths
   and tests relevant to the affected behavior. Follow [settlement](review-feedback-settlement.md)
