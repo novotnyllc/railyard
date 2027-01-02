@@ -52,6 +52,8 @@ update. Follow the [small team recipe](../manage/references/team.md#small-team-s
 Only for [app-owned T3 workers](../../references/t3.md) pass the live
 capabilities object as `models`. Preview a separate lead picker with
 `leadModels`. Save only explicit preferences, never launch settings.
+For [Captain teams](../manage/SKILL.md#captain-teams) the assigned thread
+uses the captain's catalog and returns the refreshed preview.
 
 Use `null` to remove a role, mode or template override. Within a role
 `"backup":null` means no backup. Use `"backup":"inherit"` to reset it.

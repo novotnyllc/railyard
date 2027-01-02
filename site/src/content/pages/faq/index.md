@@ -36,7 +36,7 @@ Railyard is free and open source (MIT). Usage bills through the harness and mode
 
 ## Does every request need a delivery workflow?
 
-No. All clients handle routine questions and short standalone tasks directly. [Orchestrate](/skills/orchestrate/) assigns workers for coordinated, long or complex tasks, authorized repository delivery and explicit Railyard requests. Only authorized shipping work uses Deliver. One delivery owner handles the PR, feedback and CI with native tools by default. Keep any active CE watcher. Orchestrate honors provider and destination permissions.
+No. Ordinary threads handle routine questions and short standalone tasks directly. A [T3 Captain](/teams/t3/#use-a-t3-captain) delegates even small lookups to a thread. [Orchestrate](/skills/orchestrate/) assigns workers for coordinated, long or complex tasks, authorized repository delivery and explicit Railyard requests. Only authorized shipping work uses Deliver. One delivery owner handles the PR, feedback and CI with native tools by default. Keep any active CE watcher. Orchestrate honors provider and destination permissions.
 
 ## What are the formal review receipt and Thermos?
 

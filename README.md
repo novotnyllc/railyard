@@ -92,6 +92,12 @@ starting more. In [T3 Code](https://railyard.express/teams/t3/), distinguish
 the current client’s subagents from T3-owned children. Only host evidence
 can confirm the settings that ran. A saved checkpoint can't wake an app.
 
+**Using a T3 Captain?** Choose **Make captain** in T3 Code where available.
+Try “Use my saved Railyard team to investigate dropped orders. Have a fresh
+reviewer check the proposal. Planning only.” A project thread checks the
+team settings. The Captain assigns the needed roles through T3 and brings
+back one linked result. See [Captain teams](site/src/content/pages/teams/t3.md#use-a-t3-captain).
+
 Use the [nine specialists](plugins/railyard/references/specialists.md)
 individually or through Manage. Bring in a Product Designer for interactions
 and prototypes, a Security Engineer for requirements or an independent
@@ -276,6 +282,9 @@ the default for assigned local work; user-visible tasks go only to
 destinations the owner permits.
 
 ### T3 thread settlement
+
+Railyard leaves captains and their workers open. These checks apply to
+ordinary top-level threads.
 
 Railyard never suggests settling a thread at task end. When ongoing related
 work spans milestones or decisions, it suggests Manage once per initiative at a

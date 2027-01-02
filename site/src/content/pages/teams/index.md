@@ -7,7 +7,7 @@ has_children: true
 
 For a single assignment, use [Orchestrate](/skills/orchestrate/). For a continuing initiative, use [Manage](/skills/manage/). **You’re the director.** Set priorities, reserve decisions and decide what counts as accepted. The current conversation acts as product manager (PM). It keeps the roadmap and coordinates people’s responsibilities through agents as needed.
 
-Start in a fresh project chat after [installation](/start/install/). Prompts here use Codex. In Claude Code replace `$railyard:manage` with `/railyard:manage`. Using T3 Code? [Check the parent and worker path first](/teams/t3/).
+Start in a fresh project chat after [installation](/start/install/). Prompts here use Codex. In Claude Code replace `$railyard:manage` with `/railyard:manage`. In T3 Code, [use a Captain with your team](/teams/t3/#use-a-t3-captain) or [check the ordinary worker path](/teams/t3/#check-the-lead-and-project).
 
 ## From a fix to a milestone
 

@@ -84,7 +84,7 @@ agy plugin install "$PWD/plugins/railyard" &&
 agy plugin list --json
 ```
 
-Antigravity 1.6.4 converted the `SessionStart` hook in Railyard 0.49.3. Check the current [specialist names](/skills/manage/#choose-a-specialist) after each conversion. Earlier Railyard versions converted no hooks, so reinstall to add it. Check your session’s skill list and use the names it exposes. An installed hook doesn’t prove it ran. In a fresh session, ask whether the context includes “Railyard routing and publishing”. Agent activation needs separate verification. A catalog URL or GitHub file page isn't an installation directory.
+Antigravity 1.6.4 converted the `SessionStart` hook in Railyard 0.49.3. Check the current [specialist names](/skills/manage/#choose-a-specialist) after each conversion. Earlier Railyard versions converted no hooks, so reinstall to add it. Check your session’s skill list and use the names it exposes. An installed hook doesn’t prove it ran. In a fresh session, ask whether the context includes “Railyard routing and publishing” or, in T3 Code, “Railyard (except T3-designated captains)”. Agent activation needs separate verification. A catalog URL or GitHub file page isn't an installation directory.
 
 ## First conversation
 

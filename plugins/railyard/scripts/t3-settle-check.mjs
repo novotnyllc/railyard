@@ -42,6 +42,8 @@ function check() {
         json_type(payload_json, '$.lineage.parentThreadId') AS parent_type,
         json_type(payload_json, '$.lineage.relationshipToParent') AS rel_type,
         json_extract(payload_json, '$.lineage.rootThreadId') AS root_id,
+        json_extract(payload_json, '$.captain') IS NULL AND
+          json_extract(payload_json, '$.delegatedFrom') IS NULL AS ordinary_root,
         json_extract(payload_json, '$.autoSettleDisabledAt') AS auto_settle_disabled_at,
         json_extract(payload_json, '$.pinnedAt') AS pinned_at,
         json_extract(payload_json, '$.snoozedAt') AS snoozed_at,
@@ -61,6 +63,7 @@ function check() {
       row.parent_type === "null" &&
       row.rel_type === "null" &&
       row.root_id === threadId &&
+      row.ordinary_root === 1 &&
       row.auto_settle_disabled_at === null &&
       row.pinned_at === null &&
       row.snoozed_at === null &&

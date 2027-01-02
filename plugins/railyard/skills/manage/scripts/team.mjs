@@ -2,13 +2,18 @@
 import { readFileSync } from "node:fs";
 import { repoConfig } from "../../../hooks/repo-config.js";
 import { teamConfig } from "../../config/scripts/team-config.mjs";
-import { capabilityRows, t3Request } from "../../orchestrate/scripts/t3.mjs";
+import { capabilityRows, effortKeys, providerFor, t3Parent, t3Request, t3Target } from "../../orchestrate/scripts/t3.mjs";
 import { discover } from "../../orchestrate/scripts/bindings.mjs";
 import { managedDispatch } from "../../orchestrate/scripts/managed-worker.mjs";
 import { opaque } from "../../orchestrate/scripts/recovery.mjs";
 import { bundledNeon, route, withoutClaimedModels } from "../../orchestrate/scripts/route.mjs";
 import { expandSelect } from "../../orchestrate/scripts/select-packet.mjs";
 import { fields, inventory, layered, primaryAllowed, resolveChoice, roles, sameSetting, settingFor, validRole, validateTeam } from "./preferences.mjs";
+
+export const definitions = { engineer: ["engineer"], "engineering-lead": ["engineering-lead"], architect: ["architect"],
+  designer: ["product-designer"], security: ["security-engineer"],
+  quality: ["quality-lead"], review: ["quality-lead"], experience: ["product-researcher"],
+  research: ["product-researcher", "engineer"], investigation: ["reverse-engineer", "product-researcher", "engineer"] };
 
 // Security advises on requirements and evidence. Assessment is a separate fresh pass.
 const evidence = ["fact", "limit", "comparison", "diagnosis"];
@@ -29,16 +34,16 @@ function describe(role, rows, layers, owner) {
     sources: choice.sources, coverage: choice.cover, owner: owner ?? null };
 }
 
-function modes(layers, rule, execution) {
+function modes(layers, rule, execution, t3) {
   const policy = Object.assign({}, ...layers.map(layer => layer?.modes));
   const persistent = policy.persistent ?? "allow", ultracode = policy.ultracode ?? "exclude";
   const requested = rule.pin?.effort === "persistent";
   const hold = ultracode === "required" ? "ultracode-unverified" :
     (requested || rule.owner?.effort === "persistent") && persistent === "exclude" ? "persistent-excluded" :
-    !requested && persistent === "required" ? "persistent-preflight" : undefined;
-  return { persistent, ultracode, hold, owner: rule.owner?.worker ?? null,
+    (t3 && requested) || (!requested && persistent === "required") ? "persistent-preflight" : undefined;
+  return { persistent, ultracode, hold, owner: rule.owner?.worker ?? null, ...(t3 && { launcher: "t3" }),
     deadline: execution?.brief?.deadline ?? null, limits: execution?.brief?.limits ?? null,
-    persistentStatus: persistent === "exclude" ? "excluded" : "requires-owner-preflight",
+    persistentStatus: persistent === "exclude" ? "excluded" : t3 ? "unsupported-launcher" : "requires-owner-preflight",
     ultracodeStatus: ultracode === "exclude" ? "excluded" : "disabled-unverified-launcher" };
 }
 
@@ -71,9 +76,41 @@ function preference(row, rule, grant, rows, mandatory) {
   return { hold: restrictions.length ? "conflicting-choice" : "required-" + row.status };
 }
 
+// A worker can explain the team's T3 settings to its captain. Only the host can authorize a launch.
+function captainPreview(summary, rows, models) {
+  if (summary.modes.hold) return { ...summary, action: "blocked", reason: summary.modes.hold };
+  for (const role of summary.roles) {
+    if (role.role === "pm" || role.coverage === "pm") continue;
+    role.specialists = [...definitions[role.role.split(".")[0]]];
+    if (!primaryAllowed(role)) continue;
+    if (role.status === "unavailable" && models.providers.some(p => p?.omittedModels > 0)) {
+      role.hold = "t3-primary-unconfirmed";
+      continue;
+    }
+    for (const choice of [role, role.backup]) {
+      if (choice?.status !== "listed") continue;
+      const { model, provider, effort } = choice.effective;
+      const matches = rows.filter(r => !r.disputed && r.model === model && r.provider === provider &&
+        (r.providerInstanceId === models.inheritedProviderInstanceId || r.cross));
+      if (matches.length !== 1) {
+        choice.hold = matches.length ? "ambiguous-t3-instance" : "t3-instance";
+        break;
+      }
+      const [row] = matches;
+      const level = effort ?? row.default;
+      if (!row.levels.includes(level)) {
+        choice.hold = "unsupported-effort";
+        break;
+      }
+      choice.target = t3Target(row, level);
+    }
+  }
+  return { ...summary, action: "preview" };
+}
+
 export async function runTeam(input, command = "preview", options = {}) {
   if (!fields(input, ["models", "leadModels", "initiative", "lead", "assignments", "packet", "nonGit"]) ||
-      !["preview", "select", "dispatch"].includes(command)) throw Error("invalid-request");
+      !["preview", "captain", "select", "dispatch"].includes(command)) throw Error("invalid-request");
   if (repoConfig().off) return { action: "blocked", reason: "repository-off" };
   if (command === "dispatch") {
     const packet = expandSelect(input.packet);
@@ -86,6 +123,17 @@ export async function runTeam(input, command = "preview", options = {}) {
   if (lead !== undefined && (!fields(lead, ["model", "effort", "provider"]) || !lead.model ||
       Object.values(lead).some(value => typeof value !== "string" || !value.trim()))) {
     return { action: "blocked", reason: "invalid-lead", hint: "Use lead.model and optional lead.provider and lead.effort strings." };
+  }
+  if (command === "captain") {
+    const parent = t3Parent(input.models);
+    const { inheritedModel, inheritedOptions = [] } = input.models ?? {};
+    if (input.packet !== undefined || input.assignments !== undefined || !lead || !parent ||
+        (inheritedModel != null && inheritedModel !== lead.model) ||
+        (lead.provider && providerFor(parent.driverKind, lead.model) !== lead.provider) ||
+        !Array.isArray(inheritedOptions) || inheritedOptions.some(o =>
+          o?.id && o.id === effortKeys[parent.driverKind] && lead.effort && o.value !== lead.effort)) {
+      return { action: "blocked", reason: "captain-context" };
+    }
   }
   validateTeam(initiative);
   const { team, revision } = nonGit === true ? { team: {} } : teamConfig(process.cwd());
@@ -103,7 +151,7 @@ export async function runTeam(input, command = "preview", options = {}) {
   const table = [...names].map(role => role === "pm" ? describe(role, leadRows, layers, lead) : describe(role, rows, layers));
   const pm = table[0];
   const summary = { template: initiative.template ?? team.template ?? "small", revision, roles: table,
-    scope: nonGit ? "initiative-only" : "clone", modes: modes(layers, {}, packet?.execution) };
+    scope: nonGit ? "initiative-only" : "clone", modes: modes(layers, {}, packet?.execution, command === "captain") };
   const required = pm.selection !== "preference" || Object.values(pm.sources).some(scope => scope !== "template");
   const match = pm.effective && ["model", "provider", "effort"].every(k => !pm.effective[k] || pm.effective[k] === lead?.[k]);
   const bundled = bundledNeon(lead?.model) || bundledNeon((packet?.host?.t3?.capabilities ?? input.models)?.inheritedModel);
@@ -121,6 +169,7 @@ export async function runTeam(input, command = "preview", options = {}) {
     }
   }
   if (!packet) {
+    if (command === "captain") return captainPreview(summary, rows, input.models);
     if (command !== "preview" || assignments.length) throw Error("missing-packet");
     return summary;
   }
@@ -154,12 +203,7 @@ export async function runTeam(input, command = "preview", options = {}) {
       eligible.push(...deployments.filter(r => r.disputed && allowed.includes(r.providerInstanceId) &&
         (!t3.providerInstanceId || t3.providerInstanceId === r.providerInstanceId)));
     }
-    const row = { id, ...describe(role, eligible, scopes, rule.owner?.worker), modes: modes(scopes, rule, packet.execution) };
-    if (t3) {
-      row.modes.launcher = "t3";
-      if (row.modes.persistent !== "exclude") row.modes.persistentStatus = "unsupported-launcher";
-      if (rule.pin?.effort === "persistent") row.modes.hold ??= "persistent-preflight";
-    }
+    const row = { id, ...describe(role, eligible, scopes, rule.owner?.worker), modes: modes(scopes, rule, packet.execution, t3) };
     // Project and template settings stand until the host proves a change to them.
     const standing = layered(role, team, { template: initiative.template });
     const final = layered(role, ...scopes);

@@ -30,7 +30,8 @@
   `ce-babysit-pr` for a CE watch. Absence is healthy for native delivery.
 - In Codex, verify trust for each enabled Railyard hook. Check that
   `SessionStart` supplies startup guidance and `UserPromptSubmit` reminds
-  top-level T3 agents to check for completion. For managed Codex and Claude
+  ordinary top-level T3 agents to check for completion, excluding captains
+  and assigned workers. For managed Codex and Claude
   calls check both `PreToolUse` and `PostToolUse`. Ordinary calls stay silent.
   Antigravity imports startup and tool hooks but skips the prompt reminder.
 
@@ -68,5 +69,6 @@ Ponytail skill directly.
 
 Railyard 0.49.3 and later install a `SessionStart` hook on Antigravity.
 Earlier versions converted no hooks and need a reinstall. Verify that a fresh
-session received "Railyard routing and publishing" (or the `railyard.off`
-notice). Otherwise mark activation unknown.
+session received "Railyard routing and publishing" (in T3, "Railyard
+(except T3-designated captains)") or the `railyard.off`
+notice. Otherwise mark activation unknown.

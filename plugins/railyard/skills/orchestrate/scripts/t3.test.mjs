@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { readFileSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, readFileSync, mkdtempSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { updateAttempt } from "../../manage/scripts/t3-attempt.mjs";
@@ -499,7 +499,7 @@ function setup(t) {
   const config = join(import.meta.dirname, "../../config/scripts/config.mjs");
   const team = join(import.meta.dirname, "../../manage/scripts/team.mjs");
   const project = (command, body) => JSON.parse(call(process.execPath, [config, "team", command], JSON.stringify(body)));
-  const preview = body => JSON.parse(call(process.execPath, [team, "preview"], JSON.stringify(body)));
+  const preview = (body, command = "preview") => JSON.parse(call(process.execPath, [team, command], JSON.stringify(body)));
   return { dir, project, preview, call };
 }
 
@@ -546,6 +546,87 @@ test("project setup can use the capability response without installing roles or 
   assert.equal(preview({ models }).roles.find(r => r.role === "investigation").effective.model, neon);
   models.providers[2].models.shift();
   assert.throws(() => update({ models, patch: { roles }, revision: stored.revision }));
+});
+
+test("a captain's team lookup uses saved roles and exact T3 targets without starting or claiming work", t => {
+  const { dir, project, preview } = setup(t);
+  const models = capabilities();
+  const lead = { provider: "openai", model: astra, effort: "medium" };
+  const lookup = initiative => preview({ models, lead, initiative }, "captain");
+  const role = (team, name) => team.roles.find(r => r.role === name);
+  const small = lookup();
+  assert.equal(small.action, "preview");
+  assert.equal(small.template, "small");
+  assert.equal(small.modes.launcher, "t3");
+  assert.equal(small.modes.persistentStatus, "unsupported-launcher");
+  assert.equal(role(small, "pm").target, undefined);
+  assert.equal(role(small, "architect").coverage, "pm");
+  assert.equal(role(small, "architect").target, undefined);
+  assert.deepEqual(role(small, "engineer").target, {
+    driverKind: "claudeAgent", providerInstanceId: "vendor", model: opus, options: { effort: "medium", ultracode: false }
+  });
+  assert.equal(role(preview({ models, lead }), "engineer").target, undefined);
+  const patch = { template: "product", roles: {
+    "engineer.web": { model: "neon", effort: "high", backup: { model: "astra", effort: "medium" } }
+  } };
+  const saved = project("update", { revision: "absent", models, patch });
+  const product = lookup();
+  assert.equal(product.revision, saved.revision);
+  assert.equal(role(product, "architect").target.model, astra);
+  const web = role(product, "engineer.web");
+  assert.deepEqual(web.specialists, ["engineer"]);
+  assert.deepEqual(web.target, { driverKind: "antigravity", providerInstanceId: "direct",
+    model: neon, options: { thought_level: "high" } });
+  assert.equal(web.selection, "ordered-pair");
+  assert.deepEqual(web.backup.target.options, { reasoningEffort: "medium" });
+  assert.deepEqual(role(product, "review").specialists, ["quality-lead"]);
+  assert.deepEqual(role(product, "review").target.options, { reasoningEffort: "high" });
+  const override = lookup({ roles: { "engineer.web": { model: astra, effort: "high", only: true } } });
+  assert.equal(role(override, "engineer.web").target.model, astra);
+  assert.equal(role(override, "engineer.web").backup, null);
+  assert.deepEqual(project("show"), saved);
+  assert.equal(existsSync(join(dir, ".git", "railyard")), false);
+  assert.equal(existsSync(join(dir, "routing")), false);
+  assert.doesNotMatch(JSON.stringify(product), /"tool"|"args"|"clientRequestId"|"taskId"|"verified"/);
+});
+
+test("captain previews hold ambiguous or unsupported settings and cannot authorize a managed assignment", async () => {
+  const lead = { model: astra, provider: "openai", effort: "medium" };
+  const lookup = (models, extra) => runTeam({ nonGit: true, lead, models, ...extra }, "captain");
+  const engineer = async c => (await lookup(c)).roles.find(r => r.role === "engineer");
+  const duplicate = capabilities();
+  duplicate.providers.push({ ...duplicate.providers[1], providerInstanceId: "other" });
+  assert.equal((await engineer(duplicate)).target, undefined);
+  const mixed = capabilities();
+  mixed.providers[0].models.push({ ...mixed.providers[0].models[0], id: "anthropic/" + opus });
+  assert.equal((await engineer(mixed)).status, "ambiguous");
+  assert.equal((await engineer(mixed)).target, undefined);
+  const restricted = capabilities();
+  restricted.providers[1].canRunCrossProviderChildTask = false;
+  assert.equal((await engineer(restricted)).hold, "t3-instance");
+  const pair = { initiative: { roles: { engineer: { model: "opus", backup: { model: astra, effort: "high" } } } } };
+  const missing = capabilities();
+  missing.providers.splice(1, 1);
+  for (const models of [duplicate, mixed, restricted, missing]) {
+    const row = (await lookup(models, pair)).roles.find(r => r.role === "engineer");
+    assert.equal(row.target, undefined);
+    assert.equal(row.backup.target, undefined);
+    assert.ok(row.hold || row.status === "ambiguous");
+  }
+  missing.providers[0].omittedModels = 0;
+  const absent = await lookup(missing, pair);
+  assert.equal(absent.roles.find(r => r.role === "engineer").backup.target.model, astra);
+  const conflict = capabilities();
+  conflict.inheritedOptions = [{ id: "reasoningEffort", value: "high" }];
+  for (const query of [{ models: [] }, { packet: packet() }, { assignments: [{ id: "one", role: "review" }] },
+    { models: conflict }, { models: { ...capabilities(), inheritedModel: neon } },
+    { lead: { model: astra, provider: "antigravity" } },
+    { initiative: { modes: { persistent: "required" } } }, { initiative: { roles: { pm: { model: "neon" } } } }]) {
+    const result = await lookup(capabilities(), query);
+    assert.equal(result.action, "blocked");
+    assert.ok(!result.roles?.some(role => role.target));
+  }
+  assert.equal(decide(packet("main")).action, "blocked");
 });
 
 test("current checkout, parent and instance are mandatory even with a permissive grant", async () => {

@@ -10,6 +10,47 @@ Codex `$railyard:manage Start from brief.md` · Claude Code
 `/railyard:manage Resume <initiative>`. Elsewhere explicitly invoke the
 discovered Manage skill or supply this file from the installed plugin.
 
+## Captain teams
+
+Only if T3 designates you captain, follow its instructions and skip the
+ordinary workflow below. On an explicit team request, use one approved
+project thread for local operations. Give it the outcome, limits, current
+captain model, provider and known effort, and your current
+`orchestrator_capabilities` response. Keep private catalog data within
+the approved destination. Reuse that thread for changes and resume.
+
+**Assigned thread.** Follow [captain assignments](../../references/t3.md#captain-assignments).
+From the intended checkout run
+`node "$plugin/skills/manage/scripts/team.mjs" captain` with JSON on stdin.
+Use the captain's snapshot as `models` and its actual settings as `lead`,
+for example `{"model":"gpt-6.3-astra","provider":"openai","effort":"high"}`.
+Use [team preview](references/team.md#preview-and-setup) for `leadModels`,
+`initiative` and non-Git scope. Keep your own catalog and lead out.
+Return the revision, applicable roles, sources, specialist choices, targets,
+backups and gaps. For an explicit project save use
+[Config](../config/SKILL.md#project-team) with the inspected revision and
+repeat the lookup. Preview or setup alone starts no role work. For a start,
+verify only the needed [specialists](../../references/specialists.md#eligibility)
+in the destination and return permitted briefs or any activation gaps.
+
+**Captain.** For an authorized start, check the revision, permissions,
+budget, user pins and each proposed `target` against the current host.
+Pass the matching provider instance, driver, model and `options` to
+`delegate_task`. Give each thread the team role, verified specialist brief,
+scope, dependencies, limits, checks and evidence to return. Use T3's
+supported task role for the work. PM coverage keeps decisions here and sends any research
+or implementation to a thread. Reuse eligible owners with `t3_thread_send`
+and commission independent review in a fresh thread. Return owner and
+execution evidence with the combined result.
+
+Hold blocked, ambiguous or unverified requirements. Treat omissions as
+unknown. A listed backup alone never authorizes substitution. Apply the
+[backup rules](references/team.md#responsibilities-and-changes) before dispatch.
+A preview grants no launch authority or proof of execution. Keep the existing
+PM and claim. On resume reconcile owners, active work and evidence before
+assigning more. Never create a competing checkpoint or treat a captain lookup
+as a [managed reservation](references/continuity.md#t3-attempts).
+
 ## Teams
 
 Use Manage only on explicit request. Discovery alone never authorizes a

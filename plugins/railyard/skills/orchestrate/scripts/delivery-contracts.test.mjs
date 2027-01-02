@@ -1991,6 +1991,24 @@ test("handoff resumes automatically after one claim and stops only on hazards", 
   assert.match(continuity, /settle every attempt and release every writer.*rebind-parent.*newParentThreadId/);
 });
 
+test("T3 captains delegate to threads while workers retain delivery gates and ordinary PMs keep the existing protocol", () => {
+  const guide = flat(read("references/t3.md"));
+  const [roles, ordinary] = guide.split("## Ordinary threads");
+  const [captain, worker] = roles.split("## Captain assignments");
+  assert.match(captain, /Only current T3 host instructions.*message_user.*user_status_update/);
+  assert.match(captain, /t3_thread_send.*delegate_task.*isolation: "worktree".*Never poll or wait/);
+  assert.match(captain, /user-only questions and approvals.*explicit authority.*combined outcome.*thread links and PR links/);
+  assert.match(worker, /review gates.*existing PM.*PR watch.*two rounds of review fixes.*size, scope and outstanding findings/);
+  for (const entry of [orchestrate, read("skills/manage/SKILL.md"), deliver]) {
+    assert.match(entry, /t3\.md#captain-assignments/);
+  }
+  assert.match(worker, /manage\/SKILL\.md#captain-teams/);
+  const teams = flat(read("skills/manage/SKILL.md").split("## Captain teams")[1].split("## Teams")[0]);
+  assert.match(teams, /Assigned thread.*team\.mjs" captain.*captain's snapshot.*`models`.*`lead`/);
+  assert.match(teams, /setup alone starts no role work.*authorized start.*target.*delegate_task.*independent review in a fresh thread/);
+  assert.match(ordinary, /same-harness.*authorizeT3.*PM owns host-only operations.*PR watches/);
+});
+
 test("pivots protect active PMs, offer Manage once, and guard default T3 auto-settle", () => {
   const titles = flat(read("references/task-titles.md"));
   const readme = flat(read("../../README.md"));

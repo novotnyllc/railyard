@@ -87,6 +87,15 @@ export function t3Request(host, id) {
 
 export const requiresT3 = (host, rule) => rule?.pin?.transport === "t3" || !!t3Request(host, rule?.id);
 
+export function t3Parent(c) {
+  if (!Array.isArray(c?.providers) || !t3Id(c.parentThreadId) || !t3Id(c.inheritedProviderInstanceId) ||
+      !runtime.includes(c.runtimeMode) || !["default", "plan"].includes(c.interactionMode) ||
+      !["appOwnedSubagents", "asyncPolling", "threadManagement", "cancellation", "incrementalThreadRead"]
+        .every(key => c.features?.[key] === true) ||
+      !unique(c.providers, c.inheritedProviderInstanceId, "providerInstanceId")) return;
+  return c.providers.find(p => p?.providerInstanceId === c.inheritedProviderInstanceId);
+}
+
 export function t3Inventory(host) {
   const { t3, session, grants } = host;
   const c = t3?.capabilities;
@@ -94,13 +103,10 @@ export function t3Inventory(host) {
   if (!shape(t3, ["environmentId", "projectId", "workspace", "base", "revision", "checkedAt", "requests", "capabilities"]) ||
       !t3Id(session) || !t3Id(t3?.environmentId) || !t3Id(t3.projectId) || !hash(t3.workspace) ||
       typeof t3.base !== "string" || !/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(t3.base) || t3.revision !== host.revision ||
-      !Array.isArray(c?.providers) || c.parentThreadId !== session || !t3Id(c.inheritedProviderInstanceId) ||
-      !runtime.includes(c.runtimeMode) || !["default", "plan"].includes(c.interactionMode) ||
-      !Array.isArray(grants) || !["appOwnedSubagents", "asyncPolling", "threadManagement", "cancellation", "incrementalThreadRead"]
-        .every(key => c.features?.[key] === true)) return gap;
-  const parent = c.providers.find(p => p?.providerInstanceId === c.inheritedProviderInstanceId);
-  if (!parent || !unique(c.providers, c.inheritedProviderInstanceId, "providerInstanceId") ||
-      harness[parent.driverKind] !== host.client || (/neon/i.test(c.inheritedModel) && !regular.includes(c.inheritedModel))) return gap;
+      c?.parentThreadId !== session || !Array.isArray(grants)) return gap;
+  const parent = t3Parent(c);
+  if (!parent || harness[parent.driverKind] !== host.client ||
+      (/neon/i.test(c.inheritedModel) && !regular.includes(c.inheritedModel))) return gap;
   const rows = capabilityRows(c).filter(r => !r.disputed);
   const routes = [];
   for (const g of grants) {
@@ -170,15 +176,18 @@ export function t3Failure({ task, constraint, review, target, isolatedReview }, 
   }
 }
 
+export function t3Target({ driverKind, providerInstanceId, model, option, toggle }, effort) {
+  return { driverKind, providerInstanceId, model, options: { [option]: effort, ...(toggle && { ultracode: false }) } };
+}
+
 export function t3Assignment(unit, r, effort, effective, host) {
   const { task, constraint, review, operation } = unit;
   const { binding, request: q } = r;
-  const { environmentId, projectId, providerInstanceId, driverKind, model, isolation } = binding;
+  const { environmentId, projectId, isolation } = binding;
   const { owner } = constraint;
   if (effort !== effective || (owner && effort !== owner.effort)) return;
   const clientRequestId = digest([host.session, projectId, task.id, q.attempt]);
-  const options = { [r.option]: effort, ...(r.toggle && { ultracode: false }) };
-  const target = { driverKind, environmentId, projectId, providerInstanceId, model, options };
+  const target = { ...t3Target(r, effort), environmentId, projectId };
   const args = owner ? { environmentId, threadId: owner.worker, mode: "auto", clientRequestId } :
     { target, isolation, runtimeMode: "inherit", interactionMode: "inherit", mode: "async",
       role: review ? "review" : role[operation] ?? "general", clientRequestId };

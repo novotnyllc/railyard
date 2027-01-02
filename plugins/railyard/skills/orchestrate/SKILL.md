@@ -7,8 +7,10 @@ description: "Coordinate explicit Railyard requests, long or complex tasks, mult
 
 ## Where to start
 
+T3-designated captains [delegate](../../references/t3.md#captain-assignments).
+
 Give the outcome or plan path. Apply [smallest system](../../references/smallest-system.md)
-before planning or [execution](../../references/agent-coordination.md#plan-execution).
+before [planning/execution](../../references/agent-coordination.md#plan-execution).
 
 - Codex `$railyard:orchestrate <plan-path>`
 - Claude Code `/railyard:orchestrate <plan-path>`
@@ -18,7 +20,7 @@ Already assigned? Return evidence. Never re-enter Orchestrate or redispatch the 
 
 ## Direct invocation
 
-For standalone reviews apply [direct review](../../references/lead-relaunch.md#direct-review) first.
+Standalone reviews start with [direct review](../../references/lead-relaunch.md#direct-review).
 
 Before dispatch or execution check current lead model and effort from live host metadata. [Assess fit](../../references/agent-coordination.md#recommend-a-relaunch) at any level. Respect pins. Only for verified better quality or lower cost at equal quality, recommend the exact model and effort with one copyable prompt and stop. Never switch the lead automatically.
 
