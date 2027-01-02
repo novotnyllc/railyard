@@ -50,11 +50,12 @@ const roles = [
 ];
 const outputs = roles.flatMap(([, , names]) => names);
 export const validOutputs = values => unique(values, v => outputs.includes(v)) && values.length > 0;
+const validEndpoint = (outputs, endpoint) => !outputs.includes("publish") || endpoint === "external";
 
 function validTask(t) {
   return fields(t, ["id", "outputs", "scope", "effects", "resources", "checks", "designCheck", "dependencies", "data", "tools", "endpoint"]) &&
     opaque(t.id) && opaque(t.scope) && validOutputs(t.outputs) &&
-    (!t.outputs.includes("publish") || t.endpoint === "external") &&
+    validEndpoint(t.outputs, t.endpoint) &&
     unique(t.checks) && t.checks.length && (t.designCheck === undefined ||
       (t.outputs.includes("design") && t.checks.includes(t.designCheck))) &&
     unique(t.dependencies) && unique(t.effects, v => v === "write") &&
@@ -218,9 +219,20 @@ function preferredEffort(effort, required, target, floor) {
   return !effort || (!required && efforts.indexOf(effort) < efforts.indexOf(target)) ? floor : effort;
 }
 
-// A preview has deliverables and a listing, but no grant, attempts or launch authority.
-export function previewEffort(outputs, levels, effort, required, independent) {
-  const { target, review } = derive({ outputs, checks: [] }, independent ? { review: "independent" } : {}, []);
+function mixedDesign(outputs) {
+  return outputs.includes("design") && outputs.some(name => ["code", "tests", "repair", "documentation"].includes(name));
+}
+
+// A new T3 assignment is local and has no prior design check, owner or launch authority.
+export function previewAssignment(outputs, requiresReview) {
+  if (!validEndpoint(outputs, "local")) return blocked("invalid-request");
+  if (mixedDesign(outputs)) return blocked("separate-design");
+  const unit = derive({ outputs, checks: [], effects: [] }, requiresReview ? { review: "independent" } : {}, []);
+  if (unit.review && !independent(unit)) return blocked("independent-review");
+  return unit;
+}
+
+export function previewEffort({ target, review }, levels, effort, required) {
   const wanted = preferredEffort(effort, required, target, supportedTarget(target, review, levels));
   if (levels.includes(wanted) && efforts.indexOf(wanted) >= efforts.indexOf(target)) return wanted;
 }
@@ -1182,9 +1194,7 @@ function evaluate(input, { lookup, snapshot, now = Math.floor(Date.now() / 1000)
     const unresolvedAttempt = launcher ? constraint.attempts?.some(a => a.outcome !== "not-started")
       : unresolved(constraint, handoff);
     // A settled design is an input. Never silently downgrade a genuine decision.
-    const mixed = task.outputs.includes("design") &&
-      task.outputs.some(name => ["code", "tests", "repair", "documentation"].includes(name));
-    const split = mixed && !unit.satisfied && (!task.designCheck ||
+    const split = mixedDesign(task.outputs) && !unit.satisfied && (!task.designCheck ||
       observations.get(task.id).some(r => r.check === task.designCheck && r.status === "passed"));
     const decisionGuard = guardDecision(unit) ?? (split ? blocked("separate-design") : undefined);
     unit.guard = handoff?.action === "blocked" ? handoff : unresolvedAttempt ? blocked("reconcile-attempt") :

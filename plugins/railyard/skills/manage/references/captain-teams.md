@@ -24,6 +24,14 @@ limits, current captain model, provider and known effort, and your current
 `orchestrator_capabilities` response. Keep private catalog data within
 the approved destination. Reuse that thread for changes and resume.
 
+For backup decisions, pass the captain's actual call arguments as
+`capabilityRequest` alongside `models` in the Railyard input. Use a fresh,
+unfiltered `orchestrator_capabilities` call with `{"refresh":true}` and
+the actual `environmentId` if specified. Respect T3's call limits.
+Search filters models before T3 counts `omittedModels`. Missing request
+evidence, a search, omissions or restricted access leave the backup on
+hold. Never reconstruct the arguments or combine listings.
+
 **Assigned thread.** From the intended checkout run
 `node "$plugin/skills/manage/scripts/team.mjs" captain` with JSON on stdin.
 Use the captain's snapshot as `models` and its actual settings as `lead`,
@@ -34,6 +42,8 @@ For proposed work include [deliverables](../../../references/native-selection.md
 by role, for example `"outputs":{"engineer.webhook":["tests"],"review":["finding"]}`.
 Use `adversarial-finding` for an adversarial review. Omit `outputs` to inspect
 settings alone. Only named work gets targets. Recheck when the work changes.
+Separate findings from other work and design decisions from edits.
+For security assessments use a fresh isolated worktree.
 An incompatible PM cannot cover a restricted role. Report the conflict.
 Return the revision, applicable roles, sources, specialist choices, targets,
 backups and gaps. For “my saved team” require a saved configuration in

@@ -34,12 +34,16 @@ function enabled(p, c) {
     (p.runtimeModes == null || (Array.isArray(p.runtimeModes) && p.runtimeModes.includes(c.runtimeMode)));
 }
 
-// An empty catalog from a restricted or unauthenticated instance cannot prove absence.
-export function confirmsAbsence(c, names) {
+// T3 counts omissions after search. Only the original unfiltered request plus
+// the full response can establish that no primary deployment was filtered out.
+export function completeForPrimary(c, request, names, rows) {
+  if (!shape(request, ["refresh", "environmentId"]) || request.refresh !== true ||
+      (request.environmentId !== undefined && !t3Id(request.environmentId))) return false;
   return c.providers.every(p => enabled(p, c) && unique(c.providers, p.providerInstanceId, "providerInstanceId") &&
     (p.providerInstanceId === c.inheritedProviderInstanceId || p.canRunCrossProviderChildTask === true) &&
     (p.omittedModels === undefined || p.omittedModels === 0) &&
-    Array.isArray(p.models) && p.models.every(m => canonical(m?.id) && !names.includes(m.id)));
+    Array.isArray(p.models) && p.models.every(m => canonical(m?.id) && (!names.includes(m.id) ||
+      rows.some(r => !r.disputed && r.providerInstanceId === p.providerInstanceId && r.model === m.id))));
 }
 
 export function validLeadEffort(driver, effort) {

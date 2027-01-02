@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { appendFileSync, existsSync, readFileSync } from "node:fs";
+import { appendFileSync, chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { astra, neon, opus, capabilities, packet, options, setup } from "../../orchestrate/scripts/test/t3-fixture.mjs";
@@ -7,6 +7,7 @@ import { runTeam } from "./team.mjs";
 
 const role = (team, name) => team.roles.find(r => r.role === name);
 const lead = { model: astra, provider: "openai", effort: "medium" };
+const capabilityRequest = { refresh: true };
 
 test("a project thread can list the current templates before a captain selects one, without a catalog or save", t => {
   const { dir, project, preview, call } = setup(t);
@@ -52,8 +53,9 @@ test("a project thread can list the current templates before a captain selects o
 test("a captain's team lookup uses saved roles and exact T3 targets without starting or claiming work", t => {
   const { dir, project, preview } = setup(t);
   const models = capabilities();
+  delete models.providers[0].omittedModels;
   const outputs = { engineer: ["code"], architect: ["architecture"], review: ["finding"], "engineer.web": ["tests"] };
-  const lookup = initiative => preview({ models, lead, initiative, outputs }, "captain");
+  const lookup = initiative => preview({ models, lead, initiative, outputs, capabilityRequest }, "captain");
   const small = lookup();
   assert.equal(small.action, "preview");
   assert.equal(small.template, "small");
@@ -113,7 +115,7 @@ test("captain previews hold ambiguous or unsupported settings and cannot authori
     assert.ok(row.hold || row.status === "ambiguous");
   }
   missing.providers[0].omittedModels = 0;
-  const absent = await lookup(missing, pair);
+  const absent = await lookup(missing, { ...pair, capabilityRequest });
   assert.equal(absent.roles.find(r => r.role === "engineer").backup.target.model, astra);
   const conflict = capabilities();
   conflict.inheritedOptions = [{ id: "reasoningEffort", value: "high" }];
@@ -146,7 +148,7 @@ test("a filtered primary in a complete T3 catalog cannot unlock a captain's comp
     review: { model: astra, effort: "high", only: true } };
   const saved = project("update", { revision: "absent", models, patch: { template: "product", roles } });
   models.providers[1].constraints.push("approval-required");
-  const product = preview({ models, lead, outputs: { "engineer.webhook": ["tests"], review: ["finding"] } }, "captain");
+  const product = preview({ models, lead, capabilityRequest, outputs: { "engineer.webhook": ["tests"], review: ["finding"] } }, "captain");
   const engineer = product.roles.find(r => r.role === "engineer.webhook");
   assert.equal(engineer.hold, "t3-primary-unconfirmed");
   assert.equal(engineer.backup.target, undefined);
@@ -173,15 +175,54 @@ test("team lookup fails closed on redirected or failed config reads and ignores 
       assert.deepEqual(preview(query, command), { action: "blocked", reason });
     }
   };
-  env.GIT_CONFIG = "/dev/null";
-  check("repository-settings-unavailable");
-  assert.throws(() => project("show"), /repository-settings-unavailable/);
+  for (const redirect of ["/dev/null", ""]) {
+    env.GIT_CONFIG = redirect;
+    check("repository-settings-unavailable");
+    assert.throws(() => project("show"), /repository-settings-unavailable/);
+  }
   delete env.GIT_CONFIG;
   appendFileSync(join(dir, ".git", "config"), '[railyard]\n\tnotes = ' + "x".repeat(1048576) + '\n');
   check("repository-off");
+  call("git", ["config", "--unset", "railyard.off"]);
+  const marker = join(dir, ".git", "railyard-off");
+  mkdirSync(marker);
+  check("repository-settings-unavailable");
+  rmSync(marker, { recursive: true });
+  writeFileSync(marker, join(dir, ".git"));
+  if (process.getuid?.() !== 0) {
+    chmodSync(marker, 0);
+    check("repository-settings-unavailable");
+    chmodSync(marker, 0o600);
+  }
+  check("repository-off");
+  rmSync(marker);
+  assert.equal(preview({}, "list").savedTemplate, "product");
+  assert.equal(role(preview(input, "captain"), "engineer").target.model, opus);
   assert.equal(setup(t).preview({}, "list").revision, "absent");
   appendFileSync(join(dir, ".git", "config"), '[broken\n');
   check("repository-settings-unavailable");
+});
+
+test("PM-covered roles follow the lead picker only, while Product specialists use the worker picker", async () => {
+  const full = capabilities(), missing = capabilities();
+  missing.providers[0].models = [];
+  const roles = { architect: { effort: "high", only: true }, experience: { effort: "high", only: true } };
+  const outputs = { architect: ["architecture"], experience: ["recommendation"] };
+  const lookup = (models, leadModels, template, settings = roles) => runTeam({ models, leadModels, outputs,
+    nonGit: true, lead: { ...lead, effort: "high" }, initiative: { template, roles: settings } }, "captain");
+  const covered = await lookup(missing, full, "small", { ...roles, pm: { model: "astra", effort: "high" } });
+  const restricted = await lookup(full, missing, "small");
+  const specialists = await lookup(full, missing, "product");
+  const unavailable = await lookup(missing, full, "product");
+  assert.equal(role(covered, "pm").status, "current");
+  for (const name of Object.keys(roles)) {
+    assert.deepEqual(role(covered, name).owner, { ...lead, effort: "high" });
+    assert.equal(role(covered, name).hold, undefined);
+    assert.equal(role(restricted, name).hold, "pm-coverage");
+    assert.equal(role(restricted, name).owner, null);
+    for (const team of [covered, restricted, unavailable]) assert.equal(role(team, name).target, undefined);
+    assert.equal(role(specialists, name).target.model, astra);
+  }
 });
 
 test("Small PM coverage respects sparse restrictions and never creates a PM claim", async () => {
@@ -204,13 +245,18 @@ test("Small PM coverage respects sparse restrictions and never creates a PM clai
 });
 
 test("named captain deliverables match the Manage selector independently of provider defaults", async () => {
-  for (const [name, output, expected] of [["architect", "architecture", "high"], ["designer", "design", "high"],
-    ["engineering-lead", "substantial-plan", "high"], ["review", "adversarial-finding", "high"],
-    ["review", "finding", "medium"], ["engineer.webhook", "tests", "medium"]]) {
+  for (const [name, outputs, expected] of [["architect", ["architecture"], "high"], ["designer", ["design"], "high"],
+    ["engineering-lead", ["substantial-plan"], "high"], ["review", ["adversarial-finding"], "high"],
+    ["review", ["finding"], "medium"], ["engineer.webhook", ["tests"], "medium"],
+    ["engineer", ["architecture"], "high"], ["engineer", ["code", "architecture"], "high"],
+    ["security", ["architecture"], "high"], ["security", ["finding"], "medium"],
+    ["engineer", ["architecture", "finding"], "independent-review"], ["review", ["finding", "repair"], "independent-review"],
+    ["review", ["finding", "code"], "independent-review"], ["security", ["code"], "independent-review"],
+    ["engineer", ["design", "tests"], "separate-design"], ["engineer", ["publish"], "invalid-request"]]) {
     const initiative = { template: "product", roles: { [name]: { model: "astra", only: true } } };
     for (const value of ["low", "medium", undefined]) {
       const p = packet("main");
-      p.host.t3.requests[0].purpose = "work";
+      Object.assign(p.host.t3.requests[0], { purpose: "work", isolation: "worktree" });
       const models = p.host.t3.capabilities;
       const option = models.providers[0].models[0].options[0];
       option.values.unshift("low");
@@ -218,16 +264,31 @@ test("named captain deliverables match the Manage selector independently of prov
       else option.default = value;
       const input = { nonGit: true, lead, initiative };
       const [task] = p.tasks;
-      task.outputs = [output];
+      task.outputs = outputs;
       const source = { id: task.id, ref: "director" };
       const resolveChoice = facts => ({ ...facts, assignment: { source, choice: initiative.roles[name] },
         origin: "user", revoked: false, expiresAt: Number.MAX_SAFE_INTEGER });
       const result = await runTeam({ ...input, packet: p, assignments: [{ id: task.id, role: name, source }] },
         "preview", { ...options, resolveChoice, authorizeT3: () => true });
-      const [decision] = result.decisions;
+      const decision = result.decisions?.[0] ?? result;
+      const preview = async () => role(await runTeam({ ...input, models, outputs: { [name]: outputs },
+        capabilityRequest }, "captain"), name);
+      if (decision.action === "blocked") {
+        assert.equal(decision.reason, expected);
+        const held = await preview();
+        assert.equal(held.hold, decision.reason);
+        assert.equal(held.target, undefined);
+        delete models.providers[0].omittedModels;
+        initiative.roles[name] = { model: "astra", backup: { model: "opus" } };
+        const pair = await preview();
+        assert.equal(pair.hold, decision.reason);
+        assert.equal(pair.target, undefined);
+        assert.equal(pair.backup.target, undefined);
+        continue;
+      }
+      assert.equal(decision.action, "assign");
       assert.equal(decision.effort, expected, JSON.stringify(decision));
-      const team = await runTeam({ ...input, models, outputs: { [name]: task.outputs } }, "captain");
-      const target = role(team, name).target;
+      const { target } = await preview();
       assert.equal(target.model, decision.model);
       assert.equal(target.options.reasoningEffort, decision.effort);
     }
@@ -254,7 +315,7 @@ test("captain targets require actual work, preserve hard effort and raise soft p
 
 test("only a proven eligible primary failure permits previewing an ordered backup", async () => {
   const initiative = { roles: { engineer: { model: "opus", effort: "high", backup: { model: "astra" } } } };
-  const lookup = async models => role(await runTeam({ lead, models, nonGit: true, initiative,
+  const lookup = async (models, capabilityRequest) => role(await runTeam({ lead, models, capabilityRequest, nonGit: true, initiative,
     outputs: { engineer: ["code"] } }, "captain"), "engineer");
   for (const change of [
     p => { p.models[0].options[0].values = ["medium"]; p.canRunCrossProviderChildTask = false; },
@@ -267,13 +328,41 @@ test("only a proven eligible primary failure permits previewing an ordered backu
     const models = capabilities();
     delete models.providers[0].omittedModels;
     change(models.providers[1]);
-    const row = await lookup(models);
+    const row = await lookup(models, capabilityRequest);
     assert.ok(row.hold, String(change));
     assert.equal(row.backup.target, undefined, String(change));
   }
   const eligible = capabilities();
+  delete eligible.providers[0].omittedModels;
+  const primary = await lookup(eligible);
+  assert.equal(primary.target.model, opus);
+  assert.equal(primary.backup.target, undefined);
+  const restricted = { ...structuredClone(eligible.providers[1]), providerInstanceId: "second", canRunChildTask: false,
+    constraints: ["authentication-required"] };
   eligible.providers[1].models[0].options[0].values = ["medium"];
-  assert.equal((await lookup(eligible)).backup.target.model, astra);
+  eligible.providers.push(restricted);
+  const incomplete = await lookup(eligible, capabilityRequest);
+  assert.equal(incomplete.hold, "t3-primary-unconfirmed");
+  assert.equal(incomplete.backup.target, undefined);
+  eligible.providers.pop();
+  assert.equal((await lookup(eligible, capabilityRequest)).backup.target.model, astra);
+  eligible.providers[0].omittedModels = 1;
+  assert.equal((await lookup(eligible, capabilityRequest)).backup.target, undefined);
+  // T3 search counts only matching models when computing omittedModels.
+  delete eligible.providers[0].omittedModels;
+  for (const p of eligible.providers) p.models = p.models.filter(m => m.id.includes("astra"));
+  for (const request of [undefined, {}, { refresh: false }, { refresh: true, search: "astra" }]) {
+    const row = await lookup(eligible, request);
+    assert.equal(row.hold, "t3-primary-unconfirmed");
+    assert.equal(row.target, undefined);
+    assert.equal(row.backup.target, undefined);
+  }
+  const refreshed = capabilities();
+  delete refreshed.providers[0].omittedModels;
+  refreshed.providers[1].models = [];
+  const confirmed = await lookup(refreshed, { ...capabilityRequest, environmentId: "here" });
+  assert.equal(confirmed.backup.target.model, astra);
+  assert.equal(confirmed.backup.target.options.reasoningEffort, "medium");
 });
 
 test("missing lead effort cannot bypass inherited option validation", async () => {

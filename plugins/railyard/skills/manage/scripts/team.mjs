@@ -2,12 +2,12 @@
 import { readFileSync } from "node:fs";
 import { repoConfig } from "../../../hooks/repo-config.js";
 import { teamConfig } from "../../config/scripts/team-config.mjs";
-import { capabilityRows, confirmsAbsence, t3Request, t3Target } from "../../orchestrate/scripts/t3.mjs";
+import { capabilityRows, completeForPrimary, t3Request, t3Target } from "../../orchestrate/scripts/t3.mjs";
 import { consistentLead } from "../../orchestrate/scripts/t3-observation.mjs";
 import { discover } from "../../orchestrate/scripts/bindings.mjs";
 import { managedDispatch } from "../../orchestrate/scripts/managed-worker.mjs";
 import { opaque } from "../../orchestrate/scripts/recovery.mjs";
-import { bundledNeon, previewEffort, route, validOutputs, withoutClaimedModels } from "../../orchestrate/scripts/route.mjs";
+import { bundledNeon, previewAssignment, previewEffort, route, validOutputs, withoutClaimedModels } from "../../orchestrate/scripts/route.mjs";
 import { expandSelect } from "../../orchestrate/scripts/select-packet.mjs";
 import { fields, inventory, layered, namesFor, primaryAllowed, resolveChoice, roles, sameSetting, settingFor, templates, validRole, validateTeam } from "./preferences.mjs";
 
@@ -20,13 +20,19 @@ export const definitions = { engineer: ["engineer"], "engineering-lead": ["engin
 const evidence = ["fact", "limit", "comparison", "diagnosis"];
 const advice = ["design", "architecture", "plan", "substantial-plan", "recommendation", ...evidence];
 
+function securityAssessment(role, task, review) {
+  return role === "security" && (!!review || task.effects?.length > 0 ||
+    !Array.isArray(task.outputs) || task.outputs.some(output => !advice.includes(output)));
+}
+
 export function evidenceOnly(task, defaults) {
   const effects = task?.effects ?? defaults?.effects;
   return effects?.length === 0 && Array.isArray(task?.outputs) && task.outputs.every(o => evidence.includes(o));
 }
 
-function describe(role, rows, layers, owner) {
+function describe(role, rows, layers, owner, coveredRows = rows) {
   const choice = layered(role, ...layers);
+  if (choice.cover === "pm") rows = coveredRows;
   const primary = resolveChoice(choice, rows);
   const selection = choice.only ? "only" : choice.backup ? "ordered-pair" :
     choice.backup === null ? "no-backup" : "preference";
@@ -78,19 +84,30 @@ function preference(row, rule, grant, rows, mandatory) {
 }
 
 // A worker can explain the team's T3 settings to its captain. Only the host can authorize a launch.
-function captainPreview(summary, rows, models, outputs) {
+function captainPreview(summary, rows, { models, capabilityRequest, outputs = {} }) {
   if (summary.modes.hold) return { ...summary, action: "blocked", reason: summary.modes.hold };
   for (const role of summary.roles) {
     if (role.role === "pm" || role.coverage === "pm") continue;
     role.specialists = [...definitions[role.role.split(".")[0]]];
     const work = outputs[role.role];
-    if (!work || !primaryAllowed(role)) continue;
-    if (role.status === "unavailable" && !confirmsAbsence(models, namesFor(role.requested.model))) {
+    if (!work) continue;
+    const unit = previewAssignment(work, role.role === "review" || securityAssessment(role.role, { outputs: work }));
+    if (unit.action === "blocked") {
+      role.hold = unit.reason;
+      continue;
+    }
+    if (!primaryAllowed(role)) continue;
+    const complete = completeForPrimary(models, capabilityRequest, namesFor(role.requested.model), rows);
+    if (role.status === "unavailable" && !complete) {
       role.hold = "t3-primary-unconfirmed";
       continue;
     }
     for (const choice of [role, role.backup]) {
       if (!choice || choice.status === "unavailable") continue;
+      if (choice !== role && !complete) {
+        (role.target ? choice : role).hold = "t3-primary-unconfirmed";
+        break;
+      }
       // Check the instance even when this model lacks the requested effort.
       const { model, provider, effort } = choice.requested;
       const identity = choice.effective ?? resolveChoice({ model, provider }, rows).effective;
@@ -102,7 +119,7 @@ function captainPreview(summary, rows, models, outputs) {
         break;
       }
       const [row] = matches;
-      const level = previewEffort(work, row.levels, effort, role.selection !== "preference", role.role === "review");
+      const level = previewEffort(unit, row.levels, effort, role.selection !== "preference");
       if (!level) {
         if (choice === role && choice.status === "unsupported-effort" && role.backup) continue;
         choice.hold = "unsupported-effort";
@@ -118,7 +135,7 @@ function captainPreview(summary, rows, models, outputs) {
 
 export async function runTeam(input, command = "preview", options = {}) {
   const keys = ["models", "leadModels", "initiative", "lead", "assignments", "packet", "nonGit"];
-  if (command === "captain") keys.push("outputs");
+  if (command === "captain") keys.push("outputs", "capabilityRequest");
   if (!fields(input, command === "list" ? ["nonGit"] : keys) ||
       !["list", "preview", "captain", "select", "dispatch"].includes(command)) throw Error("invalid-request");
   try {
@@ -164,7 +181,8 @@ export async function runTeam(input, command = "preview", options = {}) {
     : inventory(packet?.models ?? input.models);
   const leadRows = input.leadModels ? inventory(input.leadModels) : rows;
   const names = new Set([...roles, ...Object.keys(team.roles ?? {}), ...Object.keys(initiative.roles ?? {}), ...Object.keys(outputs)]);
-  const table = [...names].map(role => role === "pm" ? describe(role, leadRows, layers, lead) : describe(role, rows, layers));
+  const table = [...names].map(role => role === "pm" ? describe(role, leadRows, layers, lead) :
+    describe(role, rows, layers, null, command === "captain" ? leadRows : rows));
   const pm = table[0];
   const summary = { template: initiative.template ?? team.template ?? "small", revision, roles: table,
     scope, modes: modes(layers, {}, packet?.execution, command === "captain") };
@@ -189,7 +207,7 @@ export async function runTeam(input, command = "preview", options = {}) {
     }
   }
   if (!packet) {
-    if (command === "captain") return captainPreview(summary, rows, input.models, outputs);
+    if (command === "captain") return captainPreview(summary, rows, input);
     if (command !== "preview" || assignments.length) throw Error("missing-packet");
     return summary;
   }
@@ -205,8 +223,7 @@ export async function runTeam(input, command = "preview", options = {}) {
     const once = { roles: { [role]: choice }, modes: policy };
     validateTeam(once);
     const rule = packet.constraints?.find(c => c.id === id) ?? { id };
-    const assessment = role === "security" && (!!rule.review || task.effects?.length > 0 ||
-      !Array.isArray(task.outputs) || task.outputs.some(output => !advice.includes(output)));
+    const assessment = securityAssessment(role, task, rule.review);
     if ((role === "review" || assessment) && !rule.review) {
       if (!packet.constraints?.includes(rule)) (packet.constraints ??= []).push(rule);
       rule.review = "independent";
