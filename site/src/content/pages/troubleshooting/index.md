@@ -8,11 +8,9 @@ nav_order: 4
 
 ## Team or launch stopped
 
-If [Manage](/teams/) is missing, confirm the skill is available in the current project and client. Check whether Railyard is off and whether the lead matches any required setting. A saved preference doesn’t guarantee that the worker launcher offers that model or effort.
+If [Manage](/teams/) is missing, confirm the skill is available in the current project and client. Check whether Railyard is off (`railyard.off`) and whether the active client exposes the requested model or effort.
 
-For [T3 interruptions](/teams/t3/#recover-an-interruption), return to the original parent. Preserve the checkpoint and any outstanding reservation. A launch with missing IDs may already have taken effect. Reconcile before assigning more work.
-
-If a worker completed but a result is still missing, ask the current owner for the exact task and run, whether any children are outstanding, and which checks remain. A checkpoint alone won’t restart the host.
+For [T3 Code captains](/teams/t3/) running on Codex, confirm the `AGENTS.md` cue is present and not shadowed by an `AGENTS.override.md` file, then start a fresh thread. If a delegated worker completed but a result is missing, inspect the child thread directly before reassigning work. A checkpoint alone won’t restart the host.
 
 Start with the failing command and its output. Identify which tool owns the failure, restore its prerequisite, and rerun the affected check.
 

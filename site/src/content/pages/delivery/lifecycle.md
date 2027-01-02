@@ -52,7 +52,7 @@ Take the next decision, [recovery of older orders](/teams/), separately.
 
 ## Native work and delegation
 
-For ordinary standalone tasks stay in chat. Start authorized delivery in [Orchestrate](/skills/orchestrate/). The Deliver worker acts as maintainer within the authorized scope. Define the change, integrate the work, run the repository's checks, and finish at the requested endpoint. Delegate bounded subtasks when useful. Give concurrent writers in the same repository separate Git worktrees and branches. Read-only work can share a checkout.
+For ordinary standalone tasks stay in chat. Start authorized delivery in [Orchestrate](/skills/orchestrate/). The Deliver worker acts as maintainer within the authorized scope. Define the change, integrate the work, run the repository's checks, and finish at the requested endpoint. Delegate bounded subtasks when useful; writing workers run in isolated Git worktrees and branches automatically. Read-only work can share a checkout.
 
 Use the harness settings for native work. Use CE to assign bounded implementation to a different engine only when you request it or the repository requires it. [Work across harnesses](/what-it-does/work-across-harnesses/)
 
@@ -62,7 +62,7 @@ Report the engine that ran and any unavailable requested route.
 
 Native tools are the default. Use CE planning, debugging, code review, or LFG only when explicitly requested or required by the repository. The default light review covers the complete cumulative change independently before the first push. Focus later reviews on repairs and affected behavior. Repeat broad review when design or risk changes materially or prior coverage is uncertain. Choose Thermos and full review for higher-risk changes.
 
-Git and the forge CLI are the default for PRs and requested pushes. In [T3](/teams/t3/#know-who-launches-a-worker), the PM handles host-only actions such as watching a PR and uses the host’s tools directly. PRs open ready for review and never as drafts. One delivery owner handles feedback and CI. Railyard preserves an active CE watcher and does not start a second one. For PR-only or push-only work, apply the [merge authorization at publication](https://github.com/novotnyllc/railyard/blob/main/plugins/railyard/references/merge-queues.md#holds) rules before publishing.
+Git and the forge CLI are the default for PRs and requested pushes. In [T3 Code](/teams/t3/), the delivery thread handles the PR watch directly. PRs open ready for review and never as drafts. One delivery owner handles feedback and CI. Railyard preserves an active CE watcher and does not start a second one. For PR-only or push-only work, apply the [merge authorization at publication](https://github.com/novotnyllc/railyard/blob/main/plugins/railyard/references/merge-queues.md#holds) rules before publishing.
 
 ## Verify the requested result
 

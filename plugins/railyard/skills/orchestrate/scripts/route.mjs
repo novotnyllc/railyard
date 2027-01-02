@@ -4,7 +4,6 @@ import { Socket } from "node:net";
 import { json as readJson } from "node:stream/consumers";
 import { setTimeout as sleep } from "node:timers/promises";
 import { repoConfig } from "../../../hooks/repo-config.js";
-import { t3Id, requiresT3 } from "./t3.mjs";
 import { preflight } from "./persistent.mjs";
 import { bindingFailure, boundAssignment, clientCli, forUnit, discover, verify } from "./bindings.mjs";
 import { isDeepStrictEqual } from "node:util";
@@ -62,7 +61,7 @@ function validTask(t) {
     (t.resources === undefined || unique(t.resources)) && dataClasses.includes(t.data) && unique(t.tools) && ["local", "external"].includes(t.endpoint);
 }
 
-function validConstraint(c, boundLaunch, t3) {
+function validConstraint(c, boundLaunch) {
   const { pin, owner, history, engine, attempts = [] } = c;
   const setting = s => canonical(s.model) && (s.provider === undefined || opaque(s.provider)) &&
     (efforts.includes(s.effort) || (s === owner && s.model === "gpt-6.3-astra" && s.effort === "persistent"));
@@ -74,12 +73,12 @@ function validConstraint(c, boundLaunch, t3) {
       Object.values(Object.getOwnPropertyDescriptors(pin)).every(d => d.enumerable && Object.hasOwn(d, "value")) &&
       (pin.model === undefined || canonical(pin.model)) && (pin.provider === undefined || opaque(pin.provider)) &&
       (pin.effort === undefined || efforts.includes(pin.effort) || pin.effort === "persistent") &&
-      (pin.transport === undefined || pin.transport === "t3" || (boundLaunch && pin.transport === "responses")) &&
+      (pin.transport === undefined || (boundLaunch && pin.transport === "responses")) &&
       [undefined, true].includes(pin.originalUser))) return false;
   if (boundLaunch) {
     return fields(c, ["id", "source", "pin", "owner", "review", "engine", "attempts"]) &&
       (owner === undefined || (fields(owner, ["worker", "route", "effort", "verified", "switchable"]) &&
-        (t3 ? t3Id : opaque)(owner.worker) && opaque(owner.route) && owner.verified === true &&
+        opaque(owner.worker) && opaque(owner.route) && owner.verified === true &&
         [undefined, false, true].includes(owner.switchable) && [...efforts, "persistent"].includes(owner.effort))) &&
       attempts.every(a => fields(a, ["route", "outcome"]) && opaque(a.route) && opaque(a.outcome));
   }
@@ -109,10 +108,10 @@ function checkChoice(input, task, rule, resolveChoice, now, prepared, { assignme
   }
   if ((pin?.effort === "persistent" && !prepared) ||
       (input.host && rule.owner?.effort === "persistent" && pin?.effort !== "persistent")) return hold("persistent-preflight");
-  if (!input.host && (pin?.program !== undefined || pin?.effort === "persistent" || pin?.transport === "t3")) return hold("missing-binding");
+  if (!input.host && (pin?.program !== undefined || pin?.effort === "persistent")) return hold("missing-binding");
   if (claimed || source !== undefined) {
     if (!fields(source, ["id", "ref"]) || source.id !== id || !ref || !claimed) return hold("missing-choice-source");
-    if (pin && pin.transport !== "t3" && !["provider", "model", "effort", "program", "route"].some(k => pin[k] !== undefined)) return hold("invalid-pin");
+    if (pin && !["provider", "model", "effort", "program", "route"].some(k => pin[k] !== undefined)) return hold("invalid-pin");
     if (pin?.latestAstra !== undefined) {
       if (pin.latestAstra !== true || !pin.originalUser || pin.provider !== "openai" ||
           pin.program !== "daybreak_blue" || !pin.model) return hold("invalid-pin");
@@ -223,20 +222,6 @@ function mixedDesign(outputs) {
   return outputs.includes("design") && outputs.some(name => ["code", "tests", "repair", "documentation"].includes(name));
 }
 
-// A new T3 assignment is local and has no prior design check, owner or launch authority.
-export function previewAssignment(outputs, requiresReview) {
-  if (!validEndpoint(outputs, "local")) return blocked("invalid-request");
-  if (mixedDesign(outputs)) return blocked("separate-design");
-  const unit = derive({ outputs, checks: [], effects: [] }, requiresReview ? { review: "independent" } : {}, []);
-  if (unit.review && !independent(unit)) return blocked("independent-review");
-  return unit;
-}
-
-export function previewEffort({ target, review }, levels, effort, required) {
-  const wanted = preferredEffort(effort, required, target, supportedTarget(target, review, levels));
-  if (levels.includes(wanted) && efforts.indexOf(wanted) >= efforts.indexOf(target)) return wanted;
-}
-
 function independent({ task, constraint, isolatedReview }, constraints, tasksById) {
   const { history, owner } = constraint;
   if (history || task.effects.length || task.outputs.some(name => !["finding", "adversarial-finding"].includes(name))) return false;
@@ -345,11 +330,11 @@ function qualify(unit, rows, grant, { aliases, adaptiveMode, now, launcher, snap
     const mode = launcher && snapshot.mode(row);
     if (launcher && (["exhausted", "unresolved-limit"].includes(mode) ||
         (!row.ocxPool && !owner && !locked && ["reserve", "finish"].includes(mode)))) return mode;
-    const direct = route !== "t3" && launcher && owner && target === "low" && task.endpoint === "external" && !pin.effort && owner.switchable !== true;
+    const direct = launcher && owner && target === "low" && task.endpoint === "external" && !pin.effort && owner.switchable !== true;
     // Check an explicit one-off against the current owner before any switch.
     if (unit.ownerChoice && (!matches(row, unit.ownerChoice) ||
         (unit.ownerChoice.effort && unit.ownerChoice.effort !== owner.effort))) return "checkpoint-owner";
-    const exact = (direct || !launcher || route === "t3" || unit.ownerChoice ? owner?.effort : undefined) ?? history?.effort ?? pin.effort;
+    const exact = (direct || !launcher || unit.ownerChoice ? owner?.effort : undefined) ?? history?.effort ?? pin.effort;
     const supported = launcher && row.mode === "inherit" ? [row.inherited] : row.levels;
     const floor = owner && !launcher ? target : supportedTarget(target, review, supported);
     const wanted = matches(row, preference) ? preference : primaryFailures && matches(row, preference.backup) && preference.backup;
@@ -380,11 +365,7 @@ function qualify(unit, rows, grant, { aliases, adaptiveMode, now, launcher, snap
         continue;
       }
       const assignment = launcher && boundAssignment(unit, row, effort, effective, mode, launcher, direct);
-      if (launcher && !assignment) {
-        if (route !== "t3") return "launch-schema";
-        failure = "t3-advance-proof";
-        continue;
-      }
+      if (launcher && !assignment) return "launch-schema";
       seen.add(effective);
       candidates.push({ model, provider, effort, expected, route, preferred: row.default === effort,
         suggested, judge: !unit.slot && locked && model === judge, stronger: !exact && effort !== floor && !(suggested && wanted.effort), quotaMode: row.quotaMode,
@@ -1067,13 +1048,13 @@ export function selectBatch(input, options = {}) {
 }
 
 function evaluate(input, { lookup, snapshot, now = Math.floor(Date.now() / 1000), adaptive = {}, observe, trace,
-  providerQuota, resolveChoice, preferences, preview, advice, authorizeT3, observeLaunch, slots }, shadow, prepared = false, { hidden, ranking } = {}) {
+  providerQuota, resolveChoice, preferences, preview, advice, observeLaunch, slots }, shadow, prepared = false, { hidden, ranking } = {}) {
   const { tasks, models = [], access = [], constraints = [], results = [] } = input;
-  const launcher = input.host && { ...input.host, client: input.client, now, authorizeT3, observeLaunch };
+  const launcher = input.host && { ...input.host, client: input.client, now, observeLaunch };
   if (!opaque(input.client) || !Object.hasOwn(clientCli, input.client) || !opaque(input.batch) ||
-      (input.host !== undefined ? (!fields(input.host, ["revision", "session", "sources", "routes", "grants", "checked", "authorizedSwarm", "t3"]) ||
+      (input.host !== undefined ? (!fields(input.host, ["revision", "session", "sources", "routes", "grants", "checked", "authorizedSwarm"]) ||
         !opaque(launcher.revision) || !Array.isArray(launcher.routes) ||
-        (launcher.t3 !== undefined && !Array.isArray(launcher.t3?.requests)) || input.models !== undefined || input.access !== undefined ||
+        input.models !== undefined || input.access !== undefined ||
         input.quota?.associations !== undefined || adaptive.handoffs?.length || adaptive.forecast?.length || adaptive.routes?.length || (adaptive.mode && adaptive.mode !== "baseline")) : input.client !== "codex") ||
       !fields(input, ["host", "batch", "client", "tasks", "models", "access", "constraints", "results",
         "quota", "budgets", "standards", "versions", "slots", "priority", "deadlineSeconds"]) ||
@@ -1102,7 +1083,7 @@ function evaluate(input, { lookup, snapshot, now = Math.floor(Date.now() / 1000)
   }
   const rules = new Map();
   for (const c of constraints) {
-    if (!tasksById.has(c?.id) || rules.has(c.id) || !validConstraint(c, !!launcher, launcher && requiresT3(launcher, c))) return blocked("invalid-constraint");
+    if (!tasksById.has(c?.id) || rules.has(c.id) || !validConstraint(c, !!launcher)) return blocked("invalid-constraint");
     rules.set(c.id, c);
   }
   const observations = new Map(tasks.map(t => [t.id, []]));
@@ -1147,11 +1128,10 @@ function evaluate(input, { lookup, snapshot, now = Math.floor(Date.now() / 1000)
   if (tracing) for (const unit of ordered) unit.tracing = true;
   const inventory = launcher && discover(launcher);
   if (!snapshot && (launcher || aliases.size)) {
-    const routes = launcher?.t3 ? [...launcher.routes, ...inventory.routes.filter(r => r.transport === "t3")] : launcher?.routes;
-    snapshot = aggregateSnapshot(launcher ? { ...input.quota, routes } : input.quota, now, false, preview);
+    snapshot = aggregateSnapshot(launcher ? { ...input.quota, routes: launcher.routes } : input.quota, now, false, preview);
     local.add(snapshot);
   }
-  if (inventory && (inventory.gaps || !inventory.routes.length) && !launcher.checked && !launcher.t3?.requests.length) {
+  if (inventory && (inventory.gaps || !inventory.routes.length) && !launcher.checked) {
     return { action: "metadata", source: ({ codex: "list_agent_models", claude: "Agent",
       antigravity: launcher.authorizedSwarm === true ? "swarm" : "catalog" })[input.client], projection: "sources-and-routes",
       ...(snapshot.info?.retryReadings && { retryReadings: true }) };
@@ -1346,9 +1326,7 @@ export async function route(input, command = "select", options = {}) {
   if (input.execution !== undefined) {
     const { execution, ...batch } = input;
     if (!execution?.brief) return blocked("invalid-execution");
-    const t3Owners = batch.host && Array.isArray(batch.constraints)
-      ? batch.constraints.filter(rule => requiresT3(batch.host, rule)).map(rule => rule?.owner?.worker) : [];
-    const gate = preflight(execution, t3Owners);
+    const gate = preflight(execution);
     const baseline = gate.decision === "measure-once" && gate.effort === "ordinary";
     if ((!baseline && gate.decision !== "persistent") || !gate.repaired?.deadline) {
       return blocked(gate.reason ?? "invalid-execution");
@@ -1409,7 +1387,7 @@ export function withoutClaimedModels(input, { resolveChoice, preview }) {
   if (resolveChoice !== undefined || preview || !Array.isArray(input?.constraints)) return input;
   const constraints = input.constraints.map(rule => {
     if (!rule?.pin || !fields(rule.source, ["id", "ref"]) || rule.source.id !== rule.id || !opaque(rule.source.ref) ||
-        !validConstraint(rule, !!input.host, input.host && requiresT3(input.host, rule)) ||
+        !validConstraint(rule, !!input.host) ||
         !fields(rule.pin, ["model", "provider", "effort", "transport"]) || rule.pin.effort === "persistent" ||
         !["model", "provider", "effort"].some(k => rule.pin[k] !== undefined)) return rule;
     const { pin, source, ...rest } = rule;

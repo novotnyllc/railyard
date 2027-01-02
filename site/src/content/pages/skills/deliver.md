@@ -17,7 +17,7 @@ Deliver owns the requested endpoint and uses native tools by default, including 
 
 ## How it works
 
-Choose the stages that fit the work. Git and the forge CLI are the usual tools for creating PRs and pushing requested commits. In [T3](/teams/t3/#know-who-launches-a-worker), keep host-only actions such as PR watches with the PM. New PRs open ready for review and never as drafts.
+Choose the stages that fit the work. Git and the forge CLI are the usual tools for creating PRs and pushing requested commits. In [T3 Code](/teams/t3/), the delivery thread handles the PR watch directly. New PRs open ready for review and never as drafts.
 
 The default `light` review runs repository checks and one independent local review of the complete change before the first push. Review later repairs and their affected behavior, repeating broad review when design or risk changes materially or prior coverage is uncertain. Full review with Thermos and a formal receipt is opt-in. [Local review policy](/delivery/gates/)
 

@@ -3,6 +3,21 @@
 Place work remotely only when authorized and useful. Assign fleet
 propagation to one worker.
 
+## In T3 Code, prefer linked environments
+
+When running in T3 Code with linked machines, prefer T3 linked environments
+over SSH or tmux wrappers:
+
+1. Check linked machines with `t3_environment_links`.
+2. Inspect available projects and models on the target machine with
+   `t3_project_list` and `orchestrator_capabilities` passing its `environmentId`.
+3. Push the branch when needed, then assign work via `delegate_task` with
+   `target.environmentId` (or move the active conversation there with
+   `t3_thread_handoff`).
+
+Fall back to Roundhouse and SSH/tmux below for non-T3 hosts, machine
+administration, or environments without T3 links.
+
 ## Readiness and placement
 
 Honor user placement. Start with the current machine and user-owned fleet

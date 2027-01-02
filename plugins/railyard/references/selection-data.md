@@ -147,7 +147,7 @@ Never export private estimates or use them to claim subscription savings.
 ## Managed launches
 
 For every fresh automatic native worker, including a single assignment, run
-`route.mjs dispatch`, `select-packet.mjs dispatch --run` or Manage's `team.mjs dispatch`
+`route.mjs dispatch` or `select-packet.mjs dispatch --run`
 from the session working directory. Changing into a worker checkout separates
 the assignment from its launch hooks. Use Node 24.
 Codex reads its own catalog. Claude needs complete current Agent bindings.

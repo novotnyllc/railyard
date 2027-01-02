@@ -32,36 +32,33 @@ function fixture(t) {
   const invoke = (name, args, input) => JSON.parse(execFileSync(process.execPath, [program(name), ...args],
     { env, cwd: home, input: JSON.stringify(input), encoding: "utf8" }));
   const advice = (action, body = {}) => invoke("recommendations", [action], body);
-  const team = (command, packet, assignment = {}) => invoke("../../manage/scripts/team", [command],
-    { nonGit: true, packet, assignments: [{ id: "a", role: "research", ...assignment }] });
-  return { env, home, file, program, invoke, advice, team };
+  const select = (input) => invoke("route", ["select"], input);
+  return { env, home, file, program, invoke, advice, select };
 }
 
 test("an exact eligible concept tie changes only after save, including preview, selection and rollback", t => {
-  const { advice, team, invoke, file, home } = fixture(t);
+  const { advice, select, invoke, file, home } = fixture(t);
   const input = packet();
-  const preview = () => team("preview", input).decisions[0];
-  assert.equal(preview().model, baseline);
+  const pick = () => select(input).decisions[0];
+  assert.equal(pick().model, baseline);
   const updates = [entry()];
   assert.equal(existsSync(join(home, "routing")), false);
   const proposed = advice("preview", { updates });
   assert.equal(proposed.changes[0].after.suggestion.model, next);
   assert.equal(proposed.revision, "absent");
   assert.equal(existsSync(join(home, ".config")), false);
-  assert.equal(preview().model, baseline);
+  assert.equal(pick().model, baseline);
   const saved = advice("save", { revision: proposed.revision, updates });
   assert.ok(existsSync(file));
   assert.equal(advice("inspect").entries[0].reports[0].ref, report().ref);
-  assert.equal(preview().args, undefined);
-  for (const result of [team("preview", input), team("select", input),
-    invoke("route", ["select"], input), invoke("select-packet", ["--run"], input)]) {
+  for (const result of [invoke("route", ["select"], input), invoke("select-packet", ["--run"], input)]) {
     const [d] = result.decisions;
     assert.equal(d.model, next);
     assert.equal(d.recommendation.suggestion.model, next);
     if (d.args) assert.equal(d.args.model, next);
   }
   advice("rollback", { revision: saved.revision });
-  assert.equal(preview().model, baseline);
+  assert.equal(pick().model, baseline);
   assert.equal(advice("inspect").entries.length, 0);
 });
 
@@ -98,14 +95,12 @@ test("one claim stays one claim and a copied report cannot renew stale evidence"
 });
 
 test("the selector never lets advice change protected work, unmatched checks, grants, versions or actual 3D modeling", t => {
-  const { team, advice } = fixture(t);
+  const { select, advice } = fixture(t);
   advice("save", { revision: "absent", updates: [entry()] });
-  const decide = (input, choice) => team("select", input, { choice }).decisions[0];
+  const decide = input => select(input).decisions[0];
   const input = packet();
   assert.equal(decide(input).reason, "local-advice");
-  assert.equal(decide(input, { model: "helium" }).model, baseline);
   const pinned = { source: { id: "a", ref: "pin" }, pin: { model: baseline } };
-  assert.equal(team("preview", { ...input, constraints: [{ id: "a", ...pinned }] }).decisions[0].model, baseline);
   assert.equal(decide({ ...input, constraints: [{ id: "a", ...pinned }] }).reason, "local-advice");
   for (const constraint of [{ owner: { worker: "worker", model: baseline, effort } }, { history: { model: baseline, effort } }]) {
     assert.equal(decide({ ...input, constraints: [{ id: "a", ...constraint }] }).model, baseline);
@@ -119,17 +114,16 @@ test("the selector never lets advice change protected work, unmatched checks, gr
     { standards: [{ ...input.standards[0], workload: "cad-repair" }] },
     { tasks: [{ ...input.tasks[0], checks: ["other-v1"] }] },
   ]) assert.equal(decide({ ...input, ...changed }).model, baseline);
-  // Dropping the recommended provider cannot quietly restore the template model.
+  // Dropping the recommended provider cannot quietly restore the default model.
   const narrowed = { ...input, access: [{ ...input.access[0], providers: ["antigravity-acp"] }] };
   assert.equal(decide(narrowed).reason, "access-unverified");
   const limited = { ...narrowed, constraints: [{ id: "a", source: { id: "a", ref: "user" }, pin: { provider: "antigravity-acp" } }] };
   assert.equal(decide(limited).reason, "access-unverified");
-  assert.equal(team("preview", limited).decisions[0].model, baseline);
   assert.equal(decide({ ...input, tasks: [{ ...input.tasks[0], outputs: ["3d-modeling"] }] }).model, baseline);
 });
 
 test("matching advice can win a judgment tie but never a review", t => {
-  const { team, advice, invoke } = fixture(t);
+  const { advice, invoke } = fixture(t);
   const astra = "gpt-6.3-astra", design = { workload: "import-design", check: "design-v1", output: "architecture" };
   const releases = [{ model: astra, provider: "openai", version: "6.3" }, release(next)];
   const suggestion = report(next, { ...design, effort: "high" });
@@ -138,9 +132,8 @@ test("matching advice can win a judgment tie but never a review", t => {
     models: releases.map(({ model, provider }) => ({ model, provider, levels: ["high"] })),
     standards: [{ ids: ["a"], workload: design.workload, check: design.check }] };
   Object.assign(input.tasks[0], { outputs: [design.output], checks: [design.check] });
-  for (const [d] of [team("select", input, { role: "architect" }), invoke("route", ["select"], input)].map(r => r.decisions)) {
-    assert.deepEqual([d.model, d.effort, d.reason], [next, "high", "local-advice"]);
-  }
+  const [d] = invoke("route", ["select"], input).decisions;
+  assert.deepEqual([d.model, d.effort, d.reason], [next, "high", "local-advice"]);
   const { versions: known, standards, ...plain } = input;
   assert.equal(invoke("route", ["select"], plain).decisions[0].model, astra);
   const reviewed = { ...input, constraints: [{ id: "a", review: "adversarial" }] };
@@ -191,9 +184,9 @@ test("two writers cannot commit the same revision or remove a foreign lock", asy
 });
 
 test("unsafe files, path aliases, incompatible schemas and stale reports fall back without writing", t => {
-  const { file, team, advice, home } = fixture(t);
+  const { file, select: runSelect, advice, home } = fixture(t);
   const save = () => advice("save", { revision: "absent", updates: [entry()] });
-  const select = () => team("preview", packet()).decisions[0];
+  const select = () => runSelect(packet()).decisions[0];
   const elsewhere = join(home, "outside");
   mkdirSync(elsewhere);
   symlinkSync(elsewhere, join(home, ".config"));
@@ -237,26 +230,25 @@ test("unsafe files, path aliases, incompatible schemas and stale reports fall ba
 });
 
 // Use a child with isolated HOME even for in-process APIs. No private readings.
-function host(fixture, input, mode = "baseline", role = "research", quality = "none") {
+function host(fixture, input, mode = "baseline", quality = "none") {
   const { home, env, program } = fixture;
   const setup = `
     import { readFileSync } from "node:fs";
-    import { runTeam } from ${JSON.stringify(program("../../manage/scripts/team"))};
     import { selectBatch, route } from ${JSON.stringify(program("route"))};
-    const { packet, mode, role, quality, next } = JSON.parse(readFileSync(0, "utf8"));
+    const { packet, mode, quality, next } = JSON.parse(readFileSync(0, "utf8"));
     const lookup = ({model}) => quality === "none" || quality === "quota" ? undefined :
       ({ basis: "local-v1", count: 100, capability: model === next ? .1 : 1, elapsed: 10, work: 2 });
     const traces = [];
     const options = { lookup, trace: row => traces.push(row.factor),
       snapshot: { mode: r => quality === "quota" && r.model === next ? "exhausted" : "balanced", windows: () => ({}) },
       adaptive: mode === "trial" ? { mode, policy: "B", probability: 1 } : { mode } };
-    const team = await runTeam({ nonGit: true, packet, assignments: [{ id: "a", role }] }, "select", options);
+    const preview = (await route(packet, "select", { ...options, preview: true })).decisions[0];
     const offline = selectBatch(packet, { lookup }).decisions[0];
     const direct = (await route(packet, "select", options)).decisions[0];
-    console.log(JSON.stringify({ team: team.decisions[0], offline, direct, traces }));
+    console.log(JSON.stringify({ preview, offline, direct, traces }));
   `;
   return JSON.parse(execFileSync(process.execPath, ["--input-type=module", "-e", setup],
-    { env, cwd: home, input: JSON.stringify({ packet: input, mode, role, quality, next }) }));
+    { env, cwd: home, input: JSON.stringify({ packet: input, mode, quality, next }) }));
 }
 
 test("native and adaptive choices retain measured quality, capacity, trace and replay behavior", t => {
@@ -265,22 +257,23 @@ test("native and adaptive choices retain measured quality, capacity, trace and r
   const before = host(f, input);
   f.advice("save", { revision: "absent", updates: [entry()] });
   for (const mode of ["baseline", "trial", "observe"]) {
-    const { team, offline, direct, traces } = host(f, input, mode);
-    assert.equal(team.model, next);
+    const { preview, offline, direct, traces } = host(f, input, mode);
+    assert.equal(preview.model, next);
+    assert.equal(preview.args, undefined);
     assert.equal(direct.model, next);
     assert.equal(traces[0], "local-advice");
     assert.equal(offline.recommendation, undefined);
     assert.equal(offline.model, before.offline.model);
-    const winner = host(f, input, mode, "research", "winner");
-    assert.equal(winner.team.model, baseline);
+    const winner = host(f, input, mode, "winner");
+    assert.equal(winner.preview.model, baseline);
     assert.equal(winner.direct.model, baseline);
     const quota = { associations: [{ model: next, provider: "example", allowance: "pool", ocxPool: "local" }] };
-    assert.equal(host(f, { ...input, quota }, mode, "research", "quota").team.model, baseline);
+    assert.equal(host(f, { ...input, quota }, mode, "quota").direct.model, baseline);
   }
 });
 
 test("Recommend and Manage read the documented workload without writes or launch arguments", t => {
-  const { file, advice, team, invoke } = fixture(t);
+  const { file, advice } = fixture(t);
   const read = path => readFileSync(join(import.meta.dirname, path), "utf8");
   const guide = read("../../../references/recommendations.md");
   assert.match(read("../../recommend/SKILL.md"), /recommendations.md#apply-offline[\s\S]*read-only team preview[\s\S]*Never refresh or save/);
@@ -293,27 +286,25 @@ test("Recommend and Manage read the documented workload without writes or launch
   advice("save", { ...proposal, revision });
   const before = readFileSync(file);
   assert.equal(advice("inspect").entries[0].confidence, "provisional");
-  const preview = team("preview", input);
-  assert.equal(preview.assignments[0].effective.model, next);
-  assert.equal(preview.decisions[0].args, undefined);
-  const fixed = invoke("../../manage/scripts/team", ["preview"], { nonGit: true, packet: input,
-    assignments: [{ id: "a", role: "research" }], initiative: { roles: { research: { model: "helium" } } } });
-  assert.equal(fixed.decisions[0].model, baseline);
-  assert.equal(fixed.decisions[0].recommendation.reason, "protected");
+  const { preview } = host(fixture(t), input);
+  assert.equal(preview.args, undefined);
+  const { preview: savedPreview } = host({ ...fixture(t), env: { ...process.env, HOME: join(file, "../../..") } }, input);
+  assert.equal(savedPreview.model, next);
+  assert.equal(savedPreview.args, undefined);
   assert.deepEqual(readFileSync(file), before);
 });
 
 test("an actual recommendation refresh reverses one earlier suggestion without disturbing a different specialty", t => {
-  const { advice, team } = fixture(t);
+  const { advice, select } = fixture(t);
   const first = entry([report(baseline)]);
   const scope2 = { workload: "cad-repair", output: "repair", check: "repair-v1" };
-  const repair = entry([report(next, scope2)], { ...scope2, roles: ["engineer"] });
+  const repair = entry([report(next, scope2)], { ...scope2, roles: ["repair"] });
   const input = packet();
   input.standards[0].workload = scope2.workload;
   input.standards[0].check = scope2.check;
   input.tasks[0].checks = [scope2.check];
   input.tasks[0].outputs = [scope2.output];
-  const selected = () => [team("select", packet()), team("select", input, { role: "engineer" })].map(r => r.decisions[0].model);
+  const selected = () => [select(packet()), select(input)].map(r => r.decisions[0].model);
   const old = advice("save", { revision: "absent", updates: [first, repair] });
   assert.deepEqual(selected(), [baseline, next]);
   const changed = advice("save", { revision: old.revision, updates: [entry()] });
@@ -330,24 +321,22 @@ test("a new nomination cannot reverse a Claude sibling fit decision", t => {
   const input = packet();
   input.versions = { ...versions, models: [sonnet, opus].map(release) };
   input.models = [sonnet, opus].map(model => ({ model, provider: "anthropic", levels: [effort] }));
-  assert.equal(host(f, input).team.model, sonnet);
+  assert.equal(host(f, input).direct.model, sonnet);
   f.advice("save", { revision: "absent", updates: [entry([report(opus)])] });
   for (const mode of ["baseline", "trial"]) {
     const result = host(f, input, mode);
-    assert.equal(result.team.model, sonnet);
+    assert.equal(result.preview.model, sonnet);
     assert.equal(result.direct.model, sonnet);
   }
 });
 
-test("the same role scope protects all four automatic selection paths", t => {
-  const { advice, team, invoke } = fixture(t), input = packet();
+test("the same role scope protects automatic selection paths", t => {
+  const { advice, invoke } = fixture(t), input = packet();
   advice("save", { revision: "absent", updates: [entry(undefined, { roles: ["engineer"] })] });
-  for (const answer of [team("preview", input), team("select", input),
-    invoke("route", ["select"], input), invoke("select-packet", ["--run"], input)]) {
+  for (const answer of [invoke("route", ["select"], input), invoke("select-packet", ["--run"], input)]) {
     assert.equal(answer.decisions[0].model, baseline);
     assert.equal(answer.decisions[0].recommendation.reason, "different-role");
   }
-  assert.equal(team("select", input, { role: "engineer" }).decisions[0].model, next);
 });
 
 test("same study findings, caveats and linked reposts do not depend on order", t => {
@@ -382,15 +371,15 @@ test("common-method means and native quality eligibility precede the frontier", 
   assert.equal(check(steady, poor, lucky).suggestion?.model, baseline);
   assert.equal(check(steady, poor, { ...lucky, metrics: { ...lucky.metrics, method: "another-v1" } }).reason, "tradeoff");
   assert.equal(check(good, { ...lucky, metrics: { ...lucky.metrics, elapsed: undefined } }).reason, "missing-dimensions");
-  const { team, advice } = fixture(t);
+  const { select, advice } = fixture(t);
   const first = advice("save", { revision: "absent", updates: [entry([good, weak])] });
-  assert.equal(team("select", packet()).decisions[0].model, next);
+  assert.equal(select(packet()).decisions[0].model, next);
   advice("save", { revision: first.revision, updates: [entry([steady, poor, lucky])] });
-  assert.equal(team("select", packet()).decisions[0].model, baseline);
+  assert.equal(select(packet()).decisions[0].model, baseline);
 });
 
 test("equal per-run costs and pooled roundoff never manufacture a Pareto winner", t => {
-  const { team, advice, invoke } = fixture(t);
+  const { advice, invoke } = fixture(t);
   const n = measured(next, { pressure: .1, runs: 100 });
   const h = measured(baseline, { pressure: .1, runs: 96 });
   const higher = { ...measured(baseline, { pressure: .2, runs: 1 }), ref: "other", origin: "other" };
@@ -408,8 +397,7 @@ test("equal per-run costs and pooled roundoff never manufacture a Pareto winner"
     assert.equal(advice("preview", { updates }).changes[0].after.reason, "tradeoff");
     ({ revision } = advice("save", { revision, updates }));
     assert.equal(advice("inspect").entries[0].reason, "tradeoff");
-    for (const result of [team("preview", input), team("select", input),
-      invoke("route", ["select"], input), invoke("select-packet", ["--run"], input)]) {
+    for (const result of [invoke("route", ["select"], input), invoke("select-packet", ["--run"], input)]) {
       assert.equal(result.decisions[0].model, baseline);
       assert.equal(result.decisions[0].recommendation.reason, "tradeoff");
     }

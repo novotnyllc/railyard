@@ -13,7 +13,7 @@ Principal Product Manager maintains priorities and acceptance criteria, assigns
 work through [Orchestrate](/skills/orchestrate/) and follows authorized
 [delivery](/skills/deliver/) through verification.
 
-For [a team walkthrough](/teams/), start with an outcome, preview the roles and choose which settings should persist. [In T3 Code](/teams/t3/), check which client launches each worker.
+For [a team walkthrough](/teams/), start with an outcome and recruit specialist roles as needed. In T3 Code, pair Railyard with a [T3 Code captain](/teams/t3/).
 
 ## Start or resume
 
@@ -37,8 +37,7 @@ change and recovering both versions. Keep any untested cases visible.
 In the same conversation you can pause, stop, change priorities or record
 a decision. To move the work, ask for a handoff, then open a fresh conversation
 with access to the same project and checkpoint. Have the previous PM stop its
-wakes and release its claim first. For T3-owned work, return to the
-[original parent](/teams/t3/#recover-an-interruption).
+wakes and release its claim first.
 
 ```text
 /railyard:manage Resume offline editing from the private handoff.
@@ -64,13 +63,11 @@ protocols and return a recommendation without changing files.
 | Software Engineer | `railyard-engineer` | A tested change and verification results |
 | Independent Quality Lead | `railyard-quality-lead` | An independent verdict with evidence and limits |
 
-Both templates offer these specialists on demand. For example, ask for
+All nine specialists are recruited on demand. For example, ask for
 `designer` to prototype an import failure and recovery, `security` to specify
 who can reopen an import, and a fresh Security Engineer to check the result.
-Use `investigation` with the Reverse Engineer to compare behavior across
-authorized builds. General investigations can still use research or engineering.
-Keep iOS, mobile, web, performance and debugging work with a specialized
-engineer such as `engineer.ios`.
+Use the Reverse Engineer to compare behavior across authorized builds. General
+investigations can still use research or engineering.
 
 Use Impeccable when available for relevant design, implementation and
 assessment within existing permissions. Use live REA workflows when available

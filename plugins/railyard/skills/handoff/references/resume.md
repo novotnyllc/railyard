@@ -55,10 +55,6 @@ the harness and thread ID when known.
    local checkpoint run `checkpoint.mjs claim` with the revision you just
    read. For a tracker use its own conditional claim and revision check.
    Never create a local checkpoint beside a tracker. Keep the returned claim.
-3. If that record has T3 assignments from another parent thread, run
-   `t3-attempt.mjs` [`rebind-parent`](../../manage/references/continuity.md#t3-attempts)
-   with your actual thread ID. It holds until every attempt is settled and
-   every writer released. For a tracker apply the same transition there. Skip this step in the original parent thread.
 
 If a later step fails, stop and report which claims you hold. Do not
 continue with partial ownership.
@@ -66,9 +62,8 @@ continue with partial ownership.
 An `in-use` claim that names your own current thread is yours. This happens
 after compaction or when an earlier takeover stopped partway. Skip only
 step 1. Check live state again, then finish any initiative claim in step 2
-and any parent rebind in step 3 that did not complete. Read the record first
-and never repeat a step that already took effect. Continue only once every
-applicable step holds.
+that did not complete. Read the record first and never repeat a step that
+already took effect. Continue only once every applicable step holds.
 
 ## Continue
 

@@ -32,12 +32,14 @@ plugins, hooks, settings and caches. Verify installed and enabled status.
 
 Ordinary delivery needs no CE. Only for requested or required CE stages verify Compound Engineering 3.38.2 or newer and the selected skills. Check `compound-engineering:ce-commit-push-pr` for CE publication and `ce-babysit-pr` for CE settlement. Report missing skills and fixes. Leave CE unmodified.
 
-## T3 captain teams
+## T3 captain setup
 
-Only for requested Codex captain setup, add the [captain instructions](references/t3-captain.md)
+T3 Code owns captains; Codex is one provider that can run a captain thread.
+Only when setting up a T3 Code captain on Codex — where T3 Code can disable
+Codex plugins in captain mode — add the [captain instructions](references/t3-captain.md)
 once to the effective `AGENTS.md` for the captain's working directory.
 Check inherited and local instructions for the heading
-`## Optional Railyard teams for T3 captains`, including files shadowed by
+`## Railyard for T3 Code captains`, including files shadowed by
 `AGENTS.override.md` at the same level. Skip an identical active block.
 Report older, customized, duplicate or shadowed blocks and stop before
 editing them. Never overwrite or append a second copy. If absent, append
@@ -46,12 +48,11 @@ Honor dry runs. Use `${CODEX_HOME:-$HOME/.codex}` only for requested
 user-wide setup. Leave T3's `captain-instructions.md` untouched because
 it replaces the host brief.
 
-T3 can disable plugins for Codex captains. Verify the cue in a fresh
-session before claiming readiness. From the same checkout and Codex home,
-filter `codex debug prompt-input --disable plugins` in memory for the
-block before the first request. Never print or save raw prompt data.
-Check the [project thread](../manage/references/captain-teams.md) separately
-for enabled Railyard and Node 24. Direct T3 work needs no setup.
+Verify the cue in a fresh session before claiming readiness. From the same
+checkout and Codex home, filter `codex debug prompt-input --disable plugins`
+in memory for the block before the first request. Never print or save raw
+prompt data. Direct T3 work or captains on non-Codex providers need no
+`AGENTS.md` setup.
 
 ## Specialists
 

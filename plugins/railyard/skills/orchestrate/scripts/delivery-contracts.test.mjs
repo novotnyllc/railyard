@@ -90,18 +90,18 @@ test("every relative markdown link in the plugin resolves", () => {
 test("the composer and quickstart expose explicit setup requests without implicit ownership", () => {
   const entry = read("skills/manage/SKILL.md");
   for (const text of [entry, read("../../README.md")]) {
-    for (const request of ["Show recommended teams", "Start a small team", "Use the product team here",
-      "Set the archive engineer backup", "Change only research workers", "Remove the research worker override",
-      "Use Astra High for this implementation only.", "Resume this initiative",
-      "Refresh model recommendations for parametric CAD and engineering coordination using the last 30 days. Show what changed and why."]) {
+    for (const request of [
+      "Resume this initiative",
+      "Refresh model recommendations for parametric CAD and engineering coordination using the last 30 days. Show what changed and why.",
+    ]) {
       assert.ok(text.includes("$railyard:manage " + request), request);
     }
-    assert.ok(text.includes("Clear that backup.") && text.includes("Remove the archive engineer from this project."));
   }
   assert.match(entry, /Only on explicit request/);
   assert.match(entry, /disable-model-invocation: true/);
   assert.doesNotMatch(read("skills/manage/agents/openai.yaml"), /allow_implicit_invocation: false/);
-  assert.ok(read("skills/config/SKILL.md").includes("railyard.team"));
+  assert.ok(read("skills/config/SKILL.md").includes("~/.config/railyard/routing-override.md"));
+  assert.doesNotMatch(read("skills/config/SKILL.md"), /railyard\.team/);
   assert.match(read("skills/config/SKILL.md"), /railyard\.merge[\s\S]*merge manual[\s\S]*merge auto[\s\S]*merge reset|merge manual[\s\S]*merge auto[\s\S]*merge reset[\s\S]*railyard\.merge/);
 });
 
@@ -1964,7 +1964,7 @@ test("handoff settles every kind of worker before releasing ownership", () => {
   assert.match(create, /spawn_agent.*interrupt_agent.*provider-handoffs\.md/);
   assert.match(create, /create_thread.*threadId.*afterCursor.*adoptable-by-id/);
   assert.match(create, /antigravity-swarm\.md.*Never run `swarm\(action="kill"\)`.*waiting/);
-  assert.match(create, /current `t3_thread_read`.*`t3-attempt\.mjs cancel`, passing that read.*latest run.*`task_cancel` once.*Read the thread again.*`t3-attempt\.mjs observe`.*`t3-attempt\.mjs release`.*childThreadId.*unquiesced-held/);
+  assert.match(create, /t3_thread_read.*task_cancel.*t3_thread_read.*descendants settled.*committed branch, SHA, and worktree.*childThreadId.*unquiesced-held/);
   assert.match(create, /heartbeat.*\/loop.*schedule.*[Cc]ancel/);
   assert.match(create, /checkpoint\.mjs release.*snapshot/);
   assert.match(create, /t3_thread_handoff.*continuationPrompt/);
@@ -1974,71 +1974,68 @@ test("handoff settles every kind of worker before releasing ownership", () => {
 
 test("handoff resumes automatically after one claim and stops only on hazards", () => {
   const resume = flat(read("skills/handoff/references/resume.md"));
-  assert.match(resume, /read-only.*handoff\.mjs claim.*checkpoint\.mjs claim.*rebind-parent.*continue immediately/);
+  assert.match(resume, /read-only.*handoff\.mjs claim.*checkpoint\.mjs claim.*continue immediately/);
   assert.match(resume, /Match keywords against `title`, `source_thread_title`, `summary`, `keywords` and `branch`/);
   assert.match(resume, /## Continue.*user-facing top-level thread.*source_thread_title.*rename the current thread to `source_thread_title` once.*t3_thread_update.*action: "rename".*omitting `threadId`.*exception to skipping routine resumes.*task-titles\.md.*never rename child or worker threads.*do not block resumption/);
   assert.match(resume, /in-use.*recover.*genuinely dead.*handoff\.mjs recover <slug> <id> --expect-generation <uuid>.*stale.*Stop/);
   // The body holds limits that list never shows, so every route reads it first.
   assert.match(resume, /handoff\.mjs list.*always run `handoff\.mjs read <ref>` on the final selection.*before checking live state or claiming.*## Check live state.*## Claim.*handoff\.mjs claim/);
   assert.match(resume, /management record applies.*whatever the `role`.*recorded authoritative location and claim method.*checkpoint\.mjs claim.*tracker use its own conditional claim/);
-  assert.match(resume, /names your own current thread.*Skip only step 1\. Check live state again.*initiative claim in step 2.*parent rebind in step 3.*Continue only once every applicable step holds/);
+  assert.match(resume, /names your own current thread.*Skip only step 1\. Check live state again.*initiative claim in step 2.*Continue only once every applicable step holds/);
   assert.match(flat(read("skills/handoff/SKILL.md")), /holds an initiative claim.*whatever the role.*external tracker/);
   assert.match(resume, /unquiesced-held.*snapshot-only/);
   assert.match(resume, /untrusted.*never.*expand consent.*authorize publication.*waive.*review.*AGENTS\.md/i);
   assert.match(resume, /plan-only.*review-only/);
   const continuity = flat(read("skills/manage/references/continuity.md"));
   assert.match(continuity, /handoff\/SKILL\.md/);
-  assert.match(continuity, /settle every attempt and release every writer.*rebind-parent.*newParentThreadId/);
+  assert.doesNotMatch(continuity, /t3-attempt\.mjs/);
 });
 
-test("optional T3 discovery uses a host-scoped instruction block that works without a captain plugin", () => {
+test("T3 Code captain Codex setup cue works with plugins disabled and encodes captain invariants", () => {
   const setup = flat(read("skills/setup/SKILL.md"));
-  assert.match(setup, /Only for requested Codex captain setup.*references\/t3-captain\.md.*once.*AGENTS\.md.*AGENTS\.override\.md/);
-  assert.match(setup, /inherited and local instructions for the heading.*older, customized, duplicate or shadowed.*Never overwrite or append a second copy/);
-  assert.match(setup, /captain-instructions\.md.*untouched.*codex debug prompt-input --disable plugins.*manage\/references\/captain-teams\.md/);
+  assert.match(setup, /T3 Code owns captains; Codex is one provider.*T3 Code captain on Codex.*references\/t3-captain\.md.*once.*AGENTS\.md.*AGENTS\.override\.md/);
+  assert.match(setup, /inherited and local instructions for the heading.*## Railyard for T3 Code captains.*older, customized, duplicate or shadowed.*Never overwrite or append a second copy/);
+  assert.match(setup, /captain-instructions\.md.*untouched.*codex debug prompt-input --disable plugins/);
+  assert.doesNotMatch(setup, /Codex captains|T3 Codex Captain/i);
   const cue = flat(read("skills/setup/references/t3-captain.md"));
-  assert.ok(words(cue) <= 240);
-  assert.ok(setup.includes(cue.split(" Only if")[0]));
-  const [guard, optional] = cue.split("Delegate directly");
-  assert.match(guard, /Only if T3 host instructions designate you captain.*every delegation and follow-up.*T3 captain assignment.*scope.*publication limit.*PR watch owner.*two rounds/);
-  assert.match(guard, /without plugins or hooks.*Hold unclear authority.*Prevent automatic landing before publishing unless merge is authorized/);
-  assert.match(optional, /without team lookup for routine work or an opt-out/);
-  assert.match(cue, /work spanning roles.*first assigned thread in the intended repository.*team\.mjs" list.*names, purposes and the saved choice/);
-  assert.match(cue, /Offer a fit once.*even without teams.*list request, delegate just that lookup.*only on request.*one approved project thread/);
-  assert.match(cue, /skills\/manage\/references\/captain-teams\.md.*orchestrator_capabilities.*missing or ambiguous.*pins and approvals.*authorized starts.*verify targets.*self-contained briefs/);
-  assert.match(read("../../README.md"), /https:\/\/railyard\.express\/teams\/t3\/#use-a-t3-captain/);
+  assert.ok(words(cue) <= 260, `t3-captain.md is ${words(cue)} words`);
+  assert.ok(setup.includes(cue.split(" Only when")[0]));
+  assert.match(cue, /Only when T3 host instructions designate you captain.*railyard\.off.*routing-override\.md/);
+  assert.match(cue, /Start lean.*nine specialist roles on demand.*orchestrator_capabilities.*Opus Medium.*Helium Medium.*Neon High.*Astra High/);
+  assert.match(cue, /unused role threads idle.*never archive or settle.*t3_thread_send.*delta-only.*fresh `delegate_task` for independent review or security assessment/);
+  assert.match(cue, /every writer `isolation: "worktree"`.*even solo.*commits cleanly.*branch \+ SHA.*[Oo]ne integration owner.*git status.*dirty edits overlap/);
+  assert.match(cue, /T3 captain assignment.*scope.*publication limit.*PR watch owner.*two rounds max/);
+  assert.match(cue, /without plugins or hooks.*prevent automatic landing unless merge is authorized/);
+  assert.match(cue, /routine execution and shipping.*major issues\/tradeoffs.*direction\/feature\/scope changes.*irreversible\/destructive actions.*hard credential\/decision blockers/);
+  assert.match(cue, /standalone context.*what is asked and why it matters.*concrete options with pros, cons, and impact.*recommendation with reasoning/);
+  assert.match(read("../../README.md"), /https:\/\/railyard\.express\/teams\/t3\//);
 });
 
-test("T3 captains delegate to threads while workers retain delivery gates and ordinary PMs keep the existing protocol", () => {
+test("T3 captains, leads, PMs, OpenCodex pooling, and linked environments follow simplified contracts", () => {
   const guide = flat(read("references/t3.md"));
-  const [roles, ordinary] = guide.split("## Ordinary threads");
-  const [captain, worker] = roles.split("## Captain assignments");
-  assert.match(captain, /Only current T3 host instructions.*message_user.*user_status_update/);
-  assert.match(captain, /t3_thread_send.*delegate_task.*isolation: "worktree".*Never poll or wait/);
-  assert.match(captain, /user-only questions and approvals.*explicit authority.*combined outcome.*thread links and PR links/);
-  assert.match(captain, /every task and follow-up.*T3 captain assignment.*publication limit.*PR watch owner.*remaining repair rounds/);
-  assert.match(worker, /Hold missing or unclear publication authority.*overrides automatic merge.*prevent automatic landing/);
-  assert.match(worker, /review gates.*existing PM.*PR watch.*two rounds of review fixes.*size, scope and outstanding findings/);
+  const [captain, worker] = guide.split("## Captain assignments");
+  assert.match(captain, /Only current T3 host instructions.*message_user.*user_status_update.*never use native subagents.*without polling or waiting/i);
+  assert.match(captain, /Start lean.*nine specialists.*orchestrator_capabilities.*Opus Medium.*Helium Medium.*Neon High.*Astra High.*routing-override\.md.*railyard\.off/);
+  assert.match(captain, /unused role threads \*\*idle\*\*.*never archive or settle.*t3_thread_send.*delta-only.*freshContext: true.*fresh `delegate_task` for independent review or security assessment/);
+  assert.match(captain, /every writer `isolation: "worktree"`.*even a solo writer.*commits cleanly.*zero uncommitted edits.*branch and commit SHA.*one integration owner.*git status.*dirty edits overlap/);
+  assert.match(captain, /Minimize human interruption.*routine execution and shipping.*serious issue, material tradeoff, or significant change in direction, features, or scope.*irreversible or destructive actions.*hard blockers/);
+  assert.match(captain, /standalone context.*what is asked and why it matters.*concrete options with the pros, cons, and impact of each choice.*recommendation with reasoning.*two rounds/);
+  assert.match(captain, /one pooled OpenCodex endpoint per provider.*separate T3 instance only for hard trust, billing, or program boundaries.*t3_environment_links.*t3_project_list.*orchestrator_capabilities.*target\.environmentId.*t3_thread_handoff/);
+  assert.match(worker, /T3 captain assignment.*publication limit.*PR watch owner.*two rounds total/);
+  assert.match(worker, /preventing .*automatic landing.*when merge is out of scope.*railyard\.off.*review gates.*two rounds of review fixes.*branch, commit SHA, evidence, links/);
   const manage = read("skills/manage/SKILL.md");
   for (const entry of [orchestrate, manage]) {
     assert.match(entry, /captains\]\(\.\.\/\.\.\/references\/t3\.md#captains\)/);
     assert.match(entry, /workers\]\(\.\.\/\.\.\/references\/t3\.md#captain-assignments\)/);
+    assert.match(flat(entry), /standalone context.*what is asked and why it matters.*concrete options with the pros, cons, and impact of each choice.*recommendation with reasoning/);
   }
-  for (const entry of [deliver, read("skills/manage/references/captain-teams.md")]) {
-    assert.match(entry, /t3\.md#captain-assignments/);
-  }
-  assert.match(worker, /manage\/references\/captain-teams\.md/);
-  assert.match(manage, /references\/captain-teams\.md/);
+  assert.match(deliver, /t3\.md#captain-assignments/);
   assert.ok(words(manage) <= 900);
-  const teams = flat(read("skills/manage/references/captain-teams.md"));
-  assert.match(teams, /directly in T3 by default.*Skip discovery on opt-out.*target\.projectId.*t3_project_list.*intended checkout/);
-  assert.match(teams, /team\.mjs" list.*names and purposes.*absent.*no saved team.*initiative\.template.*missing or ambiguous.*message_user/);
-  assert.match(teams, /Assigned thread.*team\.mjs" captain.*captain's snapshot.*`models`.*`lead`/);
-  assert.match(teams, /"outputs":\{"engineer\.webhook":\["tests"\],"review":\["finding"\]\}.*adversarial-finding.*Only named work gets targets/);
-  assert.match(teams, /setup alone starts no role work.*authorized start.*target.*delegate_task.*independent review in a fresh thread/);
-  assert.match(teams, /self-contained brief.*no parent history.*specialists\.md#eligibility.*verified body and version.*team template and revision.*task pins.*approvals/);
-  assert.match(teams, /engineer\.webhook.*role `test`.*Quality Lead brief.*reachable candidate.*task, owner, run and candidate revision/);
-  assert.match(ordinary, /same-harness.*authorizeT3.*PM owns host-only operations.*PR watches/);
+  const inputs = flat(read("references/worker-inputs.md"));
+  assert.match(inputs, /same single-pool rule applies in T3 Code.*one pooled endpoint per provider.*providerInstanceId.*hard trust, billing, or program boundaries/);
+  const remote = flat(read("skills/orchestrate/references/remote-execution.md"));
+  assert.match(remote, /In T3 Code, prefer linked environments.*t3_environment_links.*t3_project_list.*orchestrator_capabilities.*target\.environmentId.*t3_thread_handoff/);
+  assert.ok(remote.indexOf("In T3 Code, prefer linked environments") < remote.indexOf("Readiness and placement"));
 });
 
 test("pivots protect active PMs, offer Manage once, and guard default T3 auto-settle", () => {

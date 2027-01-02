@@ -11,7 +11,7 @@ Use verification that can reveal a meaningful failure in the change. Repository 
 
 ## One review and CI owner
 
-One delivery owner handles review settlement, feedback resolution, CI, and the watch loop with native tools. Keep any active watcher. Start a CE watcher only for requested or required CE settlement on an unwatched PR. Git and the forge CLI are the defaults for publication. In [T3](/teams/t3/#know-who-launches-a-worker), the PM owns host-only operations such as PR watches. Railyard preserves the requested completion boundary and checks the returned evidence without adding a second watcher.
+One delivery owner handles review settlement, feedback resolution, CI, and the watch loop with native tools. Keep any active watcher. Start a CE watcher only for requested or required CE settlement on an unwatched PR. Git and the forge CLI are the defaults for publication. In [T3 Code](/teams/t3/), the delivery thread handles the PR watch directly. Railyard preserves the requested completion boundary and checks the returned evidence without adding a second watcher.
 
 Unresolved feedback and stale checks must be handled before an authorized merge. A local check passing does not settle a PR, and a green PR does not establish post-merge or deployment success.
 

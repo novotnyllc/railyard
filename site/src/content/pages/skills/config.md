@@ -1,18 +1,18 @@
 ---
 title: Config
-description: Inspect and change repository settings, local team defaults, review levels and PR merge policy.
+description: Inspect and change repository settings, opt-out, review levels and PR merge policy.
 nav_order: 4
 ---
 # Config
 
-Ask [Orchestrate](/skills/orchestrate/) to inspect Railyard’s settings in a Git checkout. You can use the defaults without configuring a team.
+Ask [Orchestrate](/skills/orchestrate/) to inspect Railyard’s settings in a Git checkout. You can use the defaults without any repository configuration.
 
 ```text
 Use Railyard Config to show this repository's effective settings,
-review level, merge policy and team revision. Make no changes.
+review level, and merge policy. Make no changes.
 ```
 
-Check the repository and whether Railyard is enabled. With Railyard off, its startup notice replaces normal guidance. Ask explicitly to turn it back on before using the workflows.
+Check the repository and whether Railyard is enabled. With Railyard off (`railyard.off`), its startup notice replaces normal guidance across linked worktrees. Ask explicitly to turn it back on before using the workflows.
 
 ## Choose a review level
 
@@ -24,13 +24,6 @@ The default **manual** (`railyard.merge`) opens a ready PR, settles required che
 
 Set a personal default with `git config --global railyard.merge auto`. A repository setting overrides the personal default across linked worktrees, and resetting it restores inheritance.
 
-## Save a team for this clone
+## Personal routing overrides
 
-```text
-$railyard:manage Save Small as this project's team template.
-Show the resulting settings. Launch nothing.
-```
-
-This writes the local Git setting `railyard.team`, shared across linked worktrees. It doesn’t change other clones. Template changes preserve explicit overrides. Remove just one role override to resume inheritance, or explicitly request a reset of the entire project team. Verify the result against the prior settings. Concurrent saves require a fresh read. Never remove a competing lock.
-
-Use a private initiative checkpoint instead for work outside Git. See [team examples](/teams/#change-a-team) and the [Config reference](https://github.com/novotnyllc/railyard/blob/main/plugins/railyard/skills/config/SKILL.md).
+For standing personal model or routing preferences, edit `~/.config/railyard/routing-override.md`. See the [Config reference](https://github.com/novotnyllc/railyard/blob/main/plugins/railyard/skills/config/SKILL.md).

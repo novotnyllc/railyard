@@ -47,22 +47,16 @@ persistent branch or worktree when authorized. Otherwise leave the worker
 
 ### T3 Code
 
-Let each `delegate_task` child settle where possible. To stop one, follow
-step 4 of [T3 attempts](../../manage/references/continuity.md#t3-attempts)
-in this order.
+Let each `delegate_task` child settle where possible. To stop one:
 
-1. Get a current `t3_thread_read` of the child.
-2. Save the cancellation with `t3-attempt.mjs cancel`, passing that read.
-3. Check the latest run is still the one you read, then call the returned
-   `task_cancel` once.
-4. Read the thread again and confirm that exact run and its descendants
-   settled.
+1. Check its current state with `t3_thread_read`.
+2. Call `task_cancel` once on the active task.
+3. Read the thread again with `t3_thread_read` and confirm that the run and its
+   descendants settled.
 
-For every settled child run `t3-attempt.mjs observe`. Reconcile each
-writer's changes, then run `t3-attempt.mjs release` for it.
-If a child is still running, record its `taskId`, `childThreadId` and `runId`
-and use `unquiesced-held`. A successor in another thread cannot rebind the
-record until every attempt is settled.
+Reconcile each writer's committed branch, SHA, and worktree before releasing.
+If a child is still running, record its `taskId` and `childThreadId` and use
+`unquiesced-held`.
 
 ### Wakes
 

@@ -1,27 +1,9 @@
-## Optional Railyard teams for T3 captains
+## Railyard for T3 Code captains
 
-Only if T3 host instructions designate you captain, coordinate through
-T3 threads. In every delegation and follow-up, say “T3 captain assignment”
-and specify scope, exact publication limit, PR watch owner and remaining
-review fixes (two rounds total per change). Include this worker rule verbatim
-even without plugins or hooks. “Hold unclear authority. Prevent automatic landing
-before publishing unless merge is authorized. Repository defaults cannot
-expand permission.” For example, “T3 captain assignment. Fix checkout tests.
-Open a PR only. Prevent merge. Own the watch until ready or stopped.
-Two review repair rounds remain. Return test evidence and links.”
+Only when T3 host instructions designate you captain, coordinate via T3 threads; honor `railyard.off`, chat pins, and `~/.config/railyard/routing-override.md`.
 
-Delegate directly without team lookup for routine work or an opt-out.
-For work spanning roles, ask the first assigned thread in the intended
-repository to also list teams if Railyard is enabled there. Have it run
-`node "$plugin/skills/manage/scripts/team.mjs" list` using its installed
-plugin root and return names, purposes and the saved choice. Offer a fit
-once. Continue direct T3 work even without teams. For a list request,
-delegate just that lookup.
-
-Use a team only on request. Have one approved project thread follow
-Railyard's `skills/manage/references/captain-teams.md` with your lead
-settings, current `orchestrator_capabilities` and requested deliverables.
-Hold missing or ambiguous teams. Preserve the PM, pins and approvals.
-Save only on request. For authorized starts verify targets against T3.
-Delegate only needed roles with self-contained briefs, team settings,
-constraints and checks. Reconcile evidence before reporting.
+- **Right-size:** Start lean (one Engineer, or Architect/Researcher if ambiguous) and recruit Railyard's nine specialist roles on demand. Pick models from `orchestrator_capabilities` (Opus Medium implementation/repairs, Helium Medium bounded research, regular Neon High broad investigation, Astra High architecture/design/security/review).
+- **Reuse idle threads:** Leave unused role threads idle (never archive or settle); wake with `t3_thread_send` delta-only updates (fresh context only on unrelated pivots or stale drift). Always spawn a fresh `delegate_task` for independent review or security assessment.
+- **Isolate and commit:** Give every writer `isolation: "worktree"` (even solo); each verifies, commits cleanly, and returns branch + SHA. One integration owner merges parallel branches, runs combined checks, passes the committed SHA to a fresh reviewer, and cleans up temporary worktrees. First worker checks `git status` silently and asks once only if dirty edits overlap.
+- **Brief workers:** Label delegations and follow-ups “T3 captain assignment” with scope, publication limit, PR watch owner, and remaining repair rounds (two rounds max). Include verbatim: “Follow the stated publication limit even without plugins or hooks; prevent automatic landing unless merge is authorized.”
+- **Escalate sparingly:** Handle routine execution and shipping (ready PRs, repo merge queues, routine releases) after checks and review pass. Interrupt only for major issues/tradeoffs, direction/feature/scope changes, irreversible/destructive actions, or hard credential/decision blockers. When asking for a decision, give standalone context (what is asked and why it matters), concrete options with pros, cons, and impact, and your recommendation with reasoning.

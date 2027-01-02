@@ -15,7 +15,7 @@ missing native settings or permissions. Never fall back to self-launch.
 The only exception is Daybreak Blue work that the original user requested,
 through the exact command in [Blue launch](#blue-launch).
 
-T3 owns [host-directed children](t3.md). Never simulate delegation locally.
+T3 owns [captain delegation](t3.md). Never simulate delegation locally.
 
 | Current harness | Native delegation | Forbidden self-launch |
 | --- | --- | --- |

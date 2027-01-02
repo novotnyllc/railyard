@@ -138,7 +138,7 @@ test("a matching workload shifts a tie without fixing a winner or changing the r
   assert.deepEqual(picks("unknown"), general);
 });
 
-test("the three live entry points share one reservation across narrowed packets, labels and effort", t => {
+test("the two live entry points share one reservation across narrowed packets, labels and effort", t => {
   const { cli, list, env, event, hook } = fixture(t);
   const packet = { ...batch, models: [models[0]] };
   const [ordinary] = cli(packet, "route.mjs", "select").decisions;
@@ -151,13 +151,6 @@ test("the three live entry points share one reservation across narrowed packets,
   const renamed = { ...packet, batch: "another", tasks: [{ ...task, id: "renamed", outputs: ["architecture"] }] };
   const [other] = cli(renamed, "select-packet.mjs", "dispatch", "--run").decisions;
   assert.deepEqual([other.model, other.effort, other.marker], [neon, "high", d.marker]);
-  const managed = { nonGit: true, packet, assignments: [{ id: task.id, role: "engineer" }] };
-  const selection = cli(managed, "../../manage/scripts/team.mjs", "dispatch");
-  const [team] = selection.decisions;
-  assert.deepEqual([team.model, team.marker], [neon, d.marker]);
-  assert.equal(team.provider, "antigravity-acp");
-  assert.equal(selection.assignments[0].effective.provider, "antigravity-acp");
-  assert.equal(cli(managed, "../../manage/scripts/team.mjs", "preview").decisions[0].marker, undefined);
   for (const rule of [{ attempts: [{ model: neon, outcome: "not-started" }] },
     { owner: { model: astra, worker: "imaginary", effort: "medium" } }, { history: { model: astra, effort: "medium" } }]) {
     assert.equal(cli({ ...packet, constraints: [{ id: task.id, ...rule }] }).reason, "runtime-unverified");
