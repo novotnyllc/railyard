@@ -68,8 +68,12 @@ $railyard:recommend How should I investigate lost webhook orders
 and check for duplicates? Give me a model, effort and a prompt.
 ```
 
-For one product initiative, [Manage](https://railyard.express/skills/manage/)
-keeps ownership in the current conversation. Give it a decision and a limit.
+For one product initiative in standalone Codex or Claude Code, [Manage](https://railyard.express/skills/manage/)
+keeps **Product Owner** authority in the current conversation (starting lean,
+recruiting Railyard’s specialists plus tailored on-demand Subject Matter
+Experts, requiring fresh independent adversarial review, and shipping/merging
+once relevant leads/SMEs sign off and checks pass within authorized scope). Give
+it a decision and a limit.
 
 ```text
 $railyard:manage Plan how to recover orders after receiver outages.
@@ -78,7 +82,7 @@ the proposal. Save a private checkpoint. Planning only. Bring the
 decision back to me. No code edits, replay or customer contact.
 ```
 
-**Using a T3 Code captain?** Choose **Make captain** in T3 Code. The captain starts lean and recruits any of Railyard's [nine specialists](plugins/railyard/references/specialists.md) on demand, reuses idle role threads with delta-only updates, keeps every writer in an isolated committed worktree, and runs fresh independent reviews. T3 Code can disable Codex plugins in captain mode, so when running a T3 captain on Codex [set up the compact `AGENTS.md` cue](plugins/railyard/skills/setup/SKILL.md#t3-captain-setup) once and start a fresh thread. See [T3 Code captains](https://railyard.express/teams/t3/) for the comparison and migration guide.
+**Using a T3 Code captain?** Choose **Make captain** in T3 Code. The captain is the **Product Owner** by default and **implicitly includes an automatically sized and maintained team** (no manual team setup or opt-in; use `railyard.off` or per-request opt-out to turn Railyard off). It starts lean and recruits any of Railyard's [nine specialists](plugins/railyard/references/specialists.md) plus tailored on-demand **Subject Matter Experts** for whatever real-world domain, discipline, or platform skill set the work requires (e.g., iOS/Android/Windows, science/physics/automobile engines, art history/typography/music), reuses idle role/SME threads with delta-only updates, keeps every writer in an isolated committed worktree, requires a **fresh, non-bypassable independent adversarial review** (challenging both the solution and the Product Owner), and ships and merges automatically via repo queues/gates once relevant leads/SMEs sign off and checks pass. T3 Code can disable Codex plugins in captain mode, so when running a T3 Code captain on Codex, [add the compact `AGENTS.md` cue](plugins/railyard/skills/setup/SKILL.md#t3-captain-setup) once so fresh T3 Code captains on Codex get these automatic Product Owner and team defaults. See [T3 Code captains](https://railyard.express/teams/t3/) for the comparison and migration guide.
 
 Use the [nine specialists](plugins/railyard/references/specialists.md)
 individually or through Manage. Bring in a Product Designer for interactions

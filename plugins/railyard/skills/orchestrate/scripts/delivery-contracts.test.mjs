@@ -2026,39 +2026,68 @@ test("T3 Code captain Codex setup cue works with plugins disabled and encodes ca
   assert.match(setup, /captain-instructions\.md.*untouched.*codex debug prompt-input --disable plugins/);
   assert.doesNotMatch(setup, /Codex captains|T3 Codex Captain/i);
   const cue = flat(read("skills/setup/references/t3-captain.md"));
-  assert.ok(words(cue) <= 260, `t3-captain.md is ${words(cue)} words`);
+  assert.ok(words(cue) <= 300, `t3-captain.md is ${words(cue)} words`);
+  assert.ok(read("skills/setup/references/t3-captain.md").trim().split("\n").length <= 14);
   assert.ok(setup.includes(cue.split(" Only when")[0]));
-  assert.match(cue, /Only when T3 host instructions designate you captain.*railyard\.off.*routing-override\.md/);
-  assert.match(cue, /Start lean.*nine specialist roles on demand.*orchestrator_capabilities.*Opus Medium.*Helium Medium.*Neon High.*Astra High/);
-  assert.match(cue, /unused role threads idle.*never archive or settle.*t3_thread_send.*delta-only.*fresh `delegate_task` for independent review or security assessment/);
-  assert.match(cue, /every writer `isolation: "worktree"`.*even solo.*commits cleanly.*branch \+ SHA.*[Oo]ne integration owner.*git status.*dirty edits overlap/);
-  assert.match(cue, /T3 captain assignment.*scope.*publication limit.*PR watch owner.*two rounds max/);
+  assert.match(cue, /Only when T3 host instructions designate you captain.*Product Owner.*implicit, auto-maintained team.*railyard\.off.*per-request opt-out.*routing-override\.md/);
+  assert.match(cue, /Start lean.*nine specialists.*on-demand Subject Matter Experts.*domain\/platform skill set.*read-only unless editing/);
+  assert.match(cue, /orchestrator_capabilities.*Opus Medium.*Helium Medium.*Neon High.*Astra High/);
+  assert.match(cue, /unused role\/SME threads idle.*never archive\/settle.*t3_thread_send.*delta-only/);
+  assert.match(cue, /every writer.*isolation: "worktree".*even solo.*commits cleanly.*branch \+ SHA.*One integration owner.*git status.*dirty edits overlap/i);
+  assert.match(cue, /T3 captain assignment.*scope.*publication limit.*PR watch owner.*two max/);
   assert.match(cue, /without plugins or hooks.*prevent automatic landing unless merge is authorized/);
-  assert.match(cue, /routine execution and shipping.*major issues\/tradeoffs.*direction\/feature\/scope changes.*irreversible\/destructive actions.*hard credential\/decision blockers/);
+  assert.match(cue, /non-trivial change.*fresh, non-bypassable `delegate_task`.*zero shared authorship.*adversarial review challenging both solution and PO.*why\?.*Ponytail Ultra.*lead\/SME coverage/);
+  assert.match(cue, /relevant leads\/SMEs and adversarial review clear.*ship and merge automatically via repo queues\/gates/);
+  assert.match(cue, /unresolved serious\/adversarial issues.*product\/UX tradeoffs.*direction\/feature\/scope changes.*irreversible\/destructive actions.*2-round cap.*hard blockers/);
   assert.match(cue, /standalone context.*what is asked and why it matters.*concrete options with pros, cons, and impact.*recommendation with reasoning/);
   assert.match(read("../../README.md"), /https:\/\/railyard\.express\/teams\/t3\//);
 });
 
-test("T3 captains, leads, PMs, OpenCodex pooling, and linked environments follow simplified contracts", () => {
+test("T3 captains, leads, PMs, SMEs, adversarial review, OpenCodex pooling, and linked environments follow 0.57 contracts", () => {
   const guide = flat(read("references/t3.md"));
   const [captain, worker] = guide.split("## Captain assignments");
+  assert.match(captain, /one clear \*\*Product Owner\*\*.*captain is the Product Owner by default.*standing PM \/ lead coordinator.*implicitly includes an automatically sized and maintained team/);
   assert.match(captain, /Only current T3 host instructions.*message_user.*user_status_update.*never use native subagents.*without polling or waiting/i);
-  assert.match(captain, /Start lean.*nine specialists.*orchestrator_capabilities.*Opus Medium.*Helium Medium.*Neon High.*Astra High.*routing-override\.md.*railyard\.off/);
-  assert.match(captain, /unused role threads \*\*idle\*\*.*never archive or settle.*t3_thread_send.*delta-only.*freshContext: true.*fresh `delegate_task` for independent review or security assessment/);
+  assert.match(captain, /Start lean.*nine specialists.*Subject Matter Experts \(SMEs\).*real-world domain, discipline, or platform skill set.*iOS, Android, Windows.*physics, chemistry, automobile engines.*art styles, art history, typography, music\/audio.*advisory\/read-only unless editing.*do not create static agent files/);
+  assert.match(captain, /orchestrator_capabilities.*Opus Medium.*Helium Medium.*Neon High.*Astra High.*routing-override\.md.*railyard\.off.*per-request opt-out/);
+  assert.match(captain, /unused role and SME threads \*\*idle\*\*.*never archive or settle.*t3_thread_send.*delta-only.*freshContext: true.*brand-new `delegate_task` with zero shared authorship for independent adversarial review or security assessment/);
   assert.match(captain, /every writer `isolation: "worktree"`.*even a solo writer.*commits cleanly.*zero uncommitted edits.*branch and commit SHA.*one integration owner.*git status.*dirty edits overlap/);
-  assert.match(captain, /Minimize human interruption.*routine execution and shipping.*serious issue, material tradeoff, or significant change in direction, features, or scope.*irreversible or destructive actions.*hard blockers/);
-  assert.match(captain, /standalone context.*what is asked and why it matters.*concrete options with the pros, cons, and impact of each choice.*recommendation with reasoning.*two rounds/);
+  assert.match(captain, /Mandatory independent adversarial review.*every non-trivial change.*fresh, independent adversarial reviewer.*brand-new thread with zero shared authorship.*cannot bypass or rubber-stamp.*challenging \*\*both the solution and the Product Owner\*\*.*why\?.*Ponytail Ultra.*edge cases and regressions.*right leads and SMEs weighed in/);
+  assert.match(captain, /Done = relevant lead & SME sign-off \+ adversarial review.*ship and merge automatically through normal repository merge queues\/gates.*without stopping to ask the user for routine PR, merge, or release permission.*two rounds/);
+  assert.match(captain, /Minimize human interruption.*adversarial challenger flags a serious unresolved issue.*genuine product\/UX tradeoff.*significant change\/conflict in direction, features, or scope.*2-round cap.*irreversible or destructive action.*hard blocker/);
+  assert.match(captain, /standalone context.*what is asked and why it matters.*concrete options with the pros, cons, and impact of each choice.*Product Owner's recommendation with reasoning/);
   assert.match(captain, /one pooled OpenCodex endpoint per provider.*separate T3 instance only for hard trust, billing, or program boundaries.*t3_environment_links.*t3_project_list.*orchestrator_capabilities.*target\.environmentId.*t3_thread_handoff/);
+  assert.match(captain, /Codex plugins in captain mode.*Setup.*t3-captain-setup.*compact `AGENTS\.md` cue once.*automatic Product Owner and team defaults/);
   assert.match(worker, /T3 captain assignment.*publication limit.*PR watch owner.*two rounds total/);
   assert.match(worker, /preventing .*automatic landing.*when merge is out of scope.*railyard\.off.*review gates.*two rounds of review fixes.*branch, commit SHA, evidence, links/);
   const manage = read("skills/manage/SKILL.md");
+  const team = flat(read("skills/manage/references/team.md"));
   for (const entry of [orchestrate, manage]) {
     assert.match(entry, /captains\]\(\.\.\/\.\.\/references\/t3\.md#captains\)/);
     assert.match(entry, /workers\]\(\.\.\/\.\.\/references\/t3\.md#captain-assignments\)/);
+    assert.match(flat(entry), /Product Owner.*SME.*adversarial review.*ship and merge automatically/);
     assert.match(flat(entry), /standalone context.*what is asked and why it matters.*concrete options with the pros, cons, and impact of each choice.*recommendation with reasoning/);
   }
+  assert.match(flat(manage), /Subject Matter Experts.*fresh, independent adversarial reviewer.*zero shared authorship.*non-bypassable.*both the solution and the Product Owner/);
+  assert.match(orchestrate, /implicit auto-team.*on-demand \[SMEs\]\(\.\.\/manage\/references\/team\.md\).*fresh non-bypassable adversarial review \(challenging solution & PO\)/);
+  assert.match(team, /one clear \*\*Product Owner\*\*.*captain.*implicit, automatically maintained team.*invoking PM \/ lead coordinator acts as the Product Owner/);
+  assert.match(team, /Subject Matter Experts \(SMEs\).*iOS, Android, Windows.*physics, chemistry, automobile engines.*art styles, art history, typography, music\/audio.*Do not create static agent files.*advisory\/read-only unless editing/);
+  assert.match(team, /fresh, independent adversarial reviewer.*brand-new thread with zero shared authorship.*cannot bypass or rubber-stamp.*both the solution and the Product Owner.*ship and merge automatically/);
   assert.match(deliver, /t3\.md#captain-assignments/);
   assert.ok(words(manage) <= 900);
+  const t3Site = flat(read("../../site/src/content/pages/teams/t3.md"));
+  const teamsSite = flat(read("../../site/src/content/pages/teams/index.md"));
+  const readme = flat(read("../../README.md"));
+  for (const doc of [t3Site, teamsSite, readme]) {
+    assert.match(doc, /Product Owner/);
+    assert.match(doc, /implicitly includes an automatically sized and maintained team/);
+    assert.match(doc, /Subject Matter Experts/);
+    assert.match(doc, /adversarial review/i);
+    assert.match(doc, /ships? and merges? automatically/);
+    assert.doesNotMatch(doc, /Codex captains|T3 Codex Captain/i);
+  }
+  assert.doesNotMatch(guide, /Codex captains|T3 Codex Captain/i);
+  assert.match(t3Site, /host prompt may still ask for a yes on an unrequested PR or merge unless you asked to ship\/merge/);
   const inputs = flat(read("references/worker-inputs.md"));
   assert.match(inputs, /same single-pool rule applies in T3 Code.*one pooled endpoint per provider.*providerInstanceId.*hard trust, billing, or program boundaries/);
   const remote = flat(read("skills/orchestrate/references/remote-execution.md"));

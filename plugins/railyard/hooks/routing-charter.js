@@ -101,11 +101,11 @@ function startupText(config) {
   const overridePath = routingOverride();
   const lines = [
     t3 ? "Railyard (except T3-designated captains):" : "Railyard routing and publishing:",
-    ...(t3 ? ["T3 captains follow references/t3.md; captain assignments override defaults (references/t3.md#captain-assignments)."] : []),
+    ...(t3 ? ["T3 captains follow references/t3.md; captain assignments override defaults (references/t3.md#captain-assignments). Captain is Product Owner with an automatic team, shipping after lead sign-off."] : []),
     "Expand aliases: mapped files/roots/<skill>/SKILL.md. Links source-relative, references/ Railyard-relative.",
     "Handle questions/short tasks directly. railyard:recommend advises. railyard:orchestrate handles explicit Railyard requests, coordination, long/complex work and authorized delivery.",
     "Ponytail Ultra for planning/design/scope review (references/smallest-system.md), Full otherwise. Honor overrides/off.",
-    ...(!t3 ? ["First prompt/follow-up/resume: human-selected Persistent, [repair](references/persistent.md), cumulative limits."] : []),
+    ...(!t3 ? ["First prompt/follow-up/resume: human-selected Persistent, [repair](references/persistent.md), cumulative limits. Product Owner: PM/lead."] : []),
     "references/lead-relaunch.md#direct-review (Codex active-turn.mjs) before confirmation/delegation. Coordinators delegate natively in-harness, resume eligible owners, verify without duplication. Never self-launch outside references/worker-surfaces.md#harness-boundary. Ask only about user-dependent blockers.",
     "One owner implements, checks, repairs through feedback/CI. Batch reads. Report decisions/failures/completion/evidence once. Workers never re-enter. Preserve scope, approvals, data boundaries.",
     "T3: [Verify inline screenshots](references/visual-ui.md) before visual reports/cleanup.",

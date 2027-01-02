@@ -12,16 +12,19 @@ discovered Manage skill or supply this file from the installed plugin.
 
 ## T3 Code captains
 
-[T3 Code captains](../../references/t3.md#captains) and their
-[assigned workers](../../references/t3.md#captain-assignments) coordinate through
-T3 threads directly. Skip ordinary Manage startup in captain mode.
+In T3 Code, [T3 Code captains](../../references/t3.md#captains) are the
+**Product Owner** by default with an implicit, automatically maintained team,
+and [assigned workers](../../references/t3.md#captain-assignments) coordinate
+through T3 threads directly. Skip ordinary Manage startup in captain mode.
 
 ## Teams
 
-Use Manage only on explicit request. For standalone non-T3 initiatives, start
-lean and recruit any of Railyard's [nine specialists](../../references/specialists.md)
-on demand using the [team guide](references/team.md). Honor chat model pins,
-`~/.config/railyard/routing-override.md`, and `railyard.off`.
+Use Manage only on explicit request outside T3 Code. For standalone non-T3
+initiatives, the invoking PM acts as the single **Product Owner**, starting
+lean and recruiting any of Railyard's [nine specialists](../../references/specialists.md)
+plus tailored on-demand **Subject Matter Experts (SMEs)** matched to the work's
+domain or platform skill set using the [team guide](references/team.md). Honor
+chat model pins, `~/.config/railyard/routing-override.md`, and `railyard.off`.
 
 ```text
 $railyard:manage Start from brief.md. First outcome is a reviewed design for resumable imports. Planning only.
@@ -43,11 +46,11 @@ $railyard:manage Refresh model recommendations for parametric CAD and engineerin
 
 ## Initiative ownership
 
-The invoking conversation is the one [Principal Product Manager](../../agents/railyard-product-manager.md).
-Apply that role here. A delegated specialist has only its assignment.
-Answer questions first, even while work runs. For settings advice use
-[Recommend](../recommend/SKILL.md). Respect repository opt-out and existing
-authority. A planning request authorizes planning alone.
+The invoking conversation is the single **Product Owner** ([Principal Product Manager](../../agents/railyard-product-manager.md))
+for standalone initiatives. Apply that role here. A delegated specialist or SME
+has only its assignment. Answer questions first, even while work runs. For
+settings advice use [Recommend](../recommend/SKILL.md). Respect repository
+opt-out and existing authority. A planning request authorizes planning alone.
 
 For T3 visual checks, workers hand off safe screenshots and preserve them for delivery.
 Before reporting any visual UI result in T3 or clearing its evidence,
@@ -74,15 +77,27 @@ Only this lead posts, including for interim updates and solo checks.
    shipping lane. Preserve routing, permissions, deadlines, queues and
    [pre-push review](../../references/whole-candidate-review.md). Share one
    budget across management, workers, context, waits, retries and review.
-4. **Steer.** Decide routine matters. Escalate direction, material scope,
-   major architecture, durable formats, irreversible migration, privacy,
-   access, disclosure, new spend, increased limits, wider autonomy, milestone
-   acceptance or changed delivery boundaries to the Director. Reuse applicable
-   approvals. Whenever asking the user for a decision or input, give enough
-   standalone context so they understand what is asked and why it matters,
-   concrete options with the pros, cons, and impact of each choice, and your
-   recommendation with reasoning (plus reversibility, cost of delay, and
-   independent work continuing). Hold only dependent actions.
+4. **Steer.** Decide routine matters and own getting the work **done**
+   end-to-end: gather sign-off from the relevant leads and SMEs for what
+   actually changed (e.g., Designer/Experience, Architect, Security, domain
+   SMEs) and clear a **fresh, independent adversarial reviewer** (brand-new
+   thread, zero shared authorship, non-bypassable) explicitly tasked with
+   challenging both the solution and the Product Owner (“why?”, Ponytail Ultra
+   scope/assumptions/complexity, edge cases, regressions, and lead/SME
+   coverage). Once signed off and repository checks/gates pass within
+   authorized scope, ship and merge automatically via normal repository merge
+   queues/gates without stopping to ask for routine PR, merge, or release
+   permission. Escalate to the Director ONLY when a relevant lead, SME, or the
+   adversarial challenger flags a serious unresolved issue, a genuine
+   product/UX tradeoff, a significant change/conflict in direction, features,
+   or scope (or when repairs hit the 2-round cap), an irreversible or
+   destructive action (especially outside the original request), or a hard
+   credential/access/budget blocker. Reuse applicable approvals. Whenever
+   asking the user for a decision or input, give enough standalone context so
+   they understand what is asked and why it matters, concrete options with the
+   pros, cons, and impact of each choice, and your recommendation with
+   reasoning (plus reversibility, cost of delay, and independent work
+   continuing). Hold only dependent actions.
 5. **Close the milestone.** Have an independent reviewer exercise the
    integrated product against the agreed workload, including failure cases.
    Distinguish component evidence, observed outcomes and unverified claims.

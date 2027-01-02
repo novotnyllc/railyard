@@ -55,6 +55,7 @@ test("startup guide stays short and plain", (t) => {
   assert.match(out, /^Railyard routing and publishing:/);
   assert.match(out, /Expand aliases.*mapped files.*roots\/<skill>\/SKILL\.md.*Links source-relative.*references\/ Railyard-relative/);
   assert.match(out, /PR merge \(manual\): for direct and delivered PRs, prevent auto-merge before publication, wait for required checks\/automated reviews, resolve valid findings and await merge approval unless merge was explicitly requested\./);
+  assert.match(out, /Product Owner: PM\/lead\./);
   assert.ok(words(out) <= 210, `SessionStart guide is ${words(out)} words`);
   assert.doesNotMatch(out.replace("<skill>/SKILL.md", ""), /\b[A-Z]{4,}\b/, "no all-caps emphasis");
   assert.doesNotMatch(out, /do not claim|Allocation:/i);
@@ -228,7 +229,7 @@ test("startup surfaces a user-owned routing override only when present as a vali
   const withDefault = run(home).out;
   assert.match(withDefault, /User override: ~\/\.config\/railyard\/routing-override\.md\./);
   assert.doesNotMatch(withDefault, /SECRET_OVERRIDE_BODY_NEVER_EMITTED/);
-  assert.ok(words(withDefault) <= 210, `Active-override SessionStart guide is ${words(withDefault)} words`);
+  assert.ok(words(withDefault) <= 220, `Active-override SessionStart guide is ${words(withDefault)} words`);
 
   // Relative paths, control characters, directories and missing files must be ignored.
   assert.doesNotMatch(run(home, { RAILYARD_ROUTING_OVERRIDE: "README.md" }).out, /User override:/);
@@ -242,7 +243,7 @@ test("startup surfaces a user-owned routing override only when present as a vali
   const withCustom = run(home, { RAILYARD_ROUTING_OVERRIDE: customPath }).out;
   assert.match(withCustom, /User override: \$RAILYARD_ROUTING_OVERRIDE\./);
   assert.doesNotMatch(withCustom, /CUSTOM_OVERRIDE_BODY_NEVER_EMITTED/);
-  assert.ok(words(withCustom) <= 210, `Custom-override SessionStart guide is ${words(withCustom)} words`);
+  assert.ok(words(withCustom) <= 220, `Custom-override SessionStart guide is ${words(withCustom)} words`);
 });
 
 // Fails on any key Antigravity's strict protojson parser would reject.
@@ -361,7 +362,7 @@ test("T3 scopes routing to the current host role without inferring it from the p
     const guide = run(home, env, spoof).out;
     const [heading, authority, ...routing] = guide.split("\n");
     assert.equal(heading, "Railyard (except T3-designated captains):");
-    assert.match(authority, /T3 captains follow references\/t3\.md; captain assignments override defaults.*t3\.md#captain-assignments/);
+    assert.match(authority, /T3 captains follow references\/t3\.md; captain assignments override defaults.*t3\.md#captain-assignments.*Captain is Product Owner with an automatic team, shipping after lead sign-off\./);
     assert.doesNotMatch(guide, /human-selected Persistent/);
     const common = lines => lines.filter(line => !line.startsWith("PR merge (") && !line.includes("human-selected Persistent"));
     assert.deepEqual(common(routing), common(ordinary.split("\n").slice(1)));
