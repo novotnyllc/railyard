@@ -31,7 +31,7 @@ For [Ponytail](/skills/setup/#ponytail), Doctor distinguishes installed skills f
 
 Doctor reports a read-only health table for the requested surface: installed plugins, relevant tools or a concrete runtime problem. Fleet readiness, account checks, and store health are inspected when that scope is requested. An unselected specialist is not a routine delivery failure.
 
-A quick local pass covers both harnesses on this host: declared marketplaces missing from the `claude` or `codex` marketplace list, and Railyard, Roundhouse, and agent-utilities versions that differ between Claude and Codex or trail the newest marketplace catalog. Each row is pass, warn, or fail with a one-line fix, or unknown inside a sandbox, and reports names and versions only.
+A quick local pass covers all installed harnesses on this host (Codex, Claude Code, and Antigravity): declared marketplaces missing from the `claude` or `codex` marketplace list, and Railyard, Roundhouse, and agent-utilities versions or enablement states that drift across Codex, Claude Code, and Antigravity or trail the newest marketplace catalog. Each row is pass, warn, or fail with a one-line fix, or unknown inside a sandbox, and reports names and versions only.
 
 ## How it works
 

@@ -14,9 +14,15 @@ one-password, documented keys). Direct missing secrets to dotfiles or
 
 ## Choose checks and owners
 
+- Check all installed harnesses together (Codex via `codex plugin list --json`,
+  Claude Code via `claude plugin list --json`, and Antigravity via
+  `agy plugin list --json`) and report version, enablement, or specialist drift
+  cleanly across them.
 - For Codex check [compact skill paths and step model switching](references/codex-features.md).
-- For missing T3 Code captain guidance on Codex, [verify the instruction block](../setup/SKILL.md#t3-captain-setup)
-  in the captain's directory and check the worker's plugin and repository opt-out separately.
+- For missing T3 Code captain guidance across installed harnesses or Codex
+  captain mode, [verify the instruction block](../setup/SKILL.md#t3-captain-setup)
+  in the captain's directory and check each harness's plugin and repository
+  opt-out separately.
 - [Local plugins, marketplace, CE and hook trust](references/plugins.md),
   including [Ponytail activation](references/plugins.md#ponytail).
   Route missing marketplaces and first-run prerequisites to `railyard:setup`.

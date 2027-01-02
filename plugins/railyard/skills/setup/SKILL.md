@@ -9,9 +9,10 @@ Inventory the selected host read-only. Show present and missing items in
 one table. Propose only gaps. Route breakage to `railyard:doctor`.
 
 - For Codex check [compact skill paths and step model switching](../doctor/references/codex-features.md).
-- Check versions with `claude plugin list` or `codex plugin list --json`
-  for Railyard and selected Roundhouse, Agent Utilities and Compound
-  Engineering plugins. Check relevant marketplaces
+- Check versions across all installed harnesses — `codex plugin list --json`,
+  `claude plugin list`, and `agy plugin list --json` — for Railyard (plus
+  selected Roundhouse, Agent Utilities, and Compound Engineering plugins),
+  verifying installed/enabled version parity. Check relevant marketplaces
   `novotnyllc/marketplace` and `EveryInc/compound-engineering-plugin`.
 - Check Node and [Ponytail](../doctor/references/plugins.md#ponytail) for each selected harness.
   Check other tools for the selected operation
@@ -34,24 +35,28 @@ Ordinary delivery needs no CE. Only for requested or required CE stages verify C
 
 ## T3 captain setup
 
-T3 Code owns captains, and a T3 Code captain frequently switches harnesses and
-models mid-thread (e.g., Codex ↔ Claude Code ↔ Antigravity). Installed Railyard
-covers Claude Code and Antigravity captains automatically; adding the compact
+T3 Code uses all installed harnesses (Codex, Claude Code, and Antigravity)
+across captain and delegated worker threads. Installed Railyard covers Claude
+Code and Antigravity automatically; adding the compact
 [captain instructions](references/t3-captain.md) once to the effective
 `AGENTS.md` for the captain's working directory bridges Codex (where T3 Code
-can disable Codex plugins in captain mode) and keeps guidance intact across
-mid-thread harness switches.
+can disable Codex plugins in captain mode) so every installed harness keeps
+the same defaults.
 
-One setup or migration request handles everything automatically for the target
-project:
+One all-harnesses setup request handles everything automatically for the
+target project:
+- Check all installed harnesses together — Codex (`codex plugin list --json`),
+  Claude Code (`claude plugin list`), and Antigravity (`agy plugin list --json`)
+  — for installed/enabled Railyard version parity, and sync standalone Codex
+  specialists when Codex is installed.
 - Check inherited and local instructions for both the current heading
   `## Railyard for T3 Code captains` and the legacy heading
   `## Optional Railyard teams for T3 captains`, including files shadowed by
   `AGENTS.override.md` at the same level.
 - Skip an identical active current block.
 - Detect any pristine legacy (`0.55.0` `## Optional Railyard teams for T3 captains`)
-  or pristine older shipped (`0.56.0` `## Railyard for T3 Code captains`) block
-  and replace it in place automatically instead of appending.
+  or pristine older shipped (`0.56.0`/`0.57.0`/`0.58.0` `## Railyard for T3 Code captains`)
+  block and replace it in place automatically instead of appending.
 - Report user-customized, duplicate, or shadowed blocks and stop before editing
   them — never overwrite customized blocks silently, append a second copy, or
   create an `AGENTS.override.md`. If neither block is present, append the cue

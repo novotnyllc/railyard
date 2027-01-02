@@ -21,9 +21,11 @@ through T3 threads directly. Skip ordinary Manage startup in captain mode.
 
 Use Manage only on explicit request outside T3 captain mode. For standalone
 initiatives, the invoking PM acts as the single **Product Owner**, starting
-lean and recruiting Railyard's [nine specialists](../../references/specialists.md)
+lean and recruiting Railyard's [twelve specialists](../../references/specialists.md)
 plus on-demand [Subject Matter Experts](../../references/specialists.md#subject-matter-experts)
 when domain accuracy materially matters using the [team guide](references/team.md).
+Apply [light, dark, and accessible UI](../../references/visual-ui.md#light-dark-and-accessible-ui)
+on user-facing UI and docs.
 Honor chat model pins, `~/.config/railyard/routing-override.md`, and `railyard.off`.
 
 ```text

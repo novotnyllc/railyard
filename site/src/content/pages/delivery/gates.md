@@ -70,6 +70,12 @@ This sequence shows the optional `full` level. The delivery owner uses the compl
 
 ## UI checks
 
+Wherever a product, website, documentation site, or app supports color schemes, support both light and dark modes following the system default (`prefers-color-scheme` or native OS theme), with any manual override layered on top. Apply 3-tier proportional accessibility:
+
+- **Tier 1 (throwaway demos, quick experiments, internal scripts):** basic semantic hygiene and readable contrast only, with zero ceremony and no Accessibility Specialist.
+- **Tier 2 (public products, websites, docs, desktop/mobile apps):** built-in baseline across design, implementation, docs, quality, and first-push review — keyboard navigation, visible focus, semantic labels/headings, WCAG contrast in both light and dark modes, text scaling, reduced motion, and accessible alt text and links.
+- **Tier 3 (complex public UIs, custom widgets, assistive-tech workflows, games):** conditionally recruit `railyard-accessibility-specialist` for deep assistive-tech, platform-semantics, or game verification.
+
 Use the project's existing browser and accessibility checks for the changed surface. React Doctor remains available when its analysis is useful for React work. Resolve its current invocation when selecting it; installing or running an additional scanner is not a universal docs, backend, or UI prerequisite.
 
 <span id="merge-settlement"></span>

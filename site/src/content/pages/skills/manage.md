@@ -62,12 +62,22 @@ protocols and return a recommendation without changing files.
 | Engineering Lead | `railyard-engineering-lead` | Dependencies, work boundaries and integration order |
 | Software Engineer | `railyard-engineer` | A tested change and verification results |
 | Independent Quality Lead | `railyard-quality-lead` | An independent verdict with evidence and limits |
+| Technical Writer | `railyard-technical-writer` | User-facing guides, READMEs, API/CLI references, migration notes, and accessible doc reviews |
+| DevOps Engineer | `railyard-devops-engineer` | CI/CD pipelines, build caching, deterministic builds, release automation, OIDC publishing, and provenance |
+| Accessibility Specialist | `railyard-accessibility-specialist` | Conditional assistive-tech, keyboard/focus, platform-semantics, game, and WCAG verification on complex public UIs |
 
-All nine specialists are recruited on demand. For example, ask for
-`designer` to prototype an import failure and recovery, `security` to specify
-who can reopen an import, and a fresh Security Engineer to check the result.
-Use the Reverse Engineer to compare behavior across authorized builds. General
-investigations can still use research or engineering.
+All twelve specialists are recruited on demand. For example, ask for
+`designer` to prototype an import failure and recovery, `technical-writer` for
+user-facing docs or migration notes, `devops-engineer` for CI caching or OIDC
+publishing (handing trust/OIDC/signing/permission changes to a fresh Security
+Engineer), `accessibility-specialist` conditionally for complex public UIs or
+games, `security` to specify who can reopen an import, and a fresh Security
+Engineer to check the result. Use the Reverse Engineer to compare behavior
+across authorized builds. General investigations can still use research or
+engineering. User-facing UIs and docs follow system-default light/dark mode
+(`prefers-color-scheme` / native OS theme) and 3-tier proportional accessibility
+(basic hygiene on quick demos, built-in baseline on public products, and
+conditional Accessibility Specialist coverage on complex public UIs).
 
 Use Impeccable when available for relevant design, implementation and
 assessment within existing permissions. Use live REA workflows when available
@@ -91,7 +101,7 @@ Doctor for version checks or authorized repairs. Standalone agent sync
 requires Python 3.11+ on POSIX.
 
 ```text
-$railyard:orchestrate Have Setup preview the nine standalone Codex
+$railyard:orchestrate Have Setup preview the twelve standalone Codex
 roles for this project. Show existing overrides and any conflicts.
 Do not install anything yet.
 ```

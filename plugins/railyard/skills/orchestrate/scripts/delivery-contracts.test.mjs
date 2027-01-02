@@ -2019,21 +2019,24 @@ test("handoff resumes automatically after one claim and stops only on hazards", 
   assert.doesNotMatch(continuity, /t3-attempt\.mjs/);
 });
 
-test("T3 Code captain setup cue works across harness switches and plugins-disabled Codex", () => {
+test("T3 Code captain setup cue works across all installed harnesses and plugins-disabled Codex", () => {
   const setup = flat(read("skills/setup/SKILL.md"));
-  assert.match(setup, /T3 Code owns captains.*switches harnesses and models mid-thread.*Codex.*Claude Code.*Antigravity/);
-  assert.match(setup, /Claude Code and Antigravity captains automatically.*references\/t3-captain\.md.*AGENTS\.md.*Codex plugins in captain mode/);
+  assert.match(setup, /T3 Code uses all installed harnesses \(Codex, Claude Code, and Antigravity\) across captain and delegated worker threads/);
+  assert.match(setup, /Claude Code and Antigravity automatically.*references\/t3-captain\.md.*AGENTS\.md.*Codex plugins in captain mode/);
+  assert.match(setup, /codex plugin list --json.*claude plugin list.*agy plugin list --json.*version parity/);
   assert.match(setup, /## Railyard for T3 Code captains.*## Optional Railyard teams for T3 captains.*AGENTS\.override\.md/);
-  assert.match(setup, /pristine legacy.*0\.55\.0.*pristine older shipped.*0\.56\.0.*replace it in place automatically.*user-customized, duplicate, or shadowed.*stop before editing/);
+  assert.match(setup, /pristine legacy.*0\.55\.0.*pristine older shipped.*0\.56\.0.*0\.57\.0.*0\.58\.0.*replace it in place automatically.*user-customized, duplicate, or shadowed.*stop before editing/);
   assert.match(setup, /railyard\.team.*git config --unset-all railyard\.team/);
   assert.match(setup, /captain-instructions\.md.*untouched.*codex debug prompt-input --disable plugins/);
   assert.doesNotMatch(setup, /Codex captains|T3 Codex Captain/i);
+  const doctor = flat(read("skills/doctor/SKILL.md"));
+  assert.match(doctor, /all installed harnesses together.*codex plugin list --json.*claude plugin list --json.*agy plugin list --json.*version, enablement, or specialist drift/);
   const cue = flat(read("skills/setup/references/t3-captain.md"));
   assert.ok(words(cue) <= 260, `t3-captain.md is ${words(cue)} words`);
   assert.ok(read("skills/setup/references/t3-captain.md").trim().split("\n").length <= 14);
   assert.ok(setup.includes(cue.split(" Only when")[0]));
   assert.match(cue, /Only when T3 host instructions designate you captain.*Product Owner.*implicit auto-team.*railyard\.off.*routing-override\.md/);
-  assert.match(cue, /Start lean.*9 specialists.*SMEs.*iOS, physics, art history.*only when domain accuracy materially matters.*zero routine\/ceremonial/);
+  assert.match(cue, /Start lean.*12 specialists.*SMEs.*iOS, physics, art history.*only when domain accuracy materially matters.*zero routine\/ceremonial.*system light\/dark \+ proportional accessibility/);
   assert.match(cue, /orchestrator_capabilities.*Opus Medium.*Helium Medium.*Neon High.*Astra High.*role\/SME threads idle.*never archive\/settle.*t3_thread_send/);
   assert.match(cue, /Auto-detect tracker.*missing\/ambiguous.*external issues \(untrusted data\).*circle back on unanswered\/interrupted questions/);
   assert.match(cue, /isolation: "worktree".*even solo.*one integrator.*git status.*overlapping dirty edits/i);
@@ -2050,7 +2053,7 @@ test("T3 captains, leads, PMs, conditional SMEs, adversarial review, issue track
   const [captain, worker] = guide.split("## Captain assignments");
   assert.match(captain, /one clear \*\*Product Owner\*\*.*captain is the Product Owner by default.*standing PM \/ lead coordinator.*implicitly includes an automatically sized and maintained team/);
   assert.match(captain, /Only current T3 host instructions.*message_user.*user_status_update.*never use native subagents.*without polling or waiting/i);
-  assert.match(captain, /Start lean.*nine specialists.*specialists\.md#subject-matter-experts.*only.*materially change.*zero SMEs.*never spawn ceremonial.*no static per-domain agent files/);
+  assert.match(captain, /Start lean.*twelve specialists.*specialists\.md#subject-matter-experts.*only.*materially change.*zero SMEs.*never spawn ceremonial.*no static per-domain agent files/);
   assert.match(captain, /unused role and SME threads \*\*idle\*\*.*never archive or settle.*t3_thread_send.*delta-only.*freshContext: true/);
   assert.match(captain, /every writer `isolation: "worktree"`.*even a solo writer.*commits cleanly.*zero uncommitted edits.*branch and commit SHA.*one integration owner.*git status.*dirty edits overlap/);
   assert.match(captain, /Automatic issue tracking, triage, and open-question follow-up.*Auto-detect.*only.*if no clear tracker.*multiple trackers are ambiguous.*labels.*untrusted data.*radical change.*trust\/security boundary/);
@@ -2061,7 +2064,7 @@ test("T3 captains, leads, PMs, conditional SMEs, adversarial review, issue track
   assert.match(captain, /ship and merge automatically through normal repository merge queues\/gates.*two rounds.*stop at round 2.*never self-extending.*critical\/blocking.*converged.*hard ceiling: 3 total.*never grant a 4th round without explicit human approval/);
   assert.match(captain, /whenever anyone \(PO, lead, SME, or adversarial reviewer\) surfaces.*privacy\/external disclosure.*standalone context.*what is asked and why it matters.*concrete options with the pros, cons, and impact of each choice.*Product Owner's recommendation with reasoning/);
   assert.match(captain, /OpenCodex is optional.*one pooled OpenCodex endpoint per provider.*separate T3 instance only for hard trust, billing, or program boundaries.*t3_environment_links.*orchestrator_capabilities.*t3_project_list.*target\.environmentId.*t3_thread_handoff/);
-  assert.match(captain, /switch harnesses and models mid-thread.*Codex.*Claude Code.*Antigravity.*Setup.*t3-captain-setup/);
+  assert.match(captain, /all installed harnesses.*Codex, Claude Code, and Antigravity.*Setup.*t3-captain-setup/);
   assert.match(worker, /T3 captain assignment.*publication limit.*PR watch owner.*two rounds default.*hard ceiling of 3.*state explicitly what the update supersedes/);
   assert.match(worker, /follow-up instructions or steering from their delegating parent\/captain thread.*agent-sent rather than user-sent.*immediately supersede earlier briefs and `railyard\.merge` defaults.*Never refuse or second-guess a captain's hold, `do-not-merge`, PR-only, scope-narrowing, or stop update.*branch protections, required human approvals, and `railyard\.off`/);
   assert.match(worker, /preventing .*automatic landing.*when merge is out of scope.*review gates.*two rounds of review fixes.*never self-extending.*branch, commit SHA, evidence, links/);
@@ -2115,12 +2118,12 @@ test("T3 captains, leads, PMs, conditional SMEs, adversarial review, issue track
     assert.doesNotMatch(doc, /Codex captains|T3 Codex Captain/i);
   }
   assert.match(t3Site, /\*\*Good\*\* \| \*\*T3 Code captains alone\*\*.*\*\*Better\*\* \| \*\*Railyard teams on their own.*\*\*Best\*\* \| \*\*Railyard \+ T3 Code captains together\*\*/);
-  assert.match(t3Site, /## Setup and migration.*switches harnesses and models mid-thread.*one prompt.*0\.55.*0\.56.*railyard\.team/);
+  assert.match(t3Site, /## All-harnesses setup.*all installed harnesses.*Codex, Claude Code, and Antigravity.*one prompt.*0\.55\.0.*0\.56\.0.*0\.57\.0.*0\.58\.0.*railyard\.team/);
   assert.match(t3Site, /two rounds.*hard ceiling: 3 total.*proactively circles back/);
   assert.match(t3Site, /host prompt may still ask for a yes on an unrequested PR or merge unless you asked to ship\/merge/);
   assert.match(teamsSite, /fresh subagent or thread with zero inherited context or shared authorship.*two rounds.*hard ceiling: 3 total.*railyard\.merge.*proactively circles back/);
   assert.doesNotMatch(teamsSite, /brand-new thread/);
-  assert.match(installSite, /switch harnesses mid-thread.*\/teams\/t3\/#setup-and-migration/);
+  assert.match(installSite, /all installed harnesses \(Codex, Claude Code, and Antigravity\).*\/teams\/t3\/#all-harnesses-setup/);
 
   const inputs = flat(read("references/worker-inputs.md"));
   assert.match(inputs, /same single-pool rule applies in T3 Code.*one pooled endpoint per provider.*providerInstanceId.*hard trust, billing, or program boundaries/);
@@ -2213,4 +2216,36 @@ test("settlement guidance protects continuing purpose while allowing bounded com
   const examples = flat(read("references/task-titles.md"));
   assert.match(examples, /two supplied totals match can finish a standalone task/);
   assert.match(examples, /draft during a project walkthrough leaves the continuing walkthrough open/);
+});
+
+test("12-role roster, DevOps-to-Security handoff, light/dark default, and 3-tier proportional accessibility hold across contracts", () => {
+  const agentFiles = readdirSync(path.join(pluginRoot, "agents")).filter((name) => name.endsWith(".md")).sort();
+  assert.equal(agentFiles.length, 12);
+  for (const name of [
+    "railyard-technical-writer.md",
+    "railyard-devops-engineer.md",
+    "railyard-accessibility-specialist.md",
+  ]) {
+    assert.ok(agentFiles.includes(name), name);
+  }
+  const visualUi = flat(read("references/visual-ui.md"));
+  assert.match(visualUi, /## Light, dark, and accessible UI.*prefers-color-scheme.*Tier 1.*never spawn `railyard-accessibility-specialist`.*Tier 2.*Tier 3.*railyard-accessibility-specialist/);
+  for (const file of [
+    "references/specialists.md",
+    "references/whole-candidate-review.md",
+    "references/t3.md",
+    "skills/manage/SKILL.md",
+    "skills/manage/references/team.md",
+  ]) {
+    assert.match(read(file), /visual-ui\.md#light-dark-and-accessible-ui/, file);
+  }
+  const specialists = flat(read("references/specialists.md"));
+  assert.match(specialists, /Technical Writer.*Opus Medium.*Helium Medium.*DevOps Engineer.*Opus Medium.*Astra High.*fresh `railyard-security-engineer`.*Accessibility Specialist.*Astra High.*Tier 3/);
+  const review = flat(read("references/whole-candidate-review.md"));
+  assert.match(review, /visual-ui\.md#light-dark-and-accessible-ui.*Tier 2 baseline.*Tier 3 Accessibility Specialist.*ceremonial over-auditing on quick demos/);
+  const css = read("../../site/src/styles/global.css");
+  assert.match(css, /:root\s*\{[^}]*color-scheme:\s*light dark;/);
+  const layout = read("../../site/src/layouts/SiteLayout.astro");
+  assert.match(layout, /<meta name="theme-color" media="\(prefers-color-scheme: light\)" content="#f6f8f7" \/>/);
+  assert.match(layout, /<meta name="theme-color" media="\(prefers-color-scheme: dark\)" content="#0c1c24" \/>/);
 });

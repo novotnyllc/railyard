@@ -25,7 +25,7 @@ For Railyard, run
 codex plugin add railyard@novotnyllc
 ```
 
-For T3 Code captains — which can switch harnesses mid-thread (Codex ↔ Claude Code ↔ Antigravity) — installed Railyard covers Claude Code and Antigravity automatically, and the [one-prompt setup & migration](/teams/t3/#setup-and-migration) adds the compact `AGENTS.md` cue once so Codex (which can disable plugins in captain mode) and mid-thread harness switches keep the same defaults.
+T3 Code uses all installed harnesses (Codex, Claude Code, and Antigravity) across captain and delegated worker threads. Installed Railyard covers Claude Code and Antigravity automatically; run the [one-prompt all-harnesses setup](/teams/t3/#all-harnesses-setup) once to verify version parity across all installed harnesses, sync Codex specialists, and add the compact `AGENTS.md` cue for Codex captain mode (where T3 Code can disable Codex plugins).
 
 For Roundhouse, run
 
@@ -58,7 +58,7 @@ claude plugin install roundhouse@novotnyllc
 In Codex, run `codex plugin list --marketplace novotnyllc --json`. Find the plugin by name and confirm `installed` and `enabled` are both true. In Claude Code, run `claude plugin list` and check that the selected `@novotnyllc` plugin is enabled. Start a fresh session to load its skills. Installing Roundhouse leaves fleet enrollment and scheduled updates off until you request them.
 
 For ongoing product work, [Manage](/skills/manage/) ships with Railyard.
-Claude Code bundles the [nine specialist agents](/skills/manage/#choose-a-specialist). To add standalone Codex roles,
+Claude Code bundles the [twelve specialist agents](/skills/manage/#choose-a-specialist). To add standalone Codex roles,
 [ask Orchestrate to assign Setup after installation or upgrade](/skills/manage/#install-and-check-roles)
 on POSIX with Python 3.11 or newer.
 
