@@ -68,8 +68,9 @@ $railyard:recommend How should I investigate lost webhook orders
 and check for duplicates? Give me a model, effort and a prompt.
 ```
 
-For one product initiative, [Manage](https://railyard.express/skills/manage/)
-keeps ownership in the current conversation. Give it a decision and a limit.
+For one product initiative outside T3 captain mode, [Manage](https://railyard.express/skills/manage/)
+keeps **Product Owner** authority in the current conversation. Give it a
+decision and a limit.
 
 ```text
 $railyard:manage Plan how to recover orders after receiver outages.
@@ -78,7 +79,7 @@ the proposal. Save a private checkpoint. Planning only. Bring the
 decision back to me. No code edits, replay or customer contact.
 ```
 
-**Using a T3 Code captain?** Choose **Make captain** in T3 Code. The captain starts lean and recruits any of Railyard's [nine specialists](plugins/railyard/references/specialists.md) on demand, reuses idle role threads with delta-only updates, keeps every writer in an isolated committed worktree, and runs fresh independent reviews. T3 Code can disable Codex plugins in captain mode, so when running a T3 captain on Codex [set up the compact `AGENTS.md` cue](plugins/railyard/skills/setup/SKILL.md#t3-captain-setup) once and start a fresh thread. See [T3 Code captains](https://railyard.express/teams/t3/) for the comparison and migration guide.
+**Using a T3 Code captain?** Choose **Make captain** in T3 Code — the captain is the **Product Owner** by default and **implicitly includes an automatically sized and maintained team** ([nine specialists](plugins/railyard/references/specialists.md) plus conditional on-demand [Subject Matter Experts](plugins/railyard/references/specialists.md#subject-matter-experts) when domain accuracy materially matters), automatic issue tracking, isolated committed worktrees, and fresh non-bypassable adversarial review before shipping and merging automatically within authorized scope. Installed Railyard covers Claude Code and Antigravity captains automatically; run the [one-prompt Setup & migration](plugins/railyard/skills/setup/SKILL.md#t3-captain-setup) once to bridge Codex (which can disable plugins in captain mode) and mid-thread harness switches. See [T3 Code captains](https://railyard.express/teams/t3/) for the Good / Better / Best comparison and setup prompt.
 
 Use the [nine specialists](plugins/railyard/references/specialists.md)
 individually or through Manage. Bring in a Product Designer for interactions

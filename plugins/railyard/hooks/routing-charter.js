@@ -87,7 +87,7 @@ function startupText(config) {
   if (config.off) return "Railyard is off in this repository (railyard.off): the startup guide is disabled here.\n";
   const review = {
     full: "load the references/whole-candidate-review.md gate (full).",
-    light: "apply light per references/whole-candidate-review.md. Independently review the whole change before first push and affected behavior for routine repairs.",
+    light: "apply light per references/whole-candidate-review.md. Independently review the whole change before first push (adversarial) and affected behavior for routine repairs.",
     checks: "run the repository's checks; no review passes.",
   }[config.review];
   const t3 = isT3Session();
@@ -101,13 +101,13 @@ function startupText(config) {
   const overridePath = routingOverride();
   const lines = [
     t3 ? "Railyard (except T3-designated captains):" : "Railyard routing and publishing:",
-    ...(t3 ? ["T3 captains follow references/t3.md; captain assignments override defaults (references/t3.md#captain-assignments)."] : []),
+    ...(t3 ? ["T3 captains follow references/t3.md; captain assignments and parent follow-ups/holds supersede earlier briefs and defaults (references/t3.md#captain-assignments)."] : []),
     "Expand aliases: mapped files/roots/<skill>/SKILL.md. Links source-relative, references/ Railyard-relative.",
     "Handle questions/short tasks directly. railyard:recommend advises. railyard:orchestrate handles explicit Railyard requests, coordination, long/complex work and authorized delivery.",
     "Ponytail Ultra for planning/design/scope review (references/smallest-system.md), Full otherwise. Honor overrides/off.",
-    ...(!t3 ? ["First prompt/follow-up/resume: human-selected Persistent, [repair](references/persistent.md), cumulative limits."] : []),
+    ...(!t3 ? ["First prompt/follow-up/resume: human-selected Persistent, [repair](references/persistent.md), cumulative limits. Product Owner: PM/lead."] : []),
     "references/lead-relaunch.md#direct-review (Codex active-turn.mjs) before confirmation/delegation. Coordinators delegate natively in-harness, resume eligible owners, verify without duplication. Never self-launch outside references/worker-surfaces.md#harness-boundary. Ask only about user-dependent blockers.",
-    "One owner implements, checks, repairs through feedback/CI. Batch reads. Report decisions/failures/completion/evidence once. Workers never re-enter. Preserve scope, approvals, data boundaries.",
+    "One owner implements/checks/repairs through feedback/CI. Batch reads. Report decisions/failures/completion/evidence once. Workers never re-enter. Preserve scope, approvals, data boundaries.",
     "T3: [Verify inline screenshots](references/visual-ui.md) before visual reports/cleanup.",
     "Planning/review never authorize execution/publication. Offer client Orchestrate command/plan path, await execution intent.",
     "railyard:deliver ships through consumer verification. Honor holds/stops.",
@@ -115,10 +115,10 @@ function startupText(config) {
     merge,
     "Minimize tests/time. Preserve gates.",
     `Before each push (including CE/LFG), ${review}`,
-    "Reassess model/effort at dispatch/resume (references/worker-surfaces.md#model-discovery). Automatic native workers require [dispatch+marker](references/agent-coordination.md#model-and-effort) from session cwd.",
+    "Reassess model/effort at dispatch/resume (references/worker-surfaces.md#model-discovery). Automatic native workers require [dispatch+marker](references/agent-coordination.md#model-and-effort) from cwd.",
     ...(overridePath ? [`User override: ${overridePath}.`] : []),
     "[Completion](references/task-titles.md#thread-settlement): auto-settle only finished standalone tasks.",
-    "Suggest /compact at milestones per references/quota-aware-execution.md#compaction. Keep watchers. CE only if user-requested/repository-required.",
+    "Suggest /compact at milestones (references/quota-aware-execution.md#compaction). Keep watchers. CE only if user-requested/repository-required.",
   ];
   return lines.join("\n") + "\n";
 }

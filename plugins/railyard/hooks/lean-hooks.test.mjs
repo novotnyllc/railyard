@@ -85,16 +85,16 @@ test("a generic T3 envelope keeps captain limits and suppresses Persistent prefl
   const task = sender + "\n\nAct as the implementation sub-agent for this task.\n\n";
   assert.doesNotMatch(task, /captain/i);
   assert.match(cue, /T3 captain assignment.*scope, publication limit, PR watch owner, and remaining repair rounds/);
-  assert.match(cue, /Follow the stated publication limit even without plugins or hooks; prevent automatic landing unless merge is authorized/);
+  assert.match(cue, /Follow the stated publication limit and any later parent-thread hold\/stop updates even without plugins or hooks; prevent automatic landing unless merge is authorized/);
   // SessionStart alone must scope captain assignments and omit Persistent preflight noise in T3.
   const result = spawnSync(process.execPath, [path.join(hookDirectory, "routing-charter.js")], {
     cwd: main, env: { ...isolatedEnv(home), T3CODE_THREAD_ID: "child" }, input: "", encoding: "utf8",
   });
   assert.equal(result.status, 0);
-  assert.match(result.stdout, /T3 captains follow references\/t3\.md; captain assignments override defaults[\s\S]*PR merge \(auto\)/);
+  assert.match(result.stdout, /T3 captains follow references\/t3\.md; captain assignments and parent follow-ups\/holds supersede earlier briefs and defaults[\s\S]*PR merge \(auto\)/);
   assert.doesNotMatch(result.stdout, /human-selected Persistent/);
   assert.ok(result.stdout.trim().split(/\s+/).length <= 210);
-  assert.doesNotMatch(charter(main, home), /captain assignments override defaults/);
+  assert.doesNotMatch(charter(main, home), /parent follow-ups\/holds supersede/);
 });
 
 test("Codex loads the optional captain instructions before the first request with plugins disabled", t => {

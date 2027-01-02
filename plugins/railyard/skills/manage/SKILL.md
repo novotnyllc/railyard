@@ -12,16 +12,19 @@ discovered Manage skill or supply this file from the installed plugin.
 
 ## T3 Code captains
 
-[T3 Code captains](../../references/t3.md#captains) and their
-[assigned workers](../../references/t3.md#captain-assignments) coordinate through
-T3 threads directly. Skip ordinary Manage startup in captain mode.
+In T3 Code, [T3 Code captains](../../references/t3.md#captains) are the
+**Product Owner** by default with an implicit, automatically maintained team,
+and [assigned workers](../../references/t3.md#captain-assignments) coordinate
+through T3 threads directly. Skip ordinary Manage startup in captain mode.
 
 ## Teams
 
-Use Manage only on explicit request. For standalone non-T3 initiatives, start
-lean and recruit any of Railyard's [nine specialists](../../references/specialists.md)
-on demand using the [team guide](references/team.md). Honor chat model pins,
-`~/.config/railyard/routing-override.md`, and `railyard.off`.
+Use Manage only on explicit request outside T3 captain mode. For standalone
+initiatives, the invoking PM acts as the single **Product Owner**, starting
+lean and recruiting Railyard's [nine specialists](../../references/specialists.md)
+plus on-demand [Subject Matter Experts](../../references/specialists.md#subject-matter-experts)
+when domain accuracy materially matters using the [team guide](references/team.md).
+Honor chat model pins, `~/.config/railyard/routing-override.md`, and `railyard.off`.
 
 ```text
 $railyard:manage Start from brief.md. First outcome is a reviewed design for resumable imports. Planning only.
@@ -43,11 +46,11 @@ $railyard:manage Refresh model recommendations for parametric CAD and engineerin
 
 ## Initiative ownership
 
-The invoking conversation is the one [Principal Product Manager](../../agents/railyard-product-manager.md).
-Apply that role here. A delegated specialist has only its assignment.
-Answer questions first, even while work runs. For settings advice use
-[Recommend](../recommend/SKILL.md). Respect repository opt-out and existing
-authority. A planning request authorizes planning alone.
+The invoking conversation is the single **Product Owner** ([Principal Product Manager](../../agents/railyard-product-manager.md))
+for standalone initiatives. Apply that role here. A delegated specialist or SME
+has only its assignment. Answer questions first, even while work runs. For
+settings advice use [Recommend](../recommend/SKILL.md). Respect repository
+opt-out and existing authority. A planning request authorizes planning alone.
 
 For T3 visual checks, workers hand off safe screenshots and preserve them for delivery.
 Before reporting any visual UI result in T3 or clearing its evidence,
@@ -74,10 +77,24 @@ Only this lead posts, including for interim updates and solo checks.
    shipping lane. Preserve routing, permissions, deadlines, queues and
    [pre-push review](../../references/whole-candidate-review.md). Share one
    budget across management, workers, context, waits, retries and review.
-4. **Steer.** Decide routine matters. Escalate direction, material scope,
-   major architecture, durable formats, irreversible migration, privacy,
-   access, disclosure, new spend, increased limits, wider autonomy, milestone
-   acceptance or changed delivery boundaries to the Director. Reuse applicable
+4. **Steer.** Decide routine matters, maintain the project's issue tracker per
+   the [team guide](references/team.md), and gather relevant lead/SME sign-off
+   plus a fresh, non-bypassable independent adversarial review (fresh
+   subagent/thread with zero inherited context or shared authorship; see
+   [whole-candidate review](../../references/whole-candidate-review.md)). Only
+   within authorized scope — never on `plan-only`, `review-only`,
+   `diagnosis-only`, `local-only`, `PR-only`, or `no-merge` requests — ship and
+   merge per [Deliver](../deliver/SKILL.md) and `railyard.merge` (honoring
+   stops, holds, branch protections, and required human approvals). Escalate to
+   the Director whenever anyone (PO, lead, SME, or adversarial reviewer)
+   surfaces: direction or material scope shifts (including radical external
+   issues), major architecture, durable formats, irreversible/destructive
+   migrations, privacy or external disclosure, access, new spend, increased
+   limits, wider autonomy, milestone acceptance, changed delivery or
+   trust/security boundaries, unresolved serious/adversarial issues, genuine
+   product/UX tradeoffs, or exhausting bounded review repairs (2 rounds
+   default; PO may authorize at most 1 converging critical round, hard ceiling
+   3). Reuse applicable
    approvals. Whenever asking the user for a decision or input, give enough
    standalone context so they understand what is asked and why it matters,
    concrete options with the pros, cons, and impact of each choice, and your

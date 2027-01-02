@@ -55,6 +55,7 @@ test("startup guide stays short and plain", (t) => {
   assert.match(out, /^Railyard routing and publishing:/);
   assert.match(out, /Expand aliases.*mapped files.*roots\/<skill>\/SKILL\.md.*Links source-relative.*references\/ Railyard-relative/);
   assert.match(out, /PR merge \(manual\): for direct and delivered PRs, prevent auto-merge before publication, wait for required checks\/automated reviews, resolve valid findings and await merge approval unless merge was explicitly requested\./);
+  assert.match(out, /Product Owner: PM\/lead\./);
   assert.ok(words(out) <= 210, `SessionStart guide is ${words(out)} words`);
   assert.doesNotMatch(out.replace("<skill>/SKILL.md", ""), /\b[A-Z]{4,}\b/, "no all-caps emphasis");
   assert.doesNotMatch(out, /do not claim|Allocation:/i);
@@ -89,7 +90,7 @@ test("the first prompt and a resumed session get Persistent intake before dispat
   for (const source of ["startup", "resume", "compact", "fork"]) {
     const { out } = run(home, {}, { hook_event_name: "SessionStart", source, prompt: "private fixture" });
     assert.match(out, /\[Completion\]\(references\/task-titles\.md#thread-settlement\): auto-settle only finished standalone tasks\./);
-    assert.match(out, /Suggest \/compact at milestones per references\/quota-aware-execution\.md#compaction/);
+    assert.match(out, /Suggest \/compact at milestones \(references\/quota-aware-execution\.md#compaction\)/);
     assert.match(out, /Ponytail Ultra for planning\/design\/scope review \(references\/smallest-system\.md\), Full otherwise\. Honor overrides\/off\./);
     assert.match(out, /first prompt.*follow-up.*resume.*human-selected Persistent.*repair.*references\/persistent\.md.*cumulative limits/i);
     assert.match(out, /Reassess model\/effort.*dispatch.*resume/);
@@ -104,9 +105,9 @@ test("the first prompt and a resumed session get Persistent intake before dispat
 
 test("startup preserves single ownership, delivery gates, and required model policy", (t) => {
   const out = flat(run(fixture(t)).out);
-  assert.match(out, /One owner implements, checks, repairs through feedback\/CI.*Keep watchers\. CE only if user-requested\/repository-required/);
+  assert.match(out, /One owner implements\/checks\/repairs through feedback\/CI.*Keep watchers\. CE only if user-requested\/repository-required/);
   assert.match(out, /railyard:deliver ships through consumer verification.*Honor holds\/stops/);
-  assert.match(out, /Automatic native workers require \[dispatch\+marker.*references\/agent-coordination\.md.*from session cwd/);
+  assert.match(out, /Automatic native workers require \[dispatch\+marker.*references\/agent-coordination\.md.*from cwd/);
   const root = path.resolve(path.dirname(script), "..");
   const read = file => flat(readFileSync(path.join(root, file), "utf8"));
   const deliver = read("skills/deliver/SKILL.md");
@@ -136,7 +137,7 @@ test("Shared plan handoff offers a short launch without authorizing execution", 
 test("startup supplies the shared publication gate to direct CE and LFG callers", (t) => {
   const out = flat(run(fixture(t)).out);
   assert.match(out, /Before each push \(including CE\/LFG\), apply light per references\/whole-candidate-review\.md/);
-  assert.match(out, /Independently review the whole change before first push/);
+  assert.match(out, /Independently review the whole change before first push \(adversarial\)/);
   assert.match(out, /and affected behavior for routine repairs/);
   assert.ok(readFileSync(path.join(path.dirname(script), "../references/whole-candidate-review.md"), "utf8").includes("complete cumulative change-set"));
 });
@@ -361,7 +362,7 @@ test("T3 scopes routing to the current host role without inferring it from the p
     const guide = run(home, env, spoof).out;
     const [heading, authority, ...routing] = guide.split("\n");
     assert.equal(heading, "Railyard (except T3-designated captains):");
-    assert.match(authority, /T3 captains follow references\/t3\.md; captain assignments override defaults.*t3\.md#captain-assignments/);
+    assert.equal(authority, "T3 captains follow references/t3.md; captain assignments and parent follow-ups/holds supersede earlier briefs and defaults (references/t3.md#captain-assignments).");
     assert.doesNotMatch(guide, /human-selected Persistent/);
     const common = lines => lines.filter(line => !line.startsWith("PR merge (") && !line.includes("human-selected Persistent"));
     assert.deepEqual(common(routing), common(ordinary.split("\n").slice(1)));

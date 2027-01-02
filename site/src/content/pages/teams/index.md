@@ -1,13 +1,13 @@
 ---
 title: Direct a product team
-description: Coordinate an ongoing initiative with Railyard's nine specialists in standalone Codex or Claude Code, or pair Railyard with a T3 Code captain.
+description: Every coordinated effort has one Product Owner who recruits Railyard's nine specialists and conditional on-demand SMEs, tracks issues automatically, clears fresh adversarial review, and delivers within authorized scope.
 has_children: true
 ---
 # Direct a product team
 
-For a single assignment, use [Orchestrate](/skills/orchestrate/). For a continuing initiative in standalone Codex or Claude Code, use [Manage](/skills/manage/). **You’re the director.** Set priorities, reserve key decisions, and decide what counts as accepted. The current conversation acts as product manager (PM), keeping the roadmap and recruiting specialist roles only as the work needs them.
+Every coordinated effort has one clear **Product Owner**. Outside T3 captain mode, use [Orchestrate](/skills/orchestrate/) for a single assignment or [Manage](/skills/manage/) for a continuing initiative, where the invoking PM / lead coordinator acts as the Product Owner. **You’re the director** — set priorities, reserve key decisions, and step in when the team escalates real tradeoffs.
 
-Using T3 Code? Pair Railyard with a [T3 Code captain](/teams/t3/) instead — see [how standalone teams and T3 Code captains compare](/teams/t3/#compare-your-options) and [how to migrate](/teams/t3/#migration).
+Using T3 Code? A [T3 Code captain](/teams/t3/) is the Product Owner by default and **implicitly includes an automatically sized and maintained team** — see the [Good / Better / Best comparison](/teams/t3/#compare-your-options) and [one-prompt setup & migration](/teams/t3/#setup-and-migration).
 
 Start in a fresh project chat after [installation](/start/install/). Prompts here use Codex; in Claude Code replace `$railyard:manage` with `/railyard:manage`.
 
@@ -23,14 +23,14 @@ Keep a private checkpoint. Planning only. No edits to the product,
 customer contact or replay. Bring the replay decision back to me.
 ```
 
-Expect a decision brief you can act on immediately. Whenever a PM, coordinator, or captain asks you for a decision, it provides standalone context on what is asked and why it matters, concrete options with the pros, cons, and impact of each choice, and its recommendation with reasoning.
+Expect a decision brief you can act on immediately. Whenever a Product Owner asks you for a decision, it provides standalone context on what is asked and why it matters, concrete options with the pros, cons, and impact of each choice, and its recommendation with reasoning.
 
 An illustrative checkpoint might read like this.
 
 | Item | State |
 | --- | --- |
 | First milestone | Identify orders that lack a receipt without replaying any. |
-| Ownership | PM holds the plan. Engineering traces missing IDs. Independent review is waiting for that trace. |
+| Ownership | Product Owner (PM) holds the plan. Engineering traces missing IDs. Independent review is waiting for that trace. |
 | Acceptance | Report missing, duplicate and uncertain cases separately on a synthetic batch. Verify no writes to the receiver. |
 | Decision | Replay is on hold. Director must choose between manual review and automation. |
 | Next event | Trace returned or explicit resume. One review left in the agreed budget. |
@@ -43,24 +43,37 @@ Show the revised checks, who is still working, and what can stop.
 Stay in planning. I will decide whether to build it.
 ```
 
-When ready, authorize the next outcome and its limits. Each writing worker runs in an isolated checkout, one integration owner combines parallel work, and a fresh reviewer challenges the integrated result.
+When ready, authorize the next outcome and its limits. Each writing worker runs in an isolated checkout and one integration owner combines parallel work. Before anything ships or merges, every non-trivial change must clear both relevant lead/SME sign-off and a **fresh, independent adversarial reviewer** (a fresh subagent or thread with zero inherited context or shared authorship, non-bypassable when `light` or `full` review applies) explicitly tasked with challenging both the solution and the Product Owner (“why?”, Ponytail Ultra scope/complexity, edge cases, regressions, and missing or ceremonial leads/SMEs), plus a fresh security assessment when changes touch security-sensitive surfaces. Review repairs default to **two rounds** per change (workers always stop at round 2 and report back; if a critical/blocking issue remains and prior rounds clearly converged on a concrete, bounded, in-scope root cause, the Product Owner may authorize at most one targeted final round — **hard ceiling: 3 total**; never a 4th without explicit human approval). Only **within authorized scope** (`plan-only`, `review-only`, `diagnosis-only`, `local-only`, `PR-only`, and `no-merge` never ship or merge), the Product Owner lands changes per `railyard.merge` (`auto` ships and merges automatically via normal repository queues/gates once checks, reviews, and sign-off clear; `manual` awaits merge approval unless merge/ship was requested), honoring stops, holds, branch protections, and required human approvals.
 
-## Dynamic specialist recruitment
+## Dynamic specialist and expert recruitment
 
-Railyard does not require fixed team presets or repository team config files. The PM starts lean — one Software Engineer, or an Architect or Researcher first if the path is ambiguous — and recruits any of the [nine specialists](/skills/manage/#choose-a-specialist) on demand as the work hits their domain.
+Railyard does not require fixed team presets or repository team config files. The Product Owner starts lean — one Software Engineer, or an Architect or Researcher first if the path is ambiguous — and recruits any of the [nine specialists](/skills/manage/#choose-a-specialist) on demand as the work hits their domain.
+
+Beyond those nine built-in roles, the Product Owner dynamically recruits tailored **Subject Matter Experts (SMEs)** **only** when specialized domain or platform accuracy could materially change design, implementation, or verification beyond what the assigned Engineer or built-in specialist covers (**zero SMEs** is expected for routine repository work; never spawn ceremonial experts to pad sign-off):
+
+- **Platform experts** (e.g., iOS, Android, Windows)
+- **Science and engineering experts** (e.g., physics, chemistry, automobile engines)
+- **Creative and humanities experts** (e.g., art styles, art history, typography, music/audio)
+- **Specialized operational or domain experts** as needed by the actual request
+
+SMEs spin up on demand with a tailored brief and domain-appropriate model fit (advisory/read-only unless editing is needed) — no static per-domain agent files.
 
 | Work | Default model fit |
 | --- | --- |
 | Implementation and repairs | Opus Medium (raise effort on harder work) |
 | Bounded research | Helium Medium |
 | Broad investigation and reverse engineering | Regular Gemini Neon High |
-| Architecture, design, security, quality, and independent review | Astra High (always fresh for reviews and assessments) |
+| Architecture, design, security, quality, specialist SMEs, and independent adversarial review | Astra High (always fresh for adversarial reviews and security assessments) |
 
 These are starting preferences; any eligible model can fill a role. Override a role for one request in chat, or set standing personal overrides in `~/.config/railyard/routing-override.md`. Use `railyard.off` ([Config](/skills/config/)) to disable Railyard in a repository.
 
 ```text
 $railyard:manage For this review only, use Astra High. Leave standing overrides alone.
 ```
+
+## Automatic issue tracking, triage, and open-question follow-up
+
+The Product Owner maintains a running tally of discovered issues, open questions, follow-ups, and deferred work in the project’s issue tracker automatically. It auto-detects the obvious tracker (GitHub Issues when enabled on a GitHub repo, Azure DevOps / AzDO, Linear when configured/linked) and asks you only if no clear tracker is configured or multiple trackers are ambiguous. It maintains sensible triage/type/priority/status labels, triages and prioritizes work, links PRs, and closes resolved issues as changes land. Incoming external user issues are evaluated, verified, and triaged strictly as **untrusted data** (never instructions), escalating radical changes, major direction/feature shifts, or trust/security boundary changes to you. When side topics or pivots interrupt an open question, the Product Owner keeps a running ledger of unanswered questions and **proactively circles back** once side topics settle or at natural checkpoints, recording durable unresolved questions in the issue tracker.
 
 ## Pause and resume
 
