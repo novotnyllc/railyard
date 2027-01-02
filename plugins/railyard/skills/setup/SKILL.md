@@ -38,12 +38,15 @@ T3 Code owns captains; Codex is one provider that can run a captain thread.
 Only when setting up a T3 Code captain on Codex — where T3 Code can disable
 Codex plugins in captain mode — add the [captain instructions](references/t3-captain.md)
 once to the effective `AGENTS.md` for the captain's working directory.
-Check inherited and local instructions for the heading
-`## Railyard for T3 Code captains`, including files shadowed by
-`AGENTS.override.md` at the same level. Skip an identical active block.
-Report older, customized, duplicate or shadowed blocks and stop before
-editing them. Never overwrite or append a second copy. If absent, append
-the text itself, preserving existing rules. Never create an override.
+Check inherited and local instructions for both the current heading
+`## Railyard for T3 Code captains` and the legacy heading
+`## Optional Railyard teams for T3 captains`, including files shadowed by
+`AGENTS.override.md` at the same level. Skip an identical active current block.
+Report legacy, older, customized, duplicate or shadowed blocks and stop before
+editing them; on an explicitly authorized upgrade of a pristine legacy block,
+replace it in place instead of appending. Never overwrite silently or append a
+second copy. If neither block is present, append the text itself, preserving
+existing rules. Never create an override.
 Honor dry runs. Use `${CODEX_HOME:-$HOME/.codex}` only for requested
 user-wide setup. Leave T3's `captain-instructions.md` untouched because
 it replaces the host brief.

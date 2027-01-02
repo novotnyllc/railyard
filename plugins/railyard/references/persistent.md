@@ -154,12 +154,7 @@ more work. Never drop the brief to bypass a stop.
 At existing checkpoints include available cumulative `evidence.usage`
 for this job. Supply one row per opaque thread `id`, including lead,
 replacements, retired workers and reviewers. Use `lead` for the coordinator
-and the same opaque ID as `owner.worker` for each owner. A new encoded
-[T3](t3.md) thread ID must match a current T3 owner. Keep the exact
-`thread:delegated-task:` ID in `brief.usage` and `evidence.usage` after
-retirement, even on native-only turns. Standalone repair and selection
-recognize encoded workers only from the prior `brief.usage` roster.
-Never decode, truncate or substitute task or run IDs.
+and the same opaque ID as `owner.worker` for each owner.
 Count reused threads once, including earlier turns. Map native IDs
 consistently, without counting aliases twice. Use `requests`, `input`
 (including `cached`), `cached` and `output` (including reasoning). Count

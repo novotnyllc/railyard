@@ -11,7 +11,7 @@ execute a plan or ship a change.
 
 [Discover models](../../references/worker-surfaces.md#model-discovery) on the intended client.
 For matching specialties inspect [local recommendations](../../references/recommendations.md#apply-offline)
-and use the same read-only team preview with the exact workload and versions.
+and run read-only selection (`route.mjs select` or `select-packet.mjs select --run`) with the exact workload and versions.
 Explain stale or missing evidence, alternatives and exclusions. Never refresh or save.
 Apply the [same launch check as Orchestrate](../../references/agent-coordination.md#recommend-a-relaunch)
 to the proposed work. Any authorized lead can choose models and effort within routing constraints.

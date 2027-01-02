@@ -74,14 +74,42 @@ test("every skill has frontmatter with a matching name and a description", () =>
   }
 });
 
-test("every relative markdown link in the plugin resolves", () => {
+test("every relative markdown link and heading fragment in the plugin resolves", () => {
+  const slugify = heading => heading
+    .replace(/`([^`]*)`/g, "$1")
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+    .trim().toLowerCase()
+    .replace(/[^\p{L}\p{N}\s_-]/gu, "")
+    .replace(/\s+/g, "-");
+  const cache = new Map();
+  const anchors = file => {
+    if (!cache.has(file)) {
+      const text = readFileSync(file, "utf8").replace(/```[\s\S]*?```/g, "");
+      const ids = new Set(), counts = new Map();
+      for (const [, heading] of text.matchAll(/^#{1,6}\s+(.+?)\s*#*$/gm)) {
+        const base = slugify(heading);
+        const n = counts.get(base) ?? 0;
+        counts.set(base, n + 1);
+        ids.add(n === 0 ? base : `${base}-${n}`);
+      }
+      for (const [, id] of text.matchAll(/<[^>]+id=["']([^"']+)["']/g)) ids.add(id);
+      cache.set(file, ids);
+    }
+    return cache.get(file);
+  };
   const broken = [];
   for (const file of markdownFiles) {
     const text = readFileSync(file, "utf8").replace(/```[\s\S]*?```/g, "");
     for (const [, target] of text.matchAll(/\]\(([^)\s]+)\)/g)) {
-      if (/^(?:[a-z]+:|#)/i.test(target)) continue;
-      const resolved = path.resolve(path.dirname(file), decodeURI(target.split("#")[0]));
+      if (/^[a-z]+:/i.test(target)) continue;
+      const hashAt = target.indexOf("#");
+      const rawPath = hashAt >= 0 ? target.slice(0, hashAt) : target;
+      const fragment = hashAt >= 0 ? decodeURI(target.slice(hashAt + 1)) : "";
+      const resolved = rawPath ? path.resolve(path.dirname(file), decodeURI(rawPath)) : file;
       if (!existsSync(resolved)) broken.push(`${path.relative(pluginRoot, file)} -> ${target}`);
+      else if (fragment && resolved.endsWith(".md") && !anchors(resolved).has(fragment)) {
+        broken.push(`${path.relative(pluginRoot, file)} -> ${target} (missing #${fragment})`);
+      }
     }
   }
   assert.deepEqual(broken, []);
@@ -1994,7 +2022,7 @@ test("handoff resumes automatically after one claim and stops only on hazards", 
 test("T3 Code captain Codex setup cue works with plugins disabled and encodes captain invariants", () => {
   const setup = flat(read("skills/setup/SKILL.md"));
   assert.match(setup, /T3 Code owns captains; Codex is one provider.*T3 Code captain on Codex.*references\/t3-captain\.md.*once.*AGENTS\.md.*AGENTS\.override\.md/);
-  assert.match(setup, /inherited and local instructions for the heading.*## Railyard for T3 Code captains.*older, customized, duplicate or shadowed.*Never overwrite or append a second copy/);
+  assert.match(setup, /inherited and local instructions for both the current heading.*## Railyard for T3 Code captains.*legacy heading.*## Optional Railyard teams for T3 captains.*legacy, older, customized, duplicate or shadowed.*replace it in place instead of appending.*Never overwrite silently or append a second copy/);
   assert.match(setup, /captain-instructions\.md.*untouched.*codex debug prompt-input --disable plugins/);
   assert.doesNotMatch(setup, /Codex captains|T3 Codex Captain/i);
   const cue = flat(read("skills/setup/references/t3-captain.md"));

@@ -276,7 +276,7 @@ test("Recommend and Manage read the documented workload without writes or launch
   const { file, advice } = fixture(t);
   const read = path => readFileSync(join(import.meta.dirname, path), "utf8");
   const guide = read("../../../references/recommendations.md");
-  assert.match(read("../../recommend/SKILL.md"), /recommendations.md#apply-offline[\s\S]*read-only team preview[\s\S]*Never refresh or save/);
+  assert.match(read("../../recommend/SKILL.md"), /recommendations\.md#apply-offline[\s\S]*read-only selection[\s\S]*Never refresh or save/);
   const [proposal, workload] = [...guide.matchAll(/```json\n([^\n]+)\n```/g)].map(match => JSON.parse(match[1]));
   const input = { ...packet(), ...workload };
   const reports = proposal.updates[0].reports;

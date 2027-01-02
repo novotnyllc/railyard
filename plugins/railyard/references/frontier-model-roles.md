@@ -66,7 +66,7 @@ Preserve the [authorized Mythos fallback](whole-candidate-review.md#review-level
 
 For authorized **evidence analysis** only, when the owner opts into both
 metered [NEAR routes](provider-handoffs.md#near), prefer DeepSeek over
-Kimi. For difficult evidence use this [ordered choice](../skills/manage/references/team.md#assign)
+Kimi. For difficult evidence use this [ordered choice](../skills/manage/references/team.md#dispatch-and-isolation)
 on `security` or `investigation`, with task-scoped evidence for the order.
 
 ```json
