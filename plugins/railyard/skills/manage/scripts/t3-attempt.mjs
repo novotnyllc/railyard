@@ -8,16 +8,12 @@ import { opaque } from "../../orchestrate/scripts/recovery.mjs";
 import { t3Id } from "../../orchestrate/scripts/t3.mjs";
 import { inspectHostT3, inspectT3 } from "../../orchestrate/scripts/t3-observation.mjs";
 import { verify } from "../../orchestrate/scripts/bindings.mjs";
-import { evidenceOnly, runTeam } from "./team.mjs";
+import { definitions, evidenceOnly, runTeam } from "./team.mjs";
 
 const marker = "\n## T3 assignments\n";
 const requireState = (condition, reason) => { if (!condition) throw Error(reason); };
 const positive = n => Number.isSafeInteger(n) && n > 0;
 const pending = a => !["result", "stopped"].includes(a.phase);
-const definitions = { engineer: ["engineer"], "engineering-lead": ["engineering-lead"], architect: ["architect"],
-  designer: ["product-designer"], security: ["security-engineer"],
-  quality: ["quality-lead"], review: ["quality-lead"], experience: ["product-researcher"],
-  research: ["product-researcher", "engineer"], investigation: ["reverse-engineer", "product-researcher", "engineer"] };
 
 function checkpoint({ slug, dir }, action, args = [], input = "") {
   return execFileSync(process.execPath, [join(import.meta.dirname, "checkpoint.mjs"), action, slug, ...args,

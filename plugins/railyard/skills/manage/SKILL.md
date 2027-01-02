@@ -10,6 +10,13 @@ Codex `$railyard:manage Start from brief.md` · Claude Code
 `/railyard:manage Resume <initiative>`. Elsewhere explicitly invoke the
 discovered Manage skill or supply this file from the installed plugin.
 
+## Captain teams
+
+[T3 captains](../../references/t3.md#captains) and their
+[assigned workers](../../references/t3.md#captain-assignments) use the
+[captain team guide](references/captain-teams.md) for discovery, preview
+and assignments. Skip ordinary Manage startup.
+
 ## Teams
 
 Use Manage only on explicit request. Discovery alone never authorizes a

@@ -2,7 +2,7 @@
 // nor acceptance of the work. No message text enters a selection packet.
 import { createHash } from "node:crypto";
 import { canonical, opaque } from "./recovery.mjs";
-import { effortKeys, providerFor, t3Id, t3Key } from "./t3.mjs";
+import { effortKeys, providerFor, t3Id, t3Key, t3Parent, validLeadEffort } from "./t3.mjs";
 
 const hold = reason => ({ action: "hold", reason });
 const hash = s => createHash("sha256").update(s).digest("hex");
@@ -28,6 +28,19 @@ function consistentOptions(options, driver, effort) {
     return id === "ultracode" ? driver === "claudeAgent" && value === false :
       id === effortKeys[driver] && value === effort;
   });
+}
+
+export function consistentLead(c, lead) {
+  const parent = t3Parent(c);
+  if (!parent || !lead || (c.inheritedModel != null && c.inheritedModel !== lead.model) ||
+      (lead.provider && providerFor(parent.driverKind, lead.model) !== lead.provider)) return false;
+  const options = c.inheritedOptions ?? [];
+  if (!Array.isArray(options) || !options.every(o => opaque(o?.id) && Object.keys(o).length === 2) ||
+      new Set(options.map(o => o.id)).size !== options.length) return false;
+  // An inherited setting can contradict the lead. It cannot prove applied effort.
+  const driver = parent.driverKind;
+  const effort = lead.effort ?? options.find(o => o.id === effortKeys[driver])?.value;
+  return validLeadEffort(driver, effort) && consistentOptions(options, driver, effort);
 }
 
 export function inspectT3(a, observation) {

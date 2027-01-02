@@ -1991,6 +1991,56 @@ test("handoff resumes automatically after one claim and stops only on hazards", 
   assert.match(continuity, /settle every attempt and release every writer.*rebind-parent.*newParentThreadId/);
 });
 
+test("optional T3 discovery uses a host-scoped instruction block that works without a captain plugin", () => {
+  const setup = flat(read("skills/setup/SKILL.md"));
+  assert.match(setup, /Only for requested Codex captain setup.*references\/t3-captain\.md.*once.*AGENTS\.md.*AGENTS\.override\.md/);
+  assert.match(setup, /inherited and local instructions for the heading.*older, customized, duplicate or shadowed.*Never overwrite or append a second copy/);
+  assert.match(setup, /captain-instructions\.md.*untouched.*codex debug prompt-input --disable plugins.*manage\/references\/captain-teams\.md/);
+  const cue = flat(read("skills/setup/references/t3-captain.md"));
+  assert.ok(words(cue) <= 240);
+  assert.ok(setup.includes(cue.split(" Only if")[0]));
+  const [guard, optional] = cue.split("Delegate directly");
+  assert.match(guard, /Only if T3 host instructions designate you captain.*every delegation and follow-up.*T3 captain assignment.*scope.*publication limit.*PR watch owner.*two rounds/);
+  assert.match(guard, /without plugins or hooks.*Hold unclear authority.*Prevent automatic landing before publishing unless merge is authorized/);
+  assert.match(optional, /without team lookup for routine work or an opt-out/);
+  assert.match(cue, /work spanning roles.*first assigned thread in the intended repository.*team\.mjs" list.*names, purposes and the saved choice/);
+  assert.match(cue, /Offer a fit once.*even without teams.*list request, delegate just that lookup.*only on request.*one approved project thread/);
+  assert.match(cue, /skills\/manage\/references\/captain-teams\.md.*orchestrator_capabilities.*missing or ambiguous.*pins and approvals.*authorized starts.*verify targets.*self-contained briefs/);
+  assert.match(read("../../README.md"), /https:\/\/railyard\.express\/teams\/t3\/#use-a-t3-captain/);
+});
+
+test("T3 captains delegate to threads while workers retain delivery gates and ordinary PMs keep the existing protocol", () => {
+  const guide = flat(read("references/t3.md"));
+  const [roles, ordinary] = guide.split("## Ordinary threads");
+  const [captain, worker] = roles.split("## Captain assignments");
+  assert.match(captain, /Only current T3 host instructions.*message_user.*user_status_update/);
+  assert.match(captain, /t3_thread_send.*delegate_task.*isolation: "worktree".*Never poll or wait/);
+  assert.match(captain, /user-only questions and approvals.*explicit authority.*combined outcome.*thread links and PR links/);
+  assert.match(captain, /every task and follow-up.*T3 captain assignment.*publication limit.*PR watch owner.*remaining repair rounds/);
+  assert.match(worker, /Hold missing or unclear publication authority.*overrides automatic merge.*prevent automatic landing/);
+  assert.match(worker, /review gates.*existing PM.*PR watch.*two rounds of review fixes.*size, scope and outstanding findings/);
+  const manage = read("skills/manage/SKILL.md");
+  for (const entry of [orchestrate, manage]) {
+    assert.match(entry, /captains\]\(\.\.\/\.\.\/references\/t3\.md#captains\)/);
+    assert.match(entry, /workers\]\(\.\.\/\.\.\/references\/t3\.md#captain-assignments\)/);
+  }
+  for (const entry of [deliver, read("skills/manage/references/captain-teams.md")]) {
+    assert.match(entry, /t3\.md#captain-assignments/);
+  }
+  assert.match(worker, /manage\/references\/captain-teams\.md/);
+  assert.match(manage, /references\/captain-teams\.md/);
+  assert.ok(words(manage) <= 900);
+  const teams = flat(read("skills/manage/references/captain-teams.md"));
+  assert.match(teams, /directly in T3 by default.*Skip discovery on opt-out.*target\.projectId.*t3_project_list.*intended checkout/);
+  assert.match(teams, /team\.mjs" list.*names and purposes.*absent.*no saved team.*initiative\.template.*missing or ambiguous.*message_user/);
+  assert.match(teams, /Assigned thread.*team\.mjs" captain.*captain's snapshot.*`models`.*`lead`/);
+  assert.match(teams, /"outputs":\{"engineer\.webhook":\["tests"\],"review":\["finding"\]\}.*adversarial-finding.*Only named work gets targets/);
+  assert.match(teams, /setup alone starts no role work.*authorized start.*target.*delegate_task.*independent review in a fresh thread/);
+  assert.match(teams, /self-contained brief.*no parent history.*specialists\.md#eligibility.*verified body and version.*team template and revision.*task pins.*approvals/);
+  assert.match(teams, /engineer\.webhook.*role `test`.*Quality Lead brief.*reachable candidate.*task, owner, run and candidate revision/);
+  assert.match(ordinary, /same-harness.*authorizeT3.*PM owns host-only operations.*PR watches/);
+});
+
 test("pivots protect active PMs, offer Manage once, and guard default T3 auto-settle", () => {
   const titles = flat(read("references/task-titles.md"));
   const readme = flat(read("../../README.md"));

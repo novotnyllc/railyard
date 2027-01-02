@@ -1,5 +1,9 @@
 # Workflow task titles
 
+T3-designated [captains](t3.md#captains) leave titles and settlement to
+T3. Skip this guide, including the local check. Assigned workers never
+settle their own or their parent's thread.
+
 Use `<status> <area> <focus>` unless user, repository or harness rules
 override it. Keep an explicit user-provided title and update only its status prefix.
 
@@ -89,7 +93,8 @@ keep-open requests or `Auto-settle behavior` → `Never`.
 T3's thread tools can omit the `Never` preference. The local check performs
 a read-only single-row lookup for `T3CODE_THREAD_ID` in
 `${T3CODE_HOME:-~/.t3}/userdata/statev2.sqlite`. It checks top-level ownership,
-`Never`, pins, snoozes and manual overrides. If it prints `hold`, fails, or is
+active captain or linked worker status, `Never`, pins, snoozes and manual
+overrides. If it prints `hold`, fails, or is
 unavailable, or anything is uncertain, leave the thread open silently.
 
 After all other checks, immediately before each settlement request, run this

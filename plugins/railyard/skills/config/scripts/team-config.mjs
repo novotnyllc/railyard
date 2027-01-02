@@ -1,4 +1,4 @@
-// Only explicit Manage/Config calls read this clone's sparse team choices.
+// Manage and Config share this clone's sparse team choices across worktrees.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { chmodSync, closeSync, copyFileSync, lstatSync, openSync, renameSync, unlinkSync } from "node:fs";
@@ -32,7 +32,7 @@ export function teamConfig(cwd, action = "show", input) {
       git(cwd, "rev-parse", "--is-inside-work-tree").trim() !== "true") throw Error("invalid-checkout-or-action");
   const file = join(git(cwd, "rev-parse", "--path-format=absolute", "--git-common-dir").trimEnd(), "config");
   const current = () => {
-    if (repoConfig(cwd).off) throw Error("repository-off");
+    if (repoConfig(cwd, { strict: true }).off) throw Error("repository-off");
     return read(cwd, file);
   };
   if (action === "show") return current();

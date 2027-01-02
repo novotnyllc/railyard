@@ -28,6 +28,29 @@ export function providerFor(driver, model) {
   if (driver === "antigravity" && /^gemini-/.test(model)) return "antigravity";
 }
 
+function enabled(p, c) {
+  return t3Id(p?.providerInstanceId) && Object.hasOwn(effortKeys, p.driverKind) && p.canRunChildTask === true &&
+    Array.isArray(p.constraints) && !p.constraints.length &&
+    (p.runtimeModes == null || (Array.isArray(p.runtimeModes) && p.runtimeModes.includes(c.runtimeMode)));
+}
+
+// T3 counts omissions after search. Only the original unfiltered request plus
+// the full response can establish that no primary deployment was filtered out.
+export function completeForPrimary(c, request, names, rows) {
+  if (!shape(request, ["refresh", "environmentId"]) || request.refresh !== true ||
+      (request.environmentId !== undefined && !t3Id(request.environmentId))) return false;
+  return c.providers.every(p => enabled(p, c) && unique(c.providers, p.providerInstanceId, "providerInstanceId") &&
+    (p.providerInstanceId === c.inheritedProviderInstanceId || p.canRunCrossProviderChildTask === true) &&
+    (p.omittedModels === undefined || p.omittedModels === 0) &&
+    Array.isArray(p.models) && p.models.every(m => canonical(m?.id) && (!names.includes(m.id) ||
+      rows.some(r => !r.disputed && r.providerInstanceId === p.providerInstanceId && r.model === m.id))));
+}
+
+export function validLeadEffort(driver, effort) {
+  return Object.hasOwn(effortKeys, driver) &&
+    (effort === undefined || levels.includes(effort) || (driver === "codex" && effort === "persistent"));
+}
+
 // Preserve the exact served ID. Unknown provenance cannot satisfy a
 // provider-specific grant. Duplicate instances or settings are ambiguous.
 export function capabilityRows(c) {
@@ -40,9 +63,7 @@ export function capabilityRows(c) {
     const option = effortKeys[driverKind];
     // Keep disputes as non-routable evidence for ordered-pair resolution.
     // A conflicted deployment cannot establish an outage.
-    const enabled = t3Id(providerInstanceId) && Object.hasOwn(effortKeys, driverKind) && p.canRunChildTask === true &&
-      Array.isArray(p.constraints) && !p.constraints.length &&
-      (p.runtimeModes == null || (Array.isArray(p.runtimeModes) && p.runtimeModes.includes(c.runtimeMode)));
+    const available = enabled(p, c);
     for (const m of models) {
       const model = m?.id;
       if (!canonical(model) || model.includes("..") || model.includes("//") || model.endsWith("/")) continue;
@@ -52,7 +73,7 @@ export function capabilityRows(c) {
         rows.push({ providerInstanceId, model, disputed: true });
         continue;
       }
-      if (!enabled || !Array.isArray(m.options) || m.alias || m.nativeAlias ||
+      if (!available || !Array.isArray(m.options) || m.alias || m.nativeAlias ||
           m.hidden || (m.visibility && m.visibility !== "list") || m.disabled || m.enabled === false || m.spawn === false || m.multi_agent_version === "disabled" ||
           /^(?:opus|sonnet|haiku|astra|auto|ultracode|persistent)$|(?:^|[-/.])latest$/i.test(model) ||
           (/neon/i.test(model) && !regular.includes(model)) || /orchestrator.*neon/i.test(m.label) ||
@@ -87,6 +108,15 @@ export function t3Request(host, id) {
 
 export const requiresT3 = (host, rule) => rule?.pin?.transport === "t3" || !!t3Request(host, rule?.id);
 
+export function t3Parent(c) {
+  if (!Array.isArray(c?.providers) || !t3Id(c.parentThreadId) || !t3Id(c.inheritedProviderInstanceId) ||
+      !runtime.includes(c.runtimeMode) || !["default", "plan"].includes(c.interactionMode) ||
+      !["appOwnedSubagents", "asyncPolling", "threadManagement", "cancellation", "incrementalThreadRead"]
+        .every(key => c.features?.[key] === true) ||
+      !unique(c.providers, c.inheritedProviderInstanceId, "providerInstanceId")) return;
+  return c.providers.find(p => p?.providerInstanceId === c.inheritedProviderInstanceId);
+}
+
 export function t3Inventory(host) {
   const { t3, session, grants } = host;
   const c = t3?.capabilities;
@@ -94,13 +124,10 @@ export function t3Inventory(host) {
   if (!shape(t3, ["environmentId", "projectId", "workspace", "base", "revision", "checkedAt", "requests", "capabilities"]) ||
       !t3Id(session) || !t3Id(t3?.environmentId) || !t3Id(t3.projectId) || !hash(t3.workspace) ||
       typeof t3.base !== "string" || !/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(t3.base) || t3.revision !== host.revision ||
-      !Array.isArray(c?.providers) || c.parentThreadId !== session || !t3Id(c.inheritedProviderInstanceId) ||
-      !runtime.includes(c.runtimeMode) || !["default", "plan"].includes(c.interactionMode) ||
-      !Array.isArray(grants) || !["appOwnedSubagents", "asyncPolling", "threadManagement", "cancellation", "incrementalThreadRead"]
-        .every(key => c.features?.[key] === true)) return gap;
-  const parent = c.providers.find(p => p?.providerInstanceId === c.inheritedProviderInstanceId);
-  if (!parent || !unique(c.providers, c.inheritedProviderInstanceId, "providerInstanceId") ||
-      harness[parent.driverKind] !== host.client || (/neon/i.test(c.inheritedModel) && !regular.includes(c.inheritedModel))) return gap;
+      c?.parentThreadId !== session || !Array.isArray(grants)) return gap;
+  const parent = t3Parent(c);
+  if (!parent || harness[parent.driverKind] !== host.client ||
+      (/neon/i.test(c.inheritedModel) && !regular.includes(c.inheritedModel))) return gap;
   const rows = capabilityRows(c).filter(r => !r.disputed);
   const routes = [];
   for (const g of grants) {
@@ -170,15 +197,18 @@ export function t3Failure({ task, constraint, review, target, isolatedReview }, 
   }
 }
 
+export function t3Target({ driverKind, providerInstanceId, model, option, toggle }, effort) {
+  return { driverKind, providerInstanceId, model, options: { [option]: effort, ...(toggle && { ultracode: false }) } };
+}
+
 export function t3Assignment(unit, r, effort, effective, host) {
   const { task, constraint, review, operation } = unit;
   const { binding, request: q } = r;
-  const { environmentId, projectId, providerInstanceId, driverKind, model, isolation } = binding;
+  const { environmentId, projectId, isolation } = binding;
   const { owner } = constraint;
   if (effort !== effective || (owner && effort !== owner.effort)) return;
   const clientRequestId = digest([host.session, projectId, task.id, q.attempt]);
-  const options = { [r.option]: effort, ...(r.toggle && { ultracode: false }) };
-  const target = { driverKind, environmentId, projectId, providerInstanceId, model, options };
+  const target = { ...t3Target(r, effort), environmentId, projectId };
   const args = owner ? { environmentId, threadId: owner.worker, mode: "auto", clientRequestId } :
     { target, isolation, runtimeMode: "inherit", interactionMode: "inherit", mode: "async",
       role: review ? "review" : role[operation] ?? "general", clientRequestId };

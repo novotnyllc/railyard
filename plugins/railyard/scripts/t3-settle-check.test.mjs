@@ -76,6 +76,8 @@ test("evaluates payload flags, lineage, identity and row state", (t) => {
     ["omitted optional flags", { payload: rootPayload() }, "clear\n"],
     ["explicit null optional flags", {
       payload: rootPayload({
+        captain: null,
+        delegatedFrom: null,
         autoSettleDisabledAt: null,
         pinnedAt: null,
         snoozedAt: null,
@@ -83,6 +85,9 @@ test("evaluates payload flags, lineage, identity and row state", (t) => {
         settledOverride: null,
       }),
     }, "clear\n"],
+    ["active captain", { payload: rootPayload({ captain: { promotedAt: "2027-01-01T00:00:00Z" } }) }, "hold\n"],
+    ["former captain", { payload: rootPayload({ captain: null, captainEndedAt: "2027-01-02T00:00:00Z" }) }, "clear\n"],
+    ["linked worker with local root lineage", { payload: rootPayload({ delegatedFrom: { environmentId: "remote", threadId: "parent", title: "Work" } }) }, "hold\n"],
     ["autoSettleDisabledAt (Never)", { payload: rootPayload({ autoSettleDisabledAt: "2026-01-01T00:00:00.000Z" }) }, "hold\n"],
     ["pinnedAt", { payload: rootPayload({ pinnedAt: "2026-01-01T00:00:00.000Z" }) }, "hold\n"],
     ["snoozedAt", { payload: rootPayload({ snoozedAt: "2026-01-01T00:00:00.000Z" }) }, "hold\n"],
